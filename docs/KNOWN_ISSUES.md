@@ -103,6 +103,7 @@ frontmatter above (body preserved verbatim — never drop a clause); ③ add one
 - **L-7** [Policy text routing and bracket pre-check](issues/l-7-policy-text-routing-and-bracket-pre-check.md) — severity `LOW`, status `documented`, opened 2026-11-30
 - **L-8** [runGuard check order and unbounded retries](issues/l-8-runguard-check-order-and-unbounded-retries.md) — severity `LOW`, status `documented`, opened 2026-11-30
 - **L-9** [Integral-float Unit.i is rejected in Python only](issues/l-9-integral-float-unit-i-is-rejected-in-python-only.md) — severity `SEV-4`, status `documented`, opened 2026-11-30
+- **L-10** [Node 22 leaves ^ raw in URL paths](issues/l-10-node-22-leaves-caret-raw-in-url-paths.md) — severity `SEV-4`, status `fixed`, opened 2026-11-30
 
 ## performance
 
@@ -112,15 +113,16 @@ frontmatter above (body preserved verbatim — never drop a clause); ③ add one
 
 ## quality
 
-- **Q-1** [Sidecar container image unverified until the first CI run](issues/q-1-sidecar-container-image-unverified-until-the-first-ci-run.md) — severity `SEV-3`, status `open`, opened 2026-11-30
+- **Q-1** [Sidecar container image unverified until the first CI run](issues/q-1-sidecar-container-image-unverified-until-the-first-ci-run.md) — severity `SEV-3`, status `fixed`, opened 2026-11-30
 - **Q-2** [Deny-proxy edge behaviours](issues/q-2-deny-proxy-edge-behaviours.md) — severity `LOW`, status `open`, opened 2026-11-30
 - **Q-3** [Live sidecar harness residuals](issues/q-3-live-sidecar-harness-residuals.md) — severity `LOW`, status `open`, opened 2026-11-30
 - **Q-4** [Offline eval judge stub is fitted to the smoke corpus](issues/q-4-offline-eval-judge-stub-is-fitted-to-the-smoke-corpus.md) — severity `SEV-4`, status `documented`, opened 2026-11-30
-- **Q-5** [Unicode divergence list covers Node 24 / Python 3.14 only](issues/q-5-unicode-divergence-list-covers-node-24-python-3-14-only.md) — severity `SEV-4`, status `open`, opened 2026-11-30
+- **Q-5** [Unicode divergence list covers Node 24 / Python 3.14 only](issues/q-5-unicode-divergence-list-covers-node-24-python-3-14-only.md) — severity `SEV-4`, status `fixed`, opened 2026-11-30
 - **Q-6** [default-v1 requires prefilter, judge and tokenizer adapters](issues/q-6-default-v1-requires-prefilter-judge-and-tokenizer-adapters.md) — severity `LOW`, status `documented`, opened 2026-11-30
 - **Q-7** [Security audit IaC scanners did not run](issues/q-7-security-audit-iac-scanners-did-not-run.md) — severity `SEV-4`, status `open`, opened 2026-11-30
 - **Q-8** [Parity runner residuals](issues/q-8-parity-runner-residuals.md) — severity `SEV-4`, status `open`, opened 2026-11-30
 - **Q-9** [CI workflow structural-test residuals](issues/q-9-ci-workflow-structural-test-residuals.md) — severity `SEV-4`, status `open`, opened 2026-11-30
+- **Q-10** [Sidecar image arm64 install and SIGINT stop not exercised in CI](issues/q-10-sidecar-image-arm64-install-and-sigint-stop-not-exercised-in-ci.md) — severity `SEV-4`, status `open`, opened 2026-11-30
 
 ## security
 

@@ -10,29 +10,29 @@
 
 One checklist item maps one RTM requirement from [TASK.md](TASK.md) §1 to its implementing tasks:
 
-- [ ] [R-01] Fail-closed on detector or policy errors — Tasks `001-02`, `001-07`, `001-08`,
+- [x] [R-01] Fail-closed on detector or policy errors — Tasks `001-02`, `001-07`, `001-08`,
   `001-18`, `001-18a`, `001-19`, `001-20`
-- [ ] [R-02] Code-computed severity — Tasks `001-02`, `001-08`, `001-18a`, `001-19`, `001-20`
-- [ ] [R-03] L2 quote verification and critical retry — Tasks `001-06`, `001-08`, `001-15`,
+- [x] [R-02] Code-computed severity — Tasks `001-02`, `001-08`, `001-18a`, `001-19`, `001-20`
+- [x] [R-03] L2 quote verification and critical retry — Tasks `001-06`, `001-08`, `001-15`,
   `001-20`
-- [ ] [R-04] Universal text-free audit record — Tasks `001-02`, `001-08`, `001-19`, `001-20`,
+- [x] [R-04] Universal text-free audit record — Tasks `001-02`, `001-08`, `001-19`, `001-20`,
   `001-24`
-- [ ] [R-05] Classifier as window prefilter — Tasks `001-07`, `001-08`, `001-18`, `001-18a`,
+- [x] [R-05] Classifier as window prefilter — Tasks `001-07`, `001-08`, `001-18`, `001-18a`,
   `001-20`
-- [ ] [R-06] Safe v1 default without `stop` — Tasks `001-03`, `001-08`, `001-19`, `001-20`,
+- [x] [R-06] Safe v1 default without `stop` — Tasks `001-03`, `001-08`, `001-19`, `001-20`,
   `001-26`
-- [ ] [R-07] L0 nonce fence and asset pins — Tasks `001-03`, `001-05`, `001-12`, `001-26`
+- [x] [R-07] L0 nonce fence and asset pins — Tasks `001-03`, `001-05`, `001-12`, `001-26`
 - [x] [R-08] Configurable input secret redaction — Tasks `001-05`, `001-13`
 - [x] [R-09] Pre-delivery output inspection — Tasks `001-06`, `001-16`
-- [ ] [R-10] Deny-by-default copilot tool policy — Tasks `001-02`, `001-06`, `001-17`
-- [ ] [R-11] CI regression and rule linting — Tasks `001-03`, `001-05`, `001-08`, `001-10`,
+- [x] [R-10] Deny-by-default copilot tool policy — Tasks `001-02`, `001-06`, `001-17`
+- [x] [R-11] CI regression and rule linting — Tasks `001-03`, `001-05`, `001-08`, `001-10`,
   `001-14`, `001-22`, `001-24`, `001-25`, `001-26`
-- [ ] [R-12] Isolated Python ONNX sidecar — Tasks `001-02`, `001-07`, `001-09`, `001-18`,
+- [x] [R-12] Isolated Python ONNX sidecar — Tasks `001-02`, `001-07`, `001-09`, `001-18`,
   `001-21`, `001-23`, `001-25`, `001-26`
-- [ ] [R-13] TS and Python parity on shared schemas — Tasks `001-01`, `001-02`, `001-04`,
+- [x] [R-13] TS and Python parity on shared schemas — Tasks `001-01`, `001-02`, `001-04`,
   `001-08`, `001-10`, `001-11`, `001-15`, `001-17`, `001-19`, `001-20`, `001-22`, `001-24`,
   `001-26`
-- [ ] [R-14] Port owner assets with tests — Tasks `001-03`, `001-04`, `001-05`, `001-06`,
+- [x] [R-14] Port owner assets with tests — Tasks `001-03`, `001-04`, `001-05`, `001-06`,
   `001-10`, `001-11`, `001-12`, `001-13`, `001-14`, `001-15`, `001-16`, `001-19`, `001-20`,
   `001-24`
 
@@ -149,49 +149,49 @@ One checklist item maps one RTM requirement from [TASK.md](TASK.md) §1 to its i
   - Description File: [task-001-16-impl-output.md](tasks/task-001-16-impl-output.md)
   - Priority: High
   - Dependencies: Task 001-06, Task 001-11, Task 001-13
-- [ ] **Task 001-17** — `tool_policy` engine and approval verifier (`[LOGIC IMPLEMENTATION]`,
+- [x] **Task 001-17** — `tool_policy` engine and approval verifier (`[LOGIC IMPLEMENTATION]`,
   `tdd-strict`)
   - Use Cases: UC-5
   - RTM: R-10, R-13
   - Description File: [task-001-17-impl-tool-policy.md](tasks/task-001-17-impl-tool-policy.md)
   - Priority: High
   - Dependencies: Task 001-06, Task 001-10
-- [ ] **Task 001-18** — `detectors` windowing, tokenizers, and `httpDetector`
+- [x] **Task 001-18** — `detectors` windowing, tokenizers, and `httpDetector`
   (`[LOGIC IMPLEMENTATION]`, `tdd-strict`)
   - Use Cases: UC-1, UC-7
   - RTM: R-01, R-05, R-12
   - Description File: [task-001-18-impl-detectors.md](tasks/task-001-18-impl-detectors.md)
   - Priority: Critical
   - Dependencies: Task 001-07
-- [ ] **Task 001-18a** — `detectors` `llmJudge` and `detect` runner
+- [x] **Task 001-18a** — `detectors` `llmJudge` and `detect` runner
   (`[LOGIC IMPLEMENTATION]`, `tdd-strict`)
   - Use Cases: UC-1
   - RTM: R-01, R-02, R-05
   - Description File: [task-001-18a-impl-llm-judge.md](tasks/task-001-18a-impl-llm-judge.md)
   - Priority: Critical
   - Dependencies: Task 001-07, Task 001-12
-- [ ] **Task 001-19** — `core` policy, `severityOf`, `decide`, and audit (`[LOGIC IMPLEMENTATION]`,
+- [x] **Task 001-19** — `core` policy, `severityOf`, `decide`, and audit (`[LOGIC IMPLEMENTATION]`,
   `tdd-strict`)
   - Use Cases: UC-1, UC-3, UC-4, UC-5
   - RTM: R-01, R-02, R-04, R-06, R-13, R-14
   - Description File: [task-001-19-impl-core-policy-audit.md](tasks/task-001-19-impl-core-policy-audit.md)
   - Priority: Critical
   - Dependencies: Task 001-08, Task 001-10
-- [ ] **Task 001-20** — `core.runGuard` orchestration and A5 retry loop (`[LOGIC IMPLEMENTATION]`,
+- [x] **Task 001-20** — `core.runGuard` orchestration and A5 retry loop (`[LOGIC IMPLEMENTATION]`,
   `tdd-strict`)
   - Use Cases: UC-1
   - RTM: R-01, R-02, R-03, R-04, R-05, R-06, R-13, R-14
   - Description File: [task-001-20-impl-core-runguard.md](tasks/task-001-20-impl-core-runguard.md)
   - Priority: Critical
   - Dependencies: Task 001-14, Task 001-15, Task 001-18, Task 001-18a, Task 001-19
-- [ ] **Task 001-21** — Python ONNX sidecar core and HTTP handlers (`[LOGIC IMPLEMENTATION]`,
+- [x] **Task 001-21** — Python ONNX sidecar core and HTTP handlers (`[LOGIC IMPLEMENTATION]`,
   `tdd-strict`)
   - Use Cases: UC-7
   - RTM: R-12
   - Description File: [task-001-21-impl-sidecar-core.md](tasks/task-001-21-impl-sidecar-core.md)
   - Priority: High
   - Dependencies: Task 001-09
-- [ ] **Task 001-22** — `eval-kit` / `eval_kit` and offline promptfoo (`[LOGIC IMPLEMENTATION]`,
+- [x] **Task 001-22** — `eval-kit` / `eval_kit` and offline promptfoo (`[LOGIC IMPLEMENTATION]`,
   `tdd-strict`)
   - Use Cases: UC-6
   - RTM: R-11, R-13
@@ -201,7 +201,7 @@ One checklist item maps one RTM requirement from [TASK.md](TASK.md) §1 to its i
 
 ### Stage 3: Security Hardening and Cross-Runtime Parity
 
-- [ ] **Task 001-23** — Sidecar bearer auth, streaming `413`, and live client tests (`[HARDENING]`,
+- [x] **Task 001-23** — Sidecar bearer auth, streaming `413`, and live client tests (`[HARDENING]`,
   `tdd-strict`)
   - Use Cases: UC-7
   - RTM: R-12
@@ -217,7 +217,7 @@ One checklist item maps one RTM requirement from [TASK.md](TASK.md) §1 to its i
 
 ### Stage 4: Containerization, CI/CD, and Packaging
 
-- [ ] **Task 001-25** — Sidecar Dockerfile and offline deny proxy (`[INFRASTRUCTURE]`)
+- [x] **Task 001-25** — Sidecar Dockerfile and offline deny proxy (`[INFRASTRUCTURE]`)
   - Use Cases: UC-6, UC-7
   - RTM: R-11, R-12
   - Description File: [task-001-25-infra-sidecar-docker.md](tasks/task-001-25-infra-sidecar-docker.md)
@@ -250,10 +250,15 @@ The [TASK.md](TASK.md) §6 Acceptance Gate closes v1. The orchestrator runs thes
 - [x] `npm audit --audit-level=high` and `pip-audit`: zero unmitigated advisories.
   - `npm audit` root and `eval/`: 0 vulnerabilities. `pip-audit`: `.venv`, `docker/requirements-*.lock`
     and `scripts/requirements-pip.lock`: no known vulnerabilities.
-- [ ] Gates that need Docker or GitHub Actions (`docker/test-sidecar-container.sh`, offline
+- [x] Gates that need Docker or GitHub Actions (`docker/test-sidecar-container.sh`, offline
   `promptfoo` under `--network=none`) pass in CI. A local run without Docker records them as
   `not run`.
-  - `not run`: no Docker and no GitHub Actions run on this host; open until the first CI run (Q-1).
+  - GitHub Actions run 46477045942 (commit `d6e9d51`): all 14 jobs of gates 1-8 pass, including
+    `gate 8 - sidecar container smoke` and `gate 7 - offline promptfoo (network=none)`. Runs
+    46459453802 and 46475493467 failed first on Node 22 / Python 3.12 only (npm 10 eval lock,
+    Python 3.12 Unicode residual U+1171E, ReDoS probe timing, Node 22 `^` URL encoding (L-10),
+    npm 10 `prepare` on `npm pack --ignore-scripts`); all fixed. Q-1 and Q-5 closed; residual
+    arm64 / `STOPSIGNAL` coverage: Q-10.
 
 ## Schedule
 
