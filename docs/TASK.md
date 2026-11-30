@@ -128,9 +128,9 @@ Work excluded although adjacent:
 - **D-8, 2026-11-30, analyst:** A remote `http:` detector URL is a construction error unless the
   caller opts in. Rejected: a per-call `sidecar_error` — an A1 override such as
   `on_detector_error: pass` then turns it into a `pass` that runs no L2 stage (SEC-16). Operator
-  confirmation is requested at ARCHITECTURE review.
+  confirmed on 2026-11-30, at ARCHITECTURE review.
 - **D-9, 2026-11-30, analyst:** SEC-13 closes as `mitigated`, not `fixed`. Rejected: `fixed` —
-  `401` responses stay unthrottled. Operator confirmation is requested at ARCHITECTURE review.
+  `401` responses stay unthrottled. Operator confirmed on 2026-11-30, at ARCHITECTURE review.
 
 **Verified inputs for R-04** (checked by the orchestrator against the HuggingFace API):
 
@@ -345,7 +345,9 @@ test is executable. `both` means the TS and Python suites and the parity runner.
   binary pinned by version. The job verifies its sha256 against a digest committed in the
   repository, and verifies the cosign signature of the release checksum file. The Trivy releases
   named in the advisory for the 2026 compromise are excluded; the PR cites that advisory. A
-  floating tag or a script piped from the network is not allowed.
+  floating tag or a script piped from the network is not allowed. Amended 2026-11-30
+  (ARCHITECTURE §10.2): Trivy has no scanner for workflow files, so for `ci.yml` the `trivy
+  config` run reports nothing and checkov is the scanner of record; the audit addendum states it.
 - AC-2.3 — Trivy runs without downloading a checks bundle or a vulnerability database at run time
   (for example `--skip-check-update`); the Architect fixes the flags.
 - AC-2.4 — failure thresholds:
@@ -559,8 +561,8 @@ Design in the ARCHITECTURE delta. Observable contract below.
   - `corpus/run_guard.json`, the offline eval baseline, and every `policy_sha256` expectation are
     regenerated.
 
-  The default policy still contains no `stop` action (gate 1). The policy `version` field is
-  handled per OQ-5.
+  The default policy still contains no `stop` action (gate 1). The policy `version` field becomes
+  `1.1.0` (OQ-5 resolved, ARCHITECTURE AD-6).
 - AC-7.6 — corpus vectors for `max_units` 1, 2, and 3 assert that the `system` text sent to a stub
   transport states that number. The vectors run in both runtimes and both languages, with a judge
   built on `wi63-v2`. Fails when `runGuard` stops passing `max_units`.
@@ -593,6 +595,8 @@ Architect records a departure from TASK 001 D-13 (OQ-6). Both runtimes.
     This includes VT, FF, NEL, U+1680, and U+2000..U+200A.
   - The only line break is U+000A; `normalize` already maps CR, U+2028, and U+2029 to it.
   - The compiled pattern avoids an overlapping alternation that the static ReDoS rule rejects.
+    Amended 2026-11-30 (ARCHITECTURE rule C-15, AD-7): `{{GAP}}` and the compiled patterns stay
+    unchanged; the gap set is met by mapping the characters to a space in the view, 1:1.
   - U+2800, NEL, and U+0301 join the base probe characters in both places that hold them:
     `ts/src/rules/index.ts:95` `const BASE_PROBE_CHARS` and
     `ts/src/rules/index.ts:153` `function buildBaseProbeInputs`, and their Python twins
@@ -603,8 +607,11 @@ Architect records a departure from TASK 001 D-13 (OQ-6). Both runtimes.
 - AC-8.2 — a combining mark whose base is a separator counts as part of that gap.
 - AC-8.3 — in EN packs, a combining mark (`Mn`) after a Latin letter does not break a word match.
   This holds for a precomposed letter and for a standalone mark. Nine Latin letters (b d f h j q t
-  v x) have no precomposed acute form. NFKC leaves `t` + U+0301 as two code points, so a per-code-point
-  fold cannot satisfy this criterion. The mechanism is OQ-6.
+  v x) have no precomposed acute form. NFKC leaves `t` + U+0301 as two code points. Amended
+  2026-11-30 (OQ-6 resolved, ARCHITECTURE rule C-15, AD-7): `normalize` already strips an `Mn`
+  mark after a Latin base in both runtimes. `t` + U+0301 becomes `t`; this was verified on the
+  built packages. Only precomposed letters reach the view. A per-code-point fold to the base
+  letter in EN packs meets this criterion. TASK 001 D-13 (1:1 offsets) holds.
 - AC-8.4 — `corpus/rules.json` gains one vector per evasion from audit M-3:
   - U+2800, VT, FF, NEL, U+1680 as separators;
   - a combining mark on each separator;
@@ -887,7 +894,19 @@ Records not in the table keep their status (§3).
     label followed by the number);
   - the developer drafts both lines; the owner approves before merge.
 
-### Non-blocking
+  Process confirmed by the operator on 2026-11-30: the pull request description shows both lines
+  rendered for `N` = 1, 2, and 5; the operator approves them there before merge.
+
+### Resolved (2026-11-30)
+
+- OQ-1, OQ-5, OQ-6, OQ-7, OQ-8: resolved by the Architect in ARCHITECTURE §12 (T2-OQ-1, AD-6,
+  AD-7, T2-OQ-7, T2-OQ-8).
+- OQ-2: the operator accepted every proposed name, including those the ARCHITECTURE delta added
+  (ARCHITECTURE §11).
+- OQ-3: the operator confirmed the default: reject every `%` directive, including a single
+  `%YAML 1.2`, for policies and rule packs.
+
+### Non-blocking (as raised; see Resolved above)
 
 - **OQ-1** — Can a match view detect words glued by a stripped default-ignorable? Blocks: the
   SEC-11 target status only. Owner: Architect, ARCHITECTURE delta. Default if unresolved: won't-fix

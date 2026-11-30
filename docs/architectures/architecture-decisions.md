@@ -1,0 +1,198 @@
+# 12. Architecture Decisions
+
+> Part of [docs/ARCHITECTURE.md](../ARCHITECTURE.md).
+
+Decisions of the Architect for TASK 002 (`v1-1-hardening`), written on 2026-11-30. Form:
+`<id>, <date>, <owner>: <decision>. Rejected: <alternative> — <reason>`. Operator decisions
+D-1 to D-9 of the TASK are inputs, not repeated here. TASK 001 decisions (D-13: 1:1 code-point
+L1 match view) stay in force.
+
+Open-question ids below carry the prefix `T2-` to separate them from TASK 001 OQ-4 and OQ-7.
+
+| TASK 002 question | Resolution | Decision |
+| --- | --- | --- |
+| T2-OQ-1 glued default-ignorable (SEC-11) | not detectable in a 1:1 view; residual, SEC-11 stays `documented` | AD-7 |
+| T2-OQ-2 final names | all proposed names accepted by the operator, 2026-11-30 | section 11 |
+| T2-OQ-3 YAML `%YAML 1.2` | reject every `%` directive; confirmed by the operator, 2026-11-30 | AD-3 |
+| T2-OQ-4 RU and EN wording of `wi63-v2` | not resolved here; the operator reviews it in the pull request | section 11 |
+| T2-OQ-5 `version` of `default-v1` | `1.1.0` | AD-6 |
+| T2-OQ-6 mechanism for AC-8.3 | neither (a) nor (b): existing `normalize` mark strip plus a 1:1 diacritic fold | AD-7 |
+| T2-OQ-7 `runGuard` rubric check | no check; documented | AD-6 |
+| T2-OQ-8 tool-policy handle API | digest-keyed cache only | AD-8 |
+
+## AD-1. Construction-time URL validation and one loopback classifier (D-8)
+
+- AD-1, 2026-11-30, architect: both detector clients validate `url` at construction with the
+  grammar of rule C-10. A static defect throws `TypeError` (TS) / `ValueError` (Python).
+  `allowInsecureHttp` waives only the remote `http:` case. The sidecar `--host` guard uses the
+  same grammar.
+- Rejected: a per-call `sidecar_error` — an A1 override turns it into `pass` and no L2 stage runs
+  (SEC-16).
+- Rejected: asking the system resolver or `ipaddress.is_loopback` — forms such as `127.1`,
+  `2130706433`, and `[::ffff:127.0.0.1]` differ between libraries and runtimes, and a DNS lookup
+  adds a rebinding window.
+- Rejected: one flag for every static defect — `@` in the authority and `\` are parser-differential
+  inputs, not a transport choice.
+- **Why.** The raw grammar is identical in both runtimes by construction. The parser-agreement step
+  keeps a URL that the request library reads differently from the grammar non-loopback.
+- **Consequence (M-1).** The sidecar has no TLS listener and the image binds `0.0.0.0`, so a
+  networked `http:` client URL needs `allowInsecureHttp`. That follows from WI-17, which the
+  operator chose; D-8 moves the check to construction time and does not reopen it. Supported
+  topologies: (a) same pod or host, loopback bind, `http://127.0.0.1`, no token; (b) TLS
+  terminated by a proxy or service mesh, `https:` client URL; (c) `allowInsecureHttp` on a
+  trusted network, token in clear text. README guidance is a PLAN item.
+- Status: D-8 confirmed by the operator, 2026-11-30.
+
+## AD-2. `detector_error`, `decision/2`, `audit/2` (D-5)
+
+- AD-2, 2026-11-30, architect: the closed `ErrorCode` set gains `detector_error` (A1 category,
+  overridable). `decision.schema.json` and `audit.schema.json` move to `/2`; both enums add only
+  this code. The `/1` files move byte-identical to `schemas/archive/`.
+- Rejected: reuse `sidecar_error` for custom detectors — it hides the failing class from
+  dashboards and A1 overrides.
+- Rejected: bump only `decision` — `audit.schema.json` carries the same enum (D-5).
+- Rejected: an always-`hold` class for `detector_error` — a custom detector is operator-chosen and
+  the existing A1 override mechanism already expresses the trade-off.
+- Rejected: leave the `/1` files in `schemas/` — the runtime loader and the corpus must list nine
+  schemas, and a consumer must not pick up a stale id from the package.
+
+## AD-3. One YAML directive rule (T2-OQ-3)
+
+- AD-3, 2026-11-30, architect: both runtimes reject every `%` directive in the leading run of a
+  policy or rule-pack text (rule C-13), before the YAML library. A single `%YAML 1.2` is rejected
+  too.
+- Rejected: accept exactly one `%YAML 1.2` — it needs duplicate-count vectors in two libraries and
+  no consumer needs it.
+- Rejected: rely on each library — L-1 shows they differ (`%FOO`, duplicate `%YAML 1.2`).
+- Status: T2-OQ-3 confirmed by the operator, 2026-11-30 (owner: operator).
+
+## AD-4. Tokenizer digest checked by default (D-7, R-04)
+
+- AD-4, 2026-11-30, architect: `SidecarConfig.expected_tokenizer_sha256` defaults to
+  `DEFAULT_HORIZON_TOKENIZER_SHA256`; `INGUARD_TOKENIZER_SHA256=unpinned` is the only opt-out and
+  logs a WARNING event. A custom model digest does not unpin the tokenizer. Mismatch is
+  `tokenizer_sha256_mismatch`, a malformed value is `tokenizer_sha256_invalid`.
+- Rejected: empty string as the opt-out — a blank variable in a template would disable the check
+  with no log line.
+- Rejected: a separate boolean variable — two knobs allow a digest and an opt-out together.
+- Rejected: derive the tokenizer digest from the model digest — the two files have independent
+  digests.
+- **Why.** The value is the sha256 of `tokenizer.json` at the Horizon revision `678a931c...`,
+  confirmed against the Hugging Face LFS oid and a local `shasum -a 256` (section 4.1).
+
+## AD-5. Sidecar bind guard, token length, port (D-9)
+
+- AD-5, 2026-11-30, architect: the CLI refuses a non-loopback `--host` without a token
+  (`auth_token_required`).
+  - A non-empty token under 32 characters is `invalid_configuration` on any host and in the
+    shared validator.
+  - `INGUARD_ALLOW_UNAUTHENTICATED_BIND=1` waives the first check only.
+  - `INGUARD_PORT` follows rule C-9. SEC-13 closes `mitigated`.
+- Rejected: a guard inside `create_app` — embedders own bind and auth; the shared validator still
+  protects their token.
+- Rejected: warn instead of fail — a warning in a default deployment is the state SEC-13 records.
+- Rejected: treat `0`, `false`, `no` as off — an unrecognised value fails, so a typo cannot
+  leave the guard in an unintended state.
+- Status: D-9 confirmed by the operator, 2026-11-30: SEC-13 closes `mitigated` (not `fixed`:
+  `401` stays unthrottled); `401` rate limiting is out of scope.
+
+## AD-6. Rubric `wi63-v2`, `maxUnits`, policy `version` (T2-OQ-5, T2-OQ-7)
+
+- AD-6, 2026-11-30, architect: `wi63-v2.{ru,en}.txt` differ from `wi63-v1` in the title line and
+  the quote-length line; the latter holds `{{MAX_UNITS}}`. `llmJudge` substitutes it per call
+  from `maxUnits` (rule C-12). `runGuard` passes `policy.span.max_units` on every call.
+  `default-v1` and `eval/stop-eval-policy.yaml` name `wi63-v2`; the `default-v1` `version` becomes
+  `1.1.0`.
+- Rejected for `version`: keep `1.0.0` — two contents (`policy_sha256` differs) would share one
+  `(policy_id, version)` pair in audit rows.
+- Rejected for `version`: `2.0.0` — the policy schema is unchanged; a major number suggests a
+  schema break.
+- Decision T2-OQ-7: `runGuard` does not compare the judge's rubric with the policy. The `Detector`
+  interface exposes `revision`, which a caller can override and which is a hash prefix for a literal
+  rubric. A check would need a new closed code (a third schema bump) or a new audit field. The gap
+  is documented in README and in the L-2 record: a consumer on `wi63-v1` keeps the fixed "2".
+- Rejected: edit `wi63-v1` in place (D-6).
+- Rejected: render `{{MAX_UNITS}}` in `fence` — the rubric is the only text that carries the
+  limit, and `fence` templates have their own pins.
+- Open: the RU and EN wording of the quote-length line (T2-OQ-4). The operator reviews it in the
+  pull request; the description shows renderings for N = 1, 2, and 5.
+
+## AD-7. L1 match view: 1:1 folds only (T2-OQ-1, T2-OQ-6)
+
+- AD-7, 2026-11-30, architect: the L1 view is built by four 1:1 steps (rule C-15): raw VT, FF, NEL
+  to space; gap fold and marks-on-separators to space; EN diacritic fold. `{{GAP}}` is unchanged.
+  Offsets stay 1:1 code points; TASK 001 D-13 holds.
+- Decision T2-OQ-6: neither (a) nor (b) is needed. `normalize` already strips `Mn` marks after a
+  Latin base letter, so only precomposed letters reach the view. (a) is feasible under `_redos`
+  (grouped shape) but inflates compiled patterns past `MAX_REGEX_LENGTH`; (b) departs from D-13.
+  No departure from D-13 is recorded and no blocking question is raised.
+- Decision T2-OQ-1: words glued by a stripped default-ignorable character stay undetected. SEC-11
+  is `documented` and re-scoped (rule C-15, residuals 1 to 3). `U+200B`-as-space and a changed
+  `normalize` are rejected there with reasons.
+- **Why.** The three residuals share one cause: the information is removed before the view exists.
+  Only a view with its own offset map (T2-OQ-6 option (b)) or a changed `normalize` could recover
+  it; both need an owner decision. The operator can open that decision as a new work item.
+
+## AD-8. `tool_policy` digest-keyed cache only (T2-OQ-8)
+
+- AD-8, 2026-11-30, architect: `check` compiles a policy once per distinct content through a
+  bounded LRU keyed by `sha256(jcs(snapshot))` (rule C-14). No handle API.
+- Rejected: a trusted `compilePolicy(policy)` handle — it adds a public export in both runtimes,
+  and a Python handle can be tampered in process (SEC-8). The digest cost is below the compile
+  cost, so the handle saves little.
+- Rejected: cache by object identity — a mutated policy would return a stale compile.
+- Rejected: cache invalid policies — the failure path is rare and an unbounded variety of invalid
+  inputs would fill the bound.
+
+## AD-9. Prepared document and automaton (WI-2, WI-3)
+
+- AD-9, 2026-11-30, architect: `runGuard` calls an internal prepared-document entry
+  (`span/_prepared`); `checkOutput` scans with one Aho-Corasick automaton. Public signatures are
+  unchanged and results are identical (rule C-14).
+- Rejected: a public `PreparedDoc` type — it widens the API for a speed-up and invites misuse
+  across calls.
+
+## AD-10. Parity and test infrastructure
+
+- AD-10, 2026-11-30, architect: the full-set sweeps of WI-9 are columns of
+  `ts/scripts/unicode-divergence.mjs` (trim set `White_Space ∪ Cf`, portable-dialect `\s`, Latin
+  fold), so one engine and one list serve all of them. `run-parity` starts each runner in its own
+  process group and kills the group on timeout; it exits `2` with a message when Node is below 22
+  or Python is below 3.12. The leak scan includes the fixed probe nonces. New shared corpora:
+  `detector_urls.json`, `schemas.json`, `yaml_directives.json`, `redos.json`; the parity runner
+  pins every count. The Python fixture directory is renamed to `python/tests/synthetic/` and the
+  builder emits a byte-level BPE `tokenizer.json` beside the WordPiece one.
+- Rejected: a second divergence list for the new sets — two lists drift.
+- Rejected: Windows process-group handling — CI and supported hosts are POSIX.
+
+## AD-11. CI supply chain
+
+- AD-11, 2026-11-30, architect: the CI supply chain has these parts.
+  - Hash-locked installs everywhere (section 10.2), with a 7-day minimum release age.
+  - Trivy as a verified release binary, and checkov from a lock.
+  - Two CycloneDX SBOMs.
+  - An arm64 job on `ubuntu-24.04-arm`.
+  - An entrypoint that exits `0` on `SIGINT`.
+- Rejected: `trivy-action` and `setup-trivy` — the tags were force-pushed in the March 2026
+  compromise (GHSA-69fq-xp46-6x23).
+- Rejected: a Trivy container image — tag pull adds a registry trust step; the release tarball
+  has a sigstore-signed checksum file.
+- Rejected: a separate `.[sidecar]` lock for gate 6 — `docker/requirements-sidecar.lock` is the same
+  closure for cp312.
+- Rejected: `buildx` + QEMU as the primary arm64 job — native runners exist for public
+  repositories; QEMU stays the fallback.
+
+## AD-12. Version `0.2.0` and migration
+
+- AD-12, 2026-11-30, architect: `0.2.0` with the migration table of section 4.3 and the CHANGELOG
+  list of section 10.4. Stored `decision/1` documents validate against `decision/2`; stored
+  `audit/1` rows validate against the archived schema.
+- Rejected: `0.1.1`, `1.0.0` — see D-4.
+
+## AD-13. ReDoS delimiter-guarded repeats (WI-8)
+
+- AD-13, 2026-11-30, architect: rule C-2 accepts a repeated group whose iteration holds a required
+  single-character delimiter outside the sets of its other elements. The three reject cases of
+  AC-13.3 and every catastrophic fixture stay rejected. SEC-1 stays `documented`.
+- Rejected: a general ambiguity analysis (automaton product construction) — it exceeds the need of
+  two shapes and the subprocess probe remains the gate for shipped packs.

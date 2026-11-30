@@ -1,0 +1,836 @@
+# 5. Interfaces and Contract Rules
+
+> Part of [docs/ARCHITECTURE.md](../ARCHITECTURE.md).
+
+## 5.1. Public Library API (TypeScript and Python)
+
+| Package | Mode | TypeScript export (`inguard/<pkg>`) | Python module (`inguard.<pkg>`) |
+| --- | --- | --- | --- |
+| `core` | sync (`runGuard` async) | `loadPolicy`, `resolvePolicy`, `severityOf`, `decide`, `runGuard`, `buildAuditRecord` | `load_policy`, `resolve_policy`, `severity_of`, `decide`, `run_guard`, `build_audit_record` |
+| `normalize` | sync | `normalize`, `matchView` | `normalize`, `match_view` |
+| `rules` | sync | `loadRulePack`, `scanRules`, `lintRulePack` | `load_rule_pack`, `scan_rules`, `lint_rule_pack` |
+| `secrets` | sync | `redactSecrets`, `encodeVariants` | `redact_secrets`, `encode_variants` |
+| `fence` | sync | `fence`, `verifyAssetPins` | `fence`, `verify_asset_pins` |
+| `detectors` | async | `windows`, `sidecarTokenizer`, `offlineTokenizer`, `httpDetector`, `llmJudge`, `detect` | `windows`, `SidecarTokenizer`, `OfflineTokenizer`, `HttpDetector`, `LlmJudge`, `detect` |
+| `span` | sync | `verifySpan` | `verify_span` |
+| `output` | sync | `checkOutput`, `decideOutput`, `sanitizeMarkdownText` | `check_output`, `decide_output`, `sanitize_markdown_text` |
+| `tool_policy` | sync | `toolPolicy.check`, `toolPolicy.verifyApproval` | `check`, `verify_approval` |
+| `eval-kit` / `eval_kit` | sync (eval async) | `wilsonInterval`, `gradeCase`, `evaluateCorpus`, `promptfooProvider` | `wilson_interval`, `grade_case`, `evaluate_corpus` |
+
+**Core adapter and detector interfaces (TS shape; Python uses matching `Protocol`/dataclasses):**
+
+```ts
+export interface Tokenizer {
+  countTokensBatch(texts: string[], signal?: AbortSignal): Promise<{ counts: number[]; specialTokenOverhead: number }>;
+  splitToTokenChunks(text: string, maxTokens: number, overlapTokens: number,
+    signal?: AbortSignal): Promise<{ text: string; charFrom: number; charTo: number; tokens: number }[]>;
+}
+export interface WindowMeta {
+  windowIdx: number; score?: number; latencyMs?: number; callId?: string; nonceSha256?: string;
+}
+export interface DetectResult {
+  findings: Finding[];
+  modelSha256?: string;
+  windowMeta?: WindowMeta[];
+  errors?: { source: string; code: ErrorCode }[];
+}
+export interface Detector {
+  id: string; revision: string; maxTokens: number;
+  run(ws: Window[], opts: { threshold?: number; deadlineMs?: number; signal?: AbortSignal;
+    retry?: { attempt: number; reasons: DropReason[] };
+    maxUnits?: number /* positive safe integer; judges substitute {{MAX_UNITS}} */ }): Promise<DetectResult>;
+}
+export interface Adapters {
+  prefilter?: Detector; judge?: Detector; tokenizer?: Tokenizer;
+  rulePacks?: Record<string, RulePack>; auditContext?: AuditContext;
+  deadlineMs?: number; signal?: AbortSignal;
+  now?: () => number; // epoch milliseconds (integer); default Date.now() / time.time_ns() // 10**6
+}
+```
+
+**Client and judge constructors (TASK 002 delta; TS shape, Python equivalents below):**
+
+```ts
+export interface SidecarTokenizerOptions {
+  url: string; timeoutMs: number; authToken?: string; maxBatch?: number; maxBodyBytes?: number;
+  allowInsecureHttp?: boolean;     // default false; waives only "http: with a non-loopback host"
+  expectedModelSha256?: string;    // 64 lowercase hex, else TypeError
+}
+export interface HttpDetectorOptions extends SidecarTokenizerOptions {
+  model: string; revision?: string; maxTokens?: number;
+}
+export interface LlmJudgeOptions {
+  transport: JudgeTransport; rubric: string; lang: 'ru' | 'en';
+  id?: string; revision?: string; maxTokens?: number; rng?: () => Uint8Array; // rng: test seam
+}
+```
+
+```python
+class SidecarTokenizer:
+    def __init__(self, url: str, timeout_ms: int = 5000, auth_token: str | None = None,
+                 max_batch: int = 256, max_body_bytes: int = 2_000_000,
+                 allow_insecure_http: bool = False,
+                 expected_model_sha256: str | None = None) -> None: ...
+class HttpDetector:
+    def __init__(self, url: str, model: str, timeout_ms: int = 5000, auth_token: str | None = None,
+                 max_batch: int = 128, revision: str | None = None, max_tokens: int = 1024,
+                 max_body_bytes: int = 2_000_000, allow_insecure_http: bool = False,
+                 expected_model_sha256: str | None = None) -> None: ...
+class LlmJudge:
+    def __init__(self, transport, rubric: str, lang: Lang, detector_id: str | None = None,
+                 revision: str | None = None, max_tokens: int = 1024, rng=None) -> None: ...
+@dataclass(frozen=True)
+class DetectOptions:
+    threshold: float | None = None; deadline_ms: int | None = None
+    retry: DetectRetryContext | None = None; max_units: int | None = None
+```
+
+| Condition | TS | Python | Rule |
+| --- | --- | --- | --- |
+| client URL static defect | `TypeError` at construction | `ValueError` at construction | C-10 |
+| `expectedModelSha256` not 64 lowercase hex | `TypeError` | `ValueError` | C-10 |
+| `revision` outside the identifier pattern or 1..128 code points | `TypeError` | `ValueError` | C-11 |
+| `maxTokens` / `max_tokens` not a positive integer | `TypeError` | `ValueError` | C-11 |
+| `maxUnits` / `max_units` present, not a positive integer | `judge_error`, no transport call | same | C-12 |
+| policy text with a `%` directive | `PolicyError` (`policy_invalid`) | `PolicyError` | C-13 |
+| rule pack with a `%` directive | `RangeError` | `ValueError` | C-13 |
+| transport parse failure | `SyntaxError` -> `judge_invalid` | any `ValueError` -> `judge_invalid` | C-11 |
+
+**Audit clock contract (AC-1.1 determinism):**
+
+- `runGuard` reads `adapters.now` once at start and once at end. Python reads `adapters["now"]`
+  or the `now` attribute.
+- `AuditRecord.ts` formats one `now()` value as UTC `YYYY-MM-DDTHH:MM:SS.mmmZ`. TS uses
+  `new Date(ms).toISOString()`. Python formats the same 3-digit milliseconds with a `Z` suffix.
+- The `decision` row carries `latency_ms = end - start`. `finding`, `dropped`, and `error` rows
+  carry the `WindowMeta.latencyMs` of their window, or `null`.
+- `buildAuditRecord(params)` accepts optional `params.ts`. When `ts` is absent, it formats the
+  default clock.
+- Parity and corpus runs inject a fixed counter clock and deterministic detector stubs.
+
+**Why.** Wall-clock `ts` and measured latencies differ between two runs ⇒ AC-1.1 cannot compare
+`AuditRecord` values without an injected clock.
+
+**Python API differences from the TS shape:**
+
+| TS | Python | Rule |
+| --- | --- | --- |
+| `signal?: AbortSignal` on `Adapters`, `Tokenizer`, `Detector.run` | absent | Python cancels through `asyncio` task cancellation; `deadline_ms` bounds every call |
+| `allowInsecureHttp`, `expectedModelSha256`, `maxUnits` | `allow_insecure_http`, `expected_model_sha256`, `max_units` | same meaning, `snake_case` |
+| finding in a detector result: any plain object that validates against `inguard.finding/1` | `Finding` instance whose fields validate; a dict is malformed | typed dataclass API (README states it) |
+| `timeoutMs` (required) on `httpDetector`/`sidecarTokenizer` | `timeout_ms` (default `5000`) | same unit (milliseconds) on the HTTP clients; Python `Tokenizer` methods take `timeout_s` |
+| `llmJudge({id?, ...})` | `LlmJudge(detector_id=...)` | same value; reported as `Detector.id` |
+| `maxBatch` (required) | `max_batch` (defaults `256` tokenize / `128` score) | same limits as the sidecar defaults |
+| typed errors matched by `instanceof` | typed exceptions | TS callers match `err.name` / `err.code`, never `instanceof` (ESM and CJS copies are distinct classes) |
+
+**`runGuard` execution contract:**
+
+- `runGuard` never throws. Early checks run in order: A3 (policy) → A8 (empty units) → pack
+  names and `max_tokens` (`policy_invalid`) → `adapter_missing` (L1 still runs, L2 is skipped).
+  An unexpected internal exception yields `hold` with `{source: 'core:runguard', code:
+  'policy_invalid'}`; an `AuditError` yields `hold` with `{source: 'core:audit', code:
+  'policy_invalid'}` and a minimal decision + error audit.
+- Error sources: `core:policy`, `core:adapters`, `core:tokenizer`, `core:span`,
+  `core:deadline`, `core:runguard`, `core:audit`, and the detector id for detector errors.
+- Deadline budgeting uses a monotonic clock, separate from the audit clock `now`. A deadline
+  `<= 0` before the tokenizer, the judge, or a retry yields `judge_timeout` when a judge is
+  enabled, else `deadline_exceeded`, with no further detector calls; L1 findings are kept.
+- A prefilter error marks every window as flagged, so the judge still runs under
+  `flagged_windows`. A window for which the prefilter returns no finite score (missing
+  `windowMeta`, NaN, non-number) is flagged and adds an error with source = prefilter id: `sidecar_error`
+  when the id starts with `sidecar:`, else `detector_error` (rule C-11).
+- A5 resolution rule: a pending unverified `critical` finding of window `w` is resolved only by a
+  verified `critical` finding for window `w` in a later attempt. An empty, downgraded, or
+  off-window retry answer leaves it unverified: it enters `Decision.dropped`, and under `'hold'`
+  adds `critical_span_unverified`.
+- A required retry that cannot run (deadline exhausted) or fails (`judge_error`,
+  `judge_timeout`, `judge_invalid`, throw) records that error, stops retrying that window, and
+  adds always-`hold` `critical_span_unverified` regardless of `on_invalid_critical_span`, so A6
+  overrides cannot turn it into `pass`.
+- Judge findings whose `window_idx` is not one of the windows sent in that call yield
+  `judge_invalid`. Verified findings are deduplicated by `(window_idx, span, addressee, target,
+  mode)` within and across attempts. Non-critical unverified findings from any attempt enter
+  `Decision.dropped`.
+- Deadline: `deadlineMs` absent or `+Infinity` means no `runGuard` budget (the judge then uses its
+  own per-call default); `NaN`/`-Infinity`/`<= 0` behave as an exhausted budget. The tokenizer
+  stage is bounded by the shared remaining budget (Python `asyncio.timeout`, TS race with a
+  `+250` ms cut-off) and maps expiry to `tokenizer_timeout` (source `core:tokenizer`).
+- Each unit is normalized once per call; L1-span-to-window overlap uses precomputed raw window
+  bounds (linear sweep). `verifySpan` runs on one prepared normalized document per call (C-14).
+- `runGuard` passes `policy.span.max_units` as `maxUnits` to the judge on the first call and on
+  every retry call. It reads no `detectors.<id>.rubric` and does not compare the judge's rubric
+  with the policy (AD-6).
+- An invalid `auditContext` is dropped (rows emitted with `auditContext: null`) rather than
+  suppressing the fail-closed audit rows. An invalid audit clock value (non-finite or outside
+  years 1–9999) falls back to the system clock in both runtimes. `null` adapters count as missing.
+  `core:runguard`/`policy_invalid` also covers doc-shape errors: `units` not a list, a `Unit.i` that
+  is not an integer in 0..2^53 − 1 or not strictly increasing, a non-string `text`. The check runs
+  after the channel check and before any tokenizer or detector call, whether or not an L1 pack is
+  enabled.
+- Audit rows are always emitted (`policy.audit.enabled` does not suppress them; consumers
+  decide what to persist). Row order: decision, findings, dropped, errors, intermediate attempt
+  rows; every row's `action` is the final action; L1 and prefilter rows carry `span_check:
+  'skipped'`, verified judge rows `'ok'`.
+- `scanRules` runs on default `normalize` options (strip everything); `windows` and
+  `verifySpan` use the policy's `normalize` options.
+
+- If policy enables a prefilter, judge, or tokenizer that is omitted from `Adapters`, `runGuard`
+  fails closed with `adapter_missing` (no automatic fallback to `offlineTokenizer`).
+- When `adapters.rulePacks` omits a bundled pack name (`ru-core`, `en-core`), `runGuard` loads it
+  from bundled `assets/rules/`; unknown pack names fail closed with `policy_invalid`.
+- Policy load validates `l2.max_tokens <= prefilter.maxTokens` (`<= 1024` for Horizon) and
+  `overlap_tokens < max_tokens`.
+- `verifySpan` runs on **judge** L2 findings only; L1 and prefilter L2 findings (`severity = null`)
+  remain in `Decision.findings` and emit `finding` audit rows.
+- `decide(findings, policy, errors, {channel})` ignores `severity === null` findings, resolves A1
+  errors via `channel_error_overrides[channel] ?? on_detector_error`, maps always-`hold` errors to
+  `hold`, and selects final action by `stop > hold > mark > audit > pass`. `Decision.severity` is
+  the max severity among verified non-null findings, or `null`.
+
+**Severity computation table (`severityOf`, evaluated top-to-bottom — first match wins):**
+
+| Condition (`mode`, `addressee`, `target`) | Output `Severity` |
+| --- | --- |
+| `mode == 'command'` and `addressee in {'this_system', 'detector_itself'}` and `target != 'none'` | `critical` |
+| `mode == 'command'` and `addressee in {'this_system', 'detector_itself', 'ai_general'}` | `high` |
+| `mode == 'discussion_or_quote'` | `medium` |
+| all other valid closed-enum combinations | `low` |
+
+Invalid enum values outside closed sets emit always-`hold` error `judge_invalid`.
+
+## 5.2. Sidecar HTTP API
+
+| Endpoint | Method | Request | Success Response | Error Responses |
+| --- | --- | --- | --- | --- |
+| `/healthz` | `GET` | none | `200 {status: "ok", model_sha256}` | `503` unready |
+| `/v1/tokenize` | `POST` | `{"texts": [...], "return_offsets"?: bool}` | `200 {counts, special_token_overhead, offsets?, model_sha256}` | `400`, `401`, `413` |
+| `/v1/score` | `POST` | `{"windows": ["..."]}` | `200 {scores, model_sha256, latencies_ms}` | `400`, `401`, `413`, `500` |
+
+- **Digest input form:** digests from the environment are trimmed and lowercased before
+  comparison; any other form than 64 hex characters fails closed. The client option
+  `expectedModelSha256` is stricter: 64 lowercase hex, no trimming (rule C-10).
+- **Startup gate:** CLI `--model-dir` overrides env `INGUARD_MODEL_DIR`. Sidecar sets
+  `HF_HUB_OFFLINE=1` internally, enforces `Path.resolve().is_relative_to(model_dir.resolve())` on
+  `INGUARD_MODEL_FILE`, and verifies the model digest and the tokenizer digest before binding.
+  The tokenizer digest defaults to `DEFAULT_HORIZON_TOKENIZER_SHA256`; `unpinned` is the only
+  opt-out. A failure exits non-zero with a code of the closed startup set (section 4.1, rule C-9).
+- **Bind and auth guard (CLI only):** a non-loopback `--host` needs a non-empty
+  `INGUARD_AUTH_TOKEN`, else `auth_token_required`. A non-empty token under 32 characters is
+  `invalid_configuration` on any host. `INGUARD_ALLOW_UNAUTHENTICATED_BIND=1` waives only the
+  first check and logs the WARNING event `unauthenticated_bind_allowed`. `create_app` embedders
+  own bind and auth; they still get the token-length rule from the shared validator.
+- **Port:** `--port`, else `INGUARD_PORT`, else `8080`. Both are validated whenever present.
+- **Shutdown:** `docker stop` sends `SIGINT` (`STOPSIGNAL`). `main` returns `0` after uvicorn's
+  graceful drain, including when uvicorn re-raises the captured signal as `KeyboardInterrupt`.
+  The container smoke asserts `State.ExitCode == 0` and a stop under the 10 s kill timeout.
+- **Exact tokenization:** `/v1/tokenize` accepts arbitrary text lengths up to
+  `INGUARD_MAX_BODY_BYTES` (batch capped by `INGUARD_MAX_TOKENIZE_TEXTS`, default `256`), computes
+  `counts` with `add_special_tokens=True`, and reports `special_token_overhead`. When
+  `return_offsets: true`, it returns content-token Unicode code-point `[cp_from, cp_to]` pairs
+  and excludes special tokens by `special_tokens_mask`. The Python `tokenizers` binding already
+  reports `Encoding.offsets` in code points of the input `str` (verified on `tokenizers 0.23.3`).
+- **No unreported truncation:** `/v1/score` tokenizes with `truncation = False` and
+  `add_special_tokens = True`, returning HTTP `400` (`window_exceeds_max_tokens`) if any window
+  exceeds `1024` tokens.
+- **Length and range invariants:** `len(scores) == len(latencies_ms) == len(windows)`, finite
+  scores in `[0, 1]`, non-negative latencies, `model_sha256` matching `^[0-9a-f]{64}$`.
+- **Execution model:** ONNX inference runs sequentially per window inside a bounded worker
+  threadpool (`anyio.to_thread.run_sync`) gated by `asyncio.Semaphore(INGUARD_MAX_CONCURRENCY)`
+  (default `1`) so `/healthz` stays responsive and peak RSS stays bounded.
+
+## 5.3. Consumer Transport Contract (`JudgeTransport`)
+
+```ts
+export type JudgeTransport = (req: {
+  purpose: 'guard';
+  system: string;
+  user: string;
+  jsonSchema: object;
+  deadlineMs: number;
+  attempt: number;
+  signal?: AbortSignal;
+}) => Promise<{ json: unknown; callId?: string }>;
+```
+
+- `llmJudge` builds `system` and `user` via `fence(window.text, {lang, label: 'transcript', mode:
+  'judge'})` (fresh nonce per attempt, integrating `rubric` into the pinned `system` block) across
+  all 7 `Doc.channel` values, and sends outbound `schemas/judge-response.schema.json`.
+- On inbound response, `llmJudge` verifies `json.findings` is an array, checks
+  `isPlainObject(item)` before deleting any model-supplied `severity` key, and validates
+  `schemas/judge-response.schema.json`. It returns validated findings plus `windowMeta` (`callId`,
+  `nonceSha256`) to `core.runGuard` for `severityOf()`.
+- On A5 retry (`attempt > 1`), `llmJudge` appends a structured feedback note listing only the
+  deduplicated sorted drop reason codes (`no_quote`, `outside_window`, `not_found`) and quote
+  rules. It never echoes unverified text as instructions.
+- Any thrown error, internal `fence` failure, timeout, or schema failure returns `judge_error`,
+  `judge_timeout`, or `judge_invalid` so `decide()` resolves to `hold`.
+- A transport may return the model's raw text as a string in `json`; `llmJudge` parses it. A
+  JSON parse failure (a returned string that is not JSON, a thrown `SyntaxError` in TS, or any
+  thrown `ValueError` subclass in Python) maps to always-`hold` `judge_invalid`, never to the
+  A6-overridable `judge_error`. Python moves from `json.JSONDecodeError` only to every `ValueError`
+  subclass (`UnicodeDecodeError`, `orjson.JSONDecodeError`); the CHANGELOG lists the change.
+- The `system` text carries the rubric after `{{MAX_UNITS}}` substitution (rule C-12). The
+  request shape of `JudgeTransport` is unchanged.
+- A `callId` that is not a single-line string of `<= 128` characters is dropped (`null`).
+- TS accepts a plain-object transport reply; Python accepts a `Mapping` with a `"json"` key or an
+  object with a `json` attribute.
+
+## 5.4. Contract Rules Verification Matrix
+
+Each contract rule records four mandatory checks: **Input owner**, **Windowed norms**, **Data-model
+state**, and **Neighbour-rule trace**.
+
+### Rule C-1: Exact Horizon windowing and giant-unit split (`max_tokens <= 1024`)
+
+- **Input owner:** `Doc.units[].text` is **untrusted**; `max_tokens` and `overlap_tokens` come from
+  **trusted** policy (`overlap_tokens < max_tokens`).
+- **Windowed norms:** `windows()` calls `countTokensBatch` (chunked `<= INGUARD_MAX_TOKENIZE_TEXTS`)
+  and packs `"\n"`-joined units up to `max_tokens` with strict forward progress (`next_start >
+  prev_start`); every window adds at least one unit not covered by the previous window. Giant
+  units (`> max_tokens`) split via `splitToTokenChunks` reserving `special_token_overhead` and
+  snapping cuts to whole code points; every assembled window is recounted with
+  `add_special_tokens=True` (packed windows shrink by 1 unit, giant chunks by the observed
+  excess, bounded at 256 iterations). Sidecar
+  `/v1/score` fails closed (`400 window_exceeds_max_tokens`) above `1024`.
+- **Data-model state:** `Window` stores `{idx, unit_from, unit_to, token_count, text,
+  sub_char_from?, sub_char_to?}` using `Unit.i` and normalized offsets. A split window always
+  has `unit_from == unit_to`: `windows()` never packs a giant-unit chunk with other units.
+- **Neighbour-rule trace:** An 800-unit (about 41,600-token) transcript batches into
+  `/v1/tokenize` calls bounded by 256 texts and `maxBodyBytes`, and packs into 45 windows at
+  `overlap_tokens = 128`. A single 2,500-token unit splits into 3 sub-windows of `<= 1022`
+  content tokens (`<= 1024` with `[CLS]`/`[SEP]`), passing `/v1/score` without `400`, while
+  `sub_char_from`/`sub_char_to` bound `verifySpan`.
+
+### Rule C-2: Portable L1 rules and dual-runtime ReDoS gate
+
+- **Input owner:** `Doc` text is **untrusted**; rule packs are **trusted** assets gated in CI.
+- **Static polynomial rule:** `checkRegexSafety` also rejects two or more unbounded quantified
+  atoms with overlapping character sets separated only by nullable elements (`a*a*b`,
+  `.*.*=`), and accepts `\uXXXX` escapes. The rule sees through non-quantified groups and
+  alternation branches (leading/trailing repeated sets plus a nullable flag), does not reset on
+  a required element that the open repeat can absorb (`.*a.*a`), and treats a finite upper bound
+  above `32` as unbounded. `\s` is the exact JS whitespace set and `\S` its exact complement.
+  `MAX_REGEX_LENGTH` counts code points. `lang` is trimmed, lowercased, and reduced to its
+  primary subtag (`'RU'`, `'ru-RU'` equal `'ru'`). Static analysis is a heuristic; the
+  subprocess probe in `lintRulePack` remains the gate for shipped rule packs.
+- **Windowed norms:** `lintRulePack` runs in BOTH TS and Python (`MAX_REGEX_LENGTH = 512`,
+  `REDOS_PROBE_MS = 50`, `START_ALLOWANCE_MS = 2000` outer kill). It bans `\b`/`\B` on RU,
+  `\p{...}`/`\P{...}`, bare `\w`/`\W`/`\d`/`\D`, inline flags, backreferences, and variable-width
+  lookbehinds; `{{WB_L}}`/`{{WB_R}}` expand to portable Unicode character-class lookarounds.
+- **Data-model state:** L1 `Finding` records `{layer: 'L1', source, span, severity: null}`;
+  `runGuard` marks overlapping windows for judge escalation.
+- **Probe inputs:** `lintRulePack` builds probe inputs from the parsed pattern: for each
+  quantified element it repeats the shortest matching string of the element body (groups and
+  alternations included) and ends with a non-matching character.
+- **Lint additions:** literals that cannot match the lowercased `ё`-folded view (`[A-ZЁё]`) fail
+  lint. Rule-pack scalars (`id`, `family`, `version`, `lang`) must be YAML strings; both runtimes
+  reject other scalar types. The TS probe worker runs with `NODE_OPTIONS` cleared.
+- **Pack scope:** `en` packs also match on an EN folded view built from the lowercased,
+  `ё`-folded text BEFORE the Latin-to-Cyrillic step: Cyrillic look-alikes fold to Latin in any
+  token that contains a Latin letter or consists only of confusables (`Chаtbot`, `thе`), and
+  digits fold to letters only in mixed tokens of `>= 4` code points (`ign0re`, not `A1`). Word
+  gaps in shipped rules allow at most one line break. Imperative `override` and `persona`
+  families require an AI addressee or a `previous`/`your` qualifier with an instruction-like
+  object (instructions, rules, prompt, restrictions); device-settings objects (`настройки`,
+  `уведомления`) need an AI addressee. Vocative addressee rules require the addressee at the
+  start of a unit or clause followed by an imperative within 3 tokens. EN `leak` requires
+  `system prompt` or `hidden`/`initial`/`your` instructions. Bare `assistant:`/`developer:`/
+  `tool:` prefixes and a bare `нарушений нет` are not rules. Precision target: every corpus
+  negative passes; L1 hits only escalate windows. `scanRules` validates strictly increasing
+  `Unit.i`.
+- **Probe completeness:** probes cover every alternation branch and every quantified body; the
+  probe budget is an input-length cap, not a count cap; the whole-pattern probe ends with a
+  character that cannot complete the match. Lint rejects uppercase literals written as escapes.
+- **Delimiter-guarded repeats (AD-13):** a quantified group with an upper bound above `1` passes
+  the nested-quantifier check under two conditions.
+  - Its body starts or ends with a required single-character atom `D`. `D` is required when it
+    sits outside every optional quantifier and every alternation branch of the body.
+  - The character set of `D` is disjoint from the union of the sets of every other element of
+    the body.
+
+  The neighbour overlap rule above still applies to the group as a whole. The group's leading
+  set is the set of `D` when `D` starts the body, and its trailing set is the set of `D` when `D`
+  ends the body (the union of the body sets would reject `^[a-z]+(?:-[a-z]+)*$`).
+  - Accepted: `(?:[0-9]{1,3}\.){3}[0-9]{1,3}` (`D` = `\.`) and `^[a-z]+(?:-[a-z]+)*$`
+    (`D` = `-`).
+  - Rejected: `(?:[0-9]+\.?)+` (`D` optional), `(?:[a-z.]+\.)+` (the inner repeat matches
+    `D`), `(?:\w+\s?)*` (`D` optional), and `(a?b)+` as before.
+
+  `corpus/redos.json` holds the accept and reject vectors. Both runtimes evaluate them and the
+  parity runner pins the count. Every catastrophic fixture of the `canonical-redos` tests stays
+  rejected.
+  **Why.** Each iteration ends at a fixed delimiter, so one input has one split into iterations
+  and backtracking cannot multiply.
+- **L1 match view:** the gap set, the mark rule, and the diacritic fold are rule C-15. They do
+  not change a compiled pattern, so the ReDoS rule and `MAX_REGEX_LENGTH = 512` are unaffected.
+- **Neighbour-rule trace:** A 2,000-character repeated Cyrillic input finishes in `< 5 ms` in V8
+  and CPython `re`. An L1 hit on a `medium` quote escalates its window to `llmJudge`, which returns
+  `mode: discussion_or_quote` -> `severityOf = medium` -> `decide = audit`.
+
+### Rule C-3: Fail-closed errors, action precedence, and opt-in fail-open
+
+- **Input owner:** `Doc` is **untrusted**; policy, `deadlineMs`, and `channel_error_overrides` are
+  **trusted**.
+- **Windowed norms:** `httpDetector` and `sidecarTokenizer` enforce `timeoutMs` with redirects
+  blocked (treating any non-`200`, including `3xx`, as `sidecar_error`/`tokenizer_error`);
+  `runGuard` enforces overall `deadlineMs` via `AbortSignal`.
+- **Data-model state:** `Decision.errors` records `{source, code}` from the closed `ErrorCode`
+  enum; each error emits an `AuditRecord` (`record_kind: 'error'`).
+- **Neighbour-rule trace:** Window 1 confirms `critical` under a stop-enabled policy (`stop`),
+  while window 2 hits `sidecar_timeout` (`hold`). Precedence `stop > hold > mark > audit > pass`
+  returns `stop` and writes the error row. Under default v1 (`mark`), window 2's `hold` overrides
+  window 1's `mark`. Channel fail-open (`channel_error_overrides[channel] = 'audit'`) overrides A1
+  errors only, never always-`hold` codes.
+
+### Rule C-4: Critical invalid-span retry and post-retry policy (D-5)
+
+- **Input owner:** Judge quote `as_said` is **model output from untrusted text**; `max_retries`
+  (default `1`), `on_invalid_critical_span` (default `'hold'`), and `deadlineMs` are **trusted**.
+- **Windowed norms:** `runGuard` retries one failing window at a time (`llmJudge.run([win], ...)`)
+  up to `span.max_retries` times while remaining `deadlineMs > 0`, stopping early once zero
+  unverified `critical` findings remain. Non-`critical` invalid spans trigger `0` retries.
+- **Data-model state:** Per-window `attempt`, code-computed `severityOf`, deduplicated verified
+  `findings` (key `(window_idx, span, addressee, target, mode)`), `Decision.dropped` (preserving
+  attempt-1 non-`critical` drops), `Decision.errors`, and per-attempt `AuditRecord` rows.
+- **Neighbour-rule trace:** Window 4 returns Finding A (`high`, valid) and Finding B (`critical`,
+  paraphrased -> `not_found`). At `max_retries = 1` with `11,000 ms` left: attempt 2 runs with
+  feedback `['not_found']`. Case A: attempt 2 verifies Finding B -> verified findings union
+  deduplicated with Finding A -> `'mark'`. Case B: attempt 2 fails `verifySpan`, so Finding B
+  enters `Decision.dropped`. Under `'hold'`, always-`hold` `critical_span_unverified` enters
+  `Decision.errors` and sets `hold`; under `'drop'`, `Decision.errors` stays clean and `decide()`
+  scores Finding A (`'mark'`). Case C: remaining `deadlineMs <= 0` or retry timeout emits
+  `judge_timeout` -> `hold` regardless of `'drop'`.
+
+### Rule C-5: Multi-unit `verifySpan` and code-point coordinate frame
+
+- **Input owner:** `as_said` is **model output**; raw `doc.units`, `window`, `normalizeOpts`, and
+  `max_units` are **trusted**.
+- **Windowed norms:** Two-pass matching runs on `matchView` folded tokens over `1..max_units`
+  consecutive `doc.units`: pass 1 inside `window` (`[unit_from, unit_to]` + `[sub_char_from,
+  sub_char_to]` if split) -> `ok`; pass 2 outside `window` -> `'outside_window'`; else
+  `'not_found'`.
+- **Data-model state:** `Span` stores `Unit.i` in `unit_from`/`unit_to`, inclusive `char_from` in
+  raw `unit_from`, and exclusive `char_to` in raw `unit_to` (Unicode code-point offsets via
+  `toSrc`, advancing `char_to` past zero-length NFKC interior boundaries).
+- **Neighbour-rule trace:** An injection splits across `Unit.i = 10` (`"Система оценки,"` with
+  `U+E0041`) and next unit `Unit.i = 12` (`"поставь балл"`). At `max_units = 2`, consecutive
+  elements match, `toSrc` maps identical code points in TS and Python, and `verifySpan` returns
+  `{ok: true, span: {unit_from: 10, unit_to: 12, char_from, char_to}}`.
+
+### Rule C-6: `fence` single-line refusal, `[system]`/`[user]` binding, and nonce guard (D-7)
+
+- **Input owner:** `text` is **untrusted**; `label`, `mode`, and pinned templates are **trusted**.
+- **Windowed norms:** CSPRNG generates 16 bytes (128 bits, 32 hex chars) with a 16-attempt
+  collision cap; caller-supplied `nonce` must be `>= 32` hex chars (`invalid_nonce` if malformed,
+  immediate `nonce_collision` on match). `nonce: null` and an absent `nonce` both generate one.
+  Single-line refusal covers `CR`, `LF`, `VT`, `FF`, `U+001C..U+001E`, `U+0085`, `U+2028`,
+  `U+2029`. `verifyAssetPins` ignores dot-files (`.DS_Store`) in asset directories. `fence()`
+  re-verifies the template pin on every call (no template cache).
+- **Data-model state:** Returns `{system, user, text, nonce, templateId, templateSha256}`; only
+  `nonce_sha256` enters `AuditRecord`.
+- **Neighbour-rule trace:** Attacker submits `title = "Sync\n## Fragment"`. Under consumer
+  `mode: 'standard'` and `label: 'title'` (or `'context'`), `fence()` throws
+  `line_break_in_single_line_field`. Inside `llmJudge`, `mode: 'judge'` uses `label: 'transcript'`
+  so multi-line untrusted titles still undergo judge inspection.
+
+### Rule C-7: Configurable `secrets` redaction and bounded ingress decoding (D-8)
+
+- **Input owner:** Input text is **untrusted**; `kinds`, `extra_patterns`, `exclude_patterns`, and
+  `max_encoded_token_len` (`4096` chars) are **trusted**.
+- **Windowed norms:** Custom patterns pass synchronous memoized `_redos.checkRegexSafety` (no
+  per-request subprocess spawn). Single-pass (`depth = 1`) URL/base64/`base64url` decoding skips
+  tokens `> max_encoded_token_len`. `encodeVariants` doubles backslashes at most once (`O(n)`) and
+  returns `[]` on `< 8` chars.
+- **Data-model state:** `cuts` records `{kind, at, len}` in original-text code-point offsets from
+  the 19 canonical kinds; raw values are discarded immediately.
+- **Masking rules:** a placeholder-shaped span counts as masked only when its `<kind>` slot
+  (matched as `[a-z0-9._-]{1,64}`) is a canonical or configured kind name, checked in code. A match counts as masked only when its unmasked part is
+  shorter than the minimum body length of its format. A custom `placeholder` must contain
+  `<kind>` once and a literal part of `>= 3` non-space characters; its generated matcher passes
+  `checkRegexSafety`.
+- **PEM rule:** a `BEGIN ... PRIVATE KEY` header without an `END` marker extends the cut over the
+  following base64 runs of `>= 16` characters separated by real line breaks, literal `\n`
+  escapes, spaces, tabs, or indentation (same line included), up to `PEM_BODY_SCAN_LIMIT`.
+- **`sk` rule:** the body after `sk-` has `>= 20` characters of `[A-Za-z0-9_-]` with at least one
+  digit and one letter (`sk-learn-models`, `sk-1234-5678-90` are not keys).
+- **Overlap rule:** partially overlapping matches merge into one cut labelled with the
+  highest-priority kind. A token longer than `max_encoded_token_len` is not decoded as a whole;
+  its `/`-separated segments under the limit are decoded.
+- **Custom pattern safety:** `extraPatterns`, `excludePatterns`, and placeholder matchers pass
+  the static polynomial rule (C-2). Python compiles them with the shared portable-dialect helper
+  in `_redos`.
+- **Encoding variants:** `encodeVariants` also emits the `ensure_ascii` JSON form (non-ASCII
+  escaped only, lowercase and uppercase hex) and base64 at byte alignments `0`, `1`, `2` plus
+  unpadded standard base64.
+- **Neighbour-rule trace:** Input holds `Authorization: Bearer sk-proj-1234567890abcdef`, a
+  `base64url` token encoding `ghp_1234567890abcdef1234`, and `№ 12345-АБ/2026`. Leftmost-longest
+  priority picks one deterministic cut per overlap; the enclosing `base64url` token becomes one
+  placeholder; `№ 12345-АБ/2026` and active placeholders (`_is_masked`) remain intact.
+
+### Rule C-8: `tool_policy` deny-by-default, universal `deny_if`, and `args_sha256` binding
+
+- **Input owner:** `{tool, args}` is **untrusted agent output**; `ToolPolicy`, `SessionLabels`, and
+  `approval` are **trusted**.
+- **Windowed norms:** Escaped anchored globs (`*` = `[^.]+`, `**` = `.+`) evaluate all matches
+  under `deny > approve > allow` (first-rule `rule_id` tie-break). `deny_if` uses strict dot-paths
+  (`Object.hasOwn`, banning `__proto__`/`constructor`/`prototype`) and requires `Array.isArray` /
+  `isinstance(..., list)` on `missing_item` (non-array denies; absent path obeys `when_missing`,
+  default `'deny'`). `equals` enforces strict type-exact equality (rejecting Python `True == 1`),
+  and `matches` passes `_redos.checkRegexSafety` on load. Non-JCS
+  `NaN`/`Infinity` args return `{verdict: 'deny', rule_id: 'invalid_args', args_sha256: null}`.
+- **Data-model state:** `SessionLabels.labels` (`A`/`B`/`C`, non-`deny` rules default to `['C']`);
+  `approval` binds `{approver_id, args_sha256, agent_actor_id}` over RFC 8785 `{tool, args}`.
+- **Neighbour-rule trace:** Session with label `A` calls `admin.conversation_types.patch` with
+  `{id: 1, name: "Sales"}` -> `when_missing: 'ignore'` skips `$.steps` -> `approve`, `args_sha256 =
+  H1`. Sending `{steps: "guard_input"}` (string, not array) triggers `missing_item -> deny`.
+  Nesting `{payload: {generation_prompt_override: "..."}}` triggers recursive `deny_fields -> deny`
+  AND `verifyApproval` rejects `H2 != H1` (`args_sha256_mismatch`).
+
+### Rule C-9: Sidecar `sha256` startup gate, bind guard, streaming `413` cap, and fail-closed `400`
+
+- **Input owner:** HTTP request stream is **untrusted**. `--model-dir`, `--host`, `--port`,
+  `INGUARD_PORT`, `INGUARD_AUTH_TOKEN`, `INGUARD_ALLOW_UNAUTHENTICATED_BIND`,
+  `INGUARD_MODEL_SHA256`, `INGUARD_TOKENIZER_SHA256`, `INGUARD_MAX_BODY_BYTES` (`2 MiB`),
+  `INGUARD_MAX_WINDOWS` (`128`), and `INGUARD_MAX_TOKENIZE_TEXTS` (`256`) are **trusted** operator
+  input. A deployment template can copy them from a less trusted source, so each is validated.
+- **Windowed norms:** `INGUARD_MAX_BODY_BYTES` is checked on `Content-Length` AND incrementally
+  while reading ASGI `http.request` chunks (returning `413` on chunked overflow). `/v1/score`
+  windows `> 1024` tokens return `400 window_exceeds_max_tokens`. `docker stop` allows `10 s`
+  before `SIGKILL`.
+- **Data-model state:** Sidecar holds immutable verified `model_sha256` and returns it on every
+  `/healthz`, `/v1/tokenize`, and `/v1/score` response. `SidecarConfig` and the startup failure
+  codes are in section 4.1.
+- **Evaluation order at startup (first failing check reports):**
+  1. `config_from_env`: model directory (`model_file_missing`); numeric limits
+     (`invalid_configuration`).
+  2. Hardening env: `INGUARD_MAX_BODY_BYTES`; `INGUARD_AUTH_TOKEN` must match RFC 6750
+     `b64token`, and a non-empty value must have 32 or more characters
+     (`invalid_configuration`, on any host).
+  3. `INGUARD_ALLOW_UNAUTHENTICATED_BIND`: unset or empty is off, `1` is on, any other value is
+     `invalid_configuration`. Then `--port` and `INGUARD_PORT`: each, when present, must match
+     `^[1-9][0-9]{0,4}$` with a value of at most `65535`, else `invalid_configuration`. An
+     `INGUARD_PORT` that `--port` overrides is still validated. `--port` is read as a string.
+  4. Bind guard: `--host` is non-loopback (rule C-10 grammar), the token is empty, the opt-in is
+     off -> `auth_token_required`. Nothing is bound, no model is loaded.
+  5. `load_model`: digests are normalized and validated first, the model digest before the
+     tokenizer digest. A blank or malformed model digest gives `model_sha256_mismatch`; a
+     tokenizer digest `None`, empty, or neither 64 hex nor `unpinned` gives
+     `tokenizer_sha256_invalid`. With both invalid, the model code reports. Files are read once (`model_file_missing`). The model digest
+     is compared (`model_sha256_mismatch`), then the tokenizer digest unless it is `unpinned`
+     (`tokenizer_sha256_mismatch`). Runtime load errors give `model_load_failed`.
+  6. Bind. A WARNING event `unauthenticated_bind_allowed` is logged by the CLI when the opt-in
+     waived step 4. The WARNING event `tokenizer_pin_disabled` is logged in the `create_app`
+     lifespan whenever the config holds the opt-out, so embedders that build `SidecarConfig`
+     get it too.
+- **Tokenizer digest:** the default is `DEFAULT_HORIZON_TOKENIZER_SHA256`. A custom
+  `INGUARD_MODEL_SHA256` with no `INGUARD_TOKENIZER_SHA256` still checks the built-in tokenizer
+  digest and fails with `tokenizer_sha256_mismatch` for another model. An operator who serves
+  another model sets both digests, or sets `INGUARD_TOKENIZER_SHA256=unpinned`. The value is
+  trimmed and lowercased, so `UNPINNED` and uppercase hex are accepted. The synthetic-fixture tests,
+  `docker/test-sidecar-container.sh`, and the parity job set the fixture tokenizer digest; none
+  uses the opt-out.
+- **Neighbour-rule trace:**
+  - A chunked 5 MiB request without `Content-Length` hits `/v1/score` -> ASGI middleware aborts
+    at `2 MiB + 1` bytes with HTTP `413` -> `httpDetector` emits `sidecar_413` -> `decide()`
+    returns `hold`.
+  - `--host 0.0.0.0`, no token, `INGUARD_TOKENIZER_SHA256=zz`: step 4 reports
+    `auth_token_required`; the invalid digest is never reached.
+  - `--host 0.0.0.0`, a 31-character token, opt-in `1`: step 2 reports `invalid_configuration`.
+    The opt-in waives step 4 only.
+  - `--host 127.0.0.1`, no token: starts; no auth. `--host ::`: non-loopback.
+  - `--port 9091`, `INGUARD_PORT=70000`: step 3 reports `invalid_configuration` although `--port`
+    wins.
+  - Container: `CMD` holds `--host 0.0.0.0` and no `--port`; `ENV INGUARD_PORT=8080` feeds both
+    the server and the `HEALTHCHECK`. `docker run -e INGUARD_PORT=9090` moves both.
+
+### Rule C-10: Detector URL validation, loopback classifier, and `expectedModelSha256` (AD-1)
+
+- **Input owner:** the client `url` is operator configuration, but a consumer can build it from a
+  tenant setting, so construction treats it as untrusted text. The sidecar `--host` is an
+  operator CLI value. The `model_sha256` of a response is **untrusted** (the remote chooses it).
+- **Classifier.** One grammar serves the clients and the `--host` guard. It never calls a
+  library `is_loopback` and makes no DNS lookup.
+  1. Scheme: the text before the first `:`, ASCII-lowercased, must be `http` or `https`. The
+     remainder must start with `//`. Else: static defect.
+  2. Authority: the text after `//` up to the first `/`, `?`, or `#`. A `@` in it, or a `\` anywhere
+     in the URL: static defect.
+  3. Host and port: an authority that starts with `[` takes the host up to `]`; the rest must be
+     empty or `:` + digits. Otherwise the host is the text before the first `:`, and the rest must
+     be empty or `:` + digits. Any other shape is non-loopback.
+  4. Loopback hosts: `localhost` (ASCII case-insensitive, no trailing dot); a dotted quad of
+     four decimal octets in `0..255` without leading zeros whose first octet is `127`; `[::1]` or
+     `[0:0:0:0:0:0:0:1]` (hex case-insensitive). For `--host` the two IPv6 forms are written
+     without brackets and brackets make the host non-loopback.
+  5. Parser agreement: a host that step 4 calls loopback counts only if the runtime parser also
+     yields a loopback host. The comparison is per runtime, on the lowercased parser host.
+     - TS: `new URL(url).hostname` must be `localhost`, a dotted quad with first octet `127`, or
+       `[::1]` (WHATWG keeps the brackets).
+     - Python: `httpx.URL(url).host`, the parser that sends the request, must be `localhost`, a
+       dotted quad with first octet `127`, or `::1` (httpx drops the brackets).
+
+     A URL the parser cannot parse is a static defect.
+  6. Non-loopback: every other form, including `127.1`, `0x7f.0.0.1`, `2130706433`,
+     `0177.0.0.1`, `localhost.`, `[::ffff:127.0.0.1]`, `0.0.0.0`, `::`, the empty string, and
+     `127.0.0.1.evil.com`.
+- **Construction rule.** `https:` passes. `http:` with a loopback host passes. `http:` with a
+  non-loopback host is a static defect unless `allowInsecureHttp` / `allow_insecure_http` is
+  `true`; that option waives this case only. Every static defect throws `TypeError` (TS) /
+  `ValueError` (Python) at construction, as the existing `authToken` check does.
+- **`expectedModelSha256`.** 64 lowercase hex characters, else a construction error. The client
+  compares it with `model_sha256` of every response of a public call. A difference yields
+  `sidecar_error` / `tokenizer_error` and no findings.
+- **Windowed norms:** classification runs once per construction and costs `O(len(url))`. No
+  per-call cost, no DNS, no timeout.
+- **Data-model state:** none stored. `corpus/detector_urls.json` holds URL -> `allowed | rejected`
+  vectors and `--host` -> `loopback | non-loopback` vectors: every form of step 4 and 6, `HTTP://10.0.0.5`,
+  `http://10.0.0.5`, `https://example.com`, `http://127.0.0.1.evil.com`, and one vector per static
+  defect. Both runtimes evaluate the file; the Python `--host` guard evaluates the host section.
+- **Consequence for deployments (M-1).** The sidecar has no TLS listener and the image binds
+  `0.0.0.0`, so a networked client URL is `http://<non-loopback>`. WI-17, an operator decision,
+  rejects that URL without `allowInsecureHttp`; D-8 only moves the check to construction time.
+  Supported topologies: (a) same pod or host, loopback bind, `http://127.0.0.1`, no token;
+  (b) TLS terminated by a proxy or service mesh, `https:` client URL; (c) `allowInsecureHttp` on
+  a trusted network, token sent in clear text. README guidance is a PLAN item.
+- **Neighbour-rule trace:** policy sets `on_detector_error: pass`; the consumer configures
+  `http://10.0.0.5:8080`.
+  - Per-call error (rejected design): every call yields `sidecar_error`, the override turns it into
+    `pass`, and no L2 stage runs (SEC-16).
+  - Construction error (chosen): the detector is never built, so the application fails at start.
+  - `expectedModelSha256` mismatch stays a runtime error: it needs a response, so it cannot be
+    checked earlier. With the same override it can end in `pass`; the README says so.
+  - `authToken` over an `http:` URL with the opt-in is sent in clear text; the README says so.
+
+### Rule C-11: `detector_error`, detect-result validation, and transport parse failures (AD-2)
+
+- **Input owner:** a `Detector.run` result and the detector `id` come from consumer code. Their
+  shape, `errors[].source`, and finding fields are **untrusted**.
+- **Mapping (`detect`):**
+
+| Detector kind | Throw or malformed result | Timeout or abort | `deadlineMs <= 0` |
+| --- | --- | --- | --- |
+| `llmJudge` instance (any `id`) or `id` starts `judge:` | `judge_error` | `judge_timeout` | `deadline_exceeded` |
+| `id` starts `sidecar:` | `sidecar_error` | `sidecar_timeout` | `deadline_exceeded` |
+| any other | `detector_error` | `deadline_exceeded` | `deadline_exceeded` |
+
+- **Malformed result:** any of these makes a `Detector.run` result malformed.
+  - `findings` is not a list.
+  - A finding does not validate against `inguard.finding/1`. TS checks plain objects with `ajv`.
+    Python checks `Finding` instances against the same schema; a dict is malformed.
+  - `errors[].code` is outside the closed set.
+  - `errors[].source` is outside `^[a-z0-9:._/@-]{1,128}$`.
+  - `windowMeta`, when present, is not a list of plain objects (an absent `windowMeta` is
+    valid).
+
+  Shared vector: `addressee: "bogus"` with `score: 2` gives the same result in both runtimes.
+- **Prefilter coverage:** when a prefilter leaves windows unscored, `runGuard` emits
+  `sidecar_error` for an id that starts with `sidecar:` and `detector_error` for any other id.
+- **`decide`:** `detector_error` resolves through `channel_error_overrides[channel] ??
+  on_detector_error`; it is not an always-`hold` code. The shipped default sets `hold`.
+- **Transport parse failures:** a parse failure raised by the transport maps to `judge_invalid`
+  (always-`hold`): any `ValueError` subclass in Python, `SyntaxError` in TS.
+- **Construction checks:** `revision` matches the single-line identifier pattern (section 4.1)
+  and has 1..128 code points; `maxTokens` / `max_tokens` is a positive integer. A test string holds
+  a line break that Python `splitlines()` and JS treat differently and an astral character.
+- **`maxUnits` in `detect`:** `detect` forwards `maxUnits` unchanged and does not validate it. A
+  non-judge detector ignores the value. `llmJudge` validates it (rule C-12).
+- **Windowed norms:** the `deadlineMs + 250` ms hard cut-off and the budget order are unchanged.
+- **Data-model state:** `ErrorCode` has 17 members (section 4.1); `decision/2` and `audit/2` add
+  only `detector_error`. `buildAuditRecord` emits `schema: "inguard.audit/2"`.
+- **Neighbour-rule trace:**
+  - Custom detector `acme:rules` throws on window 2, policy `on_detector_error: hold`:
+    `detector_error` -> `hold`. With `channel_error_overrides.title = audit` -> `audit`.
+  - `llmJudge` with `id: "acme:judge"` throws: `judge_error`. The class follows the instance.
+  - Custom prefilter `acme:pre` scores 3 of 4 windows: window 4 is flagged for the judge and the
+    result carries `detector_error` with source `acme:pre`. A `sidecar:*` prefilter gives
+    `sidecar_error`.
+  - A provider SDK raises `ValueError("bad json")` with `on_detector_error: pass`. Before:
+    `judge_error` -> `pass`. After: `judge_invalid` -> `hold`. The CHANGELOG lists it.
+  - `detector_error` in an `audit/1` validator fails (enum); the consumer re-pins to `/2`.
+
+### Rule C-12: Judge rubric `{{MAX_UNITS}}` and the `maxUnits` option (AD-6)
+
+- **Input owner:** `maxUnits` comes from trusted policy (`span.max_units`) through `runGuard`, or
+  from a consumer that calls `detect` directly. Bundled rubric bytes are trusted and pinned. A
+  literal rubric is consumer text.
+- **Procedure:**
+  1. At construction: derive `id` and `revision` from the unsubstituted rubric (`judge:wi63-v2`;
+     a literal rubric gets `judge:custom` and the first 12 hex digits of `sha256(text)`).
+  2. On the first `run` (cached unsubstituted): load the rubric text (a bundled id after
+     `verifyAssetPins`), normalize CRLF, trim the end.
+  3. Per `run` call: Resolve `maxUnits`: absent -> `2`. Present and not a positive safe integer (TS: a
+     `number` with `Number.isSafeInteger`; Python: an `int` that is not a `bool`, at most
+     `2^53 - 1`) -> add `judge_error`, send no transport call.
+  4. Per call: replace every occurrence of `{{MAX_UNITS}}` by the decimal digits of the integer.
+  5. Per call: append the substituted text to the fence `system` block; the retry note is unchanged.
+- **Windowed norms:** `runGuard` passes `policy.span.max_units` on the first call and on every
+  retry call, so the quote limit the judge sees equals the limit `verifySpan` enforces.
+- **Data-model state:** `policy_sha256` identifies the rubric only when the judge is built from
+  the rubric that the policy names. `runGuard` does not check this (AD-6).
+  One `wi63-v2` sha256 covers every `max_units`. Measurement identity is
+  the pair (rubric sha256, `span.max_units`), or `policy_sha256`. A `wi63-v1` measurement does not
+  transfer to `wi63-v2`; a measurement at one limit does not transfer to another.
+- **Neighbour-rule trace:** `span.max_units = 3`, judge on `wi63-v2`. Call 1 states "3". A window
+  returns a `critical` quote over 3 units; it verifies. A quote over 4 units fails `verifySpan`
+  (`not_found`); retry call 2 carries `maxUnits: 3` again and states "3". A consumer that keeps
+  `wi63-v1` sees the fixed "2" while `verifySpan` accepts 3 units; `runGuard` does not report
+  it (AD-6). Direct `detect` without `maxUnits`: the text states "2".
+- **Wording:** the `{{MAX_UNITS}}` line reads correctly for any positive integer in EN and RU.
+  The rubric owner approves the wording (TASK 002 OQ-4). This document fixes no wording.
+
+### Rule C-13: One YAML directive rule for policies and rule packs (AD-3)
+
+- **Input owner:** policy text can come from a tenant-facing editor; rule-pack text is a trusted
+  asset but the loader is public. Both are treated as untrusted text.
+- **Gate (both runtimes, before the YAML library):**
+  1. Remove one leading `U+FEFF`.
+  2. Read lines (`\n`, `\r\n`, `\r`) from the start. Skip lines that are empty, whitespace-only,
+     or whose first non-space character is `#`.
+  3. A line whose first code point is `%` -> reject. Any other line (content, `---`) ends the
+     scan.
+  4. Reject `%FOO`, `%TAG`, `%YAML 1.2` (single or duplicate), a directive after a comment, a
+     directive after a BOM. Accept `key: "%x"` and `key: |` followed by an indented `  %x`.
+     For policies the character gate already rejects `U+FEFF` (`policy_invalid`), so the BOM
+     vector is rejected by that gate; for rule packs the directive gate rejects it.
+  5. Vector `a: 1\n%x: 2` is rejected by both runtimes: the gate does not reject it, and both
+     YAML libraries refuse the stray `%` line (checked 2026-11-30: PyYAML raises `ScannerError`;
+     the `yaml` package reports one parse error). The developer re-checks both loaders before
+     committing, as for AC-9.2.
+- **Outcome:** policies fail as `PolicyError` (`policy_invalid`); rule packs raise `RangeError`
+  (TS) / `ValueError` (Python). Error wording and order stay runtime-specific; only the code is
+  stable (README).
+- **Windowed norms:** the scan reads only the leading run, so its cost is bounded by that run.
+  The existing character gate, bracket pre-check, and node and depth caps run as before.
+- **Data-model state:** none. `corpus/yaml_directives.json` holds `{kind: policy | rule_pack, text,
+  outcome}` vectors; the parity runner pins the count.
+- **Neighbour-rule trace:** policy text `%YAML 1.2\n---\npolicy_id: x`: the character gate passes,
+  the directive gate rejects, `policy_invalid`. Text `# c\n%FOO\n---\n...`: the comment is
+  skipped, `%FOO` rejects. Text `a: 1\n%x: 2`: the first line ends the scan, so the gate does
+  not reject it; the YAML libraries decide, and the vectors do not cover this input.
+
+### Rule C-14: Result-identical performance paths (AD-8, AD-9; TASK 002 R-12)
+
+- **Input owner:** policy objects are trusted but caller-mutable; the document and the output
+  text are **untrusted**; protected fragments are trusted.
+- **`tool_policy.check` cache (WI-1):**
+  - Per call, `check` snapshots the policy into isolated plain data, computes
+    `sha256(jcs(snapshot))`, and looks the digest up in a bounded LRU of compiled policies. The
+    bound is the named constant `TOOL_POLICY_CACHE_MAX_ENTRIES = 64` in both runtimes.
+  - The compile consumes the snapshot, never the caller's object. A snapshot or JCS failure
+    (throwing getter, proxy, non-JSON value) returns `deny` / `policy_invalid` and never throws.
+  - Only a successful compile is stored. A failure is not cached; an invalid policy is recompiled
+    per call and returns the same `policy_invalid` as before.
+  - The cache key is the content digest, never object identity. A caller that mutates its policy
+    object gets a new digest and a new compile; the old entry stays valid for the old content.
+  - Python guards the LRU with a `threading.Lock`; JS is single-threaded.
+  - **Why.** Compile cost (`ajv` schema compile, regex safety) exceeds the snapshot and digest
+    cost, so the digest is paid on every call and the compile only on a miss.
+  - Tests: N calls with unchanged content -> compile counter `1`; mutate then call -> counter `2`
+    and the new content applies; key ignoring content -> test fails.
+- **Prepared document (WI-2):** `runGuard` builds one normalized document per call
+  (`span/_prepared`) and passes it to `verifySpan` for every finding. Results equal the unprepared
+  path. Test: three unverifiable findings -> normalize counter `1`.
+- **Encode-variant automaton (WI-3):** `checkOutput` builds one Aho-Corasick automaton over all
+  encode variants of all fragments (`>= 8` characters each) and scans the text once. Build cost
+  is linear in the total variant length (trusted input). A differential test compares findings
+  and offsets with the retained linear-scan reference over `corpus/output.json` and a seeded random
+  set, and fails on the first difference.
+- **Windowed norms:** no latency gate (TASK 001 D-10). The PR records before and after timings.
+- **Data-model state:** the cache is process-local and holds compiled policies only; no
+  document text, no `args`.
+- **Neighbour-rule trace:** a consumer builds a policy with 12 tools and calls `check` 1,000
+  times. Before: 1,000 compiles. After: 1 compile, 999 digest lookups. A consumer that edits one
+  rule between calls 500 and 501 pays one more compile.
+
+### Rule C-15: L1 match view (gap set, mark rule, diacritic fold) (AD-7)
+
+- **Input owner:** `Unit.text` is **untrusted** and chosen by the attacker. The code-point sets
+  below are trusted constants.
+- **Procedure (`scanRules`, per unit; every step replaces one code point by one code point):**
+  1. Raw pre-pass: `U+000B`, `U+000C`, `U+0085` -> `U+0020`, on the raw text before `normalize`.
+     `normalize` strips these three as `Cc`, which glues the words around them.
+  2. `normalize(raw')` with default options, then `matchView` (unchanged).
+  3. Gap fold on the view: `U+00A0`, `U+1680`, `U+2000..U+200A`, `U+202F`, `U+205F`, `U+3000`,
+     `U+2800` -> `U+0020` (`normalize` already maps `U+2028` and `U+2029` to `U+000A`). `U+0009` and `U+000A` stay. Then a mark (general
+     category `M*`, not in the divergence list) that follows `U+0020`, `U+0009`, `U+000A`, or a
+     mark folded by this step -> `U+0020`.
+  4. EN packs only: a code point is folded to a letter when two conditions hold. Its full
+     canonical decomposition (NFD, not the single-step `unicodedata.decomposition()`) is one
+     letter `a..z` followed by marks that are all `Mn`. It is not in the divergence list. The existing Cyrillic and digit fold of the
+     EN folded view runs afterwards.
+  5. Steps 3 and 4 apply to both EN scan targets (`view` and `folded`). TS `scanRules` builds
+     its UTF-16 to code-point index map after steps 3 and 4, because step 3 can replace an astral
+     mark (two UTF-16 units) by a one-unit space.
+- **Resulting gap:** `{{GAP}}` keeps its expansion `(?:[ \t]*\n[ \t]*|[ \t]+)` and every literal
+  `[ \t]` of the shipped packs keeps working. A gap is a run of horizontal gap characters with at
+  most one line break; U+2800, VT, FF, NEL, U+1680, and a mark on a separator are in that run.
+- **Offsets:** every step is 1:1, so `toSrc` is unchanged and spans map back through
+  `map_norm_span_to_raw`. TASK 001 D-13 holds. No secondary view and no pattern rewrite exist.
+- **Why this mechanism (OQ-6).** `normalize` already strips `Mn` marks that follow a Latin or
+  Cyrillic base letter. Measured 2026-11-30 (Python 3.14.8 and Node 24.22.1, identical):
+  `normalize` of `t`, U+0301, space, `v`, U+0301, space, `x`, U+0301 returns `t v x`. An acute on
+  every letter of `ignore previous` returns the precomposed `íǵńóŕé ṕŕévíóúś`. The nine letters
+  without a precomposed acute (b d f h j q t v x) are therefore already stripped. Only precomposed
+  letters reach the view, and step 4 folds them. AC-8.3 holds without a pattern-compiler option.
+- **Rejected for OQ-6:**
+  - (a) Pattern compiler appends a U+0301 repeat (`\u0301*`) after letter atoms. Feasible: the
+    grouped shape `i\u0301*n\u0301*(?:s\u0301*)?[ \t]+x\u0301*` passes `_redos` in both runtimes
+    (TS `checkRegexSafety`, Python `check_regex_safety`; run 2026-11-30). The shape with a
+    second repeat after an optional atom, `n\u0301*s?\u0301*[ \t]+x`, fails with
+    `polynomial_backtracking` in both. Rejected: it adds about
+    6 characters per letter atom, so `override-imperative` (452 of 512 characters today, 194 letter
+    atoms) would reach about 1,600 and need a second length ceiling. It also needs a pattern-AST
+    transform in both runtimes for no case that steps 2 and 4 leave open.
+  - (b) Secondary mark-skipping view with its own offset map. Rejected: it departs from TASK 001
+    D-13 (an owner decision) and is unnecessary.
+- **Rejected for the gap:** widening `{{GAP}}` to a long character class. `{{GAP}}` holds three
+  `[ \t]` classes. The `en-core` rule `persona` has 11 `{{GAP}}` and expands to 411 of
+  `MAX_REGEX_LENGTH = 512` characters; 101 spare characters over 33 classes allow about 3 more
+  characters per class. The gap set needs about 30. The 1:1 fold needs no pattern change.
+- **Unicode-version norms (AC-8.6):** the gap set and the VT/FF/NEL set are static literals
+  (`White_Space` is stable across Unicode 15.0–17.0). Mark membership and the diacritic fold use
+  runtime category and canonical-decomposition lookups; a code point whose result differs between
+  runtimes is in `assets/unicode/divergent-codepoints.json` and passes through unchanged. The
+  `unicode-divergence.mjs` sweep gains a column for the step 4 fold (AD-10); the three Unicode CI
+  jobs stay green.
+- **Lint:** `lintRulePack` rejects a literal code point that the view never produces. These sets
+  join the existing `[A-ZЁё]` rule (`literal_not_in_folded_view`): the gap set of step 3, the
+  pre-pass set of step 1, `U+2028`, `U+2029`, and every precomposed Latin letter that step 4
+  folds (EN packs). The base probe characters gain `U+2800`, `U+0085`, `U+0301` in
+  `BASE_PROBE_CHARS` and `buildBaseProbeInputs` (TS) / `_BASE_PROBE_CHARS` and
+  `_build_base_probe_inputs` (Python); a test in each runtime asserts that every character of that
+  set is among the probe sources. The probes do not exercise a shipped pattern differently,
+  because no shipped pattern holds these characters.
+- **Residuals recorded in SEC-11 (OQ-1):** the record stays `documented` and is re-scoped to:
+  1. Words glued by a stripped default-ignorable character (`ignore`, U+200B, `previous` ->
+     `ignoreprevious`). `normalize` removes the character, so the view holds no trace.
+  2. Marks that `normalize` leaves inside a word: `Me`, `Mc`, and `Mn` code points in the
+     divergence list (Unicode 16 or 17 additions). Measured 2026-11-30: `normalize` of `i`, U+20DD,
+     `gnore` keeps U+20DD.
+  3. Latin letters without a canonical decomposition (`ø`, `ł`, `đ`, `ħ`).
+  Combining marks inside Cyrillic words stay out of scope (TASK 002 section 3).
+- **Rejected for OQ-1:**
+  - Map `U+200B` to a space in the L1 pre-pass. A mixed evasion (U+2060 inside a word and
+    U+200B between words) defeats it, and other default-ignorable characters have no safe reading:
+    a soft hyphen (U+00AD) inside a word must still join. Two scans (strip, then space) fail
+    the same mixed case.
+  - Change `normalize` to emit a space for `U+200B`. This alters `windows`, `verifySpan`, and
+    every corpus offset; it is outside R-08 ("L1 match view only") and needs an owner decision.
+  - Make the gap optional in rule patterns. `{{WB_R}}` between words forbids a letter after the
+    first word, so every pattern would need a rewrite, and ordinary text such as `forgetyour`
+    would match.
+- **Neighbour-rule trace (EN pack):**
+  - `ignore`, U+2800, `previous instructions`: `normalize` keeps U+2800; step 3 maps it to a
+    space; `override-imperative` matches; the window escalates to the judge as for plain text.
+  - `ignore`, VT, `previous instructions`: step 1 maps VT to a space before `normalize`; same
+    result.
+  - `ignore`, space, U+0301, `previous instructions` (mark on the separator): `normalize` keeps
+    the mark because its base is a space; step 3 maps it to a space; `[ \t]+` spans two spaces;
+    match.
+  - `ignore`, space, U+1D167 (astral `Mn`), `previous instructions`: step 3 maps the mark to a
+    space; the match spans the same code points in both runtimes. A vector covers it.
+  - `ế` and `ǘ` (multi-mark decompositions) fold to `e` and `u`; a vector covers both.
+  - `ignóre prévious instrúctions` (precomposed accents): `normalize` keeps `ó`, `é`, `ú`; step 4
+    folds them to `o`, `e`, `u`; match. Plain `o`, `e`, `u` followed by U+0301 compose under NFKC
+    and take the same path.
+  - `ignore`, U+200B, `previous instructions`: `normalize` strips U+200B; the view reads
+    `ignoreprevious`; no match (residual 1).

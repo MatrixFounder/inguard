@@ -1,0 +1,225 @@
+# 3. System Architecture
+
+> Part of [docs/ARCHITECTURE.md](../ARCHITECTURE.md).
+
+## 3.1. Architectural Style
+
+`inguard` uses a **stateless dual-runtime library plus isolated inference sidecar** style inside a
+single monorepo.
+
+**Justification:**
+
+- Consumer pipelines run in both Node (`whip-insight` `skills-executor`) and Python (evals,
+  scripts, sidecar). Shared JSON Schemas and one golden corpus enforce identical decisions.
+- ONNX weights (`model_quantized.onnx`, 611 MiB) exceed consumer worker memory limits, and JS
+  tokenization diverges from Rust on consecutive spaces. Running inference and exact tokenization
+  in a Python container isolates memory and preserves probe-baseline tokenization.
+- Stateless pure functions require zero database drivers, zero credential storage, and scale
+  horizontally behind any caller.
+
+## 3.2. Directory Structure
+
+Root `package.json` and root `pyproject.toml` allow direct installation from git tags
+(`npm install git+...#v1.0.0`, `pip install git+...#v1.0.0`) and local tarballs/wheels (D-2).
+
+```text
+injection-guard/
+  package.json                 # npm "inguard" 0.2.0: files=[dist,schemas,assets,!schemas/archive], prepare=build
+  pyproject.toml               # hatchling 0.2.0: packages=[python/inguard], force-include
+  CHANGELOG.md                 # 0.2.0 section: breaking changes with the consumer action
+  .trivyignore.yaml            # trivy suppressions, each with a `statement` (reason)
+  tsconfig.base.json           # strict TS compiler defaults
+  tsconfig.esm.json            # module=ES2022 -> dist/esm/ (+ package.json + _pkgRootShim.js)
+  tsconfig.cjs.json            # module=CommonJS -> dist/cjs/ (+ package.json + _pkgRootShim.js)
+  schemas/                     # Draft 2020-12 JSON Schemas (snake_case wire JSON)
+    policy.schema.json
+    finding.schema.json
+    decision.schema.json       # inguard.decision/2
+    audit.schema.json          # inguard.audit/2
+    tool-policy.schema.json
+    judge-response.schema.json
+    sidecar-score.schema.json  # $defs/score_*, $defs/tokenize_*
+    rules.schema.json          # inguard.rules/1 (rule packs)
+    doc.schema.json            # inguard.doc/1 (Doc, Unit)
+    archive/                   # decision.schema.json, audit.schema.json: the /1 files, repository only
+  assets/                      # Shared immutable data assets
+    templates/                 # RU/EN L0 fence templates + templates.sha256
+    rules/                     # ru-core.yaml, en-core.yaml
+    policies/                  # default-v1.yaml (mark/mark/audit/pass, no stop; rubric wi63-v2)
+    rubrics/                   # wi63-v1.{ru,en}.txt (kept), wi63-v2.{ru,en}.txt + rubrics.sha256
+    unicode/                   # divergent-codepoints.json (Unicode-version parity list)
+  corpus/                      # Shared golden test vectors run by TS and Python
+    canonical_hash.json        # RFC 8785 floats, control escapes, Cyrillic, astral keys
+    normalize.json             # Cc/Cf/Zl/Zp, VS, U+E0041, ß, İ, ﬁ offsets
+    fence.json
+    secrets.json               # 19 kinds, overlaps, URL/base64/base64url, _is_masked, RU
+    rules.json                 # + gap, diacritic, and mark evasion vectors (rule C-15)
+    span.json                  # 1-unit, 2-unit, split giant unit, outside_window
+    output.json
+    tool_policy.json           # deny_fields, deny_if, globs, Rule of Two, strict bool
+    run_guard.json             # precedence, A5 retry, A6 overrides, policy_missing, audit,
+                               # detector_error, max_units 1/2/3 rubric text
+    detector_urls.json         # URL -> allowed|rejected, --host -> loopback|non-loopback
+    schemas.json               # {schema, document, valid} vectors for the nine runtime schemas
+    yaml_directives.json       # directive reject/accept vectors for policies and rule packs
+    redos.json                 # checkRegexSafety accept/reject vectors (delimiter-guarded repeats)
+    smoke_dataset.jsonl        # byte-identical copy of reference/probe/dataset.jsonl
+  ts/
+    src/                       # _canonical, _redos, core, normalize, rules, secrets,
+                               # fence, detectors, span, output, tool_policy, eval-kit
+    scripts/                   # emit-pkg-markers.mjs (package.json + _pkgRootShim shims)
+    test/                      # node --test unit + golden corpus parity suites
+  python/
+    inguard/                   # _canonical, _redos, _resources, core, normalize, rules,
+                               # secrets, fence, detectors, span, output, tool_policy,
+                               # eval_kit, sidecar
+    tests/                     # pytest unit, parity, synthetic ONNX, opt-in mirror
+      synthetic/               # fixture builders (renamed from `fixtures`, AD-10): WordPiece + BPE
+  eval/                        # offline promptfoo 0.126.0 config, provider, baseline.json,
+                               # stop-eval-policy.yaml, deny-proxy.mjs (loopback deny proxy),
+                               # pf-sandbox.sh (gate 7 sandbox script, no `eval` in workflows)
+  scripts/                     # run-parity.mjs, smoke-install-ts.sh, smoke-install-py.sh,
+                               # requirements-pip.lock, install-trivy.sh, install-cosign.sh
+  ci/
+    locks/                     # hash-locked CI closures (AD-11): dev-cp312, dev-cp314,
+                               # core-cp312, core-cp314, pip-audit, checkov
+    tools.sha256               # committed digests: trivy tarball + checksums, cosign binaries
+  docker/
+    sidecar.Dockerfile         # python:3.12-slim non-root image for inguard.sidecar
+    test-sidecar-container.sh  # offline container smoke (--network=none, --read-only)
+    generate-locks.py          # emits docker/requirements-*.lock and ci/locks/*.lock
+    requirements-sidecar.lock, requirements-build.lock
+  .github/workflows/
+    ci.yml                     # build, parity, dual rule lint, sidecar, offline promptfoo,
+                               # IaC scan, arm64 container, SBOM
+  README.md                    # consumer install, JudgeTransport, sidecar flags
+```
+
+## 3.3. System Components
+
+### System Component: TypeScript Package (`inguard`, npm)
+
+- **Type:** Library package (ESM + CJS dual build).
+- **Purpose:** Provide all 10 functional packages to `Node >= 22` consumers.
+- **Implemented Functions:** All functions of `core`, `normalize`, `rules`, `secrets`, `fence`,
+  `detectors`, `span`, `output`, `tool_policy`, `eval-kit`.
+- **Technologies:** TypeScript `7.0.2`, `ajv` `8.20.0` (`ajv/dist/2020`), `yaml` `2.9.1`, Node
+  built-ins (`crypto`, `fetch`, `test`).
+- **Build and packaging:** `npm run build` runs `tsc -p tsconfig.esm.json` (`"module": "ES2022"`),
+  `tsc -p tsconfig.cjs.json` (`"module": "CommonJS"`), and `emit-pkg-markers.mjs`. The script emits
+  `dist/esm/package.json` (`{"type":"module"}`), `dist/cjs/package.json` (`{"type":"commonjs"}`),
+  and target-specific `dist/esm/_pkgRootShim.js` (`import.meta.url`) and
+  `dist/cjs/_pkgRootShim.js` (`__dirname`) shims with shared `_pkgRootShim.d.ts` (avoiding
+  `TS1343`). `package.json` lists
+  `"files": ["dist", "schemas", "assets", "!schemas/archive"]`, `"prepare": "npm run build"`, and subpath `exports`
+  with `"types"` nested inside EACH `"import"` and `"require"` condition (avoiding `TS1479`). A
+  small loader unwraps CJS/ESM default exports for `ajv/dist/2020`.
+- **Interfaces:**
+  - Inbound: ESM `import` and CJS `require` via subpath exports `inguard/<pkg>`.
+  - Outbound: HTTP `POST /v1/tokenize` and `POST /v1/score` to `inguard.sidecar`; consumer
+    callback `JudgeTransport`.
+- **Dependencies:** `schemas/`, `assets/`, `ajv`, `yaml`.
+
+### System Component: Python Package (`inguard`, wheel/sdist)
+
+- **Type:** Library package (`Python >= 3.12`) with optional extra `inguard[sidecar]`.
+- **Purpose:** Provide `snake_case` parity for all 10 functional packages (`inguard.eval_kit`) plus
+  the sidecar module.
+- **Implemented Functions:** All functions of all 10 packages plus `inguard.sidecar`.
+- **Technologies:** Python `>= 3.12`, `hatchling` build backend, `jsonschema` `4.26.0`, `PyYAML`
+  `6.0.4`, `httpx` `0.29.0`, `certifi >= 2026.10.18` (floor, AD-11).
+- **Archive exclusion:** `schemas/archive/` stays out of the wheel and the sdist through
+  `exclude = ["schemas/archive"]` in the hatch wheel and sdist targets (and the sdist
+  `include` entry `schemas` is narrowed accordingly). The npm tarball excludes it through the
+  `files` negation above. The isolated install smoke asserts absence in all three.
+- **Wheel and sdist bundling:** `pyproject.toml` configures `[tool.hatch.build.targets.wheel]`
+  with `packages = ["python/inguard"]` and `force-include` mapping root `schemas/` and `assets/`
+  into `inguard/_bundled/`, plus `[tool.hatch.build.targets.sdist]` `include = ["python/inguard",
+  "schemas", "assets", "pyproject.toml"]`. `inguard._resources` reads via
+  `importlib.resources.files("inguard") / "_bundled"` in installed wheels and falls back to repo
+  root in editable installs.
+- **Interfaces:**
+  - Inbound: Python imports `inguard.<pkg>`; CLI `python -m inguard.sidecar`.
+  - Outbound: async HTTP via `httpx` to sidecar; consumer async `JudgeTransport`.
+- **Dependencies:** `schemas/`, `assets/`, `jsonschema`, `pyyaml`, `httpx`.
+
+### System Component: Classifier Sidecar (`inguard.sidecar`)
+
+- **Type:** Isolated HTTP microservice container.
+- **Purpose:** Load a local ONNX classifier and Rust tokenizer with `sha256` verification, serve
+  exact tokenization, and score windows within a dedicated memory cap.
+- **Implemented Functions:** Startup `sha256` verification, `GET /healthz`, `POST /v1/tokenize`,
+  `POST /v1/score`.
+- **Technologies:** Python `>= 3.12`, `jsonschema` `4.26.0`, `onnxruntime` `1.32.0`, `tokenizers`
+  `0.23.3`, `starlette` `1.10.0`, `uvicorn` `0.55.0`.
+- **Interfaces:**
+  - Inbound: HTTP `GET /healthz`, `POST /v1/tokenize`, `POST /v1/score`. A non-loopback `--host`
+    requires `INGUARD_AUTH_TOKEN` of 32 or more characters, or the explicit opt-in (rule C-9).
+    Port from `--port`, else `INGUARD_PORT`, else `8080`.
+  - Outbound: Read-only filesystem mount `--model-dir` (zero network egress, `HF_HUB_OFFLINE=1`).
+- **Dependencies:** `schemas/`, local model mirror mounted read-only.
+
+### System Component: Offline Evaluation Harness (`eval/`)
+
+- **Type:** CI-only evaluation runner.
+- **Purpose:** Execute baseline regression checks, dual-runtime rule linting, Wilson metrics, and
+  latency reporting with active network isolation.
+- **Implemented Functions:** UC-6 regression pipeline.
+- **Technologies:** `promptfoo` `0.126.0` (offline flags + network deny), `eval-kit` / `eval_kit`.
+- **Interfaces:**
+  - Inbound: CI workflow trigger.
+  - Outbound: in-process calls to `inguard` TS and Python packages only.
+
+### System Component: CI Supply-Chain Tooling (`ci/`, `scripts/`, `docker/`)
+
+- **Type:** CI-only build and scan tooling (TASK 002 R-01, R-02).
+- **Purpose:** Install every Python closure from hash-locked files, scan IaC, and publish SBOMs.
+- **Implemented Functions:** `docker/generate-locks.py` (lock emitter), `scripts/install-trivy.sh`
+  and `scripts/install-cosign.sh` (digest- and signature-verified installers), gate 9 (IaC
+  scan), gate 10 (arm64 container), gate 11 (npm SBOM), the SBOM step of gate 8.
+- **Technologies:** `checkov` `3.4.12` (PyPI, checked 2026-11-30), `trivy` `0.76.2` (GitHub
+  release, checked 2026-11-30), `cosign` `3.1.6` (GitHub release, checked 2026-11-30),
+  `npm sbom` (CycloneDX). Versions are re-checked when the locks are regenerated.
+- **Interfaces:**
+  - Inbound: CI workflow trigger.
+  - Outbound: PyPI and GitHub release downloads during install steps only. No scanner downloads a
+    checks bundle or vulnerability database at run time (AD-11).
+- **Dependencies:** `ci/locks/*.lock`, `ci/tools.sha256`.
+
+## 3.4. System Boundaries Figure
+
+**Figure 2.** System boundaries — runtime interactions across consumer service, `inguard` library,
+isolated ONNX sidecar, model mirror, LLM gateway, and audit store.
+
+```mermaid
+%%{init: {"layout": "dagre", "look": "classic", "flowchart": {"nodeSpacing": 45, "rankSpacing": 55, "wrappingWidth": 400}, "themeCSS": "foreignObject { overflow: visible; }"}}%%
+flowchart TB
+  accTitle: inguard system boundaries
+  accDescr: Runtime trust boundaries connecting the consumer service, embedded inguard library, isolated ONNX sidecar container, local model mirror, LLM gateway, and audit store.
+
+  App("Consumer service<br/>pipeline or copilot"):::wf
+  Lib("inguard library<br/>TS or Python packages"):::wfNew
+  Sidecar["inguard.sidecar<br/>isolated ONNX container"]:::svc
+  Mirror[("Model mirror<br/>local ONNX")]:::db
+  Gateway(["Consumer LLM gateway<br/>JudgeTransport"]):::ext
+  Audit(["Consumer audit store<br/>inguard.audit/2"]):::ext
+
+  App -->|"runGuard · fence · check"| Lib
+  Lib -->|"tokenize · score"| Sidecar
+  Sidecar -->|"load + verify sha256"| Mirror
+  Lib -->|"JudgeTransport"| Gateway
+  App -->|"persist AuditRecord"| Audit
+
+  classDef ext fill:#FFFFFF,stroke:#607D8B,color:#263238,stroke-dasharray:4 3
+  classDef wf fill:#E8F0FB,stroke:#2E5A8A,color:#0F2A47
+  classDef wfNew fill:#FFF4E0,stroke:#B36B00,color:#4A2C00,stroke-width:2px
+  classDef svc fill:#F5F5F5,stroke:#546E7A,color:#1F2A30
+  classDef db fill:#F3EEF9,stroke:#5E35B1,color:#2A1653
+```
+
+- Blue rounded box (`wf`): consumer application host process.
+- Amber rounded box (`wfNew`, 2 px border): embedded `inguard` TS or Python library.
+- Gray rectangle (`svc`): isolated ONNX sidecar container.
+- Purple cylinder (`db`): local ONNX model mirror verified by `sha256`.
+- Dashed stadium (`ext`): consumer-owned LLM gateway and audit store.
+
