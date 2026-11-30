@@ -11,5 +11,10 @@
   },
   "scripts": {
     "patch": "node patch-promptfoo.mjs"
+  },
+  "overrides": {
+    "mongodb": {
+      "gcp-metadata": "^9.2.3"
+    }
   }
 }

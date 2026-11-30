@@ -410,7 +410,9 @@ test('TC-UNIT-02: subprocess ReDoS probe aborts catastrophic backtracking within
       version: '1.0.0',
       rules: [{ id: 'slow-budget', family: 'test', pattern: 'a{0,32}a{0,32}bca{0,32}a{0,32}bca{0,32}a{0,32}bcz' }],
     };
-    const slowRes = mod.lintRulePack(slowPack, { probeMs: 50, startAllowanceMs: 2000 });
+    // The probe itself takes ~1.5 s here (more on slow CI runners), so the outer SIGKILL window is
+    // wide: the child must finish and report its own clock overrun (> probeMs) deterministically.
+    const slowRes = mod.lintRulePack(slowPack, { probeMs: 50, startAllowanceMs: 20000 });
     assert.equal(slowRes.ok, false, `${label}: child-clock overrun caught`);
     assert.equal(slowRes.errors[0].ruleId, 'slow-budget', label);
     assert.equal(slowRes.errors[0].reason, 'redos_probe_exceeded', label);

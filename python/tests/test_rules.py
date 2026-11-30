@@ -315,7 +315,9 @@ def test_unit_subprocess_redos_probe_aborts_catastrophic_backtracking() -> None:
         version="1.0.0",
         rules=(CompiledRule(id="slow-budget", family="test", pattern=r"a{0,32}a{0,32}bca{0,32}a{0,32}bca{0,32}a{0,32}bcz"),),
     )
-    slow_res = lint_rule_pack(slow_pack, LintOptions(probe_ms=50, start_allowance_ms=2000))
+    # The probe takes ~0.7 s (more on slow CI runners); a wide SIGKILL window makes the child-clock
+    # overrun path (`redos_probe_exceeded`) deterministic instead of racing the outer kill.
+    slow_res = lint_rule_pack(slow_pack, LintOptions(probe_ms=50, start_allowance_ms=20000))
     assert slow_res.ok is False
     assert slow_res.errors[0].rule_id == "slow-budget"
     assert slow_res.errors[0].reason == "redos_probe_exceeded"
