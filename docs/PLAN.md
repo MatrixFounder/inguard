@@ -239,9 +239,8 @@ The [TASK.md](TASK.md) §6 Acceptance Gate closes v1. The orchestrator runs thes
   `node scripts/run-parity.mjs`, both isolated install smoke scripts.
   - 2026-11-30, local (macOS, Node 24, Python 3.14.8, `CI=true`): `npm test` 334/334, 0 skipped;
     `pytest` 534 passed, 5 skipped (real-mirror opt-in); `run-parity` 907 vectors, 0 diffs;
-    `smoke-install-py.sh` wheel + sdist OK; `smoke-install-ts.sh` tarball (ESM + CJS) OK,
-    `git+file://` not run locally (the repository has no commit; passed in a committed scratch copy
-    during the 001-26 review).
+    `smoke-install-py.sh` wheel + sdist OK; `smoke-install-ts.sh` tarball (ESM + CJS) OK and
+    `git+file://` OK (on commit `f67e1bd`).
 - [x] `/security-audit` over `ts/src/`, `python/inguard/`, `schemas/`, `assets/`, `docker/`,
   `eval/`: `0` `CRITICAL`/`HIGH` findings. Findings below `HIGH` go to `docs/KNOWN_ISSUES.md`.
   - [docs/audit/security-001.md](audit/security-001.md): C-1 (CRITICAL, pip-vendored certifi in

@@ -38,3 +38,6 @@ build/
 # .claude runtime locks.
 /.claude/*.lock
 # <<< end agentic-development framework <<<
+
+# Framework agent definitions: symlinks into the gitignored /.agentic-development (the installer block above omits them).
+/.agent/agents/*
