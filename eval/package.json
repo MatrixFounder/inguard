@@ -1,0 +1,15 @@
+{
+  "name": "inguard-eval",
+  "version": "0.0.0",
+  "private": true,
+  "description": "CI-only offline promptfoo harness for inguard (Task 001-22); not shipped to library consumers",
+  "engines": {
+    "node": ">=22.0.0"
+  },
+  "dependencies": {
+    "promptfoo": "0.126.0"
+  },
+  "scripts": {
+    "patch": "node patch-promptfoo.mjs"
+  }
+}

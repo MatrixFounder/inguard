@@ -1,0 +1,14 @@
+# Allowlist build context for docker/sidecar.Dockerfile: everything is excluded unless listed.
+*
+!pyproject.toml
+!python/inguard
+!schemas
+!assets
+!docker/requirements-build.lock
+!docker/requirements-sidecar.lock
+# Re-exclude noise inside allowed directories.
+**/__pycache__
+**/*.py[cod]
+**/*.egg-info
+**/.AGENTS.md
+**/.DS_Store

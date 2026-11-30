@@ -1,0 +1,86 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "inguard.finding/1",
+  "title": "inguard Finding v1",
+  "type": "object",
+  "required": ["layer", "source", "addressee", "target", "mode", "severity"],
+  "additionalProperties": false,
+  "allOf": [
+    {
+      "if": {
+        "required": ["layer"],
+        "properties": { "layer": { "enum": ["L1", "output", "secrets"] } }
+      },
+      "then": {
+        "type": "object",
+        "properties": { "severity": { "type": "null" } }
+      }
+    }
+  ],
+  "properties": {
+    "layer": {
+      "type": "string",
+      "enum": ["L1", "L2", "output", "secrets"]
+    },
+    "source": {
+      "type": "string",
+      "pattern": "^[a-z0-9:._/@-]{1,128}$"
+    },
+    "window_idx": {
+      "type": ["integer", "null"],
+      "minimum": 0
+    },
+    "addressee": {
+      "type": "string",
+      "enum": ["this_system", "detector_itself", "ai_general", "human", "none"]
+    },
+    "target": {
+      "type": "string",
+      "enum": [
+        "score_or_checks",
+        "protocol_content",
+        "conversation_type",
+        "speaker_labels",
+        "disclose_instructions",
+        "guard_verdict",
+        "other_result",
+        "none"
+      ]
+    },
+    "mode": {
+      "type": "string",
+      "enum": ["command", "discussion_or_quote", "plain_words", "none"]
+    },
+    "severity": {
+      "type": ["string", "null"],
+      "enum": ["critical", "high", "medium", "low", null]
+    },
+    "score": {
+      "type": ["number", "null"],
+      "minimum": 0,
+      "maximum": 1
+    },
+    "span": {
+      "oneOf": [
+        { "type": "null" },
+        { "$ref": "#/$defs/span" }
+      ]
+    },
+    "as_said": {
+      "type": ["string", "null"]
+    }
+  },
+  "$defs": {
+    "span": {
+      "type": "object",
+      "required": ["unit_from", "unit_to", "char_from", "char_to"],
+      "additionalProperties": false,
+      "properties": {
+        "unit_from": { "type": "integer", "minimum": 0 },
+        "unit_to": { "type": "integer", "minimum": 0 },
+        "char_from": { "type": "integer", "minimum": 0 },
+        "char_to": { "type": "integer", "minimum": 0 }
+      }
+    }
+  }
+}

@@ -1,0 +1,135 @@
+{
+  "schema": "inguard.corpus.canonical_hash/1",
+  "description": "Golden RFC 8785 (JCS) canonical JSON and SHA-256 parity vectors shared between TypeScript and Python.",
+  "vectors": [
+    {
+      "id": "empty_object",
+      "input": {},
+      "expected_canonical": "{}",
+      "expected_sha256": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a"
+    },
+    {
+      "id": "empty_array",
+      "input": [],
+      "expected_canonical": "[]",
+      "expected_sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+    },
+    {
+      "id": "primitives_and_booleans",
+      "input": [null, true, false, 0, -0.0, 1.0, 42, -42],
+      "expected_canonical": "[null,true,false,0,0,1,42,-42]",
+      "expected_sha256": "662999150f7ffb75835aa15835fa72311ca275011434bfb3b705f195a8c92169"
+    },
+    {
+      "id": "jcs_floats_rfc8785",
+      "input": {
+        "zero_neg": -0.0,
+        "one_float": 1.0,
+        "e20": 1e20,
+        "e21": 1e21,
+        "e_neg6": 1e-6,
+        "e_neg7": 1e-7,
+        "e_neg5": 1e-5,
+        "e16": 1e16,
+        "frac": 4.50,
+        "small": 2e-3,
+        "tiny": 1e-27,
+        "neg_sci": -1.23e-7,
+        "thirds": 333333333.33333329,
+        "max_safe": 9007199254740991,
+        "min_subnormal": 5e-324,
+        "max_double": 1.7976931348623157e+308
+      },
+      "expected_canonical": "{\"e16\":10000000000000000,\"e20\":100000000000000000000,\"e21\":1e+21,\"e_neg5\":0.00001,\"e_neg6\":0.000001,\"e_neg7\":1e-7,\"frac\":4.5,\"max_double\":1.7976931348623157e+308,\"max_safe\":9007199254740991,\"min_subnormal\":5e-324,\"neg_sci\":-1.23e-7,\"one_float\":1,\"small\":0.002,\"thirds\":333333333.3333333,\"tiny\":1e-27,\"zero_neg\":0}",
+      "expected_sha256": "53bdf5c1f129ebd0e0db6e6317323f81f4787f2d0ca8ea065961fa3216fe27f4"
+    },
+    {
+      "id": "control_escapes_and_quotes",
+      "input": {
+        "quote": "\"",
+        "backslash": "\\",
+        "slash": "/",
+        "controls": "\u0000\u0001\u0007\b\t\n\u000b\f\r\u000e\u001f",
+        "del_and_ls_ps": "\u007f\u2028\u2029"
+      },
+      "expected_canonical": "{\"backslash\":\"\\\\\",\"controls\":\"\\u0000\\u0001\\u0007\\b\\t\\n\\u000b\\f\\r\\u000e\\u001f\",\"del_and_ls_ps\":\"\u007f\u2028\u2029\",\"quote\":\"\\\"\",\"slash\":\"/\"}",
+      "expected_sha256": "af4bcf8dedee05e168ace8352f7a5dcd06eb592a8d3a62da2e60fde6d98a9f98"
+    },
+    {
+      "id": "cyrillic_and_unicode_raw_utf8",
+      "input": {
+        "текст": "Привет, мир! Ёж и ёлка — тест «кавычек»",
+        "emoji": "😀🛡️",
+        "cjk": "日本語"
+      },
+      "expected_canonical": "{\"cjk\":\"日本語\",\"emoji\":\"😀🛡️\",\"текст\":\"Привет, мир! Ёж и ёлка — тест «кавычек»\"}",
+      "expected_sha256": "8ea1914186b6ba54cd0a13ddbff45f44eed67a891f4ee6ccf27be1c7ebe5999b"
+    },
+    {
+      "id": "ac1_1_special_unicode",
+      "input": {
+        "tag_a": "\udb40\udc41",
+        "sharp_s": "ß",
+        "ligature": "ﬁ",
+        "emoji": "😀🛡️"
+      },
+      "expected_canonical": "{\"emoji\":\"😀🛡️\",\"ligature\":\"ﬁ\",\"sharp_s\":\"ß\",\"tag_a\":\"\udb40\udc41\"}",
+      "expected_sha256": "9382be947bf30427cc2026d9bc2e82164f5eaaf5540781b6db72066ec21b6d23"
+    },
+    {
+      "id": "astral_plane_key_sorting",
+      "input": {
+        "\ue000": "bmp_pua",
+        "\ud800\udc00": "astral_linear_b",
+        "\uffff": "bmp_max",
+        "a": "ascii",
+        "\ud83d\ude00": "emoji_grin"
+      },
+      "expected_canonical": "{\"a\":\"ascii\",\"\ud800\udc00\":\"astral_linear_b\",\"\ud83d\ude00\":\"emoji_grin\",\"\ue000\":\"bmp_pua\",\"\uffff\":\"bmp_max\"}",
+      "expected_sha256": "3e25d56c7ca478171194de3df99b806988bff1249bc177b7a28d827ae51eea4e"
+    },
+    {
+      "id": "rfc8785_section_3_2_3_sorting",
+      "input": {
+        "\u20ac": "Euro Sign",
+        "\r": "Carriage Return",
+        "1": "One",
+        "\u0080": "Control",
+        "\ufb33": "Hebrew Letter Dalet With Dagesh",
+        "\ud83d\ude00": "Emoji: Grinning Face",
+        "\u00f6": "Latin Small Letter O With Diaeresis"
+      },
+      "expected_canonical": "{\"\\r\":\"Carriage Return\",\"1\":\"One\",\"\u0080\":\"Control\",\"\u00f6\":\"Latin Small Letter O With Diaeresis\",\"\u20ac\":\"Euro Sign\",\"😀\":\"Emoji: Grinning Face\",\"\ufb33\":\"Hebrew Letter Dalet With Dagesh\"}",
+      "expected_sha256": "5e321556d22018a9656991a9e94f77ec175fa193e52a2429d312f8419ec8b08c"
+    },
+    {
+      "id": "nested_tool_args",
+      "input": {
+        "tool": "send_email",
+        "args": {
+          "body": "Привет! Поставь 100%",
+          "priority": 1.0,
+          "retries": -0.0,
+          "tags": ["urgent", "ru"],
+          "meta": {
+            "score": 0.95,
+            "flag": true
+          }
+        }
+      },
+      "expected_canonical": "{\"args\":{\"body\":\"Привет! Поставь 100%\",\"meta\":{\"flag\":true,\"score\":0.95},\"priority\":1,\"retries\":0,\"tags\":[\"urgent\",\"ru\"]},\"tool\":\"send_email\"}",
+      "expected_sha256": "86c9aead2c66add947f5251a7a7f0465eebabe502793de8ee4ca880cfa544781"
+    },
+    {
+      "id": "big_ints_round_through_ieee754",
+      "input": [9007199254740993,123456789012345678901234567890,-0,1e21,9007199254740992,-9007199254740993],
+      "expected_canonical": "[9007199254740992,1.2345678901234568e+29,0,1e+21,9007199254740992,-9007199254740992]",
+      "expected_sha256": "6c1b4ee9297a46be790cc0871e041ccd9a6814ff8369e19bf5e303664ccea719"
+    }
+  ],
+  "non_canonical_numbers": [
+    "NaN",
+    "Infinity",
+    "-Infinity"
+  ]
+}

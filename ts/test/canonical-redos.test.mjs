@@ -1,0 +1,430 @@
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import { createRequire } from 'node:module';
+import path from 'node:path';
+import test from 'node:test';
+import { fileURLToPath } from 'node:url';
+import YAML from 'yaml';
+
+const require = createRequire(import.meta.url);
+const REPO_ROOT = path.resolve(fileURLToPath(new URL('../..', import.meta.url)));
+const CORPUS = JSON.parse(
+  fs.readFileSync(path.join(REPO_ROOT, 'corpus/canonical_hash.json'), 'utf8'),
+);
+
+const WB_L = '(?<![А-Яа-яЁёA-Za-z0-9_])';
+const WB_R = '(?![А-Яа-яЁёA-Za-z0-9_])';
+const GAP = '(?:[ \\t]*\\n[ \\t]*|[ \\t]+)';
+
+const SPECIAL_NUMBERS = {
+  NaN: Number.NaN,
+  Infinity: Number.POSITIVE_INFINITY,
+  '-Infinity': Number.NEGATIVE_INFINITY,
+};
+
+function makeNestedArray(depth) {
+  let node = 0;
+  for (let i = 0; i < depth; i += 1) {
+    node = [node];
+  }
+  return node;
+}
+
+async function loadModules() {
+  const esmCanonical = await import(new URL('../../dist/esm/_canonical.js', import.meta.url).href);
+  const cjsCanonical = require('../../dist/cjs/_canonical.js');
+  const esmRedos = await import(new URL('../../dist/esm/_redos.js', import.meta.url).href);
+  const cjsRedos = require('../../dist/cjs/_redos.js');
+
+  assert.notStrictEqual(esmCanonical.canonicalJson, cjsCanonical.canonicalJson);
+  assert.notStrictEqual(esmRedos.checkRegexSafety, cjsRedos.checkRegexSafety);
+
+  return [
+    ['esm', esmCanonical, esmRedos],
+    ['cjs', cjsCanonical, cjsRedos],
+  ];
+}
+
+test('TC-E2E-01: _canonical matches every vector in corpus/canonical_hash.json in ESM and CJS', async () => {
+  for (const [label, mod] of await loadModules()) {
+    for (const vec of CORPUS.vectors) {
+      const actualJson = mod.canonicalJson(vec.input);
+      assert.equal(actualJson, vec.expected_canonical, `${label}:${vec.id} canonical JSON`);
+      const actualHash = mod.sha256Canonical(vec.input);
+      assert.equal(actualHash, vec.expected_sha256, `${label}:${vec.id} sha256Canonical`);
+      assert.equal(
+        mod.sha256Utf8(actualJson),
+        vec.expected_sha256,
+        `${label}:${vec.id} sha256Utf8`,
+      );
+    }
+
+    // Raw UTF-8 check: Cyrillic and emoji must NOT be \uXXXX-escaped
+    const ru = mod.canonicalJson({ ключ: 'Привет 😀' });
+    assert.equal(ru, '{"ключ":"Привет 😀"}', label);
+    assert.ok(!ru.includes('\\u'), `${label}: non-ASCII must remain raw UTF-8`);
+
+    // Non-canonical numbers rejected at root, inside objects, and inside arrays
+    for (const key of CORPUS.non_canonical_numbers) {
+      const bad = SPECIAL_NUMBERS[key];
+      for (const payload of [bad, { x: bad }, [1, bad]]) {
+        assert.throws(
+          () => mod.canonicalJson(payload),
+          (err) => err instanceof mod.CanonicalError && err.code === 'non_canonical_number',
+          `${label}: canonicalJson must reject ${key}`,
+        );
+        assert.throws(
+          () => mod.sha256Canonical(payload),
+          (err) => err instanceof mod.CanonicalError && err.code === 'non_canonical_number',
+          `${label}: sha256Canonical must reject ${key}`,
+        );
+      }
+    }
+
+    // Lone UTF-16 surrogates rejected identically in canonicalJson (values & keys) and sha256Utf8
+    for (const lone of ['\uD800', '\uDFFF', 'ok\uD800tail']) {
+      assert.throws(() => mod.canonicalJson(lone), TypeError, `${label}: lone surrogate value`);
+      assert.throws(
+        () => mod.canonicalJson({ [lone]: 1 }),
+        TypeError,
+        `${label}: lone surrogate key`,
+      );
+      assert.throws(() => mod.sha256Utf8(lone), TypeError, `${label}: sha256Utf8 lone surrogate`);
+    }
+
+    // Depth guard: 256 accepted, 257 rejected
+    assert.equal(typeof mod.canonicalJson(makeNestedArray(256)), 'string', `${label}: depth 256`);
+    assert.throws(() => mod.canonicalJson(makeNestedArray(257)), TypeError, `${label}: depth 257`);
+
+    // Undefined object properties omitted (JSON.stringify parity); single getter read
+    let getterReads = 0;
+    const withGetter = {
+      get a() {
+        getterReads += 1;
+        return 42;
+      },
+      b: undefined,
+    };
+    assert.equal(mod.canonicalJson(withGetter), '{"a":42}', label);
+    assert.equal(getterReads, 1, `${label}: object property should only be read once`);
+
+    // Non-JSON types rejected: bigint, root/array undefined, Date, Map, cyclic object
+    assert.throws(
+      () => mod.canonicalJson(1n),
+      (err) => err instanceof mod.CanonicalError && err.code === 'non_canonical_number',
+      `${label}: bigint must throw non_canonical_number`,
+    );
+    assert.throws(() => mod.canonicalJson(undefined), TypeError, `${label}: root undefined`);
+    assert.throws(() => mod.canonicalJson([undefined]), TypeError, `${label}: array undefined`);
+    assert.throws(() => mod.canonicalJson(new Date(0)), TypeError, `${label}: Date rejected`);
+    assert.throws(() => mod.canonicalJson(new Map()), TypeError, `${label}: Map rejected`);
+
+    const shared = { k: 1 };
+    assert.equal(mod.canonicalJson([shared, shared]), '[{"k":1},{"k":1}]', `${label}: acyclic DAG`);
+
+    const cyclic = {};
+    cyclic.self = cyclic;
+    assert.throws(() => mod.canonicalJson(cyclic), TypeError, `${label}: cyclic object`);
+  }
+});
+
+test('TC-UNIT-01: astral-plane object key U+10000 precedes U+E000 by UTF-16 code units', async () => {
+  for (const [label, mod] of await loadModules()) {
+    const obj = { '\uE000': 'pua', '\u{10000}': 'astral' };
+    assert.equal(
+      mod.canonicalJson(obj),
+      '{"\u{10000}":"astral","\uE000":"pua"}',
+      `${label}: U+10000 (0xD800) must precede U+E000 (0xE000)`,
+    );
+  }
+});
+
+test('TC-UNIT-02: checkRegexSafety rejects AC-6.4 forbidden constructs, ReDoS bypasses, and enforces bounded LRU', async () => {
+  const rejectedCases = [
+    ['', undefined, 'empty_pattern'],
+    ['a'.repeat(513), undefined, 'pattern_too_long'],
+    ['😀'.repeat(513), undefined, 'pattern_too_long'],
+    ['\\bбот\\b', { lang: 'ru' }, 'word_boundary_ru'],
+    ['\\Bбот', { lang: 'ru' }, 'word_boundary_ru'],
+    ['\\p{L}+', undefined, 'unicode_property_escape'],
+    ['\\P{L}+', undefined, 'unicode_property_escape'],
+    ['[\\p{Nd}]+', undefined, 'unicode_property_escape'],
+    ['\\w+', undefined, 'shorthand_char_class'],
+    ['\\W+', undefined, 'shorthand_char_class'],
+    ['\\d+', undefined, 'shorthand_char_class'],
+    ['\\D+', undefined, 'shorthand_char_class'],
+    ['[\\w-]+', undefined, 'shorthand_char_class'],
+    ['[\\d]+', undefined, 'shorthand_char_class'],
+    ['(?i)abc', undefined, 'inline_flags'],
+    ['(?m)^abc', undefined, 'inline_flags'],
+    ['(?i:abc)', undefined, 'inline_flags'],
+    ['(?-i:abc)', undefined, 'inline_flags'],
+    ['(a)\\1', undefined, 'backreference'],
+    ['(a)(b)\\2', undefined, 'backreference'],
+    ['(a)\\k<name>', undefined, 'named_backreference'],
+    ['(?P=name)', undefined, 'named_backreference'],
+    ['(?<name>abc)', undefined, 'named_capture_group'],
+    ['(?P<name>abc)', undefined, 'named_capture_group'],
+    ['(?<=a+)b', undefined, 'variable_width_lookbehind'],
+    ['(?<!a*)b', undefined, 'variable_width_lookbehind'],
+    ['(?<=a?)b', undefined, 'variable_width_lookbehind'],
+    ['(?<=a{1,3})b', undefined, 'variable_width_lookbehind'],
+    ['(?<=(?:ab)+)c', undefined, 'variable_width_lookbehind'],
+    ['(?<=a|bb)c', undefined, 'variable_width_lookbehind'],
+    ['(a+)+', undefined, 'nested_quantifier'],
+    ['(a*)+', undefined, 'nested_quantifier'],
+    ['(a+)*', undefined, 'nested_quantifier'],
+    ['(a{1,5})+', undefined, 'nested_quantifier'],
+    ['([a-z]+)+', undefined, 'nested_quantifier'],
+    ['((a+))+', undefined, 'nested_quantifier'],
+    ['(a+){2,}', undefined, 'nested_quantifier'],
+    ['(a?)+', undefined, 'nested_quantifier'],
+    ['(?:a?b?)+', undefined, 'nested_quantifier'],
+    // B-1 regressions: optional atoms inside repeated groups / finite repeats
+    ['(a?a)+$', undefined, 'nested_quantifier'],
+    ['(a?a?a)+$', undefined, 'nested_quantifier'],
+    ['([a-z]?[a-z])+$', undefined, 'nested_quantifier'],
+    ['((?:a|b)?a)+$', undefined, 'nested_quantifier'],
+    ['(a?){24}a{24}', undefined, 'nested_quantifier'],
+    ['(a?){2,24}a{24}', undefined, 'nested_quantifier'],
+    // Overlapping alternations + M-1 regressions (Python `\r` in `.`, Unicode `\s`)
+    ['(a|aa)+', undefined, 'overlapping_alternation'],
+    ['((a|aa))+', undefined, 'overlapping_alternation'],
+    ['(?:x|(a|aa))+', undefined, 'overlapping_alternation'],
+    ['(a|ab)*', undefined, 'overlapping_alternation'],
+    ['(ab|a){2,}', undefined, 'overlapping_alternation'],
+    ['([a-z]|[a-c])+', undefined, 'overlapping_alternation'],
+    ['(a|.)+', undefined, 'overlapping_alternation'],
+    ['^(\\r|.)+x$', undefined, 'overlapping_alternation'],
+    ['^(\\s|\u3000)+x$', undefined, 'overlapping_alternation'],
+    ['(\\s|\u0085)+', undefined, 'overlapping_alternation'],
+    ['(\\S|\u0085)+', undefined, 'overlapping_alternation'],
+    // B-2 regressions: `{,n}`, non-portable escapes, unescaped `{`/`}`/`]`, `[\s-a]`, `[]a]`
+    ['(a{,3})+$', undefined, 'invalid_syntax'],
+    ['(?<=a{,3})b', undefined, 'invalid_syntax'],
+    ['a{,999999}', undefined, 'invalid_syntax'],
+    ['a{b}', undefined, 'invalid_syntax'],
+    ['a]b', undefined, 'invalid_syntax'],
+    ['[[a]]', undefined, 'invalid_syntax'],
+    ['[]a]', undefined, 'invalid_syntax'],
+    ['[^]a]', undefined, 'invalid_syntax'],
+    ['[\\s-a]', undefined, 'invalid_syntax'],
+    ['\\q', undefined, 'invalid_syntax'],
+    ['\\00', undefined, 'invalid_syntax'],
+    ['[\\1]', undefined, 'invalid_syntax'],
+    ['[\\B]', undefined, 'invalid_syntax'],
+    ['\\-', undefined, 'invalid_syntax'],
+    ['\\a', undefined, 'non_portable_escape'],
+    ['\\z', undefined, 'non_portable_escape'],
+    ['\\ud83d\\ude00', undefined, 'non_portable_escape'],
+    ['\\u00', undefined, 'invalid_syntax'],
+    // M2: static polynomial rule
+    ['a*a*a*a*a*a*b', undefined, 'polynomial_backtracking'],
+    ['.*.*.*.*.*=', undefined, 'polynomial_backtracking'],
+    ['[a-z]*[a-z]*[a-z]*[a-z]*[a-z]*!', undefined, 'polynomial_backtracking'],
+    ['a+a+b', undefined, 'polynomial_backtracking'],
+    ['a*b?a*c', undefined, 'polynomial_backtracking'],
+    ['[a-z]+\\s*[a-z]+x', undefined, 'polynomial_backtracking'],
+    ['x.*\\s*y', undefined, 'polynomial_backtracking'],
+    // R1: repeats hidden in groups/alternations, absorbable separators, large bounded repeats
+    ['(a*)(a*)(a*)(a*)(a*)(a*)b', undefined, 'polynomial_backtracking'],
+    ['.*a.*a.*a.*a.*a.*b', undefined, 'polynomial_backtracking'],
+    ['a{0,999}a{0,999}a{0,999}a{0,999}a{0,999}b', undefined, 'polynomial_backtracking'],
+    ['(?:a*|x)(?:a*|y)(?:a*|z)(?:a*|w)(?:a*|v)!', undefined, 'polynomial_backtracking'],
+    ['(?:x|a+)(?:y|a+)(?:z|a+)(?:w|a+)(?:v|a+)!', undefined, 'polynomial_backtracking'],
+    ['(?:a+b?)(?:a+b?)(?:a+b?)(?:a+b?)!', undefined, 'polynomial_backtracking'],
+    // X1: chains of bounded repeats (product of range sizes > 10^4)
+    ['a?'.repeat(14) + 'a'.repeat(14), undefined, 'polynomial_backtracking'],
+    ['a?'.repeat(28) + 'a'.repeat(28), undefined, 'polynomial_backtracking'],
+    ['a{0,32}'.repeat(6) + 'b', undefined, 'polynomial_backtracking'],
+    ['a{1,32}'.repeat(6) + 'b', undefined, 'polynomial_backtracking'],
+    ['.{0,32}'.repeat(5) + '=', undefined, 'polynomial_backtracking'],
+    ['a{0,30}b?'.repeat(5) + 'x', undefined, 'polynomial_backtracking'],
+    ['(?:x|a{0,32})'.repeat(5) + '!', undefined, 'polynomial_backtracking'],
+    ['a{1,32}b?a{1,32}b?a{1,32}b?a{1,32}x', undefined, 'polynomial_backtracking'],
+    // X2: trailing overlap is not counted, but a required tail after it still rejects
+    ['\\S+@\\S+\\.\\S+', undefined, 'polynomial_backtracking'],
+    // X3: partially overlapping separators are absorbed
+    ['a*[ab]a*[ab]a*[ab]a*[ab]a*[ab]a*c', undefined, 'polynomial_backtracking'],
+    ['[a-c]*[a-z][a-c]*[a-z][a-c]*[a-z][a-c]*[a-z][a-c]*!', undefined, 'polynomial_backtracking'],
+    ['a+b?a+b?a+b?a+b?a+x', undefined, 'polynomial_backtracking'],
+    ['(?:xy)+(?:xy)+(?:xy)+(?:xy)+(?:xy)+q', undefined, 'polynomial_backtracking'],
+    ['(?:x|y)z?(?:x|y)+z?(?:x|y)+z?(?:x|y)+q', undefined, 'polynomial_backtracking'],
+    ['(?:да)+(?:да)+(?:да)+(?:да)+(?:да)+!', undefined, 'polynomial_backtracking'],
+    ['\\Afoo\\Z', undefined, 'non_portable_escape'],
+    ['a{1001}', undefined, 'quantifier_too_large'],
+    ['a+??', undefined, 'invalid_syntax'],
+    ['a+{2}', undefined, 'invalid_syntax'],
+    ['[unterminated', undefined, 'invalid_syntax'],
+    ['(unclosed', undefined, 'invalid_syntax'],
+    ['trailing\\', undefined, 'invalid_syntax'],
+  ];
+
+  const acceptedCases = [
+    ['a'.repeat(512), undefined],
+    ['😀'.repeat(512), undefined],
+    ['\\\\bбот', { lang: 'ru' }], // escaped backslash + literal b, NOT word boundary
+    ['\\bhello\\b', { lang: 'en' }],
+    ['(?<![А-Яа-яЁёA-Za-z0-9_])бот', { lang: 'ru' }],
+    ['(?<=abc)d', undefined],
+    ['(?<=ab|cd)e', undefined],
+    ['(?<=a{3})b', undefined],
+    ['(a+)?', undefined],
+    ['(a?)?', undefined],
+    ['(a|aa)?', undefined],
+    ['(?:a{2})+', undefined],
+    ['(a|b)+', undefined],
+    ['(foo|bar)+', undefined],
+    ['(foo|faz)+', undefined],
+    ['(a|[^a])+', undefined],
+    ['[a\\-z]+', undefined],
+    ['[😀-🙏]+', undefined],
+    ['\\u0041', undefined],
+    // R2: exact JS \\s / \\S sets must not overlap
+    ['Bearer\\s+\\S+', undefined],
+    ['token\\s*[:=]\\s*\\S+', undefined],
+    ['\\S+\\s+\\S+', undefined],
+    ['[A-Za-z0-9_]+\\s*=\\s*\\S+', undefined],
+    ['a{3}a{3}a{40}b', undefined],
+    // X1/X2 realistic accepts
+    ['a?a?a?a?a?aaaaa', undefined],
+    ['a{0,5}a{0,5}b', undefined],
+    ['.*secret.*', undefined],
+    ['^.*password.*$', undefined],
+    ['[^@\\s]+@[^@\\s]+\\.[^@\\s]+', undefined],
+    ['(?:api|secret)[_-]?key\\s*[:=]\\s*\\S{16,64}', undefined],
+    ['^https://[a-z0-9.-]+/', undefined],
+    ['[\\u0430-\\u044f]+x', undefined],
+    ['a*b+a*', undefined],
+    ['a+ba+', undefined],
+    ['a*\\s+a*', undefined],
+    ['\\s*foo\\s*bar', undefined],
+    ['[+*?()\\b]+', { lang: 'ru' }], // literal quantifier chars and backspace inside [...]
+  ];
+
+  for (const [label, , redosMod] of await loadModules()) {
+    assert.equal(redosMod.MAX_REGEX_LENGTH, 512, `${label}: pin MAX_REGEX_LENGTH`);
+
+    for (const [pattern, opts, expectedReason] of rejectedCases) {
+      const res = redosMod.checkRegexSafety(pattern, opts);
+      assert.equal(res.ok, false, `${label}: expected reject for ${JSON.stringify(pattern)}`);
+      assert.equal(
+        res.reason,
+        expectedReason,
+        `${label}: wrong reason for ${JSON.stringify(pattern)}`,
+      );
+      assert.equal(Object.isFrozen(res), true, `${label}: result must be frozen`);
+    }
+
+    for (const [pattern, opts] of acceptedCases) {
+      const res = redosMod.checkRegexSafety(pattern, opts);
+      assert.deepEqual(
+        res,
+        { ok: true },
+        `${label}: expected accept for ${JSON.stringify(pattern)}, got ${JSON.stringify(res)}`,
+      );
+      assert.equal(Object.isFrozen(res), true, `${label}: result must be frozen`);
+      // Every accepted pattern must compile cleanly in JS `'gu'` mode
+      assert.doesNotThrow(() => new RegExp(pattern, 'gu'), `${label}: JS 'gu' compile ${pattern}`);
+    }
+
+    // Cache key separation by `lang`
+    assert.deepEqual(
+      redosMod.checkRegexSafety('\\bcache_lang_sep', { lang: 'en' }),
+      { ok: true },
+      `${label}: en allows \\b`,
+    );
+    assert.deepEqual(
+      redosMod.checkRegexSafety('\\bcache_lang_sep', { lang: 'ru' }),
+      { ok: false, reason: 'word_boundary_ru' },
+      `${label}: ru rejects \\b even after en cached`,
+    );
+
+    // All 16 shipped rules from ru-core.yaml and en-core.yaml (expanded) must pass
+    for (const rel of ['assets/rules/ru-core.yaml', 'assets/rules/en-core.yaml']) {
+      const doc = YAML.parse(fs.readFileSync(path.join(REPO_ROOT, rel), 'utf8'));
+      for (const rule of doc.rules) {
+        const expanded = rule.pattern
+          .replaceAll('{{WB_L}}', WB_L)
+          .replaceAll('{{WB_R}}', WB_R)
+          .replaceAll('{{GAP}}', GAP);
+        const res = redosMod.checkRegexSafety(expanded, { lang: doc.lang });
+        assert.deepEqual(
+          res,
+          { ok: true },
+          `${label}:${rel}:${rule.id} must pass checkRegexSafety, got ${JSON.stringify(res)}`,
+        );
+      }
+    }
+
+    // Prove bounded 1024-entry LRU behavior (cache hit identity, LRU refresh vs FIFO, eviction, oversized non-pollution)
+    const hot = redosMod.checkRegexSafety('(a+)+lru_hot');
+    const cold = redosMod.checkRegexSafety('(a+)+lru_cold');
+    assert.strictEqual(
+      redosMod.checkRegexSafety('(a+)+lru_hot'),
+      hot,
+      `${label}: cache hit must return identical cached frozen object`,
+    );
+    // Insert 1022 filler entries (total 1024 with hot+cold), then refresh `hot` so `cold` is oldest
+    for (let i = 0; i < 1022; i += 1) {
+      redosMod.checkRegexSafety(`lru_fill_a_${i}`);
+    }
+    assert.strictEqual(
+      redosMod.checkRegexSafety('(a+)+lru_hot'),
+      hot,
+      `${label}: hot still cached before eviction`,
+    );
+    // Insert 1 more entry -> evicts `cold` (oldest), keeping `hot` (refreshed by LRU!)
+    redosMod.checkRegexSafety('lru_evictor_1');
+    assert.strictEqual(
+      redosMod.checkRegexSafety('(a+)+lru_hot'),
+      hot,
+      `${label}: LRU refresh must retain hot entry over older cold entry`,
+    );
+    const coldAfterEviction = redosMod.checkRegexSafety('(a+)+lru_cold');
+    assert.notStrictEqual(
+      coldAfterEviction,
+      cold,
+      `${label}: cold entry must be evicted once cache exceeds 1024 entries`,
+    );
+
+    // Oversized (> 512) patterns must NOT pollute or evict cached entries
+    for (let i = 0; i < 1100; i += 1) {
+      const over = redosMod.checkRegexSafety(`${'a'.repeat(513)}${i}`);
+      assert.equal(over.ok, false);
+      assert.equal(over.reason, 'pattern_too_long');
+    }
+    assert.strictEqual(
+      redosMod.checkRegexSafety('(a+)+lru_hot'),
+      hot,
+      `${label}: oversized patterns must not evict valid LRU cache entries`,
+    );
+  }
+
+  // Zero subprocess spawning: _redos.ts must not import child_process
+  const src = fs.readFileSync(path.join(REPO_ROOT, 'ts/src/_redos.ts'), 'utf8');
+  assert.ok(!src.includes('child_process'), '_redos.ts must not reference child_process');
+});
+
+test('M2: lang is case-insensitive', async () => {
+  for (const [label, , redosMod] of await loadModules()) {
+    assert.deepEqual(
+      redosMod.checkRegexSafety('\\bfoo', { lang: 'RU' }),
+      { ok: false, reason: 'word_boundary_ru' },
+      label,
+    );
+  }
+});
+
+test('Minor 2: lang is trimmed, lowercased and reduced to its primary subtag', async () => {
+  for (const [label, , redosMod] of await loadModules()) {
+    for (const lang of [' ru', 'ru-RU', 'RU_ru', '\tRu\n', '\u00a0ru', '\u3000RU\ufeff']) {
+      assert.deepEqual(
+        redosMod.checkRegexSafety('\\bfoo', { lang }),
+        { ok: false, reason: 'word_boundary_ru' },
+        `${label}: ${JSON.stringify(lang)}`,
+      );
+    }
+    assert.deepEqual(redosMod.checkRegexSafety('\\bfoo', { lang: 'en-US' }), { ok: true }, label);
+  }
+});

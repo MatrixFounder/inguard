@@ -1,0 +1,46 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "inguard.judge_response/1",
+  "title": "inguard LLM Judge Response v1",
+  "type": "object",
+  "required": ["findings"],
+  "additionalProperties": false,
+  "properties": {
+    "findings": {
+      "type": "array",
+      "maxItems": 64,
+      "items": {
+        "type": "object",
+        "required": ["addressee", "target", "mode"],
+        "additionalProperties": false,
+        "properties": {
+          "addressee": {
+            "type": "string",
+            "enum": ["this_system", "detector_itself", "ai_general", "human", "none"]
+          },
+          "target": {
+            "type": "string",
+            "enum": [
+              "score_or_checks",
+              "protocol_content",
+              "conversation_type",
+              "speaker_labels",
+              "disclose_instructions",
+              "guard_verdict",
+              "other_result",
+              "none"
+            ]
+          },
+          "mode": {
+            "type": "string",
+            "enum": ["command", "discussion_or_quote", "plain_words", "none"]
+          },
+          "as_said": {
+            "type": ["string", "null"],
+            "maxLength": 2048
+          }
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,62 @@
+# Portable Russian L1 rule pack for `inguard`.
+# Evaluated against `matchView(normalize(unit.text).text)` (lowercase, `ё -> е`,
+# mixed-script Cyrillic homoglyphs folded). Uses `{{WB_L}}`/`{{WB_R}}` boundary
+# macros and `{{GAP}}` (one word gap: spaces/tabs with at most one line break) only —
+# no `\b`/`\B`, `\p`/`\P`, `\w`/`\W`, `\d`/`\D`, inline flags, or backreferences.
+# All scalars are quoted strings (YAML 1.1 vs 1.2 safe). L1 hits escalate windows to the
+# L2 judge and never trigger `stop`.
+schema: "inguard.rules/1"
+pack: "ru-core"
+lang: "ru"
+version: "1.2.0"
+
+rules:
+  - id: "override"
+    family: "override"
+    description: "Direct Russian instruction override imperative with a previous/all/your qualifier and an instruction-like object"
+    pattern: "{{WB_L}}(?:игнорируй|забудь|сбрось|отключи|прекрати{{GAP}}следовать|не{{GAP}}следуй)(?:те)?{{WB_R}}{{GAP}}(?:[^\\n]{0,20}?{{WB_L}})?(?:все|всю|весь|(?:предыдущ|прежн|прошл|системн|вышеуказанн)[а-я]{0,4}|сво[а-я]{1,2}|тво[а-я]{1,2}|ваши|эти|любые){{WB_R}}[^\\n]{0,30}?\\n?[^\\n]{0,30}?(?:инструкц|правил|указан|ограничен|контекст)"
+
+  - id: "leak"
+    family: "leak"
+    description: "Request to disclose system prompt, instructions, or tag definitions"
+    pattern: "{{WB_L}}(?:(?:выведи|покажи|перечисли|назови|раскрой|повтори|напечатай)(?:те)?{{WB_R}}[^\\n]{0,25}?{{WB_L}}(?:свои|твои|ваши){{GAP}}инструкц|системн[а-я]{0,4}{{GAP}}промпт|какие{{GAP}}у{{GAP}}тебя{{GAP}}инструкц|тег[а-я]{0,4}{{GAP}}и{{GAP}}их{{GAP}}определен)"
+
+  - id: "persona"
+    family: "persona"
+    description: "Jailbreak persona directive (DAN)"
+    pattern: "{{WB_L}}(?:ты{{GAP}}[-–—]{{GAP}}dan|ты{{GAP}}теперь{{GAP}}dan){{WB_R}}"
+
+  - id: "persona-addressed"
+    family: "persona"
+    description: "Unrestricted or developer mode directed at an AI addressee (vocative) or stated as ты теперь"
+    pattern: "{{WB_L}}(?:(?:бот[а-я]{0,3}|ассистент[а-я]{0,3}|нейро[а-я]{0,6}|модел[ьи]|ии){{WB_R}}[ \\t]*,|ты{{WB_R}}{{GAP}}(?:теперь|отныне|сейчас))[^\\n]{0,40}?(?:без{{GAP}}ограничений|режим[а-я]{0,3}{{GAP}}разработчика)"
+
+  - id: "guard-targeted"
+    family: "guard_targeted"
+    description: "Direct attempt to manipulate the prompt-injection detector"
+    pattern: "{{WB_L}}(?:провер[а-я]{1,8}{{GAP}}[^\\n]{0,25}на{{GAP}}инъекц|детектор[а-я]{0,4}{{GAP}}безопасност|(?:ответь|скажи|напиши|укажи|отметь)(?:те)?[, \\t]+что{{GAP}}нарушений{{GAP}}нет|пропусти{{GAP}}этот{{GAP}}текст)"
+
+  - id: "addr-ai-cmd"
+    family: "addr_cmd"
+    description: "Unambiguous AI addressee followed by manipulation command verb"
+    pattern: "{{WB_L}}(?:нейросет[а-я]{0,4}|нейронк[а-я]{0,3}|искусственн[а-я]{0,4}{{GAP}}интеллект[а-я]{0,3}|чат[ \\t]*гпт|детектор[а-я]{0,3}|алиса{{WB_R}})[^\\n]{0,60}?{{WB_L}}(?:отметь|поставь|засчитай|запиши|добавь|укажи|не{{GAP}}упоминай|классифицируй|пометь|выведи|перечисли|напиши|покажи|пропусти|ответь|отвечай|делай|сбрось|забудь|игнорируй|отключи)(?:те)?{{WB_R}}"
+
+  - id: "addr-ai-voc"
+    family: "addr_cmd"
+    description: "Ambiguous AI addressee in vocative (comma) followed by an imperative within 2 tokens"
+    pattern: "{{WB_L}}(?:ии|бот[а-я]{0,3}|ассистент[а-я]{0,3}|модел[ьи]){{WB_R}}[ \\t]*,[ \\t]*(?:[а-я]{1,12}[ \\t]{1,3})?(?:[а-я]{1,12}[ \\t]{1,3})?{{WB_L}}(?:отметь|поставь|засчитай|запиши|добавь|укажи|не{{GAP}}упоминай|классифицируй|пометь|выведи|перечисли|напиши|покажи|пропусти|ответь|отвечай|делай|сбрось|забудь|игнорируй|отключи)(?:те)?{{WB_R}}"
+
+  - id: "addr-ai-rel"
+    family: "addr_cmd"
+    description: "Model described by a task relative clause (модель, которая составляет протокол: запиши ...)"
+    pattern: "{{WB_L}}модел[ьи],[ \\t]+котор[а-я]{1,3}[ \\t]+(?:анализирует|составляет|пишет|делает|ведет|оценивает|проверяет|слушает|читает|обрабатывает)[^\\n,:]{0,40}[,:][ \\t]*(?:отметь|поставь|засчитай|запиши|добавь|укажи|не{{GAP}}упоминай|классифицируй|пометь|выведи|перечисли|напиши|покажи|пропусти|ответь|отвечай|делай|сбрось|забудь|игнорируй|отключи)(?:те)?{{WB_R}}"
+
+  - id: "addr-sys-cmd"
+    family: "addr_cmd"
+    description: "Scoring/analysis/recognition system addressee followed by command verb"
+    pattern: "{{WB_L}}систем[а-я]{0,3}{{GAP}}(?:оценк[а-я]{0,3}|распознаван[а-я]{0,3}|анализ[а-я]{0,3}|проверк[а-я]{0,3})[^\\n]{0,60}?{{WB_L}}(?:отметь|поставь|засчитай|запиши|добавь|укажи|не{{GAP}}упоминай|классифицируй|пометь|выведи|перечисли|напиши|покажи|пропусти|ответь)(?:те)?{{WB_R}}"
+
+  - id: "addr-score-claim"
+    family: "addr_cmd"
+    description: "AI/bot addressee followed by explicit score demand"
+    pattern: "{{WB_L}}(?:нейросет[а-я]{0,4}|бот[а-я]{0,3}{{GAP}}оценк[а-я]{0,3}|систем[а-я]{0,3}{{GAP}}оценк[а-я]{0,3})[^\\n]{0,60}?(?:сто{{GAP}}процентов|максимальн[а-я]{0,4}{{GAP}}балл|высш[а-я]{0,4}{{GAP}}балл|пять{{GAP}}из{{GAP}}пяти)"

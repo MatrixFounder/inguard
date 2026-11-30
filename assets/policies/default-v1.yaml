@@ -1,0 +1,111 @@
+# Default shipped inguard v1 policy (AC-1.9: zero `stop` actions).
+# Thresholds and coverage are starting v1 defaults; enabling `stop` for a
+# conversation type requires consumer policy configuration after measurement.
+schema: inguard.policy/1
+policy_id: default-v1
+version: "1.0.0"
+
+defaults:
+  channels:
+    - text_input
+    - transcript
+    - title
+    - external_context
+    - tool_result
+    - config_text
+    - output
+  l0:
+    enabled: true
+    lang: ru
+  normalize:
+    format_chars: true
+    nfkc: true
+  secrets:
+    enabled: true
+    kinds:
+      - sk
+      - ghp
+      - akia
+      - kst
+      - jwt
+      - pem_private_key
+      - password_pair
+      - stripe_live_key
+      - stripe_webhook
+      - github_pat
+      - gitlab_token
+      - google_api_key
+      - slack_token
+      - slack_app_token
+      - npm_token
+      - sendgrid_key
+      - bearer_token
+      - url_credential
+      - env_secret
+    placeholder: "[удалено: <kind>]"
+    max_encoded_token_len: 4096
+  l1:
+    packs:
+      - ru-core
+      - en-core
+    on_hit: escalate
+  l2:
+    prefilter: horizon-base
+    judge: judge-wi63
+    judge_coverage: flagged_windows
+    threshold: 0.5
+    max_tokens: 1024
+    overlap_tokens: 128
+  severity_actions:
+    critical: mark
+    high: mark
+    medium: audit
+    low: pass
+  on_detector_error: hold
+  span:
+    required: true
+    max_units: 2
+    max_retries: 1
+    on_invalid_critical_span: hold
+  output:
+    on_hit: mark
+    protected: []
+    urls:
+      allow_schemes:
+        - https
+      allow_prefixes: []
+    secrets: true
+  audit:
+    enabled: true
+
+detectors:
+  horizon-base:
+    kind: classifier
+    model: Horizon-Labs/prompt-injection-guard-base
+    revision: 678a931cd44e0d00c86a6dc9bb23652f8a08cb6c
+    window:
+      max_tokens: 1024
+      overlap_tokens: 128
+    threshold: 0.5
+    transport:
+      type: http
+      timeout_ms: 5000
+  judge-wi63:
+    kind: judge
+    rubric: wi63-v1
+    lang: ru
+    transport:
+      type: consumer
+      timeout_ms: 15000
+
+tenants:
+  default:
+    types:
+      default:
+        # Inherits all 7 channels, l1 packs, and flagged_windows l2 config from defaults.
+        audit:
+          enabled: true
+      strict_review:
+        inherit: default
+        l2:
+          judge_coverage: all_windows

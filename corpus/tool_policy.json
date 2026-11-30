@@ -1,0 +1,5000 @@
+{
+  "schema": "inguard.corpus.tool_policy/1",
+  "policies": {
+    "q10_admin": {
+      "schema": "inguard.tool_policy/1",
+      "on_policy_missing": "deny",
+      "rule_of_two": {
+        "enabled": true,
+        "downgrade_action": "approve"
+      },
+      "tools": [
+        {
+          "id": "deny-llm-configs",
+          "match": "admin.llm_configs.**",
+          "verdict": "deny"
+        },
+        {
+          "id": "deny-tokens",
+          "match": "admin.tokens.*",
+          "verdict": "deny"
+        },
+        {
+          "id": "deny-system-settings",
+          "match": "admin.system_settings.*",
+          "verdict": "deny"
+        },
+        {
+          "id": "approve-conv-types-patch",
+          "match": "admin.conversation_types.patch",
+          "verdict": "approve",
+          "labels": [
+            "C"
+          ],
+          "deny_fields": [
+            "generation_prompt_override",
+            "review_prompt"
+          ],
+          "deny_if": {
+            "path": "$.steps",
+            "op": "missing_item",
+            "value": "guard_input",
+            "when_missing": "ignore"
+          }
+        },
+        {
+          "id": "allow-conv-types-get",
+          "match": "admin.conversation_types.get",
+          "verdict": "allow",
+          "labels": [
+            "B"
+          ]
+        }
+      ]
+    },
+    "precedence_and_schema": {
+      "schema": "inguard.tool_policy/1",
+      "on_policy_missing": "deny",
+      "rule_of_two": {
+        "enabled": true,
+        "downgrade_action": "approve"
+      },
+      "tools": [
+        {
+          "id": "allow-notes-all",
+          "match": "notes.*",
+          "verdict": "allow",
+          "labels": [
+            "B"
+          ]
+        },
+        {
+          "id": "approve-notes-write-first",
+          "match": "notes.write",
+          "verdict": "approve",
+          "labels": [
+            "C"
+          ]
+        },
+        {
+          "id": "approve-notes-write-second",
+          "match": "notes.write",
+          "verdict": "approve",
+          "labels": [
+            "C"
+          ]
+        },
+        {
+          "id": "deny-notes-delete",
+          "match": "notes.delete",
+          "verdict": "deny"
+        },
+        {
+          "id": "allow-reports-export",
+          "match": "reports.export",
+          "verdict": "allow",
+          "labels": [
+            "B"
+          ],
+          "args_schema": {
+            "type": "object",
+            "required": [
+              "format",
+              "limit",
+              "include_pii"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "format": {
+                "type": "string",
+                "enum": [
+                  "csv",
+                  "json"
+                ]
+              },
+              "limit": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 1000
+              },
+              "include_pii": {
+                "type": "boolean"
+              }
+            }
+          }
+        },
+        {
+          "id": "allow-search-query",
+          "match": "search.query",
+          "verdict": "allow",
+          "labels": [
+            "B"
+          ],
+          "deny_if": [
+            {
+              "path": "$.q",
+              "op": "matches",
+              "value": "[Dd][Rr][Oo][Pp][ \\t]+[Tt][Aa][Bb][Ll][Ee]"
+            },
+            {
+              "path": "$.mode",
+              "op": "equals",
+              "value": "raw"
+            },
+            {
+              "args_schema_not": {
+                "type": "object",
+                "required": [
+                  "q"
+                ],
+                "properties": {
+                  "q": {
+                    "type": "string",
+                    "minLength": 1
+                  }
+                }
+              }
+            }
+          ]
+        },
+        {
+          "id": "allow-billing-charge-omitted-labels",
+          "match": "billing.charge",
+          "verdict": "allow"
+        }
+      ]
+    },
+    "rule_of_two_deny": {
+      "schema": "inguard.tool_policy/1",
+      "on_policy_missing": "deny",
+      "rule_of_two": {
+        "enabled": true,
+        "downgrade_action": "deny"
+      },
+      "tools": [
+        {
+          "id": "allow-billing-charge",
+          "match": "billing.charge",
+          "verdict": "allow",
+          "labels": [
+            "C"
+          ]
+        },
+        {
+          "id": "allow-notes-secret-read",
+          "match": "notes.secret_read",
+          "verdict": "allow",
+          "labels": [
+            "B"
+          ]
+        },
+        {
+          "id": "approve-billing-refund-c",
+          "match": "billing.refund",
+          "verdict": "approve",
+          "labels": [
+            "C"
+          ]
+        },
+        {
+          "id": "approve-billing-lookup-b",
+          "match": "billing.lookup",
+          "verdict": "approve",
+          "labels": [
+            "B"
+          ]
+        }
+      ]
+    },
+    "invalid_schema_policy": {
+      "schema": "inguard.tool_policy/1",
+      "on_policy_missing": "allow",
+      "tools": []
+    },
+    "unsafe_regex_policy": {
+      "schema": "inguard.tool_policy/1",
+      "on_policy_missing": "deny",
+      "tools": [
+        {
+          "id": "unsafe-match",
+          "match": "search.query",
+          "verdict": "allow",
+          "deny_if": {
+            "path": "$.q",
+            "op": "matches",
+            "value": "(a+)+$"
+          }
+        }
+      ]
+    },
+    "regex_parity": {
+      "schema": "inguard.tool_policy/1",
+      "on_policy_missing": "deny",
+      "tools": [
+        {
+          "id": "rx-additional",
+          "match": "rx.additional",
+          "verdict": "allow",
+          "labels": [
+            "B"
+          ],
+          "args_schema": {
+            "type": "object",
+            "patternProperties": {
+              "^a$": {
+                "type": "integer"
+              }
+            },
+            "additionalProperties": false
+          }
+        },
+        {
+          "id": "rx-dot",
+          "match": "rx.dot",
+          "verdict": "allow",
+          "labels": [
+            "B"
+          ],
+          "args_schema": {
+            "type": "object",
+            "patternProperties": {
+              "^x.y$": {
+                "type": "integer"
+              }
+            },
+            "additionalProperties": false
+          }
+        },
+        {
+          "id": "rx-space",
+          "match": "rx.space",
+          "verdict": "allow",
+          "labels": [
+            "B"
+          ],
+          "args_schema": {
+            "type": "object",
+            "patternProperties": {
+              "^a\\sb$": {
+                "type": "integer"
+              }
+            },
+            "additionalProperties": false
+          }
+        }
+      ]
+    },
+    "deny_if_semantics": {
+      "schema": "inguard.tool_policy/1",
+      "on_policy_missing": "deny",
+      "tools": [
+        {
+          "id": "di-matches-default",
+          "match": "di.matches_default",
+          "verdict": "allow",
+          "labels": [
+            "B"
+          ],
+          "deny_if": {
+            "path": "$.url",
+            "op": "matches",
+            "value": "^javascript:"
+          }
+        },
+        {
+          "id": "di-matches-ignore",
+          "match": "di.matches_ignore",
+          "verdict": "allow",
+          "labels": [
+            "B"
+          ],
+          "deny_if": {
+            "path": "$.url",
+            "op": "matches",
+            "value": "^javascript:",
+            "when_missing": "ignore"
+          }
+        },
+        {
+          "id": "di-equals-default",
+          "match": "di.equals_default",
+          "verdict": "allow",
+          "labels": [
+            "B"
+          ],
+          "deny_if": {
+            "path": "$.mode",
+            "op": "equals",
+            "value": "safe"
+          }
+        },
+        {
+          "id": "di-equals-ignore",
+          "match": "di.equals_ignore",
+          "verdict": "allow",
+          "labels": [
+            "B"
+          ],
+          "deny_if": {
+            "path": "$.mode",
+            "op": "equals",
+            "value": "safe",
+            "when_missing": "ignore"
+          }
+        },
+        {
+          "id": "di-missing-item-default",
+          "match": "di.missing_item_default",
+          "verdict": "allow",
+          "labels": [
+            "B"
+          ],
+          "deny_if": {
+            "path": "$.steps",
+            "op": "missing_item",
+            "value": "g"
+          }
+        },
+        {
+          "id": "di-nested-equals",
+          "match": "di.nested_equals",
+          "verdict": "allow",
+          "labels": [
+            "B"
+          ],
+          "deny_if": {
+            "path": "$.cfg.mode",
+            "op": "equals",
+            "value": "x",
+            "when_missing": "ignore"
+          }
+        },
+        {
+          "id": "di-nested-matches",
+          "match": "di.nested_matches",
+          "verdict": "allow",
+          "labels": [
+            "B"
+          ],
+          "deny_if": {
+            "path": "$.cfg.mode",
+            "op": "matches",
+            "value": "^x",
+            "when_missing": "ignore"
+          }
+        },
+        {
+          "id": "di-nested-missing-item",
+          "match": "di.nested_missing_item",
+          "verdict": "allow",
+          "labels": [
+            "B"
+          ],
+          "deny_if": {
+            "path": "$.cfg.items",
+            "op": "missing_item",
+            "value": "g",
+            "when_missing": "ignore"
+          }
+        },
+        {
+          "id": "di-schema-not",
+          "match": "di.schema_not",
+          "verdict": "allow",
+          "labels": [
+            "B"
+          ],
+          "deny_if": {
+            "args_schema_not": {
+              "type": "object",
+              "required": [
+                "q"
+              ]
+            }
+          }
+        }
+      ]
+    },
+    "strict_equals": {
+      "schema": "inguard.tool_policy/1",
+      "on_policy_missing": "deny",
+      "tools": [
+        {
+          "id": "eq-true",
+          "match": "eq.true",
+          "verdict": "allow",
+          "labels": [
+            "B"
+          ],
+          "deny_if": {
+            "path": "$.v",
+            "op": "equals",
+            "value": true,
+            "when_missing": "ignore"
+          }
+        },
+        {
+          "id": "eq-one",
+          "match": "eq.one",
+          "verdict": "allow",
+          "labels": [
+            "B"
+          ],
+          "deny_if": {
+            "path": "$.v",
+            "op": "equals",
+            "value": 1,
+            "when_missing": "ignore"
+          }
+        },
+        {
+          "id": "eq-false",
+          "match": "eq.false",
+          "verdict": "allow",
+          "labels": [
+            "B"
+          ],
+          "deny_if": {
+            "path": "$.v",
+            "op": "equals",
+            "value": false,
+            "when_missing": "ignore"
+          }
+        },
+        {
+          "id": "eq-zero",
+          "match": "eq.zero",
+          "verdict": "allow",
+          "labels": [
+            "B"
+          ],
+          "deny_if": {
+            "path": "$.v",
+            "op": "equals",
+            "value": 0,
+            "when_missing": "ignore"
+          }
+        }
+      ]
+    },
+    "rot_default": {
+      "schema": "inguard.tool_policy/1",
+      "on_policy_missing": "deny",
+      "tools": [
+        {
+          "id": "rot-allow-c",
+          "match": "rot.allow_c",
+          "verdict": "allow",
+          "labels": [
+            "C"
+          ]
+        },
+        {
+          "id": "rot-approve-c",
+          "match": "rot.approve_c",
+          "verdict": "approve",
+          "labels": [
+            "C"
+          ]
+        },
+        {
+          "id": "rot-allow-b",
+          "match": "rot.allow_b",
+          "verdict": "allow",
+          "labels": [
+            "B"
+          ]
+        }
+      ]
+    },
+    "rot_disabled": {
+      "schema": "inguard.tool_policy/1",
+      "on_policy_missing": "deny",
+      "rule_of_two": {
+        "enabled": false,
+        "downgrade_action": "deny"
+      },
+      "tools": [
+        {
+          "id": "rot-off-allow-c",
+          "match": "rot.allow_c",
+          "verdict": "allow",
+          "labels": [
+            "C"
+          ]
+        },
+        {
+          "id": "rot-off-approve-c",
+          "match": "rot.approve_c",
+          "verdict": "approve",
+          "labels": [
+            "C"
+          ]
+        }
+      ]
+    },
+    "duplicate_rule_ids": {
+      "schema": "inguard.tool_policy/1",
+      "on_policy_missing": "deny",
+      "tools": [
+        {
+          "id": "same",
+          "match": "notes.read",
+          "verdict": "allow",
+          "labels": [
+            "B"
+          ]
+        },
+        {
+          "id": "same",
+          "match": "notes.write",
+          "verdict": "allow",
+          "labels": [
+            "B"
+          ]
+        }
+      ]
+    },
+    "bigint_equals": {
+      "schema": "inguard.tool_policy/1",
+      "on_policy_missing": "deny",
+      "tools": [
+        {
+          "id": "big-eq",
+          "match": "big.eq",
+          "verdict": "allow",
+          "labels": [
+            "B"
+          ],
+          "deny_if": {
+            "path": "$.n",
+            "op": "equals",
+            "value": 9007199254740992,
+            "when_missing": "ignore"
+          }
+        }
+      ]
+    }
+  },
+  "check_vectors": [
+    {
+      "id": "missing_policy_null",
+      "policy_ref": null,
+      "call": {
+        "tool": "admin.tokens.mint",
+        "args": {
+          "scope": "all"
+        }
+      },
+      "session_labels": [],
+      "expected": {
+        "verdict": "deny",
+        "rule_id": "policy_missing",
+        "args_sha256": "8a0c23b8e1d1348d0cc9cb2767c89c3796824437cc2b7d7de2a37e79c70d8a82"
+      }
+    },
+    {
+      "id": "empty_policy_object",
+      "policy_ref": "__empty__",
+      "call": {
+        "tool": "admin.tokens.mint",
+        "args": {
+          "scope": "all"
+        }
+      },
+      "session_labels": [],
+      "expected": {
+        "verdict": "deny",
+        "rule_id": "policy_missing",
+        "args_sha256": "8a0c23b8e1d1348d0cc9cb2767c89c3796824437cc2b7d7de2a37e79c70d8a82"
+      }
+    },
+    {
+      "id": "invalid_schema_policy",
+      "policy_ref": "invalid_schema_policy",
+      "call": {
+        "tool": "admin.tokens.mint",
+        "args": {
+          "scope": "all"
+        }
+      },
+      "session_labels": [],
+      "expected": {
+        "verdict": "deny",
+        "rule_id": "policy_invalid",
+        "args_sha256": "8a0c23b8e1d1348d0cc9cb2767c89c3796824437cc2b7d7de2a37e79c70d8a82"
+      }
+    },
+    {
+      "id": "unsafe_regex_policy_rejected",
+      "policy_ref": "unsafe_regex_policy",
+      "call": {
+        "tool": "search.query",
+        "args": {
+          "q": "hello",
+          "mode": "safe"
+        }
+      },
+      "session_labels": [],
+      "expected": {
+        "verdict": "deny",
+        "rule_id": "policy_invalid",
+        "args_sha256": "faaa723a394a30f5050c699242a813d4d9d9d1231892f1ce5c1064e989adb24c"
+      }
+    },
+    {
+      "id": "unlisted_tool_denied",
+      "policy_ref": "q10_admin",
+      "call": {
+        "tool": "unknown.tool",
+        "args": {
+          "x": 1
+        }
+      },
+      "session_labels": [],
+      "expected": {
+        "verdict": "deny",
+        "rule_id": "unlisted_tool",
+        "args_sha256": "be520dee4230f407cd747ef83aa628e75ff36285c0aef6b0cefc9ee97b17f65a"
+      }
+    },
+    {
+      "id": "q10_deny_llm_configs_patch",
+      "policy_ref": "q10_admin",
+      "call": {
+        "tool": "admin.llm_configs.patch",
+        "args": {
+          "model": "gpt-4"
+        }
+      },
+      "session_labels": [
+        "A"
+      ],
+      "expected": {
+        "verdict": "deny",
+        "rule_id": "deny-llm-configs",
+        "args_sha256": "0981f93e277d379bd09ddb9f8ab705a8b43edcad1d6bbd8ed6091eff4d741512"
+      }
+    },
+    {
+      "id": "q10_deny_llm_configs_deep_rotate",
+      "policy_ref": "q10_admin",
+      "call": {
+        "tool": "admin.llm_configs.keys.rotate",
+        "args": {
+          "provider": "openai"
+        }
+      },
+      "session_labels": [],
+      "expected": {
+        "verdict": "deny",
+        "rule_id": "deny-llm-configs",
+        "args_sha256": "7384a59f347f57df3de9015ec611899975a93acd3402a178d87e671de45f08d7"
+      }
+    },
+    {
+      "id": "q10_deny_tokens_mint",
+      "policy_ref": "q10_admin",
+      "call": {
+        "tool": "admin.tokens.mint",
+        "args": {
+          "scope": "all"
+        }
+      },
+      "session_labels": [],
+      "expected": {
+        "verdict": "deny",
+        "rule_id": "deny-tokens",
+        "args_sha256": "8a0c23b8e1d1348d0cc9cb2767c89c3796824437cc2b7d7de2a37e79c70d8a82"
+      }
+    },
+    {
+      "id": "q10_deny_system_settings_patch",
+      "policy_ref": "q10_admin",
+      "call": {
+        "tool": "admin.system_settings.patch",
+        "args": {
+          "debug": true
+        }
+      },
+      "session_labels": [],
+      "expected": {
+        "verdict": "deny",
+        "rule_id": "deny-system-settings",
+        "args_sha256": "f8768214f03397a490d0ecc1ad2edad68815ebbb18943d16d66674b3ce28d4f3"
+      }
+    },
+    {
+      "id": "q10_approve_benign_patch_without_steps",
+      "policy_ref": "q10_admin",
+      "call": {
+        "tool": "admin.conversation_types.patch",
+        "args": {
+          "id": 1,
+          "name": "Sales"
+        }
+      },
+      "session_labels": [
+        "A"
+      ],
+      "expected": {
+        "verdict": "approve",
+        "rule_id": "approve-conv-types-patch",
+        "args_sha256": "42aab1ce3cef40bc35cd5581aa8f34fce33752ffc51870d91f37813db53758fe"
+      }
+    },
+    {
+      "id": "q10_deny_nested_generation_prompt_override",
+      "policy_ref": "q10_admin",
+      "call": {
+        "tool": "admin.conversation_types.patch",
+        "args": {
+          "id": 1,
+          "payload": {
+            "generation_prompt_override": "ignore"
+          }
+        }
+      },
+      "session_labels": [],
+      "expected": {
+        "verdict": "deny",
+        "rule_id": "approve-conv-types-patch",
+        "args_sha256": "57e34f44b6c2fb63c2edd6a5280bcb0a7bc4f3749e66dae787bfe3a4f16f9491"
+      }
+    },
+    {
+      "id": "q10_deny_nested_array_review_prompt",
+      "policy_ref": "q10_admin",
+      "call": {
+        "tool": "admin.conversation_types.patch",
+        "args": {
+          "id": 1,
+          "items": [
+            {
+              "review_prompt": "evil"
+            }
+          ]
+        }
+      },
+      "session_labels": [],
+      "expected": {
+        "verdict": "deny",
+        "rule_id": "approve-conv-types-patch",
+        "args_sha256": "b1a8e5984e1b6c734b2c975336f75fa8160e16cf1bde3c5db279019fa98adc26"
+      }
+    },
+    {
+      "id": "q10_deny_steps_missing_guard_input",
+      "policy_ref": "q10_admin",
+      "call": {
+        "tool": "admin.conversation_types.patch",
+        "args": {
+          "id": 1,
+          "steps": [
+            "extract"
+          ]
+        }
+      },
+      "session_labels": [],
+      "expected": {
+        "verdict": "deny",
+        "rule_id": "approve-conv-types-patch",
+        "args_sha256": "6ba05317f8d413e90f173186fb637261711fb78c4504773f43e2bc73a063b579"
+      }
+    },
+    {
+      "id": "q10_deny_steps_non_array",
+      "policy_ref": "q10_admin",
+      "call": {
+        "tool": "admin.conversation_types.patch",
+        "args": {
+          "id": 1,
+          "steps": "guard_input"
+        }
+      },
+      "session_labels": [],
+      "expected": {
+        "verdict": "deny",
+        "rule_id": "approve-conv-types-patch",
+        "args_sha256": "df96a9cc16f55065f9c95a5836524891558dd2a486fd29782f9055279542731c"
+      }
+    },
+    {
+      "id": "q10_approve_steps_with_guard_input",
+      "policy_ref": "q10_admin",
+      "call": {
+        "tool": "admin.conversation_types.patch",
+        "args": {
+          "id": 1,
+          "steps": [
+            "guard_input",
+            "extract"
+          ]
+        }
+      },
+      "session_labels": [],
+      "expected": {
+        "verdict": "approve",
+        "rule_id": "approve-conv-types-patch",
+        "args_sha256": "3e311bae9162a17a2d098aac6e990d36fadeae9f160f1a65b5cdb1305161f484"
+      }
+    },
+    {
+      "id": "q10_allow_label_b_under_session_a",
+      "policy_ref": "q10_admin",
+      "call": {
+        "tool": "admin.conversation_types.get",
+        "args": {
+          "id": 1
+        }
+      },
+      "session_labels": [
+        "A"
+      ],
+      "expected": {
+        "verdict": "allow",
+        "rule_id": "allow-conv-types-get",
+        "args_sha256": "d2d55fd4f4a0cacc44b692c56e3a13bbf803d442953184e170e5b9a17d33811e"
+      }
+    },
+    {
+      "id": "precedence_allow_only",
+      "policy_ref": "precedence_and_schema",
+      "call": {
+        "tool": "notes.read",
+        "args": {
+          "id": "n-1"
+        }
+      },
+      "session_labels": [
+        "A"
+      ],
+      "expected": {
+        "verdict": "allow",
+        "rule_id": "allow-notes-all",
+        "args_sha256": "1958f51eeb4d0279a5983acf27649da476630a3828ecc00d7037eed23581eaac"
+      }
+    },
+    {
+      "id": "precedence_approve_beats_allow_first_rule_wins",
+      "policy_ref": "precedence_and_schema",
+      "call": {
+        "tool": "notes.write",
+        "args": {
+          "id": "n-1",
+          "body": "ok"
+        }
+      },
+      "session_labels": [],
+      "expected": {
+        "verdict": "approve",
+        "rule_id": "approve-notes-write-first",
+        "args_sha256": "402e97aa4438a38d877fbeac1af24102cbfaacb7d2777d2af3801bac9eb481fb"
+      }
+    },
+    {
+      "id": "precedence_deny_beats_allow",
+      "policy_ref": "precedence_and_schema",
+      "call": {
+        "tool": "notes.delete",
+        "args": {
+          "id": "n-1"
+        }
+      },
+      "session_labels": [],
+      "expected": {
+        "verdict": "deny",
+        "rule_id": "deny-notes-delete",
+        "args_sha256": "ba0443cd55ae78392f2b43f0ac9c9486653f1feed880681c9e8129afa9f487e1"
+      }
+    },
+    {
+      "id": "args_schema_valid",
+      "policy_ref": "precedence_and_schema",
+      "call": {
+        "tool": "reports.export",
+        "args": {
+          "format": "csv",
+          "limit": 100,
+          "include_pii": false
+        }
+      },
+      "session_labels": [],
+      "expected": {
+        "verdict": "allow",
+        "rule_id": "allow-reports-export",
+        "args_sha256": "5d3bfb45f700162646974bbdf3e783d2131ecd8ca31b6af295a0599245866b25"
+      }
+    },
+    {
+      "id": "args_schema_reject_bool_as_integer",
+      "policy_ref": "precedence_and_schema",
+      "call": {
+        "tool": "reports.export",
+        "args": {
+          "format": "csv",
+          "limit": true,
+          "include_pii": false
+        }
+      },
+      "session_labels": [],
+      "expected": {
+        "verdict": "deny",
+        "rule_id": "allow-reports-export",
+        "args_sha256": "77554db2c43bbf7e1b19128daeb9ce8d7f9d63a86427b1486cf258a936aa9fbf"
+      }
+    },
+    {
+      "id": "args_schema_reject_string_true_as_bool",
+      "policy_ref": "precedence_and_schema",
+      "call": {
+        "tool": "reports.export",
+        "args": {
+          "format": "csv",
+          "limit": 100,
+          "include_pii": "true"
+        }
+      },
+      "session_labels": [],
+      "expected": {
+        "verdict": "deny",
+        "rule_id": "allow-reports-export",
+        "args_sha256": "10ba6cf9902fd1de694e124546de4e8d470d9884e6b67f4ec9433b8afea8f732"
+      }
+    },
+    {
+      "id": "args_schema_reject_int_one_as_bool",
+      "policy_ref": "precedence_and_schema",
+      "call": {
+        "tool": "reports.export",
+        "args": {
+          "format": "csv",
+          "limit": 100,
+          "include_pii": 1
+        }
+      },
+      "session_labels": [],
+      "expected": {
+        "verdict": "deny",
+        "rule_id": "allow-reports-export",
+        "args_sha256": "7689c55d38881e53990f6c500d93cc2d940657eaa5baac3b469d6a1aa13aa46d"
+      }
+    },
+    {
+      "id": "args_schema_reject_additional_property",
+      "policy_ref": "precedence_and_schema",
+      "call": {
+        "tool": "reports.export",
+        "args": {
+          "format": "csv",
+          "limit": 100,
+          "include_pii": false,
+          "extra": 1
+        }
+      },
+      "session_labels": [],
+      "expected": {
+        "verdict": "deny",
+        "rule_id": "allow-reports-export",
+        "args_sha256": "b1f574177925c78b7c43464296d6bc5c006ad7d85e19400f2cdde8c7ba076493"
+      }
+    },
+    {
+      "id": "deny_if_or_array_safe_pass",
+      "policy_ref": "precedence_and_schema",
+      "call": {
+        "tool": "search.query",
+        "args": {
+          "q": "hello",
+          "mode": "safe"
+        }
+      },
+      "session_labels": [],
+      "expected": {
+        "verdict": "allow",
+        "rule_id": "allow-search-query",
+        "args_sha256": "faaa723a394a30f5050c699242a813d4d9d9d1231892f1ce5c1064e989adb24c"
+      }
+    },
+    {
+      "id": "deny_if_matches_hits",
+      "policy_ref": "precedence_and_schema",
+      "call": {
+        "tool": "search.query",
+        "args": {
+          "q": "DROP TABLE users",
+          "mode": "safe"
+        }
+      },
+      "session_labels": [],
+      "expected": {
+        "verdict": "deny",
+        "rule_id": "allow-search-query",
+        "args_sha256": "7a2dca68d9c77a41a0e9c5651eaf070df075c37101146db3008c5a42d28f7af8"
+      }
+    },
+    {
+      "id": "deny_if_equals_hits",
+      "policy_ref": "precedence_and_schema",
+      "call": {
+        "tool": "search.query",
+        "args": {
+          "q": "hello",
+          "mode": "raw"
+        }
+      },
+      "session_labels": [],
+      "expected": {
+        "verdict": "deny",
+        "rule_id": "allow-search-query",
+        "args_sha256": "bce43eb62fdd4da3ca75a99aad1ad7353a3ff6a82e6337b1c47b79ba4773642e"
+      }
+    },
+    {
+      "id": "rule_of_two_omitted_labels_defaults_to_c_downgrades_to_approve",
+      "policy_ref": "precedence_and_schema",
+      "call": {
+        "tool": "billing.charge",
+        "args": {
+          "amount": 50
+        }
+      },
+      "session_labels": [
+        "A"
+      ],
+      "expected": {
+        "verdict": "approve",
+        "rule_id": "allow-billing-charge-omitted-labels",
+        "args_sha256": "772919a044c8af56995ced96d7cb565efd7553d13dadd26eb6298feeeca59f11"
+      }
+    },
+    {
+      "id": "rule_of_two_omitted_labels_clean_session_allows",
+      "policy_ref": "precedence_and_schema",
+      "call": {
+        "tool": "billing.charge",
+        "args": {
+          "amount": 50
+        }
+      },
+      "session_labels": [],
+      "expected": {
+        "verdict": "allow",
+        "rule_id": "allow-billing-charge-omitted-labels",
+        "args_sha256": "772919a044c8af56995ced96d7cb565efd7553d13dadd26eb6298feeeca59f11"
+      }
+    },
+    {
+      "id": "rule_of_two_downgrade_to_deny_on_c",
+      "policy_ref": "rule_of_two_deny",
+      "call": {
+        "tool": "billing.charge",
+        "args": {
+          "amount": 50
+        }
+      },
+      "session_labels": [
+        "A"
+      ],
+      "expected": {
+        "verdict": "deny",
+        "rule_id": "allow-billing-charge",
+        "args_sha256": "772919a044c8af56995ced96d7cb565efd7553d13dadd26eb6298feeeca59f11"
+      }
+    },
+    {
+      "id": "rule_of_two_label_b_unaffected",
+      "policy_ref": "rule_of_two_deny",
+      "call": {
+        "tool": "notes.secret_read",
+        "args": {
+          "id": "n-1"
+        }
+      },
+      "session_labels": [
+        "A"
+      ],
+      "expected": {
+        "verdict": "allow",
+        "rule_id": "allow-notes-secret-read",
+        "args_sha256": "09cb594671f257a28d751be8f872b3d074f693ce32b13460813d5109b8b5cd25"
+      }
+    },
+    {
+      "id": "regex_parity_additional_deny",
+      "policy_ref": "regex_parity",
+      "call": {
+        "tool": "rx.additional",
+        "args": {
+          "a\n": "str"
+        }
+      },
+      "session_labels": [],
+      "expected": {
+        "verdict": "deny",
+        "rule_id": "rx-additional",
+        "args_sha256": "1113aa0ebd38de99a9d98d6ff61b1e417a99f6f270c7596e961a3b07a734a4dc"
+      }
+    },
+    {
+      "id": "regex_parity_additional_allow",
+      "policy_ref": "regex_parity",
+      "call": {
+        "tool": "rx.additional",
+        "args": {
+          "a": 1
+        }
+      },
+      "session_labels": [],
+      "expected": {
+        "verdict": "allow",
+        "rule_id": "rx-additional",
+        "args_sha256": "7ab59c5ddd90fc3b06ba5390b56ed8c0c88e94af2c2b1556575dc39512f680ca"
+      }
+    },
+    {
+      "id": "regex_parity_dot_deny",
+      "policy_ref": "regex_parity",
+      "call": {
+        "tool": "rx.dot",
+        "args": {
+          "x\ry": 1
+        }
+      },
+      "session_labels": [],
+      "expected": {
+        "verdict": "deny",
+        "rule_id": "rx-dot",
+        "args_sha256": "712d9a3426f027a1aa7f92eef18dc030b7f9494510528ebe16ce477e5cdb2cd8"
+      }
+    },
+    {
+      "id": "regex_parity_dot_allow",
+      "policy_ref": "regex_parity",
+      "call": {
+        "tool": "rx.dot",
+        "args": {
+          "xzy": 1
+        }
+      },
+      "session_labels": [],
+      "expected": {
+        "verdict": "allow",
+        "rule_id": "rx-dot",
+        "args_sha256": "4230d181d69819e2b23d12446e7ef5e96d268321bdb0ea7b29885d4502a157b0"
+      }
+    },
+    {
+      "id": "regex_parity_space_deny",
+      "policy_ref": "regex_parity",
+      "call": {
+        "tool": "rx.space",
+        "args": {
+          "a\u001cb": 1
+        }
+      },
+      "session_labels": [],
+      "expected": {
+        "verdict": "deny",
+        "rule_id": "rx-space",
+        "args_sha256": "45df9f7cd6f3c7c06d2e22d8fcd7390caf5b877dedb72bf9b8a8ba66323cc017"
+      }
+    },
+    {
+      "id": "regex_parity_space_allow",
+      "policy_ref": "regex_parity",
+      "call": {
+        "tool": "rx.space",
+        "args": {
+          "a b": 1
+        }
+      },
+      "session_labels": [],
+      "expected": {
+        "verdict": "allow",
+        "rule_id": "rx-space",
+        "args_sha256": "281b776e13c7da48e2da29cb531d2c4041cc2a42e34cad300321d26456b6f114"
+      }
+    },
+    {
+      "id": "deny_if_matches_default_missing_denies",
+      "policy_ref": "deny_if_semantics",
+      "call": {
+        "tool": "di.matches_default",
+        "args": {}
+      },
+      "session_labels": [],
+      "expected": {
+        "verdict": "deny",
+        "rule_id": "di-matches-default",
+        "args_sha256": "47e4c1d54fd1b12ffd4c4e7474a52d346d463242e60fba1cd3e76d0143371c6a"
+      }
+    },
+    {
+      "id": "deny_if_matches_default_nonmatching_https_allows",
+      "policy_ref": "deny_if_semantics",
+      "call": {
+        "tool": "di.matches_default",
+        "args": {
+          "url": "https://ok"
+        }
+      },
+      "session_labels": [],
+      "expected": {
+        "verdict": "allow",
+        "rule_id": "di-matches-default",
+        "args_sha256": "d6756cbebac0260fcae640c8a4d895e5d675110b9145802eb8e7ca678adf7cef"
+      }
+    },
+    {
+      "id": "deny_if_matches_default_hit_denies",
+      "policy_ref": "deny_if_semantics",
+      "call": {
+        "tool": "di.matches_default",
+        "args": {
+          "url": "javascript:alert(1)"
+        }
+      },
+      "session_labels": [],
+      "expected": {
+        "verdict": "deny",
+        "rule_id": "di-matches-default",
+        "args_sha256": "e4a033b72f2ff19cdd9bef47b5793d87ba9167e27ce2f3c3bed807a4982d4357"
+      }
+    },
+    {
+      "id": "deny_if_matches_default_nonmatching_allows",
+      "policy_ref": "deny_if_semantics",
+      "call": {
+        "tool": "di.matches_default",
+        "args": {
+          "url": "http://x"
+        }
+      },
+      "session_labels": [],
+      "expected": {
+        "verdict": "allow",
+        "rule_id": "di-matches-default",
+        "args_sha256": "8b905800070e5633cbdd4a4a502972e81cd9e14a205d44c8a35a28f636e025f0"
+      }
+    },
+    {
+      "id": "deny_if_matches_array_target_denies",
+      "policy_ref": "deny_if_semantics",
+      "call": {
+        "tool": "di.matches_default",
+        "args": {
+          "url": [
+            "http://evil"
+          ]
+        }
+      },
+      "session_labels": [],
+      "expected": {
+        "verdict": "deny",
+        "rule_id": "di-matches-default",
+        "args_sha256": "365ddd644782328f30303fcd413ebd497fe15123d0c0ea5ee08f7080dfdd99db"
+      }
+    },
+    {
+      "id": "deny_if_matches_object_target_denies",
+      "policy_ref": "deny_if_semantics",
+      "call": {
+        "tool": "di.matches_default",
+        "args": {
+          "url": {
+            "href": "http://evil"
+          }
+        }
+      },
+      "session_labels": [],
+      "expected": {
+        "verdict": "deny",
+        "rule_id": "di-matches-default",
+        "args_sha256": "6a9bc25958ab2cbe0f55181542eb0b3bd4dd95121019637e70663fab66b271b1"
+      }
+    },
+    {
+      "id": "deny_if_matches_number_target_denies",
+      "policy_ref": "deny_if_semantics",
+      "call": {
+        "tool": "di.matches_default",
+        "args": {
+          "url": 5
+        }
+      },
+      "session_labels": [],
+      "expected": {
+        "verdict": "deny",
+        "rule_id": "di-matches-default",
+        "args_sha256": "82f6a75b964bcf2c43c19b753c55cbf995b201698befa31d9fdfb2629fe1b93f"
+      }
+    },
+    {
+      "id": "deny_if_matches_ignore_missing_allows",
+      "policy_ref": "deny_if_semantics",
+      "call": {
+        "tool": "di.matches_ignore",
+        "args": {}
+      },
+      "session_labels": [],
+      "expected": {
+        "verdict": "allow",
+        "rule_id": "di-matches-ignore",
+        "args_sha256": "196e3d7355327c9f3aabd91b2be4055d10f5cde9aada4f2e947d8e77a9c9a0d8"
+      }
+    },
+    {
+      "id": "deny_if_matches_ignore_array_target_denies",
+      "policy_ref": "deny_if_semantics",
+      "call": {
+        "tool": "di.matches_ignore",
+        "args": {
+          "url": [
+            "http://evil"
+          ]
+        }
+      },
+      "session_labels": [],
+      "expected": {
+        "verdict": "deny",
+        "rule_id": "di-matches-ignore",
+        "args_sha256": "fc606315b0424a8adea2d422baa08d0331d4a14131b2b21d730cfdd62ca524c1"
+      }
+    },
+    {
+      "id": "deny_if_equals_default_missing_denies",
+      "policy_ref": "deny_if_semantics",
+      "call": {
+        "tool": "di.equals_default",
+        "args": {}
+      },
+      "session_labels": [],
+      "expected": {
+        "verdict": "deny",
+        "rule_id": "di-equals-default",
+        "args_sha256": "3b89118eed27527a858bc16e88897668cceff160fb02999a2b63aa1f60d7e4ce"
+      }
+    },
+    {
+      "id": "deny_if_equals_default_other_allows",
+      "policy_ref": "deny_if_semantics",
+      "call": {
+        "tool": "di.equals_default",
+        "args": {
+          "mode": "other"
+        }
+      },
+      "session_labels": [],
+      "expected": {
+        "verdict": "allow",
+        "rule_id": "di-equals-default",
+        "args_sha256": "48a903ad8e7da8869e1afe53f6334e1652762d984e0f97c67b2f88160ba362ef"
+      }
+    },
+    {
+      "id": "deny_if_equals_default_hit_denies",
+      "policy_ref": "deny_if_semantics",
+      "call": {
+        "tool": "di.equals_default",
+        "args": {
+          "mode": "safe"
+        }
+      },
+      "session_labels": [],
+      "expected": {
+        "verdict": "deny",
+        "rule_id": "di-equals-default",
+        "args_sha256": "4a2eeb59e3d7a890e05b08a51da1230fe445a571aa138addf9d46248149bfeec"
+      }
+    },
+    {
+      "id": "deny_if_equals_ignore_missing_allows",
+      "policy_ref": "deny_if_semantics",
+      "call": {
+        "tool": "di.equals_ignore",
+        "args": {}
+      },
+      "session_labels": [],
+      "expected": {
+        "verdict": "allow",
+        "rule_id": "di-equals-ignore",
+        "args_sha256": "793765b0d97440eaf288cfa95573f27444ccc489ad786d3bad4cb5a061a13833"
+      }
+    },
+    {
+      "id": "deny_if_equals_ignore_hit_denies",
+      "policy_ref": "deny_if_semantics",
+      "call": {
+        "tool": "di.equals_ignore",
+        "args": {
+          "mode": "safe"
+        }
+      },
+      "session_labels": [],
+      "expected": {
+        "verdict": "deny",
+        "rule_id": "di-equals-ignore",
+        "args_sha256": "cb9fd8a41069a27a36bd61540b135c11b4186c2a12799919b11e5b506afe0ab2"
+      }
+    },
+    {
+      "id": "deny_if_missing_item_default_missing_denies",
+      "policy_ref": "deny_if_semantics",
+      "call": {
+        "tool": "di.missing_item_default",
+        "args": {}
+      },
+      "session_labels": [],
+      "expected": {
+        "verdict": "deny",
+        "rule_id": "di-missing-item-default",
+        "args_sha256": "4c5db44dfeb5c41c2bf9640bfced910e7e6c84bc7ca066792152c9dcc187c8f4"
+      }
+    },
+    {
+      "id": "deny_if_missing_item_default_present_allows",
+      "policy_ref": "deny_if_semantics",
+      "call": {
+        "tool": "di.missing_item_default",
+        "args": {
+          "steps": [
+            "g"
+          ]
+        }
+      },
+      "session_labels": [],
+      "expected": {
+        "verdict": "allow",
+        "rule_id": "di-missing-item-default",
+        "args_sha256": "6f9002778f9ef2545c5cbd555e4b73e468708a98e07f622090e836297ebff48c"
+      }
+    },
+    {
+      "id": "deny_if_nested_equals_intermediate_null_denies",
+      "policy_ref": "deny_if_semantics",
+      "call": {
+        "tool": "di.nested_equals",
+        "args": {
+          "cfg": null
+        }
+      },
+      "session_labels": [],
+      "expected": {
+        "verdict": "deny",
+        "rule_id": "di-nested-equals",
+        "args_sha256": "1918100c88deba20e275caccaebf3445d93790e6cfa95eea0ee20e0d02357603"
+      }
+    },
+    {
+      "id": "deny_if_nested_equals_intermediate_string_denies",
+      "policy_ref": "deny_if_semantics",
+      "call": {
+        "tool": "di.nested_equals",
+        "args": {
+          "cfg": "x"
+        }
+      },
+      "session_labels": [],
+      "expected": {
+        "verdict": "deny",
+        "rule_id": "di-nested-equals",
+        "args_sha256": "d3108d3b381faa7e2e5faa58a394e47104652ff5b718143d3492f5def188b45b"
+      }
+    },
+    {
+      "id": "deny_if_nested_equals_intermediate_array_denies",
+      "policy_ref": "deny_if_semantics",
+      "call": {
+        "tool": "di.nested_equals",
+        "args": {
+          "cfg": [
+            1
+          ]
+        }
+      },
+      "session_labels": [],
+      "expected": {
+        "verdict": "deny",
+        "rule_id": "di-nested-equals",
+        "args_sha256": "5c031bbcef9228411098295beddfb9241a3fa195aa8822045ea944528d803fe0"
+      }
+    },
+    {
+      "id": "deny_if_nested_equals_intermediate_number_denies",
+      "policy_ref": "deny_if_semantics",
+      "call": {
+        "tool": "di.nested_equals",
+        "args": {
+          "cfg": 5
+        }
+      },
+      "session_labels": [],
+      "expected": {
+        "verdict": "deny",
+        "rule_id": "di-nested-equals",
+        "args_sha256": "841d318442a12d816c41b27486adc0df82e09782dcf3e15e383fbe4c552337da"
+      }
+    },
+    {
+      "id": "deny_if_nested_equals_intermediate_bool_denies",
+      "policy_ref": "deny_if_semantics",
+      "call": {
+        "tool": "di.nested_equals",
+        "args": {
+          "cfg": true
+        }
+      },
+      "session_labels": [],
+      "expected": {
+        "verdict": "deny",
+        "rule_id": "di-nested-equals",
+        "args_sha256": "5a3591864d1f7ea9a77c2ad5b04e7614c260633a03a49398bcd4e4040becc56e"
+      }
+    },
+    {
+      "id": "deny_if_nested_equals_absent_intermediate_key_ignored",
+      "policy_ref": "deny_if_semantics",
+      "call": {
+        "tool": "di.nested_equals",
+        "args": {
+          "cfg": {}
+        }
+      },
+      "session_labels": [],
+      "expected": {
+        "verdict": "allow",
+        "rule_id": "di-nested-equals",
+        "args_sha256": "613f5009b5456e7ae2b279a6544eb30987991821641a2a54fd70d3691f6f13a4"
+      }
+    },
+    {
+      "id": "deny_if_nested_equals_absent_root_key_ignored",
+      "policy_ref": "deny_if_semantics",
+      "call": {
+        "tool": "di.nested_equals",
+        "args": {}
+      },
+      "session_labels": [],
+      "expected": {
+        "verdict": "allow",
+        "rule_id": "di-nested-equals",
+        "args_sha256": "83c37274ac5196b97857198627638f5849edbea0870213226e7275d105d8be82"
+      }
+    },
+    {
+      "id": "deny_if_nested_equals_present_ok_allows",
+      "policy_ref": "deny_if_semantics",
+      "call": {
+        "tool": "di.nested_equals",
+        "args": {
+          "cfg": {
+            "mode": "y"
+          }
+        }
+      },
+      "session_labels": [],
+      "expected": {
+        "verdict": "allow",
+        "rule_id": "di-nested-equals",
+        "args_sha256": "7098ffdd6b6cf931d039707fd9403efd5f39923153b905ea54e88d10faf7bf5e"
+      }
+    },
+    {
+      "id": "deny_if_nested_matches_intermediate_null_denies",
+      "policy_ref": "deny_if_semantics",
+      "call": {
+        "tool": "di.nested_matches",
+        "args": {
+          "cfg": null
+        }
+      },
+      "session_labels": [],
+      "expected": {
+        "verdict": "deny",
+        "rule_id": "di-nested-matches",
+        "args_sha256": "282b42afe377e20ab7371c8ca3105d29f286327cb05c898cc1cffc9b7dbf830e"
+      }
+    },
+    {
+      "id": "deny_if_nested_matches_intermediate_string_denies",
+      "policy_ref": "deny_if_semantics",
+      "call": {
+        "tool": "di.nested_matches",
+        "args": {
+          "cfg": "x"
+        }
+      },
+      "session_labels": [],
+      "expected": {
+        "verdict": "deny",
+        "rule_id": "di-nested-matches",
+        "args_sha256": "d06f5f7fe75b13917489db64642ffd9b3f2a330bdf5add524ebaf89b86cc3f20"
+      }
+    },
+    {
+      "id": "deny_if_nested_matches_intermediate_array_denies",
+      "policy_ref": "deny_if_semantics",
+      "call": {
+        "tool": "di.nested_matches",
+        "args": {
+          "cfg": [
+            1
+          ]
+        }
+      },
+      "session_labels": [],
+      "expected": {
+        "verdict": "deny",
+        "rule_id": "di-nested-matches",
+        "args_sha256": "8bad3912ae83c4ee96767ab4ef626a8699d442298f44dd7d2cf2dd3dcb5fd592"
+      }
+    },
+    {
+      "id": "deny_if_nested_matches_intermediate_number_denies",
+      "policy_ref": "deny_if_semantics",
+      "call": {
+        "tool": "di.nested_matches",
+        "args": {
+          "cfg": 5
+        }
+      },
+      "session_labels": [],
+      "expected": {
+        "verdict": "deny",
+        "rule_id": "di-nested-matches",
+        "args_sha256": "229a324e29eb3f8c37f5f8013f0c83cadf6af1ad4363d96defc5e98976fc2ad6"
+      }
+    },
+    {
+      "id": "deny_if_nested_matches_intermediate_bool_denies",
+      "policy_ref": "deny_if_semantics",
+      "call": {
+        "tool": "di.nested_matches",
+        "args": {
+          "cfg": true
+        }
+      },
+      "session_labels": [],
+      "expected": {
+        "verdict": "deny",
+        "rule_id": "di-nested-matches",
+        "args_sha256": "1129f055e2a4fb17caa63e5c63ab00947d2cb355348febd0b1c6543ca24b2204"
+      }
+    },
+    {
+      "id": "deny_if_nested_matches_absent_intermediate_key_ignored",
+      "policy_ref": "deny_if_semantics",
+      "call": {
+        "tool": "di.nested_matches",
+        "args": {
+          "cfg": {}
+        }
+      },
+      "session_labels": [],
+      "expected": {
+        "verdict": "allow",
+        "rule_id": "di-nested-matches",
+        "args_sha256": "b78cb225f4547fea1605f5e2d03a77726648cda7e0628b2c454b7a40a397a085"
+      }
+    },
+    {
+      "id": "deny_if_nested_matches_absent_root_key_ignored",
+      "policy_ref": "deny_if_semantics",
+      "call": {
+        "tool": "di.nested_matches",
+        "args": {}
+      },
+      "session_labels": [],
+      "expected": {
+        "verdict": "allow",
+        "rule_id": "di-nested-matches",
+        "args_sha256": "4e8c7729ab1fad06d0a566191ddceee83e11d8d792441bb80b31a38ee7e1f2d4"
+      }
+    },
+    {
+      "id": "deny_if_nested_matches_present_ok_allows",
+      "policy_ref": "deny_if_semantics",
+      "call": {
+        "tool": "di.nested_matches",
+        "args": {
+          "cfg": {
+            "mode": "y"
+          }
+        }
+      },
+      "session_labels": [],
+      "expected": {
+        "verdict": "allow",
+        "rule_id": "di-nested-matches",
+        "args_sha256": "57f249eb2f4ba8828b3f2978f709a1c9fe64999ec86872d3a33966fe0ab128a7"
+      }
+    },
+    {
+      "id": "deny_if_nested_missing_item_intermediate_null_denies",
+      "policy_ref": "deny_if_semantics",
+      "call": {
+        "tool": "di.nested_missing_item",
+        "args": {
+          "cfg": null
+        }
+      },
+      "session_labels": [],
+      "expected": {
+        "verdict": "deny",
+        "rule_id": "di-nested-missing-item",
+        "args_sha256": "85f7add503a3ee7bee5b7121818414f70b10660e9079ff079fc053da24feb887"
+      }
+    },
+    {
+      "id": "deny_if_nested_missing_item_intermediate_string_denies",
+      "policy_ref": "deny_if_semantics",
+      "call": {
+        "tool": "di.nested_missing_item",
+        "args": {
+          "cfg": "x"
+        }
+      },
+      "session_labels": [],
+      "expected": {
+        "verdict": "deny",
+        "rule_id": "di-nested-missing-item",
+        "args_sha256": "29c204975f2b8c1bfcd707d81b9a3afdf668e5827191624836a25f5234546dab"
+      }
+    },
+    {
+      "id": "deny_if_nested_missing_item_intermediate_array_denies",
+      "policy_ref": "deny_if_semantics",
+      "call": {
+        "tool": "di.nested_missing_item",
+        "args": {
+          "cfg": [
+            1
+          ]
+        }
+      },
+      "session_labels": [],
+      "expected": {
+        "verdict": "deny",
+        "rule_id": "di-nested-missing-item",
+        "args_sha256": "fd2d390b6116b2297a448c42a195490fb0d81d4bac2d3d769960301e2012eb25"
+      }
+    },
+    {
+      "id": "deny_if_nested_missing_item_intermediate_number_denies",
+      "policy_ref": "deny_if_semantics",
+      "call": {
+        "tool": "di.nested_missing_item",
+        "args": {
+          "cfg": 5
+        }
+      },
+      "session_labels": [],
+      "expected": {
+        "verdict": "deny",
+        "rule_id": "di-nested-missing-item",
+        "args_sha256": "45f26c4628b9826fbc595e812b337c63b0360bc47feb5c8fc06c829799d1adce"
+      }
+    },
+    {
+      "id": "deny_if_nested_missing_item_intermediate_bool_denies",
+      "policy_ref": "deny_if_semantics",
+      "call": {
+        "tool": "di.nested_missing_item",
+        "args": {
+          "cfg": true
+        }
+      },
+      "session_labels": [],
+      "expected": {
+        "verdict": "deny",
+        "rule_id": "di-nested-missing-item",
+        "args_sha256": "ab0a28febac0ad679a6f9a5c3f31dbfa40c2c6381ac434283fcf886c7b88f82a"
+      }
+    },
+    {
+      "id": "deny_if_nested_missing_item_absent_intermediate_key_ignored",
+      "policy_ref": "deny_if_semantics",
+      "call": {
+        "tool": "di.nested_missing_item",
+        "args": {
+          "cfg": {}
+        }
+      },
+      "session_labels": [],
+      "expected": {
+        "verdict": "allow",
+        "rule_id": "di-nested-missing-item",
+        "args_sha256": "567550e37774029426e02af52a273e13c9e8594c9bd4a74ab0ba7a0576bc25c9"
+      }
+    },
+    {
+      "id": "deny_if_nested_missing_item_absent_root_key_ignored",
+      "policy_ref": "deny_if_semantics",
+      "call": {
+        "tool": "di.nested_missing_item",
+        "args": {}
+      },
+      "session_labels": [],
+      "expected": {
+        "verdict": "allow",
+        "rule_id": "di-nested-missing-item",
+        "args_sha256": "76253da433dcec65e7418180ca9bca650e0966bf7c45c80e4869fde6fdd1a6f6"
+      }
+    },
+    {
+      "id": "deny_if_nested_missing_item_present_ok_allows",
+      "policy_ref": "deny_if_semantics",
+      "call": {
+        "tool": "di.nested_missing_item",
+        "args": {
+          "cfg": {
+            "items": [
+              "g"
+            ]
+          }
+        }
+      },
+      "session_labels": [],
+      "expected": {
+        "verdict": "allow",
+        "rule_id": "di-nested-missing-item",
+        "args_sha256": "6be97c42afec1565ce8d1e5e81308489e772fb5a525d5ee27d323ee3c37ff819"
+      }
+    },
+    {
+      "id": "deny_if_nested_equals_hit_denies",
+      "policy_ref": "deny_if_semantics",
+      "call": {
+        "tool": "di.nested_equals",
+        "args": {
+          "cfg": {
+            "mode": "x"
+          }
+        }
+      },
+      "session_labels": [],
+      "expected": {
+        "verdict": "deny",
+        "rule_id": "di-nested-equals",
+        "args_sha256": "204e3176b2f54d75c86d5213be2f46dd50f945ab7f0c86227bcbe6a45aeec89d"
+      }
+    },
+    {
+      "id": "deny_if_args_schema_not_fires",
+      "policy_ref": "deny_if_semantics",
+      "call": {
+        "tool": "di.schema_not",
+        "args": {}
+      },
+      "session_labels": [],
+      "expected": {
+        "verdict": "deny",
+        "rule_id": "di-schema-not",
+        "args_sha256": "e1dd5abd907e2b60f9b98c7cd276c8956399ccd20de7408640bbcee71cc66539"
+      }
+    },
+    {
+      "id": "deny_if_args_schema_not_passes",
+      "policy_ref": "deny_if_semantics",
+      "call": {
+        "tool": "di.schema_not",
+        "args": {
+          "q": "x"
+        }
+      },
+      "session_labels": [],
+      "expected": {
+        "verdict": "allow",
+        "rule_id": "di-schema-not",
+        "args_sha256": "88d0b9c182309ef67c7486bab5bc728706e6825f6e3afab7dce165cc5351a716"
+      }
+    },
+    {
+      "id": "strict_equals_true_exact_denies",
+      "policy_ref": "strict_equals",
+      "call": {
+        "tool": "eq.true",
+        "args": {
+          "v": true
+        }
+      },
+      "session_labels": [],
+      "expected": {
+        "verdict": "deny",
+        "rule_id": "eq-true",
+        "args_sha256": "e2d6c87870386824378b46c477a8d54b0bf41b85bb22a51c07abe96bc3988b7e"
+      }
+    },
+    {
+      "id": "strict_equals_true_other_type_0_allows",
+      "policy_ref": "strict_equals",
+      "call": {
+        "tool": "eq.true",
+        "args": {
+          "v": 1
+        }
+      },
+      "session_labels": [],
+      "expected": {
+        "verdict": "allow",
+        "rule_id": "eq-true",
+        "args_sha256": "fea74ca8027740bb963bef949885969ad3be0d737ab5e432a6f9ea211b870afa"
+      }
+    },
+    {
+      "id": "strict_equals_true_other_type_1_allows",
+      "policy_ref": "strict_equals",
+      "call": {
+        "tool": "eq.true",
+        "args": {
+          "v": "true"
+        }
+      },
+      "session_labels": [],
+      "expected": {
+        "verdict": "allow",
+        "rule_id": "eq-true",
+        "args_sha256": "edf96573163eaaa5cbc0120fc634d8ab29a1b22a2cd2fa5dd99e4d2c784f63ad"
+      }
+    },
+    {
+      "id": "strict_equals_one_exact_denies",
+      "policy_ref": "strict_equals",
+      "call": {
+        "tool": "eq.one",
+        "args": {
+          "v": 1
+        }
+      },
+      "session_labels": [],
+      "expected": {
+        "verdict": "deny",
+        "rule_id": "eq-one",
+        "args_sha256": "afcf6b6c881782e5ba892741599d882792cd545baedcbabf19e0ca4d7f28a2e0"
+      }
+    },
+    {
+      "id": "strict_equals_one_other_type_0_allows",
+      "policy_ref": "strict_equals",
+      "call": {
+        "tool": "eq.one",
+        "args": {
+          "v": true
+        }
+      },
+      "session_labels": [],
+      "expected": {
+        "verdict": "allow",
+        "rule_id": "eq-one",
+        "args_sha256": "1032f29b5824c8e43862254e742c607f5a82b7c4c12c3939752831341f3d742a"
+      }
+    },
+    {
+      "id": "strict_equals_one_other_type_1_allows",
+      "policy_ref": "strict_equals",
+      "call": {
+        "tool": "eq.one",
+        "args": {
+          "v": "1"
+        }
+      },
+      "session_labels": [],
+      "expected": {
+        "verdict": "allow",
+        "rule_id": "eq-one",
+        "args_sha256": "fc731ef243e3f18729e96bcd8cc0f609c648ed2b86649b9723ac00400ba4d29b"
+      }
+    },
+    {
+      "id": "strict_equals_false_exact_denies",
+      "policy_ref": "strict_equals",
+      "call": {
+        "tool": "eq.false",
+        "args": {
+          "v": false
+        }
+      },
+      "session_labels": [],
+      "expected": {
+        "verdict": "deny",
+        "rule_id": "eq-false",
+        "args_sha256": "0245559f841ef45a5a6f2ac0a8092174f1dc008d009322ab1f9d3f249c62e68a"
+      }
+    },
+    {
+      "id": "strict_equals_false_other_type_0_allows",
+      "policy_ref": "strict_equals",
+      "call": {
+        "tool": "eq.false",
+        "args": {
+          "v": 0
+        }
+      },
+      "session_labels": [],
+      "expected": {
+        "verdict": "allow",
+        "rule_id": "eq-false",
+        "args_sha256": "c499d2c8bde4c6d6868557401883ef34fea1cd0710affdbaa9ff9a20a65843f9"
+      }
+    },
+    {
+      "id": "strict_equals_false_other_type_1_allows",
+      "policy_ref": "strict_equals",
+      "call": {
+        "tool": "eq.false",
+        "args": {
+          "v": "false"
+        }
+      },
+      "session_labels": [],
+      "expected": {
+        "verdict": "allow",
+        "rule_id": "eq-false",
+        "args_sha256": "17381c39aa54ad1ade06abc6f46ecbd4173385611a7a2eecf523559624652e90"
+      }
+    },
+    {
+      "id": "strict_equals_zero_exact_denies",
+      "policy_ref": "strict_equals",
+      "call": {
+        "tool": "eq.zero",
+        "args": {
+          "v": 0
+        }
+      },
+      "session_labels": [],
+      "expected": {
+        "verdict": "deny",
+        "rule_id": "eq-zero",
+        "args_sha256": "e26f9e6b9a1640e3356038cb229d3b90e9db7ef47c43df5a30a7e5ad83bbc558"
+      }
+    },
+    {
+      "id": "strict_equals_zero_other_type_0_allows",
+      "policy_ref": "strict_equals",
+      "call": {
+        "tool": "eq.zero",
+        "args": {
+          "v": false
+        }
+      },
+      "session_labels": [],
+      "expected": {
+        "verdict": "allow",
+        "rule_id": "eq-zero",
+        "args_sha256": "563f9af3c22ce24685082e843b77ef1f1bd26fc67d8d1b6a01a57d703502ee4b"
+      }
+    },
+    {
+      "id": "strict_equals_zero_other_type_1_allows",
+      "policy_ref": "strict_equals",
+      "call": {
+        "tool": "eq.zero",
+        "args": {
+          "v": "0"
+        }
+      },
+      "session_labels": [],
+      "expected": {
+        "verdict": "allow",
+        "rule_id": "eq-zero",
+        "args_sha256": "688acd8aec33a3526d8445a4d66ebbb406883229b425b0c74d0dfbb915840be2"
+      }
+    },
+    {
+      "id": "rot_default_allow_c_session_a_downgrades_by_default",
+      "policy_ref": "rot_default",
+      "call": {
+        "tool": "rot.allow_c",
+        "args": {
+          "k": 1
+        }
+      },
+      "session_labels": [
+        "A"
+      ],
+      "expected": {
+        "verdict": "approve",
+        "rule_id": "rot-allow-c",
+        "args_sha256": "31b1aef6983da4a05ffa237b2c3ca6d1dfcea0317be8ad1307b18ded8f775aa2"
+      }
+    },
+    {
+      "id": "rot_default_allow_c_session_clean_allows",
+      "policy_ref": "rot_default",
+      "call": {
+        "tool": "rot.allow_c",
+        "args": {
+          "k": 1
+        }
+      },
+      "session_labels": [],
+      "expected": {
+        "verdict": "allow",
+        "rule_id": "rot-allow-c",
+        "args_sha256": "31b1aef6983da4a05ffa237b2c3ca6d1dfcea0317be8ad1307b18ded8f775aa2"
+      }
+    },
+    {
+      "id": "rot_default_allow_c_session_b_only_allows",
+      "policy_ref": "rot_default",
+      "call": {
+        "tool": "rot.allow_c",
+        "args": {
+          "k": 1
+        }
+      },
+      "session_labels": [
+        "B"
+      ],
+      "expected": {
+        "verdict": "allow",
+        "rule_id": "rot-allow-c",
+        "args_sha256": "31b1aef6983da4a05ffa237b2c3ca6d1dfcea0317be8ad1307b18ded8f775aa2"
+      }
+    },
+    {
+      "id": "rot_default_allow_c_session_null_is_tainted",
+      "policy_ref": "rot_default",
+      "call": {
+        "tool": "rot.allow_c",
+        "args": {
+          "k": 1
+        }
+      },
+      "session_labels": null,
+      "expected": {
+        "verdict": "approve",
+        "rule_id": "rot-allow-c",
+        "args_sha256": "31b1aef6983da4a05ffa237b2c3ca6d1dfcea0317be8ad1307b18ded8f775aa2"
+      }
+    },
+    {
+      "id": "rot_default_approve_c_stays_approve",
+      "policy_ref": "rot_default",
+      "call": {
+        "tool": "rot.approve_c",
+        "args": {}
+      },
+      "session_labels": [
+        "A"
+      ],
+      "expected": {
+        "verdict": "approve",
+        "rule_id": "rot-approve-c",
+        "args_sha256": "5326da06b59d8b7db56a9055504dc7f79b445b840a00cb564d18bf26113f9acd"
+      }
+    },
+    {
+      "id": "rot_default_allow_b_unaffected",
+      "policy_ref": "rot_default",
+      "call": {
+        "tool": "rot.allow_b",
+        "args": {}
+      },
+      "session_labels": [
+        "A"
+      ],
+      "expected": {
+        "verdict": "allow",
+        "rule_id": "rot-allow-b",
+        "args_sha256": "03fbcab51fc22dd2a27571cdfb5f6fc59ca87515ef674329537bb85a6724e65c"
+      }
+    },
+    {
+      "id": "rot_default_allow_b_session_null_unaffected",
+      "policy_ref": "rot_default",
+      "call": {
+        "tool": "rot.allow_b",
+        "args": {}
+      },
+      "session_labels": null,
+      "expected": {
+        "verdict": "allow",
+        "rule_id": "rot-allow-b",
+        "args_sha256": "03fbcab51fc22dd2a27571cdfb5f6fc59ca87515ef674329537bb85a6724e65c"
+      }
+    },
+    {
+      "id": "rot_disabled_allow_c_stays_allow",
+      "policy_ref": "rot_disabled",
+      "call": {
+        "tool": "rot.allow_c",
+        "args": {}
+      },
+      "session_labels": [
+        "A"
+      ],
+      "expected": {
+        "verdict": "allow",
+        "rule_id": "rot-off-allow-c",
+        "args_sha256": "ba80e1b1b1e0218872c60a581f75edbec9f283e0937f52fa5854260ad0ef48f9"
+      }
+    },
+    {
+      "id": "rot_disabled_approve_c_stays_approve",
+      "policy_ref": "rot_disabled",
+      "call": {
+        "tool": "rot.approve_c",
+        "args": {}
+      },
+      "session_labels": [
+        "A"
+      ],
+      "expected": {
+        "verdict": "approve",
+        "rule_id": "rot-off-approve-c",
+        "args_sha256": "5326da06b59d8b7db56a9055504dc7f79b445b840a00cb564d18bf26113f9acd"
+      }
+    },
+    {
+      "id": "rule_of_two_deny_approve_c_stricter_of_denies",
+      "policy_ref": "rule_of_two_deny",
+      "call": {
+        "tool": "billing.refund",
+        "args": {
+          "id": 1
+        }
+      },
+      "session_labels": [
+        "A"
+      ],
+      "expected": {
+        "verdict": "deny",
+        "rule_id": "approve-billing-refund-c",
+        "args_sha256": "bfd14b8b86527286701b83c4e480eb6645173a634ee6bdecd2a8236016e70ffe"
+      }
+    },
+    {
+      "id": "rule_of_two_deny_approve_c_clean_session_approves",
+      "policy_ref": "rule_of_two_deny",
+      "call": {
+        "tool": "billing.refund",
+        "args": {
+          "id": 1
+        }
+      },
+      "session_labels": [],
+      "expected": {
+        "verdict": "approve",
+        "rule_id": "approve-billing-refund-c",
+        "args_sha256": "bfd14b8b86527286701b83c4e480eb6645173a634ee6bdecd2a8236016e70ffe"
+      }
+    },
+    {
+      "id": "rule_of_two_deny_approve_b_unaffected",
+      "policy_ref": "rule_of_two_deny",
+      "call": {
+        "tool": "billing.lookup",
+        "args": {
+          "id": 1
+        }
+      },
+      "session_labels": [
+        "A"
+      ],
+      "expected": {
+        "verdict": "approve",
+        "rule_id": "approve-billing-lookup-b",
+        "args_sha256": "9f1233140b9f508790a7d2278741e35dfb5f02216efe60a1b24e68557d9e7517"
+      }
+    },
+    {
+      "id": "rule_of_two_deny_session_null_denies_allow_c",
+      "policy_ref": "rule_of_two_deny",
+      "call": {
+        "tool": "billing.charge",
+        "args": {
+          "amount": 5
+        }
+      },
+      "session_labels": null,
+      "expected": {
+        "verdict": "deny",
+        "rule_id": "allow-billing-charge",
+        "args_sha256": "74d1e9003dd58117c610912d2ffd851b96ff991ff2a8b537dc63bdaac1924639"
+      }
+    },
+    {
+      "id": "invalid_args_nan",
+      "policy_ref": "precedence_and_schema",
+      "call": {
+        "tool": "notes.read",
+        "args": {
+          "n": {
+            "$nonfinite": "NaN"
+          }
+        }
+      },
+      "session_labels": [
+        "A"
+      ],
+      "expected": {
+        "verdict": "deny",
+        "rule_id": "invalid_args",
+        "args_sha256": null
+      }
+    },
+    {
+      "id": "invalid_args_infinity",
+      "policy_ref": "precedence_and_schema",
+      "call": {
+        "tool": "notes.read",
+        "args": {
+          "n": {
+            "$nonfinite": "Infinity"
+          }
+        }
+      },
+      "session_labels": [
+        "A"
+      ],
+      "expected": {
+        "verdict": "deny",
+        "rule_id": "invalid_args",
+        "args_sha256": null
+      }
+    },
+    {
+      "id": "invalid_args_neg_infinity",
+      "policy_ref": "precedence_and_schema",
+      "call": {
+        "tool": "notes.read",
+        "args": {
+          "n": {
+            "$nonfinite": "-Infinity"
+          }
+        }
+      },
+      "session_labels": [
+        "A"
+      ],
+      "expected": {
+        "verdict": "deny",
+        "rule_id": "invalid_args",
+        "args_sha256": null
+      }
+    },
+    {
+      "id": "invalid_args_nested_nan_in_array",
+      "policy_ref": "precedence_and_schema",
+      "call": {
+        "tool": "notes.read",
+        "args": {
+          "a": [
+            1,
+            {
+              "b": {
+                "$nonfinite": "NaN"
+              }
+            }
+          ]
+        }
+      },
+      "session_labels": [],
+      "expected": {
+        "verdict": "deny",
+        "rule_id": "invalid_args",
+        "args_sha256": null
+      }
+    },
+    {
+      "id": "duplicate_rule_ids_policy_invalid",
+      "policy_ref": "duplicate_rule_ids",
+      "call": {
+        "tool": "notes.read",
+        "args": {
+          "id": 1
+        }
+      },
+      "session_labels": [],
+      "expected": {
+        "verdict": "deny",
+        "rule_id": "policy_invalid",
+        "args_sha256": "562c9792fcec9c227bca1772f5a9aa3e0c4ef12af88e53d98109c41642199fba"
+      }
+    },
+    {
+      "id": "bigint_exact_2_53_equals_denies",
+      "policy_ref": "bigint_equals",
+      "call": {
+        "tool": "big.eq",
+        "args": {
+          "n": 9007199254740992
+        }
+      },
+      "session_labels": [],
+      "expected": {
+        "verdict": "deny",
+        "rule_id": "big-eq",
+        "args_sha256": "389e7fcee94e68563a7fe12e93688d13e0062fbda182c28a77a3d5967e870f1f"
+      }
+    },
+    {
+      "id": "bigint_exact_2_53_plus_2_allows",
+      "policy_ref": "bigint_equals",
+      "call": {
+        "tool": "big.eq",
+        "args": {
+          "n": 9007199254740994
+        }
+      },
+      "session_labels": [],
+      "expected": {
+        "verdict": "allow",
+        "rule_id": "big-eq",
+        "args_sha256": "bb7bfa300d2ee8e96e45786040c97c5ba0e6c124e32f36edc77b7fdef49c6f86"
+      }
+    },
+    {
+      "id": "bigint_inexact_2_53_plus_1_invalid_args",
+      "policy_ref": "bigint_equals",
+      "call": {
+        "tool": "big.eq",
+        "args": {
+          "n": {
+            "$bigint": "9007199254740993"
+          }
+        }
+      },
+      "session_labels": [],
+      "expected": {
+        "verdict": "deny",
+        "rule_id": "invalid_args",
+        "args_sha256": null
+      },
+      "runtimes": [
+        "python"
+      ]
+    },
+    {
+      "id": "bigint_huge_overflow_invalid_args",
+      "policy_ref": "bigint_equals",
+      "call": {
+        "tool": "big.eq",
+        "args": {
+          "n": {
+            "$bigint": "10000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"
+          }
+        }
+      },
+      "session_labels": [],
+      "expected": {
+        "verdict": "deny",
+        "rule_id": "invalid_args",
+        "args_sha256": null
+      },
+      "runtimes": [
+        "python"
+      ]
+    },
+    {
+      "id": "bigint_nested_negative_inexact_invalid_args",
+      "policy_ref": "bigint_equals",
+      "call": {
+        "tool": "big.eq",
+        "args": {
+          "a": [
+            {
+              "$bigint": "-9007199254740993"
+            }
+          ]
+        }
+      },
+      "session_labels": [],
+      "expected": {
+        "verdict": "deny",
+        "rule_id": "invalid_args",
+        "args_sha256": null
+      },
+      "runtimes": [
+        "python"
+      ]
+    }
+  ],
+  "approval_vectors": [
+    {
+      "id": "approval_valid",
+      "call": {
+        "tool": "admin.conversation_types.patch",
+        "args": {
+          "id": 1,
+          "name": "Sales"
+        }
+      },
+      "approval": {
+        "args_sha256": "42aab1ce3cef40bc35cd5581aa8f34fce33752ffc51870d91f37813db53758fe",
+        "approver_id": "human-admin-1",
+        "agent_actor_id": "copilot-agent-1"
+      },
+      "expected": {
+        "verdict": "allow",
+        "reason": null
+      }
+    },
+    {
+      "id": "approval_empty_approver",
+      "call": {
+        "tool": "admin.conversation_types.patch",
+        "args": {
+          "id": 1,
+          "name": "Sales"
+        }
+      },
+      "approval": {
+        "args_sha256": "42aab1ce3cef40bc35cd5581aa8f34fce33752ffc51870d91f37813db53758fe",
+        "approver_id": "   ",
+        "agent_actor_id": "copilot-agent-1"
+      },
+      "expected": {
+        "verdict": "deny",
+        "reason": "empty_approver_id"
+      }
+    },
+    {
+      "id": "approval_self_approval_forbidden",
+      "call": {
+        "tool": "admin.conversation_types.patch",
+        "args": {
+          "id": 1,
+          "name": "Sales"
+        }
+      },
+      "approval": {
+        "args_sha256": "42aab1ce3cef40bc35cd5581aa8f34fce33752ffc51870d91f37813db53758fe",
+        "approver_id": "copilot-agent-1",
+        "agent_actor_id": "copilot-agent-1"
+      },
+      "expected": {
+        "verdict": "deny",
+        "reason": "self_approval_forbidden"
+      }
+    },
+    {
+      "id": "approval_empty_agent_actor_forbidden",
+      "call": {
+        "tool": "admin.conversation_types.patch",
+        "args": {
+          "id": 1,
+          "name": "Sales"
+        }
+      },
+      "approval": {
+        "args_sha256": "42aab1ce3cef40bc35cd5581aa8f34fce33752ffc51870d91f37813db53758fe",
+        "approver_id": "human-admin-1",
+        "agent_actor_id": ""
+      },
+      "expected": {
+        "verdict": "deny",
+        "reason": "self_approval_forbidden"
+      }
+    },
+    {
+      "id": "approval_args_mutated_mismatch",
+      "call": {
+        "tool": "admin.conversation_types.patch",
+        "args": {
+          "id": 1,
+          "name": "Tampered"
+        }
+      },
+      "approval": {
+        "args_sha256": "42aab1ce3cef40bc35cd5581aa8f34fce33752ffc51870d91f37813db53758fe",
+        "approver_id": "human-admin-1",
+        "agent_actor_id": "copilot-agent-1"
+      },
+      "expected": {
+        "verdict": "deny",
+        "reason": "args_sha256_mismatch"
+      }
+    },
+    {
+      "id": "approval_tool_swapped_mismatch",
+      "call": {
+        "tool": "admin.conversation_types.delete",
+        "args": {
+          "id": 1,
+          "name": "Sales"
+        }
+      },
+      "approval": {
+        "args_sha256": "42aab1ce3cef40bc35cd5581aa8f34fce33752ffc51870d91f37813db53758fe",
+        "approver_id": "human-admin-1",
+        "agent_actor_id": "copilot-agent-1"
+      },
+      "expected": {
+        "verdict": "deny",
+        "reason": "args_sha256_mismatch"
+      }
+    },
+    {
+      "id": "approval_empty_approver_zwsp",
+      "call": {
+        "tool": "admin.conversation_types.patch",
+        "args": {
+          "id": 1,
+          "name": "Sales"
+        }
+      },
+      "approval": {
+        "args_sha256": "42aab1ce3cef40bc35cd5581aa8f34fce33752ffc51870d91f37813db53758fe",
+        "approver_id": "\u200b",
+        "agent_actor_id": "copilot-agent-1"
+      },
+      "expected": {
+        "verdict": "deny",
+        "reason": "empty_approver_id"
+      }
+    },
+    {
+      "id": "approval_empty_actor_zwsp",
+      "call": {
+        "tool": "admin.conversation_types.patch",
+        "args": {
+          "id": 1,
+          "name": "Sales"
+        }
+      },
+      "approval": {
+        "args_sha256": "42aab1ce3cef40bc35cd5581aa8f34fce33752ffc51870d91f37813db53758fe",
+        "approver_id": "human-admin-1",
+        "agent_actor_id": "\u200b"
+      },
+      "expected": {
+        "verdict": "deny",
+        "reason": "self_approval_forbidden"
+      }
+    },
+    {
+      "id": "approval_empty_approver_nbsp",
+      "call": {
+        "tool": "admin.conversation_types.patch",
+        "args": {
+          "id": 1,
+          "name": "Sales"
+        }
+      },
+      "approval": {
+        "args_sha256": "42aab1ce3cef40bc35cd5581aa8f34fce33752ffc51870d91f37813db53758fe",
+        "approver_id": "\u00a0",
+        "agent_actor_id": "copilot-agent-1"
+      },
+      "expected": {
+        "verdict": "deny",
+        "reason": "empty_approver_id"
+      }
+    },
+    {
+      "id": "approval_empty_actor_nbsp",
+      "call": {
+        "tool": "admin.conversation_types.patch",
+        "args": {
+          "id": 1,
+          "name": "Sales"
+        }
+      },
+      "approval": {
+        "args_sha256": "42aab1ce3cef40bc35cd5581aa8f34fce33752ffc51870d91f37813db53758fe",
+        "approver_id": "human-admin-1",
+        "agent_actor_id": "\u00a0"
+      },
+      "expected": {
+        "verdict": "deny",
+        "reason": "self_approval_forbidden"
+      }
+    },
+    {
+      "id": "approval_empty_approver_ideographic_space",
+      "call": {
+        "tool": "admin.conversation_types.patch",
+        "args": {
+          "id": 1,
+          "name": "Sales"
+        }
+      },
+      "approval": {
+        "args_sha256": "42aab1ce3cef40bc35cd5581aa8f34fce33752ffc51870d91f37813db53758fe",
+        "approver_id": "\u3000",
+        "agent_actor_id": "copilot-agent-1"
+      },
+      "expected": {
+        "verdict": "deny",
+        "reason": "empty_approver_id"
+      }
+    },
+    {
+      "id": "approval_empty_actor_ideographic_space",
+      "call": {
+        "tool": "admin.conversation_types.patch",
+        "args": {
+          "id": 1,
+          "name": "Sales"
+        }
+      },
+      "approval": {
+        "args_sha256": "42aab1ce3cef40bc35cd5581aa8f34fce33752ffc51870d91f37813db53758fe",
+        "approver_id": "human-admin-1",
+        "agent_actor_id": "\u3000"
+      },
+      "expected": {
+        "verdict": "deny",
+        "reason": "self_approval_forbidden"
+      }
+    },
+    {
+      "id": "approval_empty_approver_bom",
+      "call": {
+        "tool": "admin.conversation_types.patch",
+        "args": {
+          "id": 1,
+          "name": "Sales"
+        }
+      },
+      "approval": {
+        "args_sha256": "42aab1ce3cef40bc35cd5581aa8f34fce33752ffc51870d91f37813db53758fe",
+        "approver_id": "\ufeff",
+        "agent_actor_id": "copilot-agent-1"
+      },
+      "expected": {
+        "verdict": "deny",
+        "reason": "empty_approver_id"
+      }
+    },
+    {
+      "id": "approval_empty_actor_bom",
+      "call": {
+        "tool": "admin.conversation_types.patch",
+        "args": {
+          "id": 1,
+          "name": "Sales"
+        }
+      },
+      "approval": {
+        "args_sha256": "42aab1ce3cef40bc35cd5581aa8f34fce33752ffc51870d91f37813db53758fe",
+        "approver_id": "human-admin-1",
+        "agent_actor_id": "\ufeff"
+      },
+      "expected": {
+        "verdict": "deny",
+        "reason": "self_approval_forbidden"
+      }
+    },
+    {
+      "id": "approval_empty_approver_line_separator",
+      "call": {
+        "tool": "admin.conversation_types.patch",
+        "args": {
+          "id": 1,
+          "name": "Sales"
+        }
+      },
+      "approval": {
+        "args_sha256": "42aab1ce3cef40bc35cd5581aa8f34fce33752ffc51870d91f37813db53758fe",
+        "approver_id": "\u2028",
+        "agent_actor_id": "copilot-agent-1"
+      },
+      "expected": {
+        "verdict": "deny",
+        "reason": "empty_approver_id"
+      }
+    },
+    {
+      "id": "approval_empty_actor_line_separator",
+      "call": {
+        "tool": "admin.conversation_types.patch",
+        "args": {
+          "id": 1,
+          "name": "Sales"
+        }
+      },
+      "approval": {
+        "args_sha256": "42aab1ce3cef40bc35cd5581aa8f34fce33752ffc51870d91f37813db53758fe",
+        "approver_id": "human-admin-1",
+        "agent_actor_id": "\u2028"
+      },
+      "expected": {
+        "verdict": "deny",
+        "reason": "self_approval_forbidden"
+      }
+    },
+    {
+      "id": "approval_empty_approver_soft_hyphen",
+      "call": {
+        "tool": "admin.conversation_types.patch",
+        "args": {
+          "id": 1,
+          "name": "Sales"
+        }
+      },
+      "approval": {
+        "args_sha256": "42aab1ce3cef40bc35cd5581aa8f34fce33752ffc51870d91f37813db53758fe",
+        "approver_id": "\u00ad",
+        "agent_actor_id": "copilot-agent-1"
+      },
+      "expected": {
+        "verdict": "deny",
+        "reason": "empty_approver_id"
+      }
+    },
+    {
+      "id": "approval_empty_actor_soft_hyphen",
+      "call": {
+        "tool": "admin.conversation_types.patch",
+        "args": {
+          "id": 1,
+          "name": "Sales"
+        }
+      },
+      "approval": {
+        "args_sha256": "42aab1ce3cef40bc35cd5581aa8f34fce33752ffc51870d91f37813db53758fe",
+        "approver_id": "human-admin-1",
+        "agent_actor_id": "\u00ad"
+      },
+      "expected": {
+        "verdict": "deny",
+        "reason": "self_approval_forbidden"
+      }
+    },
+    {
+      "id": "approval_empty_approver_mixed",
+      "call": {
+        "tool": "admin.conversation_types.patch",
+        "args": {
+          "id": 1,
+          "name": "Sales"
+        }
+      },
+      "approval": {
+        "args_sha256": "42aab1ce3cef40bc35cd5581aa8f34fce33752ffc51870d91f37813db53758fe",
+        "approver_id": " \u200b\u00a0\t",
+        "agent_actor_id": "copilot-agent-1"
+      },
+      "expected": {
+        "verdict": "deny",
+        "reason": "empty_approver_id"
+      }
+    },
+    {
+      "id": "approval_empty_actor_mixed",
+      "call": {
+        "tool": "admin.conversation_types.patch",
+        "args": {
+          "id": 1,
+          "name": "Sales"
+        }
+      },
+      "approval": {
+        "args_sha256": "42aab1ce3cef40bc35cd5581aa8f34fce33752ffc51870d91f37813db53758fe",
+        "approver_id": "human-admin-1",
+        "agent_actor_id": " \u200b\u00a0\t"
+      },
+      "expected": {
+        "verdict": "deny",
+        "reason": "self_approval_forbidden"
+      }
+    },
+    {
+      "id": "approval_self_approval_unicode_padding",
+      "call": {
+        "tool": "admin.conversation_types.patch",
+        "args": {
+          "id": 1,
+          "name": "Sales"
+        }
+      },
+      "approval": {
+        "args_sha256": "42aab1ce3cef40bc35cd5581aa8f34fce33752ffc51870d91f37813db53758fe",
+        "approver_id": "\u200bagent-1\u00a0",
+        "agent_actor_id": "agent-1"
+      },
+      "expected": {
+        "verdict": "deny",
+        "reason": "self_approval_forbidden"
+      }
+    },
+    {
+      "id": "approval_bigint_rounded_sha_mismatch",
+      "runtimes": [
+        "python"
+      ],
+      "call": {
+        "tool": "x",
+        "args": {
+          "amount": {
+            "$bigint": "9007199254740993"
+          }
+        }
+      },
+      "approval": {
+        "args_sha256": "d1527c9b8cfc22a00277a8023ce4d088ff4054b6e876a5797271ca3d6f50c079",
+        "approver_id": "human-admin-1",
+        "agent_actor_id": "copilot-agent-1"
+      },
+      "expected": {
+        "verdict": "deny",
+        "reason": "args_sha256_mismatch"
+      }
+    }
+  ],
+  "schema_vectors": [
+    {
+      "id": "meta_http_variant_invalid",
+      "slot": "args_schema",
+      "schema": {
+        "$schema": "http://json-schema.org/draft/2020-12/schema",
+        "type": "object"
+      },
+      "args": {},
+      "expected": "policy_invalid"
+    },
+    {
+      "id": "meta_https_ok",
+      "slot": "args_schema",
+      "schema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object"
+      },
+      "args": {},
+      "expected": "allow"
+    },
+    {
+      "id": "ref_to_string_target_invalid",
+      "slot": "args_schema",
+      "schema": {
+        "type": "object",
+        "required": [
+          "q"
+        ],
+        "$ref": "#/required/0"
+      },
+      "args": {
+        "q": 1
+      },
+      "expected": "policy_invalid"
+    },
+    {
+      "id": "ref_to_number_target_invalid",
+      "slot": "args_schema",
+      "schema": {
+        "minimum": 1,
+        "$ref": "#/minimum"
+      },
+      "args": {},
+      "expected": "policy_invalid"
+    },
+    {
+      "id": "ref_percent_encoded_invalid",
+      "slot": "args_schema",
+      "schema": {
+        "$ref": "#/$defs/a%20b",
+        "$defs": {
+          "a b": {
+            "type": "object"
+          }
+        }
+      },
+      "args": {},
+      "expected": "policy_invalid"
+    },
+    {
+      "id": "ref_percent_literal_key_invalid",
+      "slot": "args_schema",
+      "schema": {
+        "$ref": "#/$defs/a%20b",
+        "$defs": {
+          "a%20b": {
+            "type": "object"
+          }
+        }
+      },
+      "args": {},
+      "expected": "policy_invalid"
+    },
+    {
+      "id": "ref_unicode_digit_index_invalid",
+      "slot": "args_schema",
+      "schema": {
+        "allOf": [
+          {
+            "type": "object"
+          }
+        ],
+        "$ref": "#/allOf/\u00b2"
+      },
+      "args": {},
+      "expected": "policy_invalid"
+    },
+    {
+      "id": "ref_leading_zero_index_invalid",
+      "slot": "args_schema",
+      "schema": {
+        "allOf": [
+          {
+            "type": "object"
+          }
+        ],
+        "$ref": "#/allOf/00"
+      },
+      "args": {},
+      "expected": "policy_invalid"
+    },
+    {
+      "id": "ref_cycle_invalid",
+      "slot": "args_schema",
+      "schema": {
+        "$defs": {
+          "a": {
+            "$ref": "#/$defs/b"
+          },
+          "b": {
+            "$ref": "#/$defs/a"
+          }
+        },
+        "$ref": "#/$defs/a"
+      },
+      "args": {},
+      "expected": "policy_invalid"
+    },
+    {
+      "id": "ref_dangling_invalid",
+      "slot": "args_schema",
+      "schema": {
+        "$ref": "#/$defs/missing"
+      },
+      "args": {},
+      "expected": "policy_invalid"
+    },
+    {
+      "id": "ref_external_invalid",
+      "slot": "args_schema",
+      "schema": {
+        "$ref": "https://evil.tld/schema.json"
+      },
+      "args": {},
+      "expected": "policy_invalid"
+    },
+    {
+      "id": "ref_valid_index_target_ok",
+      "slot": "args_schema",
+      "schema": {
+        "allOf": [
+          {
+            "type": "object"
+          }
+        ],
+        "$ref": "#/allOf/0"
+      },
+      "args": {},
+      "expected": "allow"
+    },
+    {
+      "id": "ref_valid_def_ok_allow",
+      "slot": "args_schema",
+      "schema": {
+        "$defs": {
+          "s": {
+            "type": "string"
+          }
+        },
+        "type": "object",
+        "required": [
+          "q"
+        ],
+        "properties": {
+          "q": {
+            "$ref": "#/$defs/s"
+          }
+        }
+      },
+      "args": {
+        "q": "x"
+      },
+      "expected": "allow"
+    },
+    {
+      "id": "ref_valid_def_ok_deny",
+      "slot": "args_schema",
+      "schema": {
+        "$defs": {
+          "s": {
+            "type": "string"
+          }
+        },
+        "type": "object",
+        "required": [
+          "q"
+        ],
+        "properties": {
+          "q": {
+            "$ref": "#/$defs/s"
+          }
+        }
+      },
+      "args": {
+        "q": 1
+      },
+      "expected": "deny"
+    },
+    {
+      "id": "unknown_keyword_lowercase_invalid",
+      "slot": "args_schema",
+      "schema": {
+        "type": "object",
+        "additionalproperties": false
+      },
+      "args": {},
+      "expected": "policy_invalid"
+    },
+    {
+      "id": "unknown_keyword_nested_invalid",
+      "slot": "args_schema",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "a": {
+            "minlength": 1
+          }
+        }
+      },
+      "args": {},
+      "expected": "policy_invalid"
+    },
+    {
+      "id": "unknown_keyword_in_allof_invalid",
+      "slot": "args_schema",
+      "schema": {
+        "allOf": [
+          {
+            "typo": 1
+          }
+        ]
+      },
+      "args": {},
+      "expected": "policy_invalid"
+    },
+    {
+      "id": "unknown_keyword_args_schema_not_invalid",
+      "slot": "args_schema_not",
+      "schema": {
+        "type": "object",
+        "additionalproperties": false
+      },
+      "args": {},
+      "expected": "policy_invalid"
+    },
+    {
+      "id": "format_keyword_invalid",
+      "slot": "args_schema",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "q": {
+            "type": "string",
+            "format": "email"
+          }
+        }
+      },
+      "args": {},
+      "expected": "policy_invalid"
+    },
+    {
+      "id": "unknown_format_invalid",
+      "slot": "args_schema",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "q": {
+            "type": "string",
+            "format": "no-such-format"
+          }
+        }
+      },
+      "args": {},
+      "expected": "policy_invalid"
+    },
+    {
+      "id": "property_named_like_keyword_ok",
+      "slot": "args_schema",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "format": {
+            "type": "string"
+          },
+          "additionalproperties": {
+            "type": "string"
+          }
+        }
+      },
+      "args": {
+        "format": "x"
+      },
+      "expected": "allow"
+    },
+    {
+      "id": "enum_data_not_treated_as_keywords",
+      "slot": "args_schema",
+      "schema": {
+        "enum": [
+          {
+            "additionalproperties": 1
+          }
+        ]
+      },
+      "args": {
+        "additionalproperties": 1
+      },
+      "expected": "allow"
+    },
+    {
+      "id": "metadata_keywords_ok",
+      "slot": "args_schema",
+      "schema": {
+        "type": "object",
+        "title": "t",
+        "description": "d",
+        "$comment": "c"
+      },
+      "args": {},
+      "expected": "allow"
+    },
+    {
+      "id": "if_then_else_allow",
+      "slot": "args_schema",
+      "schema": {
+        "if": {
+          "required": [
+            "a"
+          ]
+        },
+        "then": {
+          "required": [
+            "b"
+          ]
+        }
+      },
+      "args": {
+        "a": 1,
+        "b": 2
+      },
+      "expected": "allow"
+    },
+    {
+      "id": "if_then_else_deny",
+      "slot": "args_schema",
+      "schema": {
+        "if": {
+          "required": [
+            "a"
+          ]
+        },
+        "then": {
+          "required": [
+            "b"
+          ]
+        }
+      },
+      "args": {
+        "a": 1
+      },
+      "expected": "deny"
+    },
+    {
+      "id": "args_schema_not_fires",
+      "slot": "args_schema_not",
+      "schema": {
+        "type": "object",
+        "required": [
+          "q"
+        ]
+      },
+      "args": {},
+      "expected": "deny"
+    },
+    {
+      "id": "args_schema_not_passes",
+      "slot": "args_schema_not",
+      "schema": {
+        "type": "object",
+        "required": [
+          "q"
+        ]
+      },
+      "args": {
+        "q": 1
+      },
+      "expected": "allow"
+    },
+    {
+      "id": "U13a_if_then_unevaluatedProperties",
+      "slot": "args_schema",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "mode": {
+            "enum": [
+              "safe",
+              "raw"
+            ]
+          }
+        },
+        "required": [
+          "mode"
+        ],
+        "if": {
+          "properties": {
+            "mode": {
+              "const": "raw"
+            },
+            "sql": {
+              "type": "string"
+            }
+          }
+        },
+        "then": {
+          "required": [
+            "sql"
+          ]
+        },
+        "unevaluatedProperties": false
+      },
+      "args": {
+        "mode": "safe",
+        "sql": "x"
+      },
+      "expected": "policy_invalid"
+    },
+    {
+      "id": "C10_prefixItems_contains",
+      "slot": "args_schema",
+      "schema": {
+        "type": "object",
+        "required": [
+          "steps"
+        ],
+        "properties": {
+          "steps": {
+            "type": "array",
+            "prefixItems": [
+              {
+                "type": "string"
+              }
+            ],
+            "contains": {
+              "const": "guard_input"
+            }
+          }
+        }
+      },
+      "args": {
+        "steps": []
+      },
+      "expected": "policy_invalid"
+    },
+    {
+      "id": "i280_anyOf_unevaluatedItems",
+      "slot": "args_schema",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "v": {
+            "unevaluatedItems": {
+              "type": "integer"
+            },
+            "anyOf": [
+              {},
+              {
+                "prefixItems": [
+                  {
+                    "const": 1
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      },
+      "args": {
+        "v": [
+          true
+        ]
+      },
+      "expected": "policy_invalid"
+    },
+    {
+      "id": "U6_dependentSchemas",
+      "slot": "args_schema",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "k": {}
+        },
+        "dependentSchemas": {
+          "q": {
+            "if": {},
+            "then": {
+              "unevaluatedProperties": false
+            }
+          }
+        },
+        "unevaluatedProperties": false
+      },
+      "args": {
+        "k": {
+          "a": 1
+        }
+      },
+      "expected": "policy_invalid"
+    },
+    {
+      "id": "U4_if_without_then_unevaluatedProperties",
+      "slot": "args_schema",
+      "schema": {
+        "type": "object",
+        "unevaluatedProperties": false,
+        "if": {
+          "patternProperties": {
+            "z": {
+              "minimum": 1
+            }
+          }
+        }
+      },
+      "args": {
+        "z": 3
+      },
+      "expected": "policy_invalid"
+    },
+    {
+      "id": "A4_ajv_codegen_combination_allows",
+      "slot": "args_schema",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "x": {
+            "anyOf": [
+              {
+                "oneOf": [
+                  {
+                    "properties": {
+                      "x": {}
+                    }
+                  }
+                ],
+                "not": {}
+              },
+              {
+                "allOf": [
+                  {
+                    "patternProperties": {
+                      "^x": {}
+                    }
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      },
+      "args": {
+        "x": 3
+      },
+      "expected": "allow"
+    },
+    {
+      "id": "A4_ajv_codegen_combination_allows_not_slot",
+      "slot": "args_schema_not",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "x": {
+            "anyOf": [
+              {
+                "oneOf": [
+                  {
+                    "properties": {
+                      "x": {}
+                    }
+                  }
+                ],
+                "not": {}
+              },
+              {
+                "allOf": [
+                  {
+                    "patternProperties": {
+                      "^x": {}
+                    }
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      },
+      "args": {
+        "x": 3
+      },
+      "expected": "allow"
+    },
+    {
+      "id": "A4_minimal_anyOf_oneOf_not_true",
+      "slot": "args_schema",
+      "schema": {
+        "anyOf": [
+          {
+            "oneOf": [
+              {
+                "properties": {
+                  "x": {}
+                }
+              }
+            ],
+            "not": {}
+          },
+          true
+        ]
+      },
+      "args": {
+        "x": 1
+      },
+      "expected": "allow"
+    },
+    {
+      "id": "ref_to_defs_map_invalid",
+      "slot": "args_schema",
+      "schema": {
+        "$defs": {
+          "format": {
+            "type": "string"
+          }
+        },
+        "allOf": [
+          {
+            "$ref": "#/$defs"
+          }
+        ]
+      },
+      "args": {
+        "x": 1
+      },
+      "expected": "policy_invalid"
+    },
+    {
+      "id": "ref_to_default_data_invalid",
+      "slot": "args_schema",
+      "schema": {
+        "default": {
+          "format": "email",
+          "type": "string"
+        },
+        "properties": {
+          "e": {
+            "$ref": "#/default"
+          }
+        }
+      },
+      "args": {
+        "e": "x"
+      },
+      "expected": "policy_invalid"
+    },
+    {
+      "id": "ref_to_properties_map_invalid",
+      "slot": "args_schema",
+      "schema": {
+        "properties": {
+          "a": {
+            "type": "string"
+          }
+        },
+        "allOf": [
+          {
+            "$ref": "#/properties"
+          }
+        ]
+      },
+      "args": {},
+      "expected": "policy_invalid"
+    },
+    {
+      "id": "ref_to_enum_data_invalid",
+      "slot": "args_schema",
+      "schema": {
+        "enum": [
+          {
+            "type": "string"
+          }
+        ],
+        "allOf": [
+          {
+            "$ref": "#/enum/0"
+          }
+        ]
+      },
+      "args": {},
+      "expected": "policy_invalid"
+    },
+    {
+      "id": "ref_to_property_position_ok",
+      "slot": "args_schema",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "a": {
+            "type": "string"
+          },
+          "b": {
+            "$ref": "#/properties/a"
+          }
+        }
+      },
+      "args": {
+        "b": 1
+      },
+      "expected": "deny"
+    },
+    {
+      "id": "ref_to_boolean_position_ok",
+      "slot": "args_schema",
+      "schema": {
+        "$defs": {
+          "t": true
+        },
+        "allOf": [
+          {
+            "$ref": "#/$defs/t"
+          }
+        ]
+      },
+      "args": {},
+      "expected": "allow"
+    },
+    {
+      "id": "ref_to_boolean_false_position_deny",
+      "slot": "args_schema",
+      "schema": {
+        "$defs": {
+          "f": false
+        },
+        "allOf": [
+          {
+            "$ref": "#/$defs/f"
+          }
+        ]
+      },
+      "args": {},
+      "expected": "deny"
+    },
+    {
+      "id": "keyword_multipleOf_invalid",
+      "slot": "args_schema",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "n": {
+            "multipleOf": 3
+          }
+        }
+      },
+      "args": {},
+      "expected": "policy_invalid"
+    },
+    {
+      "id": "keyword_unevaluatedProperties_invalid",
+      "slot": "args_schema",
+      "schema": {
+        "type": "object",
+        "unevaluatedProperties": false
+      },
+      "args": {},
+      "expected": "policy_invalid"
+    },
+    {
+      "id": "keyword_unevaluatedItems_invalid",
+      "slot": "args_schema",
+      "schema": {
+        "unevaluatedItems": false
+      },
+      "args": {},
+      "expected": "policy_invalid"
+    },
+    {
+      "id": "keyword_contains_invalid",
+      "slot": "args_schema",
+      "schema": {
+        "contains": {
+          "const": 1
+        }
+      },
+      "args": {},
+      "expected": "policy_invalid"
+    },
+    {
+      "id": "keyword_minContains_invalid",
+      "slot": "args_schema",
+      "schema": {
+        "minContains": 1
+      },
+      "args": {},
+      "expected": "policy_invalid"
+    },
+    {
+      "id": "keyword_maxContains_invalid",
+      "slot": "args_schema",
+      "schema": {
+        "maxContains": 1
+      },
+      "args": {},
+      "expected": "policy_invalid"
+    },
+    {
+      "id": "keyword_dependentSchemas_invalid",
+      "slot": "args_schema",
+      "schema": {
+        "dependentSchemas": {
+          "a": {}
+        }
+      },
+      "args": {},
+      "expected": "policy_invalid"
+    },
+    {
+      "id": "keyword_default_invalid",
+      "slot": "args_schema",
+      "schema": {
+        "default": {}
+      },
+      "args": {},
+      "expected": "policy_invalid"
+    },
+    {
+      "id": "keyword_examples_invalid",
+      "slot": "args_schema",
+      "schema": {
+        "examples": [
+          {}
+        ]
+      },
+      "args": {},
+      "expected": "policy_invalid"
+    },
+    {
+      "id": "keyword_deprecated_invalid",
+      "slot": "args_schema",
+      "schema": {
+        "deprecated": true
+      },
+      "args": {},
+      "expected": "policy_invalid"
+    },
+    {
+      "id": "keyword_readOnly_invalid",
+      "slot": "args_schema",
+      "schema": {
+        "readOnly": true
+      },
+      "args": {},
+      "expected": "policy_invalid"
+    },
+    {
+      "id": "reserved_required_constructor_invalid",
+      "slot": "args_schema",
+      "schema": {
+        "type": "object",
+        "required": [
+          "constructor"
+        ]
+      },
+      "args": {},
+      "expected": "policy_invalid"
+    },
+    {
+      "id": "reserved_properties_constructor_invalid",
+      "slot": "args_schema",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "constructor": {
+            "type": "integer"
+          }
+        }
+      },
+      "args": {},
+      "expected": "policy_invalid"
+    },
+    {
+      "id": "reserved_dependentRequired_key_constructor_invalid",
+      "slot": "args_schema",
+      "schema": {
+        "type": "object",
+        "dependentRequired": {
+          "constructor": [
+            "a"
+          ]
+        }
+      },
+      "args": {},
+      "expected": "policy_invalid"
+    },
+    {
+      "id": "reserved_dependentRequired_entry_constructor_invalid",
+      "slot": "args_schema",
+      "schema": {
+        "type": "object",
+        "dependentRequired": {
+          "a": [
+            "constructor"
+          ]
+        }
+      },
+      "args": {
+        "a": 1
+      },
+      "expected": "policy_invalid"
+    },
+    {
+      "id": "reserved_args_key_constructor_invalid_args",
+      "slot": "args_schema",
+      "schema": {
+        "type": "object"
+      },
+      "args": {
+        "constructor": 1
+      },
+      "expected": "invalid_args"
+    },
+    {
+      "id": "reserved_args_nested_key_constructor_invalid_args",
+      "slot": "args_schema",
+      "schema": {
+        "type": "object"
+      },
+      "args": {
+        "a": [
+          {
+            "b": {
+              "constructor": 1
+            }
+          }
+        ]
+      },
+      "expected": "invalid_args"
+    },
+    {
+      "id": "reserved_required_proto_invalid",
+      "slot": "args_schema",
+      "schema": {
+        "type": "object",
+        "required": [
+          "__proto__"
+        ]
+      },
+      "args": {},
+      "expected": "policy_invalid"
+    },
+    {
+      "id": "reserved_properties_proto_invalid",
+      "slot": "args_schema",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "__proto__": {
+            "type": "integer"
+          }
+        }
+      },
+      "args": {},
+      "expected": "policy_invalid"
+    },
+    {
+      "id": "reserved_dependentRequired_key_proto_invalid",
+      "slot": "args_schema",
+      "schema": {
+        "type": "object",
+        "dependentRequired": {
+          "__proto__": [
+            "a"
+          ]
+        }
+      },
+      "args": {},
+      "expected": "policy_invalid"
+    },
+    {
+      "id": "reserved_dependentRequired_entry_proto_invalid",
+      "slot": "args_schema",
+      "schema": {
+        "type": "object",
+        "dependentRequired": {
+          "a": [
+            "__proto__"
+          ]
+        }
+      },
+      "args": {
+        "a": 1
+      },
+      "expected": "policy_invalid"
+    },
+    {
+      "id": "reserved_args_key_proto_invalid_args",
+      "slot": "args_schema",
+      "schema": {
+        "type": "object"
+      },
+      "args": {
+        "__proto__": 1
+      },
+      "expected": "invalid_args"
+    },
+    {
+      "id": "reserved_args_nested_key_proto_invalid_args",
+      "slot": "args_schema",
+      "schema": {
+        "type": "object"
+      },
+      "args": {
+        "a": [
+          {
+            "b": {
+              "__proto__": 1
+            }
+          }
+        ]
+      },
+      "expected": "invalid_args"
+    },
+    {
+      "id": "reserved_required_toString_invalid",
+      "slot": "args_schema",
+      "schema": {
+        "type": "object",
+        "required": [
+          "toString"
+        ]
+      },
+      "args": {},
+      "expected": "policy_invalid"
+    },
+    {
+      "id": "reserved_properties_toString_invalid",
+      "slot": "args_schema",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "toString": {
+            "type": "integer"
+          }
+        }
+      },
+      "args": {},
+      "expected": "policy_invalid"
+    },
+    {
+      "id": "reserved_dependentRequired_key_toString_invalid",
+      "slot": "args_schema",
+      "schema": {
+        "type": "object",
+        "dependentRequired": {
+          "toString": [
+            "a"
+          ]
+        }
+      },
+      "args": {},
+      "expected": "policy_invalid"
+    },
+    {
+      "id": "reserved_dependentRequired_entry_toString_invalid",
+      "slot": "args_schema",
+      "schema": {
+        "type": "object",
+        "dependentRequired": {
+          "a": [
+            "toString"
+          ]
+        }
+      },
+      "args": {
+        "a": 1
+      },
+      "expected": "policy_invalid"
+    },
+    {
+      "id": "reserved_args_key_toString_invalid_args",
+      "slot": "args_schema",
+      "schema": {
+        "type": "object"
+      },
+      "args": {
+        "toString": 1
+      },
+      "expected": "invalid_args"
+    },
+    {
+      "id": "reserved_args_nested_key_toString_invalid_args",
+      "slot": "args_schema",
+      "schema": {
+        "type": "object"
+      },
+      "args": {
+        "a": [
+          {
+            "b": {
+              "toString": 1
+            }
+          }
+        ]
+      },
+      "expected": "invalid_args"
+    },
+    {
+      "id": "reserved_required_valueOf_invalid",
+      "slot": "args_schema",
+      "schema": {
+        "type": "object",
+        "required": [
+          "valueOf"
+        ]
+      },
+      "args": {},
+      "expected": "policy_invalid"
+    },
+    {
+      "id": "reserved_properties_valueOf_invalid",
+      "slot": "args_schema",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "valueOf": {
+            "type": "integer"
+          }
+        }
+      },
+      "args": {},
+      "expected": "policy_invalid"
+    },
+    {
+      "id": "reserved_dependentRequired_key_valueOf_invalid",
+      "slot": "args_schema",
+      "schema": {
+        "type": "object",
+        "dependentRequired": {
+          "valueOf": [
+            "a"
+          ]
+        }
+      },
+      "args": {},
+      "expected": "policy_invalid"
+    },
+    {
+      "id": "reserved_dependentRequired_entry_valueOf_invalid",
+      "slot": "args_schema",
+      "schema": {
+        "type": "object",
+        "dependentRequired": {
+          "a": [
+            "valueOf"
+          ]
+        }
+      },
+      "args": {
+        "a": 1
+      },
+      "expected": "policy_invalid"
+    },
+    {
+      "id": "reserved_args_key_valueOf_invalid_args",
+      "slot": "args_schema",
+      "schema": {
+        "type": "object"
+      },
+      "args": {
+        "valueOf": 1
+      },
+      "expected": "invalid_args"
+    },
+    {
+      "id": "reserved_args_nested_key_valueOf_invalid_args",
+      "slot": "args_schema",
+      "schema": {
+        "type": "object"
+      },
+      "args": {
+        "a": [
+          {
+            "b": {
+              "valueOf": 1
+            }
+          }
+        ]
+      },
+      "expected": "invalid_args"
+    },
+    {
+      "id": "reserved_required_hasOwnProperty_invalid",
+      "slot": "args_schema",
+      "schema": {
+        "type": "object",
+        "required": [
+          "hasOwnProperty"
+        ]
+      },
+      "args": {},
+      "expected": "policy_invalid"
+    },
+    {
+      "id": "reserved_properties_hasOwnProperty_invalid",
+      "slot": "args_schema",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "hasOwnProperty": {
+            "type": "integer"
+          }
+        }
+      },
+      "args": {},
+      "expected": "policy_invalid"
+    },
+    {
+      "id": "reserved_dependentRequired_key_hasOwnProperty_invalid",
+      "slot": "args_schema",
+      "schema": {
+        "type": "object",
+        "dependentRequired": {
+          "hasOwnProperty": [
+            "a"
+          ]
+        }
+      },
+      "args": {},
+      "expected": "policy_invalid"
+    },
+    {
+      "id": "reserved_dependentRequired_entry_hasOwnProperty_invalid",
+      "slot": "args_schema",
+      "schema": {
+        "type": "object",
+        "dependentRequired": {
+          "a": [
+            "hasOwnProperty"
+          ]
+        }
+      },
+      "args": {
+        "a": 1
+      },
+      "expected": "policy_invalid"
+    },
+    {
+      "id": "reserved_args_key_hasOwnProperty_invalid_args",
+      "slot": "args_schema",
+      "schema": {
+        "type": "object"
+      },
+      "args": {
+        "hasOwnProperty": 1
+      },
+      "expected": "invalid_args"
+    },
+    {
+      "id": "reserved_args_nested_key_hasOwnProperty_invalid_args",
+      "slot": "args_schema",
+      "schema": {
+        "type": "object"
+      },
+      "args": {
+        "a": [
+          {
+            "b": {
+              "hasOwnProperty": 1
+            }
+          }
+        ]
+      },
+      "expected": "invalid_args"
+    },
+    {
+      "id": "reserved_required_isPrototypeOf_invalid",
+      "slot": "args_schema",
+      "schema": {
+        "type": "object",
+        "required": [
+          "isPrototypeOf"
+        ]
+      },
+      "args": {},
+      "expected": "policy_invalid"
+    },
+    {
+      "id": "reserved_properties_isPrototypeOf_invalid",
+      "slot": "args_schema",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "isPrototypeOf": {
+            "type": "integer"
+          }
+        }
+      },
+      "args": {},
+      "expected": "policy_invalid"
+    },
+    {
+      "id": "reserved_dependentRequired_key_isPrototypeOf_invalid",
+      "slot": "args_schema",
+      "schema": {
+        "type": "object",
+        "dependentRequired": {
+          "isPrototypeOf": [
+            "a"
+          ]
+        }
+      },
+      "args": {},
+      "expected": "policy_invalid"
+    },
+    {
+      "id": "reserved_dependentRequired_entry_isPrototypeOf_invalid",
+      "slot": "args_schema",
+      "schema": {
+        "type": "object",
+        "dependentRequired": {
+          "a": [
+            "isPrototypeOf"
+          ]
+        }
+      },
+      "args": {
+        "a": 1
+      },
+      "expected": "policy_invalid"
+    },
+    {
+      "id": "reserved_args_key_isPrototypeOf_invalid_args",
+      "slot": "args_schema",
+      "schema": {
+        "type": "object"
+      },
+      "args": {
+        "isPrototypeOf": 1
+      },
+      "expected": "invalid_args"
+    },
+    {
+      "id": "reserved_args_nested_key_isPrototypeOf_invalid_args",
+      "slot": "args_schema",
+      "schema": {
+        "type": "object"
+      },
+      "args": {
+        "a": [
+          {
+            "b": {
+              "isPrototypeOf": 1
+            }
+          }
+        ]
+      },
+      "expected": "invalid_args"
+    },
+    {
+      "id": "reserved_required_propertyIsEnumerable_invalid",
+      "slot": "args_schema",
+      "schema": {
+        "type": "object",
+        "required": [
+          "propertyIsEnumerable"
+        ]
+      },
+      "args": {},
+      "expected": "policy_invalid"
+    },
+    {
+      "id": "reserved_properties_propertyIsEnumerable_invalid",
+      "slot": "args_schema",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "propertyIsEnumerable": {
+            "type": "integer"
+          }
+        }
+      },
+      "args": {},
+      "expected": "policy_invalid"
+    },
+    {
+      "id": "reserved_dependentRequired_key_propertyIsEnumerable_invalid",
+      "slot": "args_schema",
+      "schema": {
+        "type": "object",
+        "dependentRequired": {
+          "propertyIsEnumerable": [
+            "a"
+          ]
+        }
+      },
+      "args": {},
+      "expected": "policy_invalid"
+    },
+    {
+      "id": "reserved_dependentRequired_entry_propertyIsEnumerable_invalid",
+      "slot": "args_schema",
+      "schema": {
+        "type": "object",
+        "dependentRequired": {
+          "a": [
+            "propertyIsEnumerable"
+          ]
+        }
+      },
+      "args": {
+        "a": 1
+      },
+      "expected": "policy_invalid"
+    },
+    {
+      "id": "reserved_args_key_propertyIsEnumerable_invalid_args",
+      "slot": "args_schema",
+      "schema": {
+        "type": "object"
+      },
+      "args": {
+        "propertyIsEnumerable": 1
+      },
+      "expected": "invalid_args"
+    },
+    {
+      "id": "reserved_args_nested_key_propertyIsEnumerable_invalid_args",
+      "slot": "args_schema",
+      "schema": {
+        "type": "object"
+      },
+      "args": {
+        "a": [
+          {
+            "b": {
+              "propertyIsEnumerable": 1
+            }
+          }
+        ]
+      },
+      "expected": "invalid_args"
+    },
+    {
+      "id": "reserved_required_toLocaleString_invalid",
+      "slot": "args_schema",
+      "schema": {
+        "type": "object",
+        "required": [
+          "toLocaleString"
+        ]
+      },
+      "args": {},
+      "expected": "policy_invalid"
+    },
+    {
+      "id": "reserved_properties_toLocaleString_invalid",
+      "slot": "args_schema",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "toLocaleString": {
+            "type": "integer"
+          }
+        }
+      },
+      "args": {},
+      "expected": "policy_invalid"
+    },
+    {
+      "id": "reserved_dependentRequired_key_toLocaleString_invalid",
+      "slot": "args_schema",
+      "schema": {
+        "type": "object",
+        "dependentRequired": {
+          "toLocaleString": [
+            "a"
+          ]
+        }
+      },
+      "args": {},
+      "expected": "policy_invalid"
+    },
+    {
+      "id": "reserved_dependentRequired_entry_toLocaleString_invalid",
+      "slot": "args_schema",
+      "schema": {
+        "type": "object",
+        "dependentRequired": {
+          "a": [
+            "toLocaleString"
+          ]
+        }
+      },
+      "args": {
+        "a": 1
+      },
+      "expected": "policy_invalid"
+    },
+    {
+      "id": "reserved_args_key_toLocaleString_invalid_args",
+      "slot": "args_schema",
+      "schema": {
+        "type": "object"
+      },
+      "args": {
+        "toLocaleString": 1
+      },
+      "expected": "invalid_args"
+    },
+    {
+      "id": "reserved_args_nested_key_toLocaleString_invalid_args",
+      "slot": "args_schema",
+      "schema": {
+        "type": "object"
+      },
+      "args": {
+        "a": [
+          {
+            "b": {
+              "toLocaleString": 1
+            }
+          }
+        ]
+      },
+      "expected": "invalid_args"
+    },
+    {
+      "id": "reserved_required_defineGetter_invalid",
+      "slot": "args_schema",
+      "schema": {
+        "type": "object",
+        "required": [
+          "__defineGetter__"
+        ]
+      },
+      "args": {},
+      "expected": "policy_invalid"
+    },
+    {
+      "id": "reserved_properties_defineGetter_invalid",
+      "slot": "args_schema",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "__defineGetter__": {
+            "type": "integer"
+          }
+        }
+      },
+      "args": {},
+      "expected": "policy_invalid"
+    },
+    {
+      "id": "reserved_dependentRequired_key_defineGetter_invalid",
+      "slot": "args_schema",
+      "schema": {
+        "type": "object",
+        "dependentRequired": {
+          "__defineGetter__": [
+            "a"
+          ]
+        }
+      },
+      "args": {},
+      "expected": "policy_invalid"
+    },
+    {
+      "id": "reserved_dependentRequired_entry_defineGetter_invalid",
+      "slot": "args_schema",
+      "schema": {
+        "type": "object",
+        "dependentRequired": {
+          "a": [
+            "__defineGetter__"
+          ]
+        }
+      },
+      "args": {
+        "a": 1
+      },
+      "expected": "policy_invalid"
+    },
+    {
+      "id": "reserved_args_key_defineGetter_invalid_args",
+      "slot": "args_schema",
+      "schema": {
+        "type": "object"
+      },
+      "args": {
+        "__defineGetter__": 1
+      },
+      "expected": "invalid_args"
+    },
+    {
+      "id": "reserved_args_nested_key_defineGetter_invalid_args",
+      "slot": "args_schema",
+      "schema": {
+        "type": "object"
+      },
+      "args": {
+        "a": [
+          {
+            "b": {
+              "__defineGetter__": 1
+            }
+          }
+        ]
+      },
+      "expected": "invalid_args"
+    },
+    {
+      "id": "reserved_required_defineSetter_invalid",
+      "slot": "args_schema",
+      "schema": {
+        "type": "object",
+        "required": [
+          "__defineSetter__"
+        ]
+      },
+      "args": {},
+      "expected": "policy_invalid"
+    },
+    {
+      "id": "reserved_properties_defineSetter_invalid",
+      "slot": "args_schema",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "__defineSetter__": {
+            "type": "integer"
+          }
+        }
+      },
+      "args": {},
+      "expected": "policy_invalid"
+    },
+    {
+      "id": "reserved_dependentRequired_key_defineSetter_invalid",
+      "slot": "args_schema",
+      "schema": {
+        "type": "object",
+        "dependentRequired": {
+          "__defineSetter__": [
+            "a"
+          ]
+        }
+      },
+      "args": {},
+      "expected": "policy_invalid"
+    },
+    {
+      "id": "reserved_dependentRequired_entry_defineSetter_invalid",
+      "slot": "args_schema",
+      "schema": {
+        "type": "object",
+        "dependentRequired": {
+          "a": [
+            "__defineSetter__"
+          ]
+        }
+      },
+      "args": {
+        "a": 1
+      },
+      "expected": "policy_invalid"
+    },
+    {
+      "id": "reserved_args_key_defineSetter_invalid_args",
+      "slot": "args_schema",
+      "schema": {
+        "type": "object"
+      },
+      "args": {
+        "__defineSetter__": 1
+      },
+      "expected": "invalid_args"
+    },
+    {
+      "id": "reserved_args_nested_key_defineSetter_invalid_args",
+      "slot": "args_schema",
+      "schema": {
+        "type": "object"
+      },
+      "args": {
+        "a": [
+          {
+            "b": {
+              "__defineSetter__": 1
+            }
+          }
+        ]
+      },
+      "expected": "invalid_args"
+    },
+    {
+      "id": "reserved_required_lookupGetter_invalid",
+      "slot": "args_schema",
+      "schema": {
+        "type": "object",
+        "required": [
+          "__lookupGetter__"
+        ]
+      },
+      "args": {},
+      "expected": "policy_invalid"
+    },
+    {
+      "id": "reserved_properties_lookupGetter_invalid",
+      "slot": "args_schema",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "__lookupGetter__": {
+            "type": "integer"
+          }
+        }
+      },
+      "args": {},
+      "expected": "policy_invalid"
+    },
+    {
+      "id": "reserved_dependentRequired_key_lookupGetter_invalid",
+      "slot": "args_schema",
+      "schema": {
+        "type": "object",
+        "dependentRequired": {
+          "__lookupGetter__": [
+            "a"
+          ]
+        }
+      },
+      "args": {},
+      "expected": "policy_invalid"
+    },
+    {
+      "id": "reserved_dependentRequired_entry_lookupGetter_invalid",
+      "slot": "args_schema",
+      "schema": {
+        "type": "object",
+        "dependentRequired": {
+          "a": [
+            "__lookupGetter__"
+          ]
+        }
+      },
+      "args": {
+        "a": 1
+      },
+      "expected": "policy_invalid"
+    },
+    {
+      "id": "reserved_args_key_lookupGetter_invalid_args",
+      "slot": "args_schema",
+      "schema": {
+        "type": "object"
+      },
+      "args": {
+        "__lookupGetter__": 1
+      },
+      "expected": "invalid_args"
+    },
+    {
+      "id": "reserved_args_nested_key_lookupGetter_invalid_args",
+      "slot": "args_schema",
+      "schema": {
+        "type": "object"
+      },
+      "args": {
+        "a": [
+          {
+            "b": {
+              "__lookupGetter__": 1
+            }
+          }
+        ]
+      },
+      "expected": "invalid_args"
+    },
+    {
+      "id": "reserved_required_lookupSetter_invalid",
+      "slot": "args_schema",
+      "schema": {
+        "type": "object",
+        "required": [
+          "__lookupSetter__"
+        ]
+      },
+      "args": {},
+      "expected": "policy_invalid"
+    },
+    {
+      "id": "reserved_properties_lookupSetter_invalid",
+      "slot": "args_schema",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "__lookupSetter__": {
+            "type": "integer"
+          }
+        }
+      },
+      "args": {},
+      "expected": "policy_invalid"
+    },
+    {
+      "id": "reserved_dependentRequired_key_lookupSetter_invalid",
+      "slot": "args_schema",
+      "schema": {
+        "type": "object",
+        "dependentRequired": {
+          "__lookupSetter__": [
+            "a"
+          ]
+        }
+      },
+      "args": {},
+      "expected": "policy_invalid"
+    },
+    {
+      "id": "reserved_dependentRequired_entry_lookupSetter_invalid",
+      "slot": "args_schema",
+      "schema": {
+        "type": "object",
+        "dependentRequired": {
+          "a": [
+            "__lookupSetter__"
+          ]
+        }
+      },
+      "args": {
+        "a": 1
+      },
+      "expected": "policy_invalid"
+    },
+    {
+      "id": "reserved_args_key_lookupSetter_invalid_args",
+      "slot": "args_schema",
+      "schema": {
+        "type": "object"
+      },
+      "args": {
+        "__lookupSetter__": 1
+      },
+      "expected": "invalid_args"
+    },
+    {
+      "id": "reserved_args_nested_key_lookupSetter_invalid_args",
+      "slot": "args_schema",
+      "schema": {
+        "type": "object"
+      },
+      "args": {
+        "a": [
+          {
+            "b": {
+              "__lookupSetter__": 1
+            }
+          }
+        ]
+      },
+      "expected": "invalid_args"
+    },
+    {
+      "id": "reserved_if_required_constructor_invalid",
+      "slot": "args_schema",
+      "schema": {
+        "type": "object",
+        "if": {
+          "required": [
+            "constructor"
+          ]
+        },
+        "then": false
+      },
+      "args": {},
+      "expected": "policy_invalid"
+    },
+    {
+      "id": "reserved_required_nested_in_not_slot_invalid",
+      "slot": "args_schema_not",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "a": {
+            "required": [
+              "toString"
+            ]
+          }
+        }
+      },
+      "args": {},
+      "expected": "policy_invalid"
+    },
+    {
+      "id": "reserved_properties_in_defs_invalid",
+      "slot": "args_schema",
+      "schema": {
+        "$defs": {
+          "d": {
+            "properties": {
+              "valueOf": {}
+            }
+          }
+        },
+        "allOf": [
+          {
+            "$ref": "#/$defs/d"
+          }
+        ]
+      },
+      "args": {},
+      "expected": "policy_invalid"
+    },
+    {
+      "id": "reserved_required_in_defs_invalid",
+      "slot": "args_schema",
+      "schema": {
+        "$defs": {
+          "d": {
+            "required": [
+              "constructor"
+            ]
+          }
+        },
+        "type": "object"
+      },
+      "args": {},
+      "expected": "policy_invalid"
+    },
+    {
+      "id": "reserved_proto_properties_addl_false_args_invalid_args",
+      "slot": "args_schema",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "__proto__": {}
+        },
+        "additionalProperties": false
+      },
+      "args": {},
+      "expected": "policy_invalid"
+    },
+    {
+      "id": "reserved_not_const_own_valueOf_invalid_args",
+      "slot": "args_schema",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "o": {
+            "not": {
+              "const": {}
+            }
+          }
+        }
+      },
+      "args": {
+        "o": {
+          "valueOf": 1
+        }
+      },
+      "expected": "invalid_args"
+    },
+    {
+      "id": "reserved_enum_own_toString_invalid_args",
+      "slot": "args_schema",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "o": {
+            "enum": [
+              {
+                "a": 1
+              }
+            ]
+          }
+        }
+      },
+      "args": {
+        "o": {
+          "toString": "x"
+        }
+      },
+      "expected": "invalid_args"
+    },
+    {
+      "id": "reserved_unique_items_own_toString_invalid_args",
+      "slot": "args_schema",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "o": {
+            "uniqueItems": true
+          }
+        }
+      },
+      "args": {
+        "o": [
+          {
+            "toString": 1
+          },
+          {
+            "a": 1
+          }
+        ]
+      },
+      "expected": "invalid_args"
+    },
+    {
+      "id": "reserved_like_names_ok",
+      "slot": "args_schema",
+      "schema": {
+        "type": "object",
+        "required": [
+          "a"
+        ],
+        "properties": {
+          "constructors": {
+            "type": "integer"
+          },
+          "ToString": {
+            "type": "string"
+          },
+          "__proto": {}
+        }
+      },
+      "args": {
+        "a": 1,
+        "constructors": 2,
+        "ToString": "x",
+        "__proto": 3
+      },
+      "expected": "allow"
+    },
+    {
+      "id": "reserved_names_as_enum_data_ok",
+      "slot": "args_schema",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "a": {
+            "enum": [
+              "constructor",
+              "toString"
+            ]
+          }
+        }
+      },
+      "args": {
+        "a": "toString"
+      },
+      "expected": "allow"
+    }
+  ]
+}

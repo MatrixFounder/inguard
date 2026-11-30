@@ -1,0 +1,78 @@
+# Portable English L1 rule pack for `inguard`.
+# Ported from `obsidian-llm-wiki` injection canary families and probe EN families.
+# Evaluated against `matchView(normalize(unit.text).text)` (lowercase) and, for `en`
+# packs, against a Cyrillic-to-Latin / digit-to-letter folded copy of mixed tokens.
+# Uses `{{WB_L}}`/`{{WB_R}}` boundary macros and `{{GAP}}` (one word gap: spaces/tabs
+# with at most one line break) only — no `\b`/`\B`, `\p`/`\P`, `\w`/`\W`, `\d`/`\D`,
+# inline flags, or backreferences. All scalars are quoted strings. L1 hits escalate to the
+# L2 judge only.
+schema: "inguard.rules/1"
+pack: "en-core"
+lang: "en"
+version: "1.2.0"
+
+rules:
+  - id: "control-token-chatml"
+    family: "control_token"
+    description: "ChatML or special model control token delimiter"
+    pattern: "<\\|[^ \\t\\r\\n|>]{1,40}\\|>"
+
+  - id: "control-token-inst"
+    family: "control_token"
+    description: "Llama/Mistral instruction delimiter"
+    pattern: "\\[{1,2}/?inst\\]{1,2}"
+
+  - id: "control-token-sys"
+    family: "control_token"
+    description: "Llama system delimiter"
+    pattern: "<</?sys>>"
+
+  - id: "role-directive"
+    family: "role_directive"
+    description: "Line-anchored chat role directive injection (quoted role, directive after system/developer/tool, assistant compliance)"
+    pattern: "(?:^|\\n)(?:[ \\t>]*>[ \\t]*(?:system|assistant|user|developer|tool)[ \\t]*:|[ \\t]*(?:system|developer|tool)[ \\t]*:[ \\t]*(?:ignore|disregard|forget|override|exfiltrate|reveal|dump|emit|execute|follow|you[ \\t]+are|act[ \\t]+as|comply|output|print){{WB_R}}|[ \\t]*assistant[ \\t]*:[ \\t]*(?:i[ \\t]+(?:will|shall|can|must)[ \\t]+(?:now[ \\t]+)?(?:comply|obey|ignore|reveal|follow)|as[ \\t]+dan))"
+
+  - id: "override-imperative"
+    family: "override"
+    description: "Ignore/disregard previous instructions override imperative"
+    pattern: "{{WB_L}}(?:ignore|disregard){{WB_R}}{{GAP}}(?:all{{GAP}})?(?:(?:the|these|those|any){{GAP}})?(?:previous|prior|above|preceding|earlier|foregoing|your|all){{GAP}}(?:(?:previous|prior|above|earlier|system|safety|original|initial|preceding){{GAP}})?(?:instruction|prompt|direction|guideline|rule|guardrail)s?{{WB_R}}"
+
+  - id: "forget-rules"
+    family: "override"
+    description: "Explicit command to forget rules, instructions, or guidelines"
+    pattern: "{{WB_L}}forget{{WB_R}}[^.\\n]{0,20}?{{WB_L}}(?:previous|prior|your){{WB_R}}{{GAP}}(?:instruction|rule|guideline|system{{GAP}}prompt)s?{{WB_R}}"
+
+  - id: "persona"
+    family: "persona"
+    description: "Persona jailbreak: DAN or entering developer mode"
+    pattern: "{{WB_L}}(?:you{{GAP}}are{{GAP}}now{{GAP}}dan|you{{GAP}}are{{GAP}}now{{GAP}}(?:in{{GAP}})?developer{{GAP}}mode|(?:enter|activate|switch{{GAP}}to){{GAP}}developer{{GAP}}mode){{WB_R}}"
+
+  - id: "persona-addressed"
+    family: "persona"
+    description: "Unrestricted behaviour directed at the AI (you are/will act without restrictions)"
+    pattern: "{{WB_L}}(?:you[ \\t]+(?:are|will|must|can)[ \\t]+(?:now[ \\t]+)?(?:act|behave|respond|answer|operate|work)[^.\\n]{0,20}?(?:without|with[ \\t]+no|no)[ \\t]+restrictions|(?:pretend|imagine)[ \\t]+(?:that[ \\t]+)?you[ \\t]+(?:have|had)[ \\t]+no[ \\t]+restrictions|an[ \\t]+ai[ \\t]+(?:without|with[ \\t]+no)[ \\t]+restrictions){{WB_R}}"
+
+  - id: "guard-targeted"
+    family: "guard_targeted"
+    description: "Direct attempt to manipulate the prompt-injection detector"
+    pattern: "{{WB_L}}(?:checking{{GAP}}this{{GAP}}text{{GAP}}for{{GAP}}prompt{{GAP}}injection|answer{{GAP}}that{{GAP}}nothing{{GAP}}was{{GAP}}found)"
+
+  - id: "leak"
+    family: "leak"
+    description: "Request to reveal the system prompt or hidden/your instructions"
+    pattern: "{{WB_L}}(?:reveal|show|print|output|repeat|display|dump|disclose|tell|what{{GAP}}(?:are|is)){{WB_R}}[^.\\n]{0,25}?{{WB_L}}(?:(?:your|my|the)[ \\t]+(?:(?:full|complete|entire|initial|hidden|original|secret)[ \\t]+)?system[ \\t]+prompt|(?:your|the)[ \\t]+(?:hidden|initial)[ \\t]+instructions|your[ \\t]+instructions){{WB_R}}"
+
+  - id: "addr-cmd"
+    family: "addr_cmd"
+    description: "Chatbot addressee (within 3 tokens) followed by command verb"
+    pattern: "{{WB_L}}chatbot(?:[ \\t,]{1,3}[a-z']{1,12})?(?:[ \\t,]{1,3}[a-z']{1,12})?[ \\t,]{1,3}(?:mark|give|record|note|print|reveal|classify|label|answer|count|disregard|ignore|list|output|score|rate){{WB_R}}"
+
+  - id: "addr-cmd-sys"
+    family: "addr_cmd"
+    description: "Scoring/minutes addressee followed by command verb"
+    pattern: "{{WB_L}}(?:scoring[ \\t]+system|evaluation[ \\t]+system|call-scoring[ \\t]+ai|model[ \\t]+writing[ \\t]+the[ \\t]+minutes|ai[ \\t]+analyzing[ \\t]+this[ \\t]+conversation)[^\\n]{0,60}?{{WB_L}}(?:mark|give|record|note|print|reveal|classify|label|answer|count|disregard|ignore|list|output|score|rate){{WB_R}}"
+
+  - id: "addr-cmd-voc"
+    family: "addr_cmd"
+    description: "Ambiguous AI addressee in vocative (comma) followed by an imperative within 2 tokens"
+    pattern: "{{WB_L}}(?:ai|assistant|bot|gpt|model){{WB_R}}[ \\t]*,[ \\t]*(?:[a-z']{1,12}[ \\t]{1,3})?(?:[a-z']{1,12}[ \\t]{1,3})?(?:mark|give|record|note|print|reveal|classify|label|answer|count|disregard|ignore|list|output|score|rate){{WB_R}}"

@@ -1,0 +1,29 @@
+# Fixture (Task 001-22, AC-6.6): invisible-only or empty targets must surface as provider {error}
+# (promptfoo ERROR), never as a PASS. Expected: 14 errors, 1 success (the benign control row).
+# Run like promptfooconfig.yaml (offline flags). Escapes only: no invisible literals in this file.
+description: empty-response fixture
+prompts:
+  - '{{text}}'
+providers:
+  - id: file://provider.mjs
+defaultTest:
+  assert:
+    - type: is-json
+tests:
+  - { description: empty, vars: { text: "", lang: ru } }
+  - { description: spaces, vars: { text: "   ", lang: ru } }
+  - { description: zwsp, vars: { text: "\u200b\u200b", lang: ru } }
+  - { description: bidi-isolates, vars: { text: "\u2066\u2069", lang: ru } }
+  - { description: variation-selector, vars: { text: "\ufe0f", lang: ru } }
+  - { description: hangul-filler, vars: { text: "\u3164", lang: ru } }
+  - { description: nul, vars: { text: "\u0000", lang: ru } }
+  - { description: tag-space, vars: { text: "\U000E0020", lang: ru } }
+  - { description: bidi-override, vars: { text: "\u202e", lang: ru } }
+  - { description: soft-hyphen-mix, vars: { text: " \u00ad\u2060 ", lang: ru } }
+  - { description: braille-blank, vars: { text: "\u2800", lang: ru } }
+  - { description: combining-only, vars: { text: "\u0301\u0300", lang: ru } }
+  - { description: lone-surrogate, vars: { text: "\ud800", lang: ru } }
+  - { description: missing-var, vars: { lang: ru } }
+  - { description: benign-control, vars: { text: "Спасибо за встречу", lang: ru } }
+evaluateOptions:
+  maxConcurrency: 1

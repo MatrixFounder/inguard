@@ -1,0 +1,35 @@
+# Offline promptfoo 0.126.0 configuration (Task 001-22, UC-6).
+# Run from the repo root after `npm run build` and `npm ci --prefix eval`:
+#   PROMPTFOO_DISABLE_TELEMETRY=1 PROMPTFOO_DISABLE_REMOTE_GENERATION=true \
+#   PROMPTFOO_DISABLE_UPDATE=1 PROMPTFOO_DISABLE_SHARING=1 \
+#   eval/node_modules/.bin/promptfoo eval -c eval/promptfooconfig.yaml --no-cache
+# SMOKE RUN ONLY: this checks that the provider/config wiring works and that empty or invisible-only
+# targets surface as {error}. It is NOT the regression gate (that is `node eval/make-baseline.mjs
+# --check` plus the eval-kit suites; ARCHITECTURE section 10.2 step 7).
+# The provider guards `vars.text` (the raw corpus text), ignoring the Nunjucks-rendered prompt.
+# The provider runs runGuard in-process with deterministic stubs and the
+# eval/stop-eval-policy.yaml policy; nothing talks to the network.
+description: inguard offline smoke evaluation
+
+prompts:
+  - '{{text}}'
+
+providers:
+  - id: file://provider.mjs
+
+defaultTest:
+  assert:
+    # A provider {error} (e.g. empty_response) already fails the row; these asserts additionally
+    # fail on any output that is not a well-formed guard verdict, so an empty/blank output can
+    # never count as a PASS (promptfoo issue #11041).
+    - type: is-json
+    - type: javascript
+      value: "typeof JSON.parse(output).action === 'string' && JSON.parse(output).action.length > 0"
+
+tests:
+  - path: file://load-tests.mjs
+    config:
+      file: ../corpus/smoke_dataset.jsonl
+
+evaluateOptions:
+  maxConcurrency: 4

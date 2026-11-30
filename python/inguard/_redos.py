@@ -1,0 +1,905 @@
+"""Synchronous static regex safety and portable-dialect guard.
+
+Mirrors `ts/src/_redos.ts` rule-for-rule: enforces AC-6.4 portable dialect
+constraints across JS `RegExp(..., 'u')` and Python `re`, exact fixed-width
+lookbehind verification, static exponential-backtracking rejection (`(a+)+`,
+`(a?a)+`, `(a?){24}a{24}`, `(a|aa)+`, nullable-body repeats), and bounded
+1024-entry LRU memoization with zero subprocess spawning.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+from functools import lru_cache
+import math
+import re
+
+from inguard._types import Lang
+
+MAX_REGEX_LENGTH: int = 512
+REDOS_PROBE_MS: int = 50
+START_ALLOWANCE_MS: int = 2000
+
+_MAX_CACHE_ENTRIES = 1024
+_MAX_GROUP_DEPTH = 128
+_MAX_QUANTIFIER_BOUND = 1000
+_MAX_CODE_POINT = 0x10FFFF
+# Finite variable upper bounds above this count as unbounded for the polynomial rule.
+_OPEN_REPEAT_BOUND = 32
+# Reject when the product of overlapping variable-repeat range sizes exceeds this.
+_REPEAT_PRODUCT_LIMIT = 10_000
+
+Interval = tuple[int, int]
+
+
+@dataclass(frozen=True)
+class RegexSafetyOptions:
+    """Configuration options for `check_regex_safety`."""
+
+    lang: Lang | None = None
+
+
+@dataclass(frozen=True)
+class RegexSafetyResult:
+    """Outcome of synchronous static regex safety validation."""
+
+    ok: bool
+    reason: str | None = None
+
+
+@dataclass(frozen=True)
+class _RepeatEntry:
+    """A variable repeat in an overlap chain.
+
+    `o` counts open (unbounded or > K) repeats; `p` is the product of bounded range sizes.
+    """
+
+    set: tuple[Interval, ...]
+    o: int
+    p: int
+
+
+@dataclass(frozen=True)
+class _AtomInfo:
+    min_width: int
+    max_width: float  # int or math.inf
+    has_variable_repeat: bool
+    has_overlapping_alt: bool
+    first_chars: tuple[Interval, ...]
+    pure_literal: str | None
+    is_assertion: bool
+    # Open-repeat char sets reachable at the start / end through nullable elements only.
+    head: tuple[_RepeatEntry, ...] = ()
+    tail: tuple[_RepeatEntry, ...] = ()
+    # Union of every char the atom can match (None -> first_chars).
+    all_chars: tuple[Interval, ...] | None = None
+
+
+class _ParseRejectError(Exception):
+    def __init__(self, reason: str) -> None:
+        super().__init__(reason)
+        self.reason = reason
+
+
+_OK_RESULT = RegexSafetyResult(ok=True)
+
+# Union of JS `RegExp(..., 'u')` `\s` and Python `re` `\s` (conservative superset)
+_WHITESPACE_INTERVALS: tuple[Interval, ...] = (
+    (0x09, 0x0D),
+    (0x1C, 0x20),
+    (0x85, 0x85),
+    (0xA0, 0xA0),
+    (0x1680, 0x1680),
+    (0x2000, 0x200A),
+    (0x2028, 0x2029),
+    (0x202F, 0x202F),
+    (0x205F, 0x205F),
+    (0x3000, 0x3000),
+    (0xFEFF, 0xFEFF),
+)
+
+# Intersection of JS `RegExp(..., 'u')` `\s` and Python `re` `\s` (complement yields conservative `\S`)
+_WHITESPACE_COMMON_INTERVALS: tuple[Interval, ...] = (
+    (0x09, 0x0D),
+    (0x20, 0x20),
+    (0xA0, 0xA0),
+    (0x1680, 0x1680),
+    (0x2000, 0x200A),
+    (0x2028, 0x2029),
+    (0x202F, 0x202F),
+    (0x205F, 0x205F),
+    (0x3000, 0x3000),
+)
+
+# Union of JS `RegExp(..., 'u')` `.` and Python `re` `.` (includes `\r` matched by Python `.`)
+_DOT_INTERVALS: tuple[Interval, ...] = (
+    (0x00, 0x09),
+    (0x0B, _MAX_CODE_POINT),
+)
+
+# Exact JS `\s` / `.` sets (Python compiles through the portable helper with JS semantics);
+# used by the polynomial rule so `\s+\S+` does not self-overlap.
+_WHITESPACE_EXACT_INTERVALS: tuple[Interval, ...] = (
+    (0x09, 0x0D),
+    (0x20, 0x20),
+    (0xA0, 0xA0),
+    (0x1680, 0x1680),
+    (0x2000, 0x200A),
+    (0x2028, 0x2029),
+    (0x202F, 0x202F),
+    (0x205F, 0x205F),
+    (0x3000, 0x3000),
+    (0xFEFF, 0xFEFF),
+)
+_DOT_EXACT_INTERVALS: tuple[Interval, ...] = (
+    (0x00, 0x09),
+    (0x0B, 0x0C),
+    (0x0E, 0x2027),
+    (0x202A, _MAX_CODE_POINT),
+)
+
+_FLAG_CHARS = frozenset({"i", "m", "s", "x", "a", "u", "L", "-"})
+_PORTABLE_SYNTAX_ESCAPES = frozenset(
+    {"^", "$", "\\", ".", "*", "+", "?", "(", ")", "[", "]", "{", "}", "|", "/"}
+)
+_NON_PORTABLE_ESCAPES = frozenset({"c", "A", "Z", "z", "a"})
+
+
+def _merge_intervals(intervals: list[Interval] | tuple[Interval, ...]) -> tuple[Interval, ...]:
+    if len(intervals) <= 1:
+        return tuple(intervals)
+    ordered = sorted(intervals)
+    merged: list[Interval] = [ordered[0]]
+    for lo, hi in ordered[1:]:
+        prev_lo, prev_hi = merged[-1]
+        if lo <= prev_hi + 1:
+            merged[-1] = (prev_lo, max(prev_hi, hi))
+        else:
+            merged.append((lo, hi))
+    return tuple(merged)
+
+
+def _complement_intervals(intervals: tuple[Interval, ...]) -> tuple[Interval, ...]:
+    merged = _merge_intervals(intervals)
+    out: list[Interval] = []
+    cursor = 0
+    for lo, hi in merged:
+        if cursor < lo:
+            out.append((cursor, lo - 1))
+        cursor = hi + 1
+    if cursor <= _MAX_CODE_POINT:
+        out.append((cursor, _MAX_CODE_POINT))
+    return tuple(out)
+
+
+_NON_WHITESPACE_INTERVALS: tuple[Interval, ...] = _complement_intervals(
+    _WHITESPACE_COMMON_INTERVALS
+)
+_NON_WHITESPACE_EXACT_INTERVALS: tuple[Interval, ...] = _complement_intervals(
+    _WHITESPACE_EXACT_INTERVALS
+)
+
+
+def _intervals_intersect(a: tuple[Interval, ...], b: tuple[Interval, ...]) -> bool:
+    i = 0
+    j = 0
+    while i < len(a) and j < len(b):
+        a_lo, a_hi = a[i]
+        b_lo, b_hi = b[j]
+        if a_lo <= b_hi and b_lo <= a_hi:
+            return True
+        if a_hi < b_hi:
+            i += 1
+        else:
+            j += 1
+    return False
+
+
+def _intersect_intervals(a: tuple[Interval, ...], b: tuple[Interval, ...]) -> tuple[Interval, ...]:
+    out: list[Interval] = []
+    i = j = 0
+    while i < len(a) and j < len(b):
+        lo = max(a[i][0], b[j][0])
+        hi = min(a[i][1], b[j][1])
+        if lo <= hi:
+            out.append((lo, hi))
+        if a[i][1] < b[j][1]:
+            i += 1
+        else:
+            j += 1
+    return tuple(out)
+
+
+def _is_hex_digit(ch: str) -> bool:
+    cp = ord(ch)
+    return (0x30 <= cp <= 0x39) or (0x41 <= cp <= 0x46) or (0x61 <= cp <= 0x66)
+
+
+def _is_ascii_digit(ch: str) -> bool:
+    cp = ord(ch)
+    return 0x30 <= cp <= 0x39
+
+
+class _PortableRegexParser:
+    def __init__(self, pattern: str, lang: Lang | None, exact: bool = False) -> None:
+        self._pattern = pattern
+        self._lang = lang
+        self._exact = exact
+        self._pos = 0
+        self._length = len(pattern)
+
+    def _ws_set(self) -> tuple[Interval, ...]:
+        return _WHITESPACE_EXACT_INTERVALS if self._exact else _WHITESPACE_INTERVALS
+
+    def _non_ws_set(self) -> tuple[Interval, ...]:
+        return _NON_WHITESPACE_EXACT_INTERVALS if self._exact else _NON_WHITESPACE_INTERVALS
+
+    def _dot_set(self) -> tuple[Interval, ...]:
+        return _DOT_EXACT_INTERVALS if self._exact else _DOT_INTERVALS
+
+    def parse_full(self) -> None:
+        self._parse_alternation(0, expect_close_paren=False)
+        if self._pos != self._length:
+            raise _ParseRejectError("invalid_syntax")
+
+    def _peek(self, offset: int = 0) -> str | None:
+        idx = self._pos + offset
+        if 0 <= idx < self._length:
+            return self._pattern[idx]
+        return None
+
+    def _parse_alternation(self, depth: int, *, expect_close_paren: bool) -> _AtomInfo:
+        if depth > _MAX_GROUP_DEPTH:
+            raise _ParseRejectError("invalid_syntax")
+        branches: list[_AtomInfo] = [self._parse_branch(depth)]
+        while self._peek() == "|":
+            self._pos += 1
+            branches.append(self._parse_branch(depth))
+        if expect_close_paren:
+            if self._peek() != ")":
+                raise _ParseRejectError("invalid_syntax")
+            self._pos += 1
+        elif self._peek() == ")":
+            raise _ParseRejectError("invalid_syntax")
+
+        if len(branches) == 1:
+            return branches[0]
+
+        min_width = min(b.min_width for b in branches)
+        max_width = max(b.max_width for b in branches)
+        has_variable_repeat = any(b.has_variable_repeat for b in branches)
+        has_overlapping_alt = any(b.has_overlapping_alt for b in branches)
+        all_first: list[Interval] = []
+        all_head: list[_RepeatEntry] = []
+        all_tail: list[_RepeatEntry] = []
+        all_all: list[Interval] = []
+        for b in branches:
+            all_first.extend(b.first_chars)
+            all_head.extend(b.head)
+            all_tail.extend(b.tail)
+            all_all.extend(b.all_chars if b.all_chars is not None else b.first_chars)
+
+        if not has_overlapping_alt:
+            for i in range(len(branches)):
+                if has_overlapping_alt:
+                    break
+                for j in range(i + 1, len(branches)):
+                    bi = branches[i]
+                    bj = branches[j]
+                    if bi.min_width == 0 or bj.min_width == 0:
+                        has_overlapping_alt = True
+                        break
+                    if bi.pure_literal is not None and bj.pure_literal is not None:
+                        if bi.pure_literal.startswith(bj.pure_literal) or bj.pure_literal.startswith(
+                            bi.pure_literal
+                        ):
+                            has_overlapping_alt = True
+                            break
+                    elif _intervals_intersect(bi.first_chars, bj.first_chars):
+                        has_overlapping_alt = True
+                        break
+
+        return _AtomInfo(
+            min_width=min_width,
+            max_width=max_width,
+            has_variable_repeat=has_variable_repeat,
+            has_overlapping_alt=has_overlapping_alt,
+            first_chars=_merge_intervals(all_first),
+            pure_literal=None,
+            is_assertion=False,
+            head=tuple(all_head),
+            tail=tuple(all_tail),
+            all_chars=_merge_intervals(all_all),
+        )
+
+    def _parse_branch(self, depth: int) -> _AtomInfo:
+        min_width = 0
+        max_width: float = 0
+        has_variable_repeat = False
+        has_overlapping_alt = False
+        still_can_start = True
+        first_acc: list[Interval] = []
+        literal_parts: list[str] | None = []
+        # Open-repeat sets whose tail can still be followed by the next element via nullables only.
+        run: tuple[_RepeatEntry, ...] = ()
+        elem_idx = -1
+        min_violation_idx = math.inf
+        last_required_idx = -1
+        # Chars of required elements absorbed by the open run; a later overlapping repeat is only
+        # ambiguous when it can also cross them (`.*a.*`, but not `[ \t>]*>[ \t]*`).
+        cross: tuple[Interval, ...] = ()
+        head_open = True
+        head_acc: list[_RepeatEntry] = []
+        all_acc: list[Interval] = []
+
+        while self._pos < self._length:
+            ch = self._peek()
+            if ch is None or ch in ("|", ")"):
+                break
+
+            atom = self._parse_atom(depth)
+            quant = self._parse_quantifier()
+            elem = atom
+
+            if quant is not None:
+                if atom.is_assertion:
+                    raise _ParseRejectError("invalid_syntax")
+                q_min, q_max = quant
+                if q_max > 1:
+                    if atom.has_variable_repeat:
+                        raise _ParseRejectError("nested_quantifier")
+                    if atom.min_width == 0 and math.isinf(q_max):
+                        raise _ParseRejectError("nested_quantifier")
+                    if atom.has_overlapping_alt:
+                        raise _ParseRejectError("overlapping_alternation")
+
+                next_min = atom.min_width * q_min
+                if atom.max_width == 0:
+                    next_max: float = 0
+                elif math.isinf(q_max) or math.isinf(atom.max_width):
+                    next_max = math.inf
+                else:
+                    next_max = atom.max_width * q_max
+
+                elem_var_repeat = atom.has_variable_repeat or q_min != q_max
+                elem_literal = atom.pure_literal if (q_min == 1 and q_max == 1) else None
+
+                elem = _AtomInfo(
+                    min_width=next_min,
+                    max_width=next_max,
+                    has_variable_repeat=elem_var_repeat,
+                    has_overlapping_alt=atom.has_overlapping_alt,
+                    first_chars=() if q_max == 0 else atom.first_chars,
+                    pure_literal=elem_literal,
+                    is_assertion=False,
+                )
+
+            # Static polynomial rule (exact pass only): overlapping variable repeats with only
+            # nullable elements between them (also across group/alternation boundaries) are
+            # rejected when the product of their range sizes exceeds _REPEAT_PRODUCT_LIMIT, or
+            # when two open repeats overlap.
+            elem_idx += 1
+            if elem.min_width > 0:
+                last_required_idx = elem_idx
+            e_head: tuple[_RepeatEntry, ...] = atom.head
+            e_tail: tuple[_RepeatEntry, ...] = atom.tail
+            e_all: tuple[Interval, ...] = (
+                atom.all_chars if atom.all_chars is not None else atom.first_chars
+            )
+            if quant is not None and not atom.is_assertion:
+                qn_min, qn_max = quant
+                if qn_max == 0:
+                    e_head, e_tail, e_all = (), (), ()
+                elif qn_min != qn_max and len(e_head) == 0 and len(atom.first_chars) > 0:
+                    is_open = math.isinf(qn_max) or qn_max > _OPEN_REPEAT_BOUND
+                    entry = _RepeatEntry(
+                        set=tuple(atom.first_chars),
+                        o=1 if is_open else 0,
+                        p=1 if is_open else int(qn_max) - qn_min + 1,
+                    )
+                    e_head = (entry,)
+                    e_tail = (entry,)
+            in_p = 1
+            in_o = 0
+            violated = False
+            for h in e_head:
+                for r in run:
+                    if not _intervals_intersect(r.set, h.set):
+                        continue
+                    if _intervals_intersect(cross, _complement_intervals(_merge_intervals(h.set))):
+                        continue
+                    in_p = max(in_p, r.p)
+                    in_o = max(in_o, r.o)
+                    if h.o + r.o >= 2 or h.p * r.p > _REPEAT_PRODUCT_LIMIT:
+                        violated = True
+            if violated and self._exact:
+                # Top-level overlap followed only by nullable elements cannot backtrack.
+                if depth > 0:
+                    raise _ParseRejectError("polynomial_backtracking")
+                min_violation_idx = min(min_violation_idx, elem_idx)
+            e_tail_p = tuple(
+                _RepeatEntry(set=t.set, o=t.o + in_o, p=t.p * in_p) for t in e_tail
+            )
+            if elem.min_width > 0:
+                run_set = _merge_intervals([iv for r in run for iv in r.set])
+                inter = _intersect_intervals(tuple(e_all), run_set)
+                # Only single-character separators can be absorbed by an open repeat;
+                # multi-character required elements (words, groups) always reset the chain.
+                if elem.min_width == 1 and elem.max_width == 1 and len(inter) > 0:
+                    cross = _merge_intervals([*cross, *inter])
+                    run = (*run, *e_tail_p)
+                else:
+                    run = e_tail_p
+                    cross = ()
+            else:
+                run = (*run, *e_tail_p)
+            if head_open:
+                head_acc.extend(e_head)
+                if elem.min_width > 0:
+                    head_open = False
+            all_acc.extend(e_all)
+
+            min_width += elem.min_width
+            if math.isinf(max_width) or math.isinf(elem.max_width):
+                max_width = math.inf
+            else:
+                max_width += elem.max_width
+            if elem.has_variable_repeat:
+                has_variable_repeat = True
+            if elem.has_overlapping_alt:
+                has_overlapping_alt = True
+
+            if still_can_start and elem.first_chars:
+                first_acc.extend(elem.first_chars)
+            if elem.min_width > 0:
+                still_can_start = False
+
+            if literal_parts is not None:
+                if elem.pure_literal is not None:
+                    literal_parts.append(elem.pure_literal)
+                else:
+                    literal_parts = None
+
+        if min_violation_idx < last_required_idx:
+            raise _ParseRejectError("polynomial_backtracking")
+
+        return _AtomInfo(
+            min_width=min_width,
+            max_width=max_width,
+            has_variable_repeat=has_variable_repeat,
+            has_overlapping_alt=has_overlapping_alt,
+            first_chars=_merge_intervals(first_acc),
+            pure_literal="".join(literal_parts) if literal_parts is not None else None,
+            is_assertion=False,
+            head=tuple(head_acc),
+            tail=run,
+            all_chars=_merge_intervals(all_acc),
+        )
+
+    def _parse_atom(self, depth: int) -> _AtomInfo:
+        ch = self._peek()
+        if ch is None or ch in ("*", "+", "?", "{", "}", "]"):
+            raise _ParseRejectError("invalid_syntax")
+        if ch in ("^", "$"):
+            self._pos += 1
+            return _AtomInfo(0, 0, False, False, (), None, True)
+        if ch == ".":
+            self._pos += 1
+            return _AtomInfo(1, 1, False, False, self._dot_set(), None, False)
+        if ch == "[":
+            intervals = self._parse_char_class()
+            return _AtomInfo(1, 1, False, False, intervals, None, False)
+        if ch == "(":
+            return self._parse_group(depth)
+        if ch == "\\":
+            return self._parse_escape_outside_class()
+
+        self._pos += 1
+        cp = ord(ch)
+        return _AtomInfo(1, 1, False, False, ((cp, cp),), ch, False)
+
+    def _parse_group(self, depth: int) -> _AtomInfo:
+        self._pos += 1  # consume '('
+        if self._peek() != "?":
+            return self._parse_alternation(depth + 1, expect_close_paren=True)
+
+        self._pos += 1  # consume '?'
+        nxt = self._peek()
+        if nxt is None:
+            raise _ParseRejectError("invalid_syntax")
+
+        if nxt == ":":
+            self._pos += 1
+            return self._parse_alternation(depth + 1, expect_close_paren=True)
+
+        if nxt in ("=", "!"):
+            self._pos += 1
+            self._parse_alternation(depth + 1, expect_close_paren=True)
+            return _AtomInfo(0, 0, False, False, (), None, True)
+
+        if nxt == "<":
+            after = self._peek(1)
+            if after in ("=", "!"):
+                self._pos += 2
+                body = self._parse_alternation(depth + 1, expect_close_paren=True)
+                if body.min_width != body.max_width or not math.isfinite(body.max_width):
+                    raise _ParseRejectError("variable_width_lookbehind")
+                return _AtomInfo(0, 0, False, False, (), None, True)
+            raise _ParseRejectError("named_capture_group")
+
+        if nxt == "P":
+            after = self._peek(1)
+            if after == "=":
+                raise _ParseRejectError("named_backreference")
+            if after == "<":
+                raise _ParseRejectError("named_capture_group")
+            raise _ParseRejectError("non_portable_group")
+
+        if nxt in _FLAG_CHARS:
+            scan = self._pos
+            while scan < self._length and self._pattern[scan] in _FLAG_CHARS:
+                scan += 1
+            if scan < self._length and self._pattern[scan] in (":", ")"):
+                raise _ParseRejectError("inline_flags")
+            raise _ParseRejectError("invalid_syntax")
+
+        raise _ParseRejectError("non_portable_group")
+
+    def _parse_escape_outside_class(self) -> _AtomInfo:
+        self._pos += 1  # consume '\'
+        ch = self._peek()
+        if ch is None:
+            raise _ParseRejectError("invalid_syntax")
+
+        if ch in ("p", "P") and self._peek(1) == "{":
+            raise _ParseRejectError("unicode_property_escape")
+        if ch in ("w", "W", "d", "D"):
+            raise _ParseRejectError("shorthand_char_class")
+        if ch in ("b", "B"):
+            if self._lang == "ru":
+                raise _ParseRejectError("word_boundary_ru")
+            self._pos += 1
+            return _AtomInfo(0, 0, False, False, (), None, True)
+        if "1" <= ch <= "9":
+            raise _ParseRejectError("backreference")
+        if ch in ("k", "g") and self._peek(1) == "<":
+            raise _ParseRejectError("named_backreference")
+        if ch == "s":
+            self._pos += 1
+            return _AtomInfo(1, 1, False, False, self._ws_set(), None, False)
+        if ch == "S":
+            self._pos += 1
+            return _AtomInfo(1, 1, False, False, self._non_ws_set(), None, False)
+
+        cp = self._consume_single_char_escape(in_char_class=False)
+        return _AtomInfo(1, 1, False, False, ((cp, cp),), chr(cp), False)
+
+    def _consume_single_char_escape(self, *, in_char_class: bool) -> int:
+        ch = self._peek()
+        assert ch is not None
+        self._pos += 1
+        simple: dict[str, int] = {
+            "n": 0x0A,
+            "r": 0x0D,
+            "t": 0x09,
+            "f": 0x0C,
+            "v": 0x0B,
+        }
+        if ch in simple:
+            return simple[ch]
+        if ch == "b":
+            if in_char_class:
+                return 0x08
+            raise _ParseRejectError("invalid_syntax")
+        if ch == "0":
+            nxt = self._peek(0)
+            if nxt is not None and _is_ascii_digit(nxt):
+                raise _ParseRejectError("invalid_syntax")
+            return 0x00
+        if ch == "x":
+            h1 = self._peek(0)
+            h2 = self._peek(1)
+            if h1 is not None and h2 is not None and _is_hex_digit(h1) and _is_hex_digit(h2):
+                self._pos += 2
+                return int(h1 + h2, 16)
+            raise _ParseRejectError("invalid_syntax")
+        if ch == "u":
+            hex_chars = [self._peek(i) for i in range(4)]
+            if not all(h is not None and _is_hex_digit(h) for h in hex_chars):
+                raise _ParseRejectError("invalid_syntax")
+            cp = int("".join(h for h in hex_chars if h is not None), 16)
+            if 0xD800 <= cp <= 0xDFFF:
+                # JS 'u' mode joins surrogate-pair escapes; Python does not.
+                raise _ParseRejectError("non_portable_escape")
+            self._pos += 4
+            return cp
+        if ch == "-":
+            if in_char_class:
+                return 0x2D
+            raise _ParseRejectError("invalid_syntax")
+        if ch in _PORTABLE_SYNTAX_ESCAPES:
+            return ord(ch)
+        if ch in _NON_PORTABLE_ESCAPES:
+            raise _ParseRejectError("non_portable_escape")
+        raise _ParseRejectError("invalid_syntax")
+
+    def _parse_char_class(self) -> tuple[Interval, ...]:
+        self._pos += 1  # consume '['
+        negated = False
+        if self._peek() == "^":
+            negated = True
+            self._pos += 1
+
+        items: list[tuple[int | None, tuple[Interval, ...]]] = []
+        first = True
+
+        while self._pos < self._length:
+            ch = self._peek()
+            assert ch is not None
+            if ch == "]":
+                if first:
+                    raise _ParseRejectError("invalid_syntax")
+                self._pos += 1
+                flat: list[Interval] = []
+                for _, ivs in items:
+                    flat.extend(ivs)
+                merged = _merge_intervals(flat)
+                return _complement_intervals(merged) if negated else merged
+            first = False
+
+            cur_cp, cur_ivs = self._parse_class_atom()
+
+            if self._peek() == "-" and self._peek(1) not in ("]", None):
+                if cur_cp is None:
+                    raise _ParseRejectError("invalid_syntax")
+                self._pos += 1  # consume '-'
+                end_cp, _ = self._parse_class_atom()
+                if end_cp is None or cur_cp > end_cp:
+                    raise _ParseRejectError("invalid_syntax")
+                items.append((None, ((cur_cp, end_cp),)))
+                continue
+
+            items.append((cur_cp, cur_ivs))
+
+        raise _ParseRejectError("invalid_syntax")
+
+    def _parse_class_atom(self) -> tuple[int | None, tuple[Interval, ...]]:
+        ch = self._peek()
+        if ch is None:
+            raise _ParseRejectError("invalid_syntax")
+        if ch == "\\":
+            self._pos += 1
+            esc = self._peek()
+            if esc is None:
+                raise _ParseRejectError("invalid_syntax")
+            if esc in ("p", "P") and self._peek(1) == "{":
+                raise _ParseRejectError("unicode_property_escape")
+            if esc in ("w", "W", "d", "D"):
+                raise _ParseRejectError("shorthand_char_class")
+            if esc == "s":
+                self._pos += 1
+                return (None, self._ws_set())
+            if esc == "S":
+                self._pos += 1
+                return (None, self._non_ws_set())
+            cp = self._consume_single_char_escape(in_char_class=True)
+            return (cp, ((cp, cp),))
+
+        self._pos += 1
+        cp = ord(ch)
+        return (cp, ((cp, cp),))
+
+    def _parse_quantifier(self) -> tuple[int, float] | None:
+        ch = self._peek()
+        bounds: tuple[int, float] | None = None
+
+        if ch == "*":
+            self._pos += 1
+            bounds = (0, math.inf)
+        elif ch == "+":
+            self._pos += 1
+            bounds = (1, math.inf)
+        elif ch == "?":
+            self._pos += 1
+            bounds = (0, 1)
+        elif ch == "{":
+            saved = self._pos
+            self._pos += 1
+            min_chars: list[str] = []
+            while self._pos < self._length and _is_ascii_digit(self._pattern[self._pos]):
+                min_chars.append(self._pattern[self._pos])
+                self._pos += 1
+            if not min_chars:
+                self._pos = saved
+                return None
+            min_val = int("".join(min_chars))
+            if min_val > _MAX_QUANTIFIER_BOUND:
+                raise _ParseRejectError("quantifier_too_large")
+            if self._peek() == "}":
+                self._pos += 1
+                bounds = (min_val, min_val)
+            elif self._peek() == ",":
+                self._pos += 1
+                max_chars: list[str] = []
+                while self._pos < self._length and _is_ascii_digit(self._pattern[self._pos]):
+                    max_chars.append(self._pattern[self._pos])
+                    self._pos += 1
+                if self._peek() != "}":
+                    self._pos = saved
+                    return None
+                self._pos += 1
+                if not max_chars:
+                    bounds = (min_val, math.inf)
+                else:
+                    max_val = int("".join(max_chars))
+                    if max_val < min_val:
+                        raise _ParseRejectError("invalid_syntax")
+                    if max_val > _MAX_QUANTIFIER_BOUND:
+                        raise _ParseRejectError("quantifier_too_large")
+                    bounds = (min_val, max_val)
+            else:
+                self._pos = saved
+                return None
+
+        if bounds is None:
+            return None
+
+        if self._peek() == "?":
+            self._pos += 1
+        after = self._peek()
+        if after in ("+", "*", "?"):
+            raise _ParseRejectError("invalid_syntax")
+        if after == "{":
+            saved = self._pos
+            if self._parse_quantifier() is not None:
+                raise _ParseRejectError("invalid_syntax")
+            self._pos = saved
+
+        return bounds
+
+
+# Exact ECMA-262 `/u` `\s` code-point set and its exact Unicode complement (`\S`).
+_JS_WS_CLASS_BODY = (
+    r"\x09\x0a\x0b\x0c\x0d \u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000\ufeff"
+)
+_JS_NON_WS_CLASS_BODY = (
+    r"\x00-\x08\x0e-\x1f\x21-\x9f\xa1-\u167f\u1681-\u1fff\u200b-\u2027"
+    r"\u202a-\u202e\u2030-\u205e\u2060-\u2fff\u3001-\ufefe\uff00-\U0010ffff"
+)
+
+
+def translate_portable_ecma_pattern(pattern: str) -> str:
+    """Translate a `check_regex_safety`-validated pattern to JS `RegExp(..., 'u')` semantics.
+
+    Rewrites, for Python `re`: `\\s` / `\\S` to the exact ECMA-262 whitespace set (inside and
+    outside character classes), `.` to `[^\\n\\r\\u2028\\u2029]`, and `$` to `\\Z` (JS `$`
+    without the `m` flag). `^` already matches only at the start without `re.MULTILINE`.
+    """
+    out: list[str] = []
+    in_class = False
+    i = 0
+    length = len(pattern)
+    while i < length:
+        ch = pattern[i]
+        if ch == "\\" and i + 1 < length:
+            nxt = pattern[i + 1]
+            if nxt == "s":
+                out.append(_JS_WS_CLASS_BODY if in_class else f"[{_JS_WS_CLASS_BODY}]")
+                i += 2
+                continue
+            if nxt == "S":
+                out.append(_JS_NON_WS_CLASS_BODY if in_class else f"[^{_JS_WS_CLASS_BODY}]")
+                i += 2
+                continue
+            out.append(pattern[i : i + 2])
+            i += 2
+            continue
+        if ch == "[" and not in_class:
+            in_class = True
+            out.append(ch)
+            i += 1
+            if i < length and pattern[i] == "^":
+                out.append("^")
+                i += 1
+            if i < length and pattern[i] == "]":
+                out.append("]")
+                i += 1
+            continue
+        if ch == "]" and in_class:
+            in_class = False
+            out.append(ch)
+            i += 1
+            continue
+        if not in_class:
+            if ch == "$":
+                out.append(r"\Z")
+                i += 1
+                continue
+            if ch == ".":
+                out.append(r"[^\n\r\u2028\u2029]")
+                i += 1
+                continue
+        out.append(ch)
+        i += 1
+    return "".join(out)
+
+
+def compile_portable_ecma_regex(pattern: str) -> re.Pattern[str]:
+    """Compile a portable-dialect pattern with Python `re` using JS-identical semantics.
+
+    Does not run `check_regex_safety`; callers must validate first. Compiles with `re.ASCII`
+    (no Unicode-aware `\\b`), after `translate_portable_ecma_pattern`.
+    """
+    return re.compile(translate_portable_ecma_pattern(pattern), re.ASCII)
+
+
+
+@lru_cache(maxsize=_MAX_CACHE_ENTRIES)
+def _check_regex_safety_cached(pattern: str, lang: Lang | None) -> RegexSafetyResult:
+    try:
+        _PortableRegexParser(pattern, lang, False).parse_full()
+        _PortableRegexParser(pattern, lang, True).parse_full()
+    except _ParseRejectError as exc:
+        return RegexSafetyResult(ok=False, reason=exc.reason)
+
+    try:
+        re.compile(pattern)
+    except (re.error, OverflowError):
+        return RegexSafetyResult(ok=False, reason="invalid_syntax")
+
+    return _OK_RESULT
+
+
+_LANG_TRIM_RE = re.compile(
+    "^[\t-\r \u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000\ufeff]+"
+    "|[\t-\r \u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000\ufeff]+$"
+)
+
+
+def _normalize_lang(raw: object) -> Lang | None:
+    """Trim (Unicode whitespace) -> ASCII lowercase -> primary subtag before `-` or `_`."""
+    if not isinstance(raw, str):
+        return None
+    trimmed = _LANG_TRIM_RE.sub("", raw)
+    lowered = "".join(chr(ord(c) + 32) if "A" <= c <= "Z" else c for c in trimmed)
+    primary = re.split(r"[-_]", lowered, maxsplit=1)[0]
+    return primary  # type: ignore[return-value]
+
+
+def check_regex_safety(
+    pattern: str,
+    opts: RegexSafetyOptions | None = None,
+) -> RegexSafetyResult:
+    """Validate a regex pattern against portable dialect and static ReDoS rules.
+
+    Results for patterns within `MAX_REGEX_LENGTH` are memoized in a bounded
+    1024-entry LRU cache. Runs synchronously without spawning subprocesses.
+
+    Args:
+        pattern: Raw regex pattern string.
+        opts: Optional language configuration.
+
+    Returns:
+        Frozen `RegexSafetyResult(ok=True)` or `RegexSafetyResult(ok=False, reason=...)`.
+    """
+    if not isinstance(pattern, str):
+        return RegexSafetyResult(ok=False, reason="invalid_syntax")
+    if len(pattern) == 0:
+        return RegexSafetyResult(ok=False, reason="empty_pattern")
+    if len(pattern) > MAX_REGEX_LENGTH:
+        return RegexSafetyResult(ok=False, reason="pattern_too_long")
+
+    lang = _normalize_lang(opts.lang if opts is not None else None)
+    return _check_regex_safety_cached(pattern, lang)
+
+
+__all__ = [
+    "MAX_REGEX_LENGTH",
+    "REDOS_PROBE_MS",
+    "START_ALLOWANCE_MS",
+    "RegexSafetyOptions",
+    "RegexSafetyResult",
+    "check_regex_safety",
+    "compile_portable_ecma_regex",
+    "translate_portable_ecma_pattern",
+]

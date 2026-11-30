@@ -1,0 +1,507 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "inguard.policy/1",
+  "title": "inguard Policy Document v1",
+  "type": "object",
+  "required": ["schema", "policy_id", "version", "defaults", "tenants"],
+  "additionalProperties": false,
+  "properties": {
+    "schema": {
+      "const": "inguard.policy/1"
+    },
+    "policy_id": {
+      "$ref": "#/$defs/id128"
+    },
+    "version": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 64,
+      "pattern": "^[^\\u0000-\\u001F\\u007F-\\u009F\\u200B-\\u200F\\u2028-\\u202E\\u2066-\\u2069\\uFEFF\\uD800-\\uDFFF]+$"
+    },
+    "defaults": {
+      "$ref": "#/$defs/defaults_block"
+    },
+    "detectors": {
+      "type": "object",
+      "propertyNames": { "$ref": "#/$defs/id128" },
+      "additionalProperties": {
+        "$ref": "#/$defs/detector_config"
+      }
+    },
+    "tenants": {
+      "type": "object",
+      "minProperties": 1,
+      "propertyNames": { "$ref": "#/$defs/id128" },
+      "additionalProperties": {
+        "$ref": "#/$defs/tenant_block"
+      }
+    },
+    "copilot": {
+      "$ref": "#/$defs/tool_policy_doc"
+    }
+  },
+  "$defs": {
+    "id128": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128,
+      "pattern": "^[^\\u0000-\\u001F\\u007F-\\u009F\\u200B-\\u200F\\u2028-\\u202E\\u2066-\\u2069\\uFEFF\\uD800-\\uDFFF]+$"
+    },
+    "action": {
+      "type": "string",
+      "enum": ["pass", "audit", "mark", "hold", "stop"]
+    },
+    "channel": {
+      "type": "string",
+      "enum": [
+        "text_input",
+        "transcript",
+        "title",
+        "external_context",
+        "tool_result",
+        "config_text",
+        "output"
+      ]
+    },
+    "secret_kind_or_alias": {
+      "type": "string",
+      "enum": [
+        "sk",
+        "ghp",
+        "akia",
+        "kst",
+        "jwt",
+        "pem_private_key",
+        "password_pair",
+        "stripe_live_key",
+        "stripe_webhook",
+        "github_pat",
+        "gitlab_token",
+        "google_api_key",
+        "slack_token",
+        "slack_app_token",
+        "npm_token",
+        "sendgrid_key",
+        "bearer_token",
+        "url_credential",
+        "env_secret",
+        "openai_key",
+        "github_token",
+        "aws_access_key"
+      ]
+    },
+    "l0_config": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "enabled": { "type": "boolean" },
+        "lang": { "type": "string", "enum": ["ru", "en"] }
+      }
+    },
+    "normalize_config": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "format_chars": { "type": "boolean" },
+        "nfkc": { "type": "boolean" }
+      }
+    },
+    "secrets_config": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "enabled": { "type": "boolean" },
+        "kinds": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/secret_kind_or_alias" },
+          "uniqueItems": true
+        },
+        "extra_patterns": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["kind", "pattern"],
+            "additionalProperties": false,
+            "properties": {
+              "kind": {
+                "type": "string",
+                "pattern": "^[a-z0-9._-]{1,64}$"
+              },
+              "pattern": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 512
+              }
+            }
+          }
+        },
+        "exclude_patterns": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 512
+          }
+        },
+        "placeholder": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "max_encoded_token_len": {
+          "type": "integer",
+          "minimum": 1
+        }
+      }
+    },
+    "l1_config": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "packs": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/id128" }
+        },
+        "on_hit": {
+          "const": "escalate"
+        }
+      }
+    },
+    "l2_config": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "prefilter": {
+          "oneOf": [{ "type": "null" }, { "$ref": "#/$defs/id128" }]
+        },
+        "judge": {
+          "oneOf": [{ "type": "null" }, { "$ref": "#/$defs/id128" }]
+        },
+        "judge_coverage": {
+          "type": "string",
+          "enum": ["all_windows", "flagged_windows"]
+        },
+        "threshold": { "type": "number", "minimum": 0, "maximum": 1 },
+        "max_tokens": { "type": "integer", "minimum": 1, "maximum": 1024 },
+        "overlap_tokens": { "type": "integer", "minimum": 0, "maximum": 1023 }
+      }
+    },
+    "severity_actions": {
+      "type": "object",
+      "required": ["critical", "high", "medium", "low"],
+      "additionalProperties": false,
+      "properties": {
+        "critical": { "$ref": "#/$defs/action" },
+        "high": { "$ref": "#/$defs/action" },
+        "medium": { "$ref": "#/$defs/action" },
+        "low": { "$ref": "#/$defs/action" }
+      }
+    },
+    "severity_actions_partial": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "critical": { "$ref": "#/$defs/action" },
+        "high": { "$ref": "#/$defs/action" },
+        "medium": { "$ref": "#/$defs/action" },
+        "low": { "$ref": "#/$defs/action" }
+      }
+    },
+    "span_config": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "required": { "const": true },
+        "max_units": { "type": "integer", "minimum": 1 },
+        "max_retries": { "type": "integer", "minimum": 0 },
+        "on_invalid_critical_span": {
+          "type": "string",
+          "enum": ["hold", "drop"]
+        }
+      }
+    },
+    "protected_fragment": {
+      "type": "object",
+      "required": ["id", "text"],
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[a-z0-9._-]{1,64}$"
+        },
+        "text": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "url_policy": {
+      "type": "object",
+      "required": ["allow_schemes", "allow_prefixes"],
+      "additionalProperties": false,
+      "properties": {
+        "allow_schemes": {
+          "type": "array",
+          "items": { "type": "string", "minLength": 1, "maxLength": 32 }
+        },
+        "allow_prefixes": {
+          "type": "array",
+          "items": { "type": "string", "minLength": 1, "maxLength": 512 }
+        }
+      }
+    },
+    "output_config": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "on_hit": { "$ref": "#/$defs/action" },
+        "protected": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/protected_fragment" }
+        },
+        "urls": { "$ref": "#/$defs/url_policy" },
+        "secrets": {
+          "oneOf": [
+            { "type": "boolean" },
+            { "$ref": "#/$defs/secrets_config" }
+          ]
+        }
+      }
+    },
+    "audit_config": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "enabled": { "type": "boolean" }
+      }
+    },
+    "channel_error_overrides": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "text_input": { "$ref": "#/$defs/action" },
+        "transcript": { "$ref": "#/$defs/action" },
+        "title": { "$ref": "#/$defs/action" },
+        "external_context": { "$ref": "#/$defs/action" },
+        "tool_result": { "$ref": "#/$defs/action" },
+        "config_text": { "$ref": "#/$defs/action" },
+        "output": { "$ref": "#/$defs/action" }
+      }
+    },
+    "defaults_block": {
+      "type": "object",
+      "required": [
+        "l0",
+        "normalize",
+        "secrets",
+        "severity_actions",
+        "on_detector_error",
+        "span",
+        "output",
+        "audit"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "channels": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/channel" },
+          "uniqueItems": true
+        },
+        "l0": { "$ref": "#/$defs/l0_config" },
+        "normalize": { "$ref": "#/$defs/normalize_config" },
+        "secrets": { "$ref": "#/$defs/secrets_config" },
+        "l1": { "$ref": "#/$defs/l1_config" },
+        "l2": { "$ref": "#/$defs/l2_config" },
+        "severity_actions": { "$ref": "#/$defs/severity_actions" },
+        "on_detector_error": { "$ref": "#/$defs/action" },
+        "channel_error_overrides": { "$ref": "#/$defs/channel_error_overrides" },
+        "span": { "$ref": "#/$defs/span_config" },
+        "output": { "$ref": "#/$defs/output_config" },
+        "audit": { "$ref": "#/$defs/audit_config" }
+      }
+    },
+    "policy_override": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "inherit": { "$ref": "#/$defs/id128" },
+        "channels": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/channel" },
+          "uniqueItems": true
+        },
+        "l0": { "$ref": "#/$defs/l0_config" },
+        "normalize": { "$ref": "#/$defs/normalize_config" },
+        "secrets": { "$ref": "#/$defs/secrets_config" },
+        "l1": { "$ref": "#/$defs/l1_config" },
+        "l2": { "$ref": "#/$defs/l2_config" },
+        "severity_actions": { "$ref": "#/$defs/severity_actions_partial" },
+        "on_detector_error": { "$ref": "#/$defs/action" },
+        "channel_error_overrides": { "$ref": "#/$defs/channel_error_overrides" },
+        "span": { "$ref": "#/$defs/span_config" },
+        "output": { "$ref": "#/$defs/output_config" },
+        "audit": { "$ref": "#/$defs/audit_config" },
+        "composites": {
+          "type": "object",
+          "propertyNames": { "$ref": "#/$defs/id128" },
+          "additionalProperties": { "$ref": "#/$defs/policy_override" }
+        }
+      }
+    },
+    "tenant_block": {
+      "type": "object",
+      "required": ["types"],
+      "additionalProperties": false,
+      "properties": {
+        "channels": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/channel" },
+          "uniqueItems": true
+        },
+        "l0": { "$ref": "#/$defs/l0_config" },
+        "normalize": { "$ref": "#/$defs/normalize_config" },
+        "secrets": { "$ref": "#/$defs/secrets_config" },
+        "l1": { "$ref": "#/$defs/l1_config" },
+        "l2": { "$ref": "#/$defs/l2_config" },
+        "severity_actions": { "$ref": "#/$defs/severity_actions_partial" },
+        "on_detector_error": { "$ref": "#/$defs/action" },
+        "channel_error_overrides": { "$ref": "#/$defs/channel_error_overrides" },
+        "span": { "$ref": "#/$defs/span_config" },
+        "output": { "$ref": "#/$defs/output_config" },
+        "audit": { "$ref": "#/$defs/audit_config" },
+        "types": {
+          "type": "object",
+          "minProperties": 1,
+          "propertyNames": { "$ref": "#/$defs/id128" },
+          "additionalProperties": { "$ref": "#/$defs/policy_override" }
+        }
+      }
+    },
+    "detector_config": {
+      "type": "object",
+      "required": ["kind"],
+      "additionalProperties": false,
+      "properties": {
+        "kind": { "type": "string", "enum": ["classifier", "judge"] },
+        "model": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "revision": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "window": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "max_tokens": { "type": "integer", "minimum": 1, "maximum": 1024 },
+            "overlap_tokens": { "type": "integer", "minimum": 0, "maximum": 1023 }
+          }
+        },
+        "threshold": { "type": "number", "minimum": 0, "maximum": 1 },
+        "rubric": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "lang": { "type": "string", "enum": ["ru", "en"] },
+        "transport": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "type": { "type": "string", "enum": ["http", "consumer"] },
+            "timeout_ms": { "type": "integer", "minimum": 1 }
+          }
+        }
+      }
+    },
+    "deny_if_predicate": {
+      "oneOf": [
+        {
+          "type": "object",
+          "required": ["args_schema_not"],
+          "additionalProperties": false,
+          "properties": {
+            "args_schema_not": { "type": "object" }
+          }
+        },
+        {
+          "type": "object",
+          "required": ["path", "op", "value"],
+          "additionalProperties": false,
+          "properties": {
+            "path": {
+              "type": "string",
+              "pattern": "^\\$(?:\\.[A-Za-z_][A-Za-z0-9_-]*)+$"
+            },
+            "op": {
+              "type": "string",
+              "enum": ["missing_item", "equals", "matches"]
+            },
+            "value": {},
+            "when_missing": {
+              "type": "string",
+              "enum": ["deny", "ignore"]
+            }
+          },
+          "if": {
+            "properties": { "op": { "const": "matches" } },
+            "required": ["op"]
+          },
+          "then": {
+            "properties": {
+              "value": { "type": "string", "minLength": 1, "maxLength": 512 }
+            }
+          }
+        }
+      ]
+    },
+    "tool_policy_doc": {
+      "type": "object",
+      "required": ["schema", "on_policy_missing", "tools"],
+      "additionalProperties": false,
+      "properties": {
+        "schema": { "const": "inguard.tool_policy/1" },
+        "on_policy_missing": { "const": "deny" },
+        "rule_of_two": {
+          "type": "object",
+          "required": ["enabled", "downgrade_action"],
+          "additionalProperties": false,
+          "properties": {
+            "enabled": { "type": "boolean" },
+            "downgrade_action": { "type": "string", "enum": ["approve", "deny"] }
+          }
+        },
+        "tools": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["id", "match", "verdict"],
+            "additionalProperties": false,
+            "properties": {
+              "id": { "$ref": "#/$defs/id128" },
+              "match": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 256,
+                "pattern": "^[^\\u0000-\\u001F\\u007F-\\u009F\\u200B-\\u200F\\u2028-\\u202E\\u2066-\\u2069\\uFEFF\\uD800-\\uDFFF]+$"
+              },
+              "verdict": { "type": "string", "enum": ["allow", "deny", "approve"] },
+              "args_schema": { "type": "object" },
+              "labels": {
+                "type": "array",
+                "items": { "type": "string", "enum": ["A", "B", "C"] },
+                "uniqueItems": true
+              },
+              "deny_fields": {
+                "type": "array",
+                "items": { "type": "string", "minLength": 1, "maxLength": 128 }
+              },
+              "deny_if": {
+                "oneOf": [
+                  { "$ref": "#/$defs/deny_if_predicate" },
+                  {
+                    "type": "array",
+                    "minItems": 1,
+                    "items": { "$ref": "#/$defs/deny_if_predicate" }
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,144 @@
+{
+  "name": "inguard",
+  "version": "0.1.0",
+  "description": "Universal dual-runtime prompt-injection guard library (TypeScript + Python)",
+  "license": "UNLICENSED",
+  "engines": {
+    "node": ">=22.0.0"
+  },
+  "main": "./dist/cjs/index.js",
+  "module": "./dist/esm/index.js",
+  "types": "./dist/cjs/index.d.ts",
+  "exports": {
+    ".": {
+      "import": {
+        "types": "./dist/esm/index.d.ts",
+        "default": "./dist/esm/index.js"
+      },
+      "require": {
+        "types": "./dist/cjs/index.d.ts",
+        "default": "./dist/cjs/index.js"
+      }
+    },
+    "./core": {
+      "import": {
+        "types": "./dist/esm/core/index.d.ts",
+        "default": "./dist/esm/core/index.js"
+      },
+      "require": {
+        "types": "./dist/cjs/core/index.d.ts",
+        "default": "./dist/cjs/core/index.js"
+      }
+    },
+    "./normalize": {
+      "import": {
+        "types": "./dist/esm/normalize/index.d.ts",
+        "default": "./dist/esm/normalize/index.js"
+      },
+      "require": {
+        "types": "./dist/cjs/normalize/index.d.ts",
+        "default": "./dist/cjs/normalize/index.js"
+      }
+    },
+    "./rules": {
+      "import": {
+        "types": "./dist/esm/rules/index.d.ts",
+        "default": "./dist/esm/rules/index.js"
+      },
+      "require": {
+        "types": "./dist/cjs/rules/index.d.ts",
+        "default": "./dist/cjs/rules/index.js"
+      }
+    },
+    "./secrets": {
+      "import": {
+        "types": "./dist/esm/secrets/index.d.ts",
+        "default": "./dist/esm/secrets/index.js"
+      },
+      "require": {
+        "types": "./dist/cjs/secrets/index.d.ts",
+        "default": "./dist/cjs/secrets/index.js"
+      }
+    },
+    "./fence": {
+      "import": {
+        "types": "./dist/esm/fence/index.d.ts",
+        "default": "./dist/esm/fence/index.js"
+      },
+      "require": {
+        "types": "./dist/cjs/fence/index.d.ts",
+        "default": "./dist/cjs/fence/index.js"
+      }
+    },
+    "./detectors": {
+      "import": {
+        "types": "./dist/esm/detectors/index.d.ts",
+        "default": "./dist/esm/detectors/index.js"
+      },
+      "require": {
+        "types": "./dist/cjs/detectors/index.d.ts",
+        "default": "./dist/cjs/detectors/index.js"
+      }
+    },
+    "./span": {
+      "import": {
+        "types": "./dist/esm/span/index.d.ts",
+        "default": "./dist/esm/span/index.js"
+      },
+      "require": {
+        "types": "./dist/cjs/span/index.d.ts",
+        "default": "./dist/cjs/span/index.js"
+      }
+    },
+    "./output": {
+      "import": {
+        "types": "./dist/esm/output/index.d.ts",
+        "default": "./dist/esm/output/index.js"
+      },
+      "require": {
+        "types": "./dist/cjs/output/index.d.ts",
+        "default": "./dist/cjs/output/index.js"
+      }
+    },
+    "./tool_policy": {
+      "import": {
+        "types": "./dist/esm/tool_policy/index.d.ts",
+        "default": "./dist/esm/tool_policy/index.js"
+      },
+      "require": {
+        "types": "./dist/cjs/tool_policy/index.d.ts",
+        "default": "./dist/cjs/tool_policy/index.js"
+      }
+    },
+    "./eval-kit": {
+      "import": {
+        "types": "./dist/esm/eval-kit/index.d.ts",
+        "default": "./dist/esm/eval-kit/index.js"
+      },
+      "require": {
+        "types": "./dist/cjs/eval-kit/index.d.ts",
+        "default": "./dist/cjs/eval-kit/index.js"
+      }
+    },
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "dist",
+    "!dist/**/*.map",
+    "schemas",
+    "assets"
+  ],
+  "scripts": {
+    "build": "node ts/scripts/emit-pkg-markers.mjs --clean && tsc -p tsconfig.esm.json && tsc -p tsconfig.cjs.json && node ts/scripts/emit-pkg-markers.mjs",
+    "test": "node ts/scripts/run-tests.mjs",
+    "prepare": "npm run build"
+  },
+  "dependencies": {
+    "ajv": "8.20.0",
+    "yaml": "2.9.1"
+  },
+  "devDependencies": {
+    "@types/node": "22.20.7",
+    "typescript": "7.0.2"
+  }
+}

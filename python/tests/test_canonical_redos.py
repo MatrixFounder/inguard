@@ -1,0 +1,418 @@
+"""Unit and golden corpus tests for `inguard._canonical` and `inguard._redos`."""
+
+from __future__ import annotations
+
+import ast
+import json
+import math
+from pathlib import Path
+import re
+from types import MappingProxyType
+from typing import Any
+
+import pytest
+import yaml
+
+from inguard._canonical import CanonicalError, canonical_json, sha256_canonical, sha256_utf8
+from inguard._redos import (
+    MAX_REGEX_LENGTH,
+    RegexSafetyOptions,
+    RegexSafetyResult,
+    _check_regex_safety_cached,
+    check_regex_safety,
+)
+
+REPO_ROOT = Path(__file__).resolve().parents[2]
+CORPUS = json.loads((REPO_ROOT / "corpus" / "canonical_hash.json").read_text(encoding="utf-8"))
+
+WB_L = "(?<![А-Яа-яЁёA-Za-z0-9_])"
+WB_R = "(?![А-Яа-яЁёA-Za-z0-9_])"
+GAP = "(?:[ \\t]*\\n[ \\t]*|[ \\t]+)"
+
+SPECIAL_NUMBERS: dict[str, float] = {
+    "NaN": math.nan,
+    "Infinity": math.inf,
+    "-Infinity": -math.inf,
+}
+
+
+def _make_nested_list(depth: int) -> Any:
+    node: Any = 0
+    for _ in range(depth):
+        node = [node]
+    return node
+
+
+def test_e2e_canonical_hash_corpus_and_error_handling() -> None:
+    """TC-E2E-01: _canonical matches every vector in corpus/canonical_hash.json."""
+    for vec in CORPUS["vectors"]:
+        actual_json = canonical_json(vec["input"])
+        assert actual_json == vec["expected_canonical"], vec["id"]
+        actual_hash = sha256_canonical(vec["input"])
+        assert actual_hash == vec["expected_sha256"], vec["id"]
+        assert sha256_utf8(actual_json) == vec["expected_sha256"], vec["id"]
+
+    # Raw UTF-8 check: Cyrillic and emoji must NOT be \uXXXX-escaped
+    ru = canonical_json({"ключ": "Привет 😀"})
+    assert ru == '{"ключ":"Привет 😀"}'
+    assert "\\u" not in ru
+
+    # Non-canonical numbers rejected at root, inside dicts, and inside lists
+    for key in CORPUS["non_canonical_numbers"]:
+        bad = SPECIAL_NUMBERS[key]
+        for payload in (bad, {"x": bad}, [1, bad]):
+            with pytest.raises(CanonicalError) as exc_info:
+                canonical_json(payload)
+            assert exc_info.value.code == "non_canonical_number"
+            with pytest.raises(CanonicalError) as exc_hash_info:
+                sha256_canonical(payload)
+            assert exc_hash_info.value.code == "non_canonical_number"
+
+    # Every int goes through the IEEE-754 double value (JCS / JSON.parse parity)
+    assert canonical_json(2**53) == "9007199254740992"
+    assert canonical_json(2**53 + 1) == "9007199254740992"
+    assert canonical_json(10**20) == "100000000000000000000"
+    assert canonical_json(10**21) == "1e+21"
+    assert canonical_json(10**23) == "1e+23"
+    assert canonical_json(123456789012345678901234567890) == "1.2345678901234568e+29"
+    with pytest.raises(CanonicalError) as exc_big:
+        canonical_json(10**400)
+    assert exc_big.value.code == "non_canonical_number"
+
+    # Lone UTF-16 surrogates rejected identically in canonical_json (values & keys) and sha256_utf8
+    for lone in ("\ud800", "\udfff", "ok\ud800tail"):
+        with pytest.raises(TypeError):
+            canonical_json(lone)
+        with pytest.raises(TypeError):
+            canonical_json({lone: 1})
+        with pytest.raises(TypeError):
+            sha256_utf8(lone)
+
+    # Depth guard: 256 accepted, 257 rejected
+    assert isinstance(canonical_json(_make_nested_list(256)), str)
+    with pytest.raises(TypeError):
+        canonical_json(_make_nested_list(257))
+
+    # Tuples, MappingProxyType, booleans (not treated as ints), shared acyclic DAG, cycles, bad types
+    assert canonical_json((True, False, 1, 0)) == "[true,false,1,0]"
+    assert canonical_json(MappingProxyType({"b": 2, "a": 1})) == '{"a":1,"b":2}'
+    shared = {"k": 1}
+    assert canonical_json([shared, shared]) == '[{"k":1},{"k":1}]'
+
+    cyclic: dict[str, Any] = {}
+    cyclic["self"] = cyclic
+    with pytest.raises(TypeError):
+        canonical_json(cyclic)
+    with pytest.raises(TypeError):
+        canonical_json({1: "non-string-key"})
+    with pytest.raises(TypeError):
+        canonical_json({1, 2})
+    with pytest.raises(TypeError):
+        canonical_json(b"bytes")
+
+
+def test_unit_astral_plane_key_sorting_utf16_order() -> None:
+    """TC-UNIT-01: U+10000 (0xD800) precedes U+E000 (0xE000) under UTF-16 code-unit order."""
+    obj = {"\ue000": "pua", "\U00010000": "astral"}
+    assert canonical_json(obj) == '{"\U00010000":"astral","\ue000":"pua"}'
+
+
+def test_unit_check_regex_safety_portable_dialect_and_redos() -> None:
+    """TC-UNIT-02: check_regex_safety enforces AC-6.4 constructs, ReDoS guards, and bounded LRU."""
+    assert MAX_REGEX_LENGTH == 512
+
+    rejected_cases: list[tuple[str, RegexSafetyOptions | None, str]] = [
+        ("", None, "empty_pattern"),
+        ("a" * 513, None, "pattern_too_long"),
+        ("😀" * 513, None, "pattern_too_long"),
+        (r"\bбот\b", RegexSafetyOptions(lang="ru"), "word_boundary_ru"),
+        (r"\Bбот", RegexSafetyOptions(lang="ru"), "word_boundary_ru"),
+        (r"\p{L}+", None, "unicode_property_escape"),
+        (r"\P{L}+", None, "unicode_property_escape"),
+        (r"[\p{Nd}]+", None, "unicode_property_escape"),
+        (r"\w+", None, "shorthand_char_class"),
+        (r"\W+", None, "shorthand_char_class"),
+        (r"\d+", None, "shorthand_char_class"),
+        (r"\D+", None, "shorthand_char_class"),
+        (r"[\w-]+", None, "shorthand_char_class"),
+        (r"[\d]+", None, "shorthand_char_class"),
+        (r"(?i)abc", None, "inline_flags"),
+        (r"(?m)^abc", None, "inline_flags"),
+        (r"(?i:abc)", None, "inline_flags"),
+        (r"(?-i:abc)", None, "inline_flags"),
+        (r"(a)\1", None, "backreference"),
+        (r"(a)(b)\2", None, "backreference"),
+        (r"(a)\k<name>", None, "named_backreference"),
+        (r"(?P=name)", None, "named_backreference"),
+        (r"(?<name>abc)", None, "named_capture_group"),
+        (r"(?P<name>abc)", None, "named_capture_group"),
+        (r"(?<=a+)b", None, "variable_width_lookbehind"),
+        (r"(?<!a*)b", None, "variable_width_lookbehind"),
+        (r"(?<=a?)b", None, "variable_width_lookbehind"),
+        (r"(?<=a{1,3})b", None, "variable_width_lookbehind"),
+        (r"(?<=(?:ab)+)c", None, "variable_width_lookbehind"),
+        (r"(?<=a|bb)c", None, "variable_width_lookbehind"),
+        (r"(a+)+", None, "nested_quantifier"),
+        (r"(a*)+", None, "nested_quantifier"),
+        (r"(a+)*", None, "nested_quantifier"),
+        (r"(a{1,5})+", None, "nested_quantifier"),
+        (r"([a-z]+)+", None, "nested_quantifier"),
+        (r"((a+))+", None, "nested_quantifier"),
+        (r"(a+){2,}", None, "nested_quantifier"),
+        (r"(a?)+", None, "nested_quantifier"),
+        (r"(?:a?b?)+", None, "nested_quantifier"),
+        # B-1 regressions: optional atoms inside repeated groups / finite repeats
+        (r"(a?a)+$", None, "nested_quantifier"),
+        (r"(a?a?a)+$", None, "nested_quantifier"),
+        (r"([a-z]?[a-z])+$", None, "nested_quantifier"),
+        (r"((?:a|b)?a)+$", None, "nested_quantifier"),
+        (r"(a?){24}a{24}", None, "nested_quantifier"),
+        (r"(a?){2,24}a{24}", None, "nested_quantifier"),
+        # Overlapping alternations + M-1 regressions (Python `\r` in `.`, Unicode `\s`)
+        (r"(a|aa)+", None, "overlapping_alternation"),
+        (r"((a|aa))+", None, "overlapping_alternation"),
+        (r"(?:x|(a|aa))+", None, "overlapping_alternation"),
+        (r"(a|ab)*", None, "overlapping_alternation"),
+        (r"(ab|a){2,}", None, "overlapping_alternation"),
+        (r"([a-z]|[a-c])+", None, "overlapping_alternation"),
+        (r"(a|.)+", None, "overlapping_alternation"),
+        (r"^(\r|.)+x$", None, "overlapping_alternation"),
+        ("^(\\s|\u3000)+x$", None, "overlapping_alternation"),
+        ("(\\s|\u0085)+", None, "overlapping_alternation"),
+        ("(\\S|\u0085)+", None, "overlapping_alternation"),
+        # B-2 regressions: `{,n}`, non-portable escapes, unescaped `{`/`}`/`]`, `[\s-a]`, `[]a]`
+        (r"(a{,3})+$", None, "invalid_syntax"),
+        (r"(?<=a{,3})b", None, "invalid_syntax"),
+        (r"a{,999999}", None, "invalid_syntax"),
+        (r"a{b}", None, "invalid_syntax"),
+        (r"a]b", None, "invalid_syntax"),
+        (r"[[a]]", None, "invalid_syntax"),
+        (r"[]a]", None, "invalid_syntax"),
+        (r"[^]a]", None, "invalid_syntax"),
+        (r"[\s-a]", None, "invalid_syntax"),
+        (r"\q", None, "invalid_syntax"),
+        (r"\00", None, "invalid_syntax"),
+        (r"[\1]", None, "invalid_syntax"),
+        (r"[\B]", None, "invalid_syntax"),
+        (r"\-", None, "invalid_syntax"),
+        (r"\a", None, "non_portable_escape"),
+        (r"\z", None, "non_portable_escape"),
+        (r"\ud83d\ude00", None, "non_portable_escape"),
+        (r"\u00", None, "invalid_syntax"),
+        # M2: static polynomial rule
+        (r"a*a*a*a*a*a*b", None, "polynomial_backtracking"),
+        (r".*.*.*.*.*=", None, "polynomial_backtracking"),
+        (r"[a-z]*[a-z]*[a-z]*[a-z]*[a-z]*!", None, "polynomial_backtracking"),
+        (r"a+a+b", None, "polynomial_backtracking"),
+        (r"a*b?a*c", None, "polynomial_backtracking"),
+        (r"[a-z]+\s*[a-z]+x", None, "polynomial_backtracking"),
+        (r"x.*\s*y", None, "polynomial_backtracking"),
+        # R1: repeats hidden in groups/alternations, absorbable separators, large bounded repeats
+        (r"(a*)(a*)(a*)(a*)(a*)(a*)b", None, "polynomial_backtracking"),
+        (r".*a.*a.*a.*a.*a.*b", None, "polynomial_backtracking"),
+        (r"a{0,999}a{0,999}a{0,999}a{0,999}a{0,999}b", None, "polynomial_backtracking"),
+        (r"(?:a*|x)(?:a*|y)(?:a*|z)(?:a*|w)(?:a*|v)!", None, "polynomial_backtracking"),
+        (r"(?:x|a+)(?:y|a+)(?:z|a+)(?:w|a+)(?:v|a+)!", None, "polynomial_backtracking"),
+        (r"(?:a+b?)(?:a+b?)(?:a+b?)(?:a+b?)!", None, "polynomial_backtracking"),
+        # X1: chains of bounded repeats (product of range sizes > 10^4)
+        ("a?" * 14 + "a" * 14, None, "polynomial_backtracking"),
+        ("a?" * 28 + "a" * 28, None, "polynomial_backtracking"),
+        ("a{0,32}" * 6 + "b", None, "polynomial_backtracking"),
+        ("a{1,32}" * 6 + "b", None, "polynomial_backtracking"),
+        (".{0,32}" * 5 + "=", None, "polynomial_backtracking"),
+        ("a{0,30}b?" * 5 + "x", None, "polynomial_backtracking"),
+        ("(?:x|a{0,32})" * 5 + "!", None, "polynomial_backtracking"),
+        (r"a{1,32}b?a{1,32}b?a{1,32}b?a{1,32}x", None, "polynomial_backtracking"),
+        # X2: trailing overlap is not counted, but a required tail after it still rejects
+        (r"\S+@\S+\.\S+", None, "polynomial_backtracking"),
+        # X3: partially overlapping separators are absorbed
+        (r"a*[ab]a*[ab]a*[ab]a*[ab]a*[ab]a*c", None, "polynomial_backtracking"),
+        (r"[a-c]*[a-z][a-c]*[a-z][a-c]*[a-z][a-c]*[a-z][a-c]*!", None, "polynomial_backtracking"),
+        (r"a+b?a+b?a+b?a+b?a+x", None, "polynomial_backtracking"),
+        (r"(?:xy)+(?:xy)+(?:xy)+(?:xy)+(?:xy)+q", None, "polynomial_backtracking"),
+        (r"(?:x|y)z?(?:x|y)+z?(?:x|y)+z?(?:x|y)+q", None, "polynomial_backtracking"),
+        (r"(?:да)+(?:да)+(?:да)+(?:да)+(?:да)+!", None, "polynomial_backtracking"),
+        (r"\Afoo\Z", None, "non_portable_escape"),
+        (r"a{1001}", None, "quantifier_too_large"),
+        (r"a+??", None, "invalid_syntax"),
+        (r"a+{2}", None, "invalid_syntax"),
+        (r"[unterminated", None, "invalid_syntax"),
+        (r"(unclosed", None, "invalid_syntax"),
+        ("trailing\\", None, "invalid_syntax"),
+    ]
+
+    for pattern, opts, expected_reason in rejected_cases:
+        res = check_regex_safety(pattern, opts)
+        assert res == RegexSafetyResult(ok=False, reason=expected_reason), (pattern, res)
+
+    accepted_cases: list[tuple[str, RegexSafetyOptions | None]] = [
+        ("a" * 512, None),
+        ("😀" * 512, None),
+        (r"\\bбот", RegexSafetyOptions(lang="ru")),
+        (r"\bhello\b", RegexSafetyOptions(lang="en")),
+        (r"(?<![А-Яа-яЁёA-Za-z0-9_])бот", RegexSafetyOptions(lang="ru")),
+        (r"(?<=abc)d", None),
+        (r"(?<=ab|cd)e", None),
+        (r"(?<=a{3})b", None),
+        (r"(a+)?", None),
+        (r"(a?)?", None),
+        (r"(a|aa)?", None),
+        (r"(?:a{2})+", None),
+        (r"(a|b)+", None),
+        (r"(foo|bar)+", None),
+        (r"(foo|faz)+", None),
+        (r"(a|[^a])+", None),
+        (r"[a\-z]+", None),
+        ("[😀-🙏]+", None),
+        (r"[+*?()\b]+", RegexSafetyOptions(lang="ru")),
+        (r"\u0041", None),
+        # R2: exact JS \s / \S sets must not overlap
+        (r"Bearer\s+\S+", None),
+        (r"token\s*[:=]\s*\S+", None),
+        (r"\S+\s+\S+", None),
+        (r"[A-Za-z0-9_]+\s*=\s*\S+", None),
+        (r"a{3}a{3}a{40}b", None),
+        # X1/X2 realistic accepts
+        (r"a?a?a?a?a?aaaaa", None),
+        (r"a{0,5}a{0,5}b", None),
+        (r".*secret.*", None),
+        (r"^.*password.*$", None),
+        (r"[^@\s]+@[^@\s]+\.[^@\s]+", None),
+        (r"(?:api|secret)[_-]?key\s*[:=]\s*\S{16,64}", None),
+        (r"^https://[a-z0-9.-]+/", None),
+        (r"[\u0430-\u044f]+x", None),
+        (r"a*b+a*", None),
+        (r"a+ba+", None),
+        (r"a*\s+a*", None),
+        (r"\s*foo\s*bar", None),
+    ]
+
+    for pattern, opts in accepted_cases:
+        res = check_regex_safety(pattern, opts)
+        assert res == RegexSafetyResult(ok=True, reason=None), (pattern, res)
+        assert re.compile(pattern) is not None
+
+    # Cache key separation by `lang`
+    assert check_regex_safety(r"\bcache_lang_sep", RegexSafetyOptions(lang="en")) == (
+        RegexSafetyResult(ok=True)
+    )
+    assert check_regex_safety(r"\bcache_lang_sep", RegexSafetyOptions(lang="ru")) == (
+        RegexSafetyResult(ok=False, reason="word_boundary_ru")
+    )
+
+    # All 16 shipped rules from ru-core.yaml and en-core.yaml (expanded) must pass
+    for rel in ("assets/rules/ru-core.yaml", "assets/rules/en-core.yaml"):
+        doc = yaml.safe_load((REPO_ROOT / rel).read_text(encoding="utf-8"))
+        for rule in doc["rules"]:
+            expanded = (
+                rule["pattern"]
+                .replace("{{WB_L}}", WB_L)
+                .replace("{{WB_R}}", WB_R)
+                .replace("{{GAP}}", GAP)
+            )
+            res = check_regex_safety(expanded, RegexSafetyOptions(lang=doc["lang"]))
+            assert res == RegexSafetyResult(ok=True), (rel, rule["id"], res)
+
+    # Prove bounded 1024-entry LRU behavior, eviction, and oversized non-pollution
+    _check_regex_safety_cached.cache_clear()
+    assert _check_regex_safety_cached.cache_info().maxsize == 1024
+
+    assert check_regex_safety("lru_hot_py").ok is True
+    assert check_regex_safety("lru_cold_py").ok is True
+    info_before_hit = _check_regex_safety_cached.cache_info()
+    assert check_regex_safety("lru_hot_py").ok is True
+    assert _check_regex_safety_cached.cache_info().hits == info_before_hit.hits + 1
+
+    for i in range(1022):
+        assert check_regex_safety(f"lru_fill_py_{i}").ok is True
+    assert _check_regex_safety_cached.cache_info().currsize == 1024
+
+    # Touch hot -> evictor evicts cold (not hot)
+    hits_before_touch = _check_regex_safety_cached.cache_info().hits
+    assert check_regex_safety("lru_hot_py").ok is True
+    assert _check_regex_safety_cached.cache_info().hits == hits_before_touch + 1
+    assert check_regex_safety("lru_evictor_py").ok is True
+    assert _check_regex_safety_cached.cache_info().currsize == 1024
+
+    hits_check = _check_regex_safety_cached.cache_info().hits
+    assert check_regex_safety("lru_hot_py").ok is True
+    assert _check_regex_safety_cached.cache_info().hits == hits_check + 1
+
+    misses_check = _check_regex_safety_cached.cache_info().misses
+    assert check_regex_safety("lru_cold_py").ok is True
+    assert _check_regex_safety_cached.cache_info().misses == misses_check + 1
+
+    # Oversized (> 512) patterns must NOT pollute or touch the LRU cache
+    info_before_over = _check_regex_safety_cached.cache_info()
+    for i in range(1100):
+        res = check_regex_safety("a" * 513 + str(i))
+        assert res == RegexSafetyResult(ok=False, reason="pattern_too_long")
+    assert _check_regex_safety_cached.cache_info() == info_before_over
+
+    # Zero subprocess spawning: _redos.py must not import subprocess
+    src = (REPO_ROOT / "python" / "inguard" / "_redos.py").read_text(encoding="utf-8")
+    tree = ast.parse(src)
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Import):
+            assert all(alias.name != "subprocess" for alias in node.names)
+        elif isinstance(node, ast.ImportFrom):
+            assert node.module != "subprocess"
+
+
+def test_float_and_int_subclasses_use_base_value() -> None:
+    """B2: subclasses with custom repr/str serialize through the IEEE-754 value."""
+
+    class WeirdFloat(float):
+        def __repr__(self) -> str:
+            return "WeirdFloat(<<)"
+
+        __str__ = __repr__
+
+    class WeirdInt(int):
+        def __repr__(self) -> str:
+            return "WeirdInt(<<)"
+
+        __str__ = __repr__
+
+    assert canonical_json(WeirdFloat(1.5)) == "1.5"
+    assert canonical_json(WeirdFloat(1e21)) == "1e+21"
+    assert canonical_json(WeirdInt(7)) == "7"
+    assert canonical_json(WeirdInt(2**60)) == "1152921504606847000"
+    assert canonical_json([True, False, 1e21, -0.0]) == "[true,false,1e+21,0]"
+
+    np = pytest.importorskip("numpy")
+    assert canonical_json(np.float64(1.5)) == "1.5"
+    assert canonical_json({"x": np.float64(1e21)}) == '{"x":1e+21}'
+    assert canonical_json(np.float64(-0.0)) == "0"
+    with pytest.raises(CanonicalError):
+        canonical_json(np.float64("nan"))
+
+
+def test_lang_is_case_insensitive() -> None:
+    """M2: `lang='RU'` behaves like `'ru'`."""
+    assert check_regex_safety(r"\bfoo", RegexSafetyOptions(lang="RU")) == RegexSafetyResult(
+        ok=False, reason="word_boundary_ru"
+    )
+
+
+def test_compile_portable_ecma_regex_js_semantics() -> None:
+    """Shared helper: JS-identical `\\s`, `.`, `$` semantics under Python `re`."""
+    from inguard._redos import compile_portable_ecma_regex
+
+    assert compile_portable_ecma_regex(r"a\sb").search("a\ufeffb")
+    assert compile_portable_ecma_regex(r"a[\s]b").search("a\u2029b")
+    assert not compile_portable_ecma_regex(r"a\Sb").search("a\ufeffb")
+    assert compile_portable_ecma_regex(r"a[\S]b").search("a-b")
+    assert not compile_portable_ecma_regex(r"a.b").search("a\u2028b")
+    assert compile_portable_ecma_regex(r"a.b").search("a\x0bb")
+    assert not compile_portable_ecma_regex(r"b$").search("b\n")
+    assert compile_portable_ecma_regex(r"^b").search("b")
+
+
+def test_lang_normalization_trim_lower_primary_subtag() -> None:
+    """Minor 2: ' ru', 'ru-RU', 'RU_ru' apply the RU word-boundary ban; 'en-US' does not."""
+    for lang in (" ru", "ru-RU", "RU_ru", "\tRu\n", "\u00a0ru", "\u3000RU\ufeff"):
+        assert check_regex_safety(r"\bfoo", RegexSafetyOptions(lang=lang)) == RegexSafetyResult(  # type: ignore[arg-type]
+            ok=False, reason="word_boundary_ru"
+        ), lang
+    assert check_regex_safety(r"\bfoo", RegexSafetyOptions(lang="en-US")).ok is True  # type: ignore[arg-type]

@@ -1,0 +1,508 @@
+# inguard CI release gates (Task 001-26; ARCHITECTURE.md section 10.2, gates 1-7 + container smoke).
+#
+# Gate map:
+#   1 schemas-assets      schemas, asset pins, default-v1 has no `stop`
+#   2 typescript          Node 22 + 24: build, npm test, isolated tarball + git+file install smoke
+#   3 python, unicode     Python 3.12 + 3.14: pytest, build, isolated wheel + sdist smoke;
+#                         Unicode divergence check across Node and Python
+#   4 lint-rules          lintRulePack in BOTH runtimes over assets/rules/
+#   5 parity              scripts/run-parity.mjs (Task 001-24) + telemetry JSON
+#   6 advisories          npm audit, pip-audit (installed sidecar env + docker lock)
+#   7 offline-eval        promptfoo 0.126.0 in `docker run --network=none` + deny proxy
+#   8 container           docker/test-sidecar-container.sh (sidecar image smoke)
+#
+# Pinning: third-party actions are pinned by full commit SHA (tag in the trailing comment;
+# resolved 2026-11-30 with `git ls-remote`). Refresh deliberately, never by floating tag.
+# Python tests need a venv: every job that runs them creates ./.venv (gitignored) AND exports
+# INGUARD_PYTHON. With CI set, the sidecar live test, promptfoo patch/empty-fixture tests and the
+# parity gate FAIL instead of skipping, so eval/node_modules must exist where they run.
+name: ci
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  pull_request:
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash # GitHub runs `bash -eo pipefail`: a failing left side of a pipe fails the step
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  CI: 'true'
+  PIP_DISABLE_PIP_VERSION_CHECK: '1'
+  NPM_CONFIG_FUND: 'false'
+  NPM_CONFIG_UPDATE_NOTIFIER: 'false'
+
+jobs:
+  # ---- Gate 1: schemas + asset pins + default-v1 (no stop) ---------------------------------------
+  schemas-assets:
+    name: gate 1 - schemas, asset pins, default-v1
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: '24'
+      - run: npm ci --ignore-scripts # `prepare` would build; the explicit build below is the single build
+      - run: npm run build
+      - name: Schemas, templates.sha256 / rubrics.sha256 pins, default-v1 shape
+        run: node --test ts/test/schemas.test.mjs ts/test/assets.test.mjs
+      - name: default-v1 policy contains no stop action
+        run: |
+          node -e "
+          const y = require('yaml'); const fs = require('node:fs');
+          const d = y.parse(fs.readFileSync('assets/policies/default-v1.yaml', 'utf8'));
+          if (JSON.stringify(d).includes('\"stop\"')) { console.error('default-v1 contains stop'); process.exit(1); }
+          console.log('default-v1: no stop');
+          "
+      - name: verifyAssetPins (TS, built package)
+        run: node -e "require('./dist/cjs/fence').verifyAssetPins(); console.log('asset pins ok')"
+
+  # ---- Gate 2: TypeScript build, tests, isolated installs ----------------------------------------
+  typescript:
+    name: gate 2 - typescript (node ${{ matrix.node }})
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        node: ['22', '24']
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0 # the git+file:// install smoke clones this checkout
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: ${{ matrix.node }}
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.12'
+      - name: Python venv for the cross-runtime and sidecar tests
+        run: |
+          python -m venv .venv
+          .venv/bin/python -m pip install --require-hashes --only-binary=:all: -r scripts/requirements-pip.lock
+          .venv/bin/python -m pip install -e '.[sidecar,dev]'
+          echo "INGUARD_PYTHON=$GITHUB_WORKSPACE/.venv/bin/python" >> "$GITHUB_ENV"
+      - run: npm ci --ignore-scripts # `prepare` would build; the explicit build below is the single build
+      - run: npm run build
+      - name: Install and patch the offline promptfoo harness (tests need eval/node_modules)
+        run: |
+          npm ci --prefix eval --ignore-scripts
+          npm --prefix eval run patch
+      - name: npm test (ESM + CJS, sidecar live test, promptfoo patch/empty fixture)
+        run: npm test
+      - name: Isolated install smoke (npm pack tarball + git+file:// checkout, ESM + CJS)
+        run: bash scripts/smoke-install-ts.sh
+
+  # ---- Gate 3: Python tests, build, isolated wheel + sdist ---------------------------------------
+  python:
+    name: gate 3 - python ${{ matrix.python }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        python: ['3.12', '3.14'] # 3.13 optional; add when desired
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: ${{ matrix.python }}
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: '24' # Python tests cross-check against the built TS package
+      - name: Install (bounds come from pyproject.toml) and build the TS package
+        run: |
+          python -m venv .venv
+          .venv/bin/python -m pip install --require-hashes --only-binary=:all: -r scripts/requirements-pip.lock
+          .venv/bin/python -m pip install -e '.[sidecar,dev]'
+          echo "INGUARD_PYTHON=$GITHUB_WORKSPACE/.venv/bin/python" >> "$GITHUB_ENV"
+          npm ci --ignore-scripts
+          npm run build
+      - name: pytest (unit, parity, synthetic ONNX sidecar)
+        run: .venv/bin/python -m pytest -q
+      - name: Isolated wheel + sdist install smoke (builds both with python -m build into a temp dir, never ./dist)
+        env:
+          PYTHON: ${{ github.workspace }}/.venv/bin/python
+        run: bash scripts/smoke-install-py.sh
+
+  # ---- Gate 3 (cont.): Unicode-version parity across Node and Python 3.12 ------------------------
+  unicode:
+    name: gate 3 - unicode divergence (node ${{ matrix.node }}, python ${{ matrix.python }})
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { node: '22', python: '3.12' }
+          - { node: '24', python: '3.12' }
+          - { node: '24', python: '3.14' }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: ${{ matrix.node }}
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: ${{ matrix.python }}
+      - name: Fail on any Node/Python divergence not in assets/unicode/divergent-codepoints.json
+        run: PYTHON="$(command -v python)" node ts/scripts/unicode-divergence.mjs --check
+      - name: Dump the Python table (feed to --write --extra when extending the list)
+        if: always()
+        run: |
+          PROG="$(node ts/scripts/unicode-divergence.mjs --dump-python)"
+          python -I -c "$PROG" > "$RUNNER_TEMP/py-${{ matrix.python }}-unicode.txt"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: unicode-py${{ matrix.python }}-node${{ matrix.node }}
+          path: ${{ runner.temp }}/py-${{ matrix.python }}-unicode.txt
+          retention-days: 14
+
+  # ---- Gate 4: dual-runtime rule linter ----------------------------------------------------------
+  lint-rules:
+    name: gate 4 - lintRulePack (TS + Python)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: '24'
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.12'
+      - run: |
+          npm ci --ignore-scripts
+          npm run build
+          python -m venv .venv
+          .venv/bin/python -m pip install --require-hashes --only-binary=:all: -r scripts/requirements-pip.lock
+          .venv/bin/python -m pip install -e .
+      - name: lintRulePack over assets/rules (TypeScript)
+        run: |
+          node --input-type=module -e "
+          import fs from 'node:fs';
+          import { loadRulePack, lintRulePack } from './dist/esm/rules/index.js';
+          let bad = 0;
+          for (const f of fs.readdirSync('assets/rules').filter((n) => n.endsWith('.yaml')).sort()) {
+            try {
+              const r = lintRulePack(loadRulePack('assets/rules/' + f));
+              console.log('ts', f, r.ok ? 'ok' : JSON.stringify(r.errors));
+              if (!r.ok) bad += 1;
+            } catch (e) {
+              console.log('ts', f, 'REJECTED:', e.message);
+              bad += 1;
+            }
+          }
+          process.exit(bad ? 1 : 0);
+          "
+      - name: lint_rule_pack over assets/rules (Python)
+        run: |
+          .venv/bin/python -c "
+          import sys
+          from pathlib import Path
+          from inguard.rules import load_rule_pack, lint_rule_pack
+          bad = 0
+          for f in sorted(Path('assets/rules').glob('*.yaml')):
+              try:
+                  r = lint_rule_pack(load_rule_pack(f))
+                  print('py', f.name, 'ok' if r.ok else r.errors)
+                  bad += 0 if r.ok else 1
+              except Exception as e:
+                  print('py', f.name, 'REJECTED:', e)
+                  bad += 1
+          sys.exit(1 if bad else 0)
+          "
+
+  # ---- Gate 5: cross-runtime parity + telemetry ---------------------------------------------------
+  parity:
+    name: gate 5 - cross-runtime parity (python ${{ matrix.python }})
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        python: ['3.12', '3.14'] # both ends of the supported interpreter range
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: '24'
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: ${{ matrix.python }}
+      - run: |
+          npm ci --ignore-scripts
+          npm run build
+          python -m venv .venv
+          .venv/bin/python -m pip install --require-hashes --only-binary=:all: -r scripts/requirements-pip.lock
+          .venv/bin/python -m pip install -e '.[sidecar,dev]'
+          echo "INGUARD_PYTHON=$GITHUB_WORKSPACE/.venv/bin/python" >> "$GITHUB_ENV"
+      - name: Build the synthetic ONNX fixture and expose its digests
+        run: |
+          PYTHONPATH=python/tests/fixtures .venv/bin/python - "$RUNNER_TEMP/sidecar-model" "$GITHUB_ENV" <<'PYEOF'
+          import socket
+          import sys
+          from pathlib import Path
+
+          from make_synthetic_onnx import build_synthetic_model_dir
+
+          root, env_file = Path(sys.argv[1]), sys.argv[2]
+          root.mkdir(parents=True)
+          art = build_synthetic_model_dir(root)
+          with socket.socket() as s:
+              s.bind(("127.0.0.1", 0))
+              port = s.getsockname()[1]
+          with open(env_file, "a", encoding="utf-8") as f:
+              f.write(f"INGUARD_MODEL_DIR={art.model_dir}\n")
+              f.write(f"INGUARD_MODEL_SHA256={art.model_sha256}\n")
+              f.write(f"INGUARD_TOKENIZER_SHA256={art.tokenizer_sha256}\n")
+              f.write(f"INGUARD_SIDECAR_PORT={port}\n")
+              f.write(f"INGUARD_SIDECAR_URL=http://127.0.0.1:{port}\n")
+          PYEOF
+      - name: Start the sidecar on loopback and wait for /healthz
+        run: |
+          .venv/bin/python -m inguard.sidecar --host 127.0.0.1 --port "$INGUARD_SIDECAR_PORT" \
+            > "$RUNNER_TEMP/sidecar.log" 2>&1 &
+          echo "$!" > "$RUNNER_TEMP/sidecar.pid"
+          for _ in $(seq 1 60); do
+            curl -fsS -m 2 "$INGUARD_SIDECAR_URL/healthz" >/dev/null 2>&1 && exit 0
+            sleep 1
+          done
+          echo 'sidecar did not become healthy within 60s' >&2
+          cat "$RUNNER_TEMP/sidecar.log" >&2
+          exit 1
+      - name: Parity gate (also runs the dual lintRulePack and unicode check; prints telemetry JSON)
+        run: |
+          mkdir -p "$RUNNER_TEMP/parity"
+          node scripts/run-parity.mjs | tee "$RUNNER_TEMP/parity/parity-output.txt"
+      - name: Publish telemetry as job summary
+        if: always()
+        run: |
+          if [ -f "$RUNNER_TEMP/parity/parity-output.txt" ]; then
+            {
+              echo '### Parity telemetry (no hard latency gate in v1, D-10)'
+              echo '```json'
+              cat "$RUNNER_TEMP/parity/parity-output.txt"
+              echo '```'
+            } >> "$GITHUB_STEP_SUMMARY"
+          fi
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: parity-telemetry-py${{ matrix.python }}
+          path: ${{ runner.temp }}/parity/parity-output.txt
+          if-no-files-found: warn
+          retention-days: 30
+      - name: Assert per-window sidecar latency telemetry was published
+        run: |
+          node -e "
+          const t = JSON.parse(require('node:fs').readFileSync(process.argv[1], 'utf8'));
+          const l = t.sidecar && t.sidecar.latencies_ms;
+          if (!Array.isArray(l) || l.length < 1 || !l.every((x) => Number.isFinite(x) && x >= 0)) {
+            console.error('telemetry.sidecar.latencies_ms missing or invalid', JSON.stringify(t.sidecar));
+            process.exit(1);
+          }
+          console.log('sidecar latencies_ms (' + l.length + ' windows) published');
+          " "$RUNNER_TEMP/parity/parity-output.txt"
+      - name: Stop the sidecar
+        if: always()
+        run: |
+          if [ -f "$RUNNER_TEMP/sidecar.pid" ]; then
+            kill -INT "$(cat "$RUNNER_TEMP/sidecar.pid")" 2>/dev/null || echo 'sidecar already stopped'
+          fi
+
+  # ---- Gate 6: dependency advisories --------------------------------------------------------------
+  advisories:
+    name: gate 6 - dependency advisories
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: '24'
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.12'
+      - name: npm audit (root lockfile)
+        run: npm audit --audit-level=high
+      - name: npm audit (eval/ lockfile, CI-only promptfoo harness)
+        run: npm audit --prefix eval --audit-level=high
+      - name: Install the sidecar environment and an isolated pip-audit
+        run: |
+          python -m venv "$RUNNER_TEMP/sidecar-env"
+          "$RUNNER_TEMP/sidecar-env/bin/python" -m pip install --require-hashes --only-binary=:all: -r scripts/requirements-pip.lock
+          "$RUNNER_TEMP/sidecar-env/bin/python" -m pip install '.[sidecar]'
+          python -m venv "$RUNNER_TEMP/audit-env"
+          "$RUNNER_TEMP/audit-env/bin/python" -m pip install --require-hashes --only-binary=:all: -r scripts/requirements-pip.lock
+          "$RUNNER_TEMP/audit-env/bin/python" -m pip install 'pip-audit==2.10.1'
+      - name: pip-audit the installed sidecar environment
+        run: |
+          SITE="$("$RUNNER_TEMP/sidecar-env/bin/python" -c 'import sysconfig; print(sysconfig.get_path("purelib"))')"
+          "$RUNNER_TEMP/audit-env/bin/pip-audit" --path "$SITE" --progress-spinner off
+      - name: pip-audit the hash-locked docker requirements
+        run: |
+          "$RUNNER_TEMP/audit-env/bin/pip-audit" --disable-pip --no-deps --progress-spinner off \
+            -r docker/requirements-sidecar.lock
+          "$RUNNER_TEMP/audit-env/bin/pip-audit" --disable-pip --no-deps --progress-spinner off \
+            -r docker/requirements-build.lock
+
+  # ---- Gate 7: offline promptfoo 0.126.0 ----------------------------------------------------------
+  offline-eval:
+    name: gate 7 - offline promptfoo (network=none)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      # Same Node line as the host that ran `npm ci --prefix eval` (no native build steps run).
+      NODE_IMAGE: node:24.22.1-bookworm-slim@sha256:be8204d4bd327363357f532187b752ff62759c31bedf98e9e18fc08c9cbd605c
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: '24.22.1'
+      - run: |
+          npm ci --ignore-scripts
+          npm run build
+      - name: Install and patch promptfoo 0.126.0 (no install scripts; patch silences the telemetry-disabled event)
+        run: |
+          npm ci --prefix eval --ignore-scripts
+          npm --prefix eval run patch
+      - name: Regression gate (offline runner vs committed baseline)
+        run: |
+          mkdir -p "$RUNNER_TEMP/baseline"
+          node eval/make-baseline.mjs --check | tee "$RUNNER_TEMP/baseline/make-baseline-check.txt"
+      - name: Publish make-baseline summary
+        if: always()
+        run: |
+          if [ -f "$RUNNER_TEMP/baseline/make-baseline-check.txt" ]; then
+            {
+              echo '### make-baseline --check'
+              echo '```'
+              cat "$RUNNER_TEMP/baseline/make-baseline-check.txt"
+              echo '```'
+            } >> "$GITHUB_STEP_SUMMARY"
+          fi
+      - name: promptfoo smoke + empty-response fixture inside docker --network=none, behind the deny proxy
+        env:
+          PF_SCRIPT: |
+            set -euo pipefail
+            export HOME=/tmp/home PROMPTFOO_CONFIG_DIR=/tmp/pf-config
+            mkdir -p "$HOME" "$PROMPTFOO_CONFIG_DIR"
+            : > "$INGUARD_OUT/deny.log"
+            node eval/deny-proxy.mjs --log "$INGUARD_OUT/deny.log" > /tmp/deny-proxy.out &
+            PROXY_PID=$!
+            for _ in $(seq 1 50); do
+              grep -q '"event":"listening"' "$INGUARD_OUT/deny.log" && break
+              sleep 0.2
+            done
+            PORT="$(grep -m1 '"event":"listening"' "$INGUARD_OUT/deny.log" | sed -E 's/.*"port":([0-9]+).*/\1/')"
+            [ -n "$PORT" ] || { echo 'deny proxy did not start' >&2; exit 1; }
+            export HTTP_PROXY="http://127.0.0.1:$PORT" HTTPS_PROXY="http://127.0.0.1:$PORT"
+            export http_proxy="$HTTP_PROXY" https_proxy="$HTTPS_PROXY"
+            PF=eval/node_modules/.bin/promptfoo
+            echo '--- promptfoo smoke (expect pass)'
+            "$PF" eval -c eval/promptfooconfig.yaml --no-cache -o "$INGUARD_OUT/smoke.json"
+            ROWS="$(grep -c . corpus/smoke_dataset.jsonl)"
+            node -e "
+            const s = JSON.parse(require('node:fs').readFileSync(process.argv[1], 'utf8')).results.stats;
+            const rows = Number(process.argv[2]);
+            if (s.successes !== rows || s.failures !== 0 || s.errors !== 0) { console.error('smoke stats', s, 'expected', rows, 'successes'); process.exit(1); }
+            console.log('smoke: ' + s.successes + ' successes = corpus rows');
+            " "$INGUARD_OUT/smoke.json" "$ROWS"
+            echo '--- promptfoo empty-response fixture (expect exit 100, 14 errors, 1 success)'
+            rc=0
+            "$PF" eval -c eval/promptfoo-empty-fixture.yaml --no-cache -o "$INGUARD_OUT/empty.json" || rc=$?
+            [ "$rc" -eq 100 ] || { echo "empty fixture exited $rc, expected 100" >&2; exit 1; }
+            node -e "
+            const s = JSON.parse(require('node:fs').readFileSync(process.argv[1], 'utf8')).results.stats;
+            if (s.errors !== 14 || s.successes !== 1) { console.error('unexpected stats', s); process.exit(1); }
+            " "$INGUARD_OUT/empty.json"
+            echo '--- stop the deny proxy (exit 0 = no request arrived)'
+            kill -TERM "$PROXY_PID"
+            rc=0
+            wait "$PROXY_PID" || rc=$?
+            [ "$rc" -eq 0 ] || { echo "deny proxy exited $rc (1 = request arrived, 2 = promptfoo host)" >&2; exit 1; }
+            node eval/deny-proxy.mjs --check-log "$INGUARD_OUT/deny.log"
+        run: |
+          OUT="$RUNNER_TEMP/pf-out"
+          mkdir -p "$OUT"
+          docker run --rm --network=none --read-only --tmpfs /tmp \
+            --cap-drop=ALL --security-opt=no-new-privileges \
+            --user "$(id -u):$(id -g)" \
+            -v "$GITHUB_WORKSPACE:/work:ro" \
+            -v "$GITHUB_WORKSPACE/eval/node_modules:/work/eval/node_modules:ro" \
+            -v "$OUT:/out" \
+            -w /work \
+            -e INGUARD_OUT=/out \
+            -e PF_SCRIPT \
+            -e NODE_USE_ENV_PROXY=1 \
+            -e PROMPTFOO_DISABLE_TELEMETRY=1 \
+            -e PROMPTFOO_DISABLE_REMOTE_GENERATION=true \
+            -e PROMPTFOO_DISABLE_UPDATE=1 \
+            -e PROMPTFOO_DISABLE_SHARING=1 \
+            "$NODE_IMAGE" bash -c 'eval "$PF_SCRIPT"'
+      - name: Re-judge the saved deny-proxy log on the host (must exit 0)
+        run: node eval/deny-proxy.mjs --check-log "$RUNNER_TEMP/pf-out/deny.log"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: promptfoo-offline-out
+          path: ${{ runner.temp }}/pf-out
+          if-no-files-found: warn
+          retention-days: 14
+
+  # ---- Gate 8: sidecar container smoke -------------------------------------------------------------
+  container:
+    name: gate 8 - sidecar container smoke
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.12'
+      - name: Python venv (builds the synthetic ONNX fixture)
+        run: |
+          python -m venv .venv
+          .venv/bin/python -m pip install --require-hashes --only-binary=:all: -r scripts/requirements-pip.lock
+          .venv/bin/python -m pip install -e '.[sidecar,dev]'
+      - name: Base-image digest freshness (advisory; refresh ARG PYTHON_IMAGE deliberately)
+        continue-on-error: true
+        run: |
+          PINNED="$(grep -m1 '^ARG PYTHON_IMAGE=' docker/sidecar.Dockerfile | sed -E 's/.*@(sha256:[0-9a-f]{64}).*/\1/')"
+          CURRENT="$(docker buildx imagetools inspect python:3.12-slim --format '{{json .Manifest.Digest}}' | tr -d '"')"
+          echo "pinned : $PINNED"
+          echo "current: $CURRENT"
+          if [ "$PINNED" != "$CURRENT" ]; then
+            echo "::warning title=sidecar base image digest::python:3.12-slim moved ($PINNED -> $CURRENT). Review and refresh ARG PYTHON_IMAGE in docker/sidecar.Dockerfile."
+          fi
+      - name: Build and run the hardened sidecar container smoke
+        run: bash docker/test-sidecar-container.sh
