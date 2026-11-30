@@ -312,7 +312,10 @@ test is executable. `both` means the TS and Python suites and the parity runner.
 - AC-1.5 — WI-7 lock test, in the Python suite: every `docker/requirements-*.lock` and CI lock pin
   satisfies the `pyproject.toml` specifier for its package; every entry has at least one hash.
   Fails when a pin is moved outside its bound or its hash is removed. The test needs no network and
-  adds no runtime dependency.
+  adds no runtime dependency. Amended 2026-12-01 (plan review N-6): the tool closures
+  `checkov.lock` and `pip-audit.lock` get the hash check only. A tool closure may legitimately pin
+  a shared package (for example PyYAML or jsonschema) outside inguard's own bounds. Operator
+  confirmed on 2026-12-01.
 - AC-1.6 — closure and platform correctness (linux, cp312) are enforced at install time by
   `--require-hashes --only-binary=:all:` in CI. AC-1.5 does not claim to check them offline.
 - AC-1.7 — the smoke script no longer exercises `Requires-Dist` resolution (AC-1.2). A test
@@ -842,6 +845,10 @@ Q-3 sub-items (live sidecar harnesses, TS and Python):
 Flip rules.
 
 - A record flips in the commit that satisfies its criteria. `resolved_by` reads `TASK 002`.
+  Amended 2026-12-01 (orchestrator, plan review m-1): every record flips in the release task
+  002-38, after the CI run that proves its criteria. This keeps a record from flipping before a
+  CI-only criterion passes and keeps the two index files free of per-task merge churn. L-2 flips
+  only after the operator approves the merged `wi63-v2.*` bytes (AC-7.9). Operator confirmed on 2026-12-01.
 - A `fixed` or `done` record gets a resolution blockquote. Where a record had sub-items, the
   blockquote lists each with `fixed` or `won't-fix` and its reason.
 - Index lines in `KNOWN_ISSUES.md` and `BACKLOG.md` are edited with the files. Closed work-items

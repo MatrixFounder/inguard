@@ -1,0 +1,108 @@
+# Task 002-27b: IaC Scan Job, Findings, and Audit Addendum
+
+## Use Case Connection
+
+- UC-3: Maintainer merges a change under CI
+- RTM: R-02
+
+<!-- contract:goal -->
+
+## Task Goal
+
+Add gate 9, which scans `docker/sidecar.Dockerfile` and `.github/workflows/ci.yml` with the
+hash-locked checkov and the verified Trivy, so that the `iac` and `iac-misconfig` slots of the
+security audit read `RAN`.
+
+<!-- contract:changes -->
+
+## Changes Description
+
+### Changes in Existing Files
+
+#### File: `.github/workflows/ci.yml`
+
+- New job `iac-scan`, name `gate 9 - IaC scan (checkov, trivy)`:
+  - checkov from `ci/locks/checkov.lock` (Task 002-24) with
+    `--require-hashes --only-binary=:all:`;
+  - `checkov -f docker/sidecar.Dockerfile -f .github/workflows/ci.yml --framework dockerfile
+    github_actions --skip-download --compact --quiet`;
+  - `bash scripts/install-cosign.sh "$RUNNER_TEMP/bin"` and
+    `bash scripts/install-trivy.sh "$RUNNER_TEMP/bin"` (Task 002-27a);
+  - `trivy config --exit-code 1 --severity HIGH,CRITICAL --skip-check-update
+    --skip-version-check --ignorefile .trivyignore.yaml --quiet docker`, then the same for
+    `.github/workflows`.
+- No `latest`, no tag of `trivy-action` or `setup-trivy`, no `curl | sh`, no `eval`.
+
+#### File: `docker/sidecar.Dockerfile`, `.github/workflows/ci.yml`, `.trivyignore.yaml` (findings)
+
+- Each failed check is fixed, or suppressed with an inline `#checkov:skip=<id>:<reason>` comment
+  or a `.trivyignore.yaml` entry with a `statement`.
+- The scan runs over the Dockerfile after Task 002-29 (`CMD` without the port).
+
+#### File: `ts/test/ci-workflow.test.mjs`
+
+- Gate 9 structural test: the checkov lock and command, the installer calls, the Trivy flags,
+  and the forbidden forms above.
+
+#### File: `docs/audit/security-001.md`
+
+- Append an addendum after the last section. It holds:
+  - the date, the CI run id, and the checkov and Trivy versions;
+  - the `iac` and `iac-misconfig` slots as `RAN`, with findings and suppressions;
+  - the statement that Trivy has no workflow scanner, so checkov is the scanner of record for
+    `ci.yml`.
+- Existing §2 and §7 rows and the JSON footer stay unchanged (AC-2.5).
+
+#### File: `docker/.AGENTS.md`
+
+- Describe the scan and its suppression rules.
+
+### Component Integration
+
+The developer confirms every flag against `--help` of the pinned versions in the CI log and
+records any difference in the PR notes and in ARCHITECTURE §10.2. From this task on, every task
+that edits a scanned file observes gate 9 (PLAN CI run matrix).
+
+<!-- contract:tests -->
+
+## Test Cases
+
+### End-to-end Tests
+
+1. **TC-E2E-01:** CI run of gate 9 on the PR branch.
+   - Expected Result: both scanners run and the job passes; the log shows no checks-bundle or
+     database download.
+
+### Unit Tests
+
+1. **TC-UNIT-01 (AC-2.1 to AC-2.3):** the gate 9 structural test passes on `ci.yml`.
+   - It fails on an in-memory copy without `--skip-check-update`.
+   - It fails on a copy that installs checkov without `--require-hashes`.
+   - It fails on a copy that replaces an installer with a `curl | sh` line.
+2. **TC-UNIT-02 (AC-2.4):** the suppression test of Task 002-27a passes on the entries added
+   here.
+
+### Regression Tests
+
+- `npm run build && CI=true npm test`
+- `.venv/bin/python -m pytest python/tests`
+- `node scripts/run-parity.mjs`
+- CI: gate 9.
+
+<!-- contract:acceptance -->
+
+## Acceptance Criteria
+
+- [ ] AC-2.1: checkov runs from the hashed lock over both files.
+- [ ] AC-2.2: the job uses the verified Trivy; the PR notes cite GHSA-69fq-xp46-6x23.
+- [ ] AC-2.3: no checks bundle and no database download at run time.
+- [ ] AC-2.4: checkov fails on any failed check, Trivy on HIGH or CRITICAL; every suppression
+  has a reason.
+- [ ] AC-2.5: the audit addendum records the first CI scan result.
+- [ ] Gate 9 passes on the PR branch (run id in the hand-back).
+- [ ] Full regression passes; `.AGENTS.md` updated.
+
+## Notes
+
+`[INFRASTRUCTURE]` task, second half of the former Task 002-27 (plan review m-9). checkov and
+Trivy run in CI only (host limits).
