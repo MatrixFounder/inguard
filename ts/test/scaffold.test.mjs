@@ -148,11 +148,25 @@ test('fix-13: dist/esm has no relative import/export without a .js extension', (
 test('fix-11: dist has no source maps and the npm package ships none', () => {
   const maps = walkFiles(path.join(repoRoot, 'dist')).filter((f) => f.endsWith('.map'));
   assert.deepEqual(maps, []);
-  const out = childProcess.spawnSync(
-    'npm',
-    ['pack', '--dry-run', '--json', '--ignore-scripts'],
-    { cwd: repoRoot, encoding: 'utf8' },
-  );
+  // Pack a temp copy whose package.json has no `scripts`: npm 10 (bundled with Node 22) runs
+  // `prepare` on `npm pack --dry-run` even with --ignore-scripts, and `prepare` rebuilds (and first
+  // deletes) the repo's dist/ while concurrent test files import it.
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'inguard-pack-'));
+  let out;
+  try {
+    const pkg = JSON.parse(fs.readFileSync(path.join(repoRoot, 'package.json'), 'utf8'));
+    delete pkg.scripts;
+    fs.writeFileSync(path.join(tmp, 'package.json'), JSON.stringify(pkg, null, 2));
+    for (const d of ['dist', 'schemas', 'assets']) {
+      fs.cpSync(path.join(repoRoot, d), path.join(tmp, d), { recursive: true });
+    }
+    out = childProcess.spawnSync('npm', ['pack', '--dry-run', '--json', '--ignore-scripts'], {
+      cwd: tmp,
+      encoding: 'utf8',
+    });
+  } finally {
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
   assert.equal(out.status, 0, out.stderr);
   const files = JSON.parse(out.stdout)[0].files.map((f) => f.path);
   assert.deepEqual(files.filter((f) => f.endsWith('.map')), []);

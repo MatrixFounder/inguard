@@ -536,7 +536,9 @@ function parseStrictAbsoluteUrl(raw: string): {
   const defaultPort = DEFAULT_PORTS.get(scheme);
   const port = parsed.port && parsed.port !== defaultPort ? `:${parsed.port}` : '';
   const origin = `${scheme}://${parsed.hostname.toLowerCase()}${port}`;
-  const pathname = parsed.pathname.length > 0 ? parsed.pathname : '/';
+  // WHATWG URL added `^` to the path percent-encode set; Node 22's parser still leaves it raw while
+  // Node 24 and the Python port encode it. Encode it here so the allowlist match is runtime-stable.
+  const pathname = (parsed.pathname.length > 0 ? parsed.pathname : '/').replaceAll('^', '%5E');
 
   return { scheme, origin, pathname };
 }
