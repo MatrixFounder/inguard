@@ -1,14 +1,14 @@
 # Development Plan: TASK 001 — inguard v1
 
 - **Task ID:** 001 (`inguard-v1`)
-- **Specification:** [TASK.md](TASK.md)
-- **Architecture:** [ARCHITECTURE.md](ARCHITECTURE.md)
+- **Specification:** [TASK.md](../tasks/task-001-inguard-v1.md)
+- **Architecture:** [ARCHITECTURE.md](../ARCHITECTURE.md)
 - **Methodology:** Stub-First (`[STUB CREATION]` before `[LOGIC IMPLEMENTATION]`), `tdd-strict` on
   security-critical modules, separate hardening and infrastructure tasks.
 
 ## RTM Coverage Checklist
 
-One checklist item maps one RTM requirement from [TASK.md](TASK.md) §1 to its implementing tasks:
+One checklist item maps one RTM requirement from [TASK.md](../tasks/task-001-inguard-v1.md) §1 to its implementing tasks:
 
 - [x] [R-01] Fail-closed on detector or policy errors — Tasks `001-02`, `001-07`, `001-08`,
   `001-18`, `001-18a`, `001-19`, `001-20`
@@ -45,19 +45,19 @@ One checklist item maps one RTM requirement from [TASK.md](TASK.md) §1 to its i
 - [x] **Task 001-01** — Repo and dual-runtime build scaffold (`[SETUP]`)
   - Use Cases: UC-6
   - RTM: R-13
-  - Description File: [task-001-01-repo-dual-runtime-scaffold.md](tasks/task-001-01-repo-dual-runtime-scaffold.md)
+  - Description File: [task-001-01-repo-dual-runtime-scaffold.md](../tasks/task-001-01-repo-dual-runtime-scaffold.md)
   - Priority: Critical
   - Dependencies: none
 - [x] **Task 001-02** — Seven JSON Schemas and dual-runtime loaders (`[SETUP]`)
   - Use Cases: UC-1, UC-5, UC-6, UC-7
   - RTM: R-01, R-02, R-04, R-10, R-12, R-13
-  - Description File: [task-001-02-json-schemas-and-validators.md](tasks/task-001-02-json-schemas-and-validators.md)
+  - Description File: [task-001-02-json-schemas-and-validators.md](../tasks/task-001-02-json-schemas-and-validators.md)
   - Priority: Critical
   - Dependencies: Task 001-01
 - [x] **Task 001-03** — Pinned templates, rubrics, rules, and default policy (`[SETUP]`)
   - Use Cases: UC-1, UC-2, UC-6
   - RTM: R-06, R-07, R-11, R-14
-  - Description File: [task-001-03-assets-policies-and-pins.md](tasks/task-001-03-assets-policies-and-pins.md)
+  - Description File: [task-001-03-assets-policies-and-pins.md](../tasks/task-001-03-assets-policies-and-pins.md)
   - Priority: Critical
   - Dependencies: Task 001-02
 
@@ -66,37 +66,37 @@ One checklist item maps one RTM requirement from [TASK.md](TASK.md) §1 to its i
 - [x] **Task 001-04** — Shared types, leaf helpers, and `normalize` stubs (`[STUB CREATION]`)
   - Use Cases: UC-1, UC-4, UC-6
   - RTM: R-13, R-14
-  - Description File: [task-001-04-stub-leaf-and-normalize.md](tasks/task-001-04-stub-leaf-and-normalize.md)
+  - Description File: [task-001-04-stub-leaf-and-normalize.md](../tasks/task-001-04-stub-leaf-and-normalize.md)
   - Priority: Critical
   - Dependencies: Task 001-02
 - [x] **Task 001-05** — `fence`, `secrets`, and `rules` stubs (`[STUB CREATION]`)
   - Use Cases: UC-1, UC-2, UC-3, UC-6
   - RTM: R-07, R-08, R-11, R-14
-  - Description File: [task-001-05-stub-fence-secrets-rules.md](tasks/task-001-05-stub-fence-secrets-rules.md)
+  - Description File: [task-001-05-stub-fence-secrets-rules.md](../tasks/task-001-05-stub-fence-secrets-rules.md)
   - Priority: High
   - Dependencies: Task 001-03, Task 001-04
 - [x] **Task 001-06** — `span`, `output`, and `tool_policy` stubs (`[STUB CREATION]`)
   - Use Cases: UC-1, UC-4, UC-5
   - RTM: R-03, R-09, R-10, R-14
-  - Description File: [task-001-06-stub-span-output-tool-policy.md](tasks/task-001-06-stub-span-output-tool-policy.md)
+  - Description File: [task-001-06-stub-span-output-tool-policy.md](../tasks/task-001-06-stub-span-output-tool-policy.md)
   - Priority: High
   - Dependencies: Task 001-04, Task 001-05
 - [x] **Task 001-07** — `detectors` interfaces, stubs, and transport fixtures (`[STUB CREATION]`)
   - Use Cases: UC-1, UC-7
   - RTM: R-01, R-05, R-12
-  - Description File: [task-001-07-stub-detectors.md](tasks/task-001-07-stub-detectors.md)
+  - Description File: [task-001-07-stub-detectors.md](../tasks/task-001-07-stub-detectors.md)
   - Priority: High
   - Dependencies: Task 001-02, Task 001-04, Task 001-05
 - [x] **Task 001-08** — `core`, `eval-kit`/`eval_kit`, and root barrel stubs (`[STUB CREATION]`)
   - Use Cases: UC-1, UC-3, UC-4, UC-5, UC-6
   - RTM: R-01, R-02, R-03, R-04, R-05, R-06, R-11, R-13
-  - Description File: [task-001-08-stub-core-and-eval-kit.md](tasks/task-001-08-stub-core-and-eval-kit.md)
+  - Description File: [task-001-08-stub-core-and-eval-kit.md](../tasks/task-001-08-stub-core-and-eval-kit.md)
   - Priority: Critical
   - Dependencies: Task 001-04, Task 001-05, Task 001-06, Task 001-07
 - [x] **Task 001-09** — Python sidecar stubs and synthetic ONNX fixture (`[STUB CREATION]`)
   - Use Cases: UC-7
   - RTM: R-12
-  - Description File: [task-001-09-stub-sidecar.md](tasks/task-001-09-stub-sidecar.md)
+  - Description File: [task-001-09-stub-sidecar.md](../tasks/task-001-09-stub-sidecar.md)
   - Priority: High
   - Dependencies: Task 001-02
 
@@ -106,96 +106,96 @@ One checklist item maps one RTM requirement from [TASK.md](TASK.md) §1 to its i
   `tdd-strict`)
   - Use Cases: UC-1, UC-5, UC-6
   - RTM: R-11, R-13, R-14
-  - Description File: [task-001-10-impl-canonical-and-redos.md](tasks/task-001-10-impl-canonical-and-redos.md)
+  - Description File: [task-001-10-impl-canonical-and-redos.md](../tasks/task-001-10-impl-canonical-and-redos.md)
   - Priority: Critical
   - Dependencies: Task 001-04
 - [x] **Task 001-11** — `normalize` and `matchView` logic (`[LOGIC IMPLEMENTATION]`, `tdd-strict`)
   - Use Cases: UC-1, UC-4
   - RTM: R-13, R-14
-  - Description File: [task-001-11-impl-normalize.md](tasks/task-001-11-impl-normalize.md)
+  - Description File: [task-001-11-impl-normalize.md](../tasks/task-001-11-impl-normalize.md)
   - Priority: Critical
   - Dependencies: Task 001-04
 - [x] **Task 001-12** — `fence` nonce framing and `verifyAssetPins` (`[LOGIC IMPLEMENTATION]`,
   `tdd-strict`)
   - Use Cases: UC-2
   - RTM: R-07, R-14
-  - Description File: [task-001-12-impl-fence.md](tasks/task-001-12-impl-fence.md)
+  - Description File: [task-001-12-impl-fence.md](../tasks/task-001-12-impl-fence.md)
   - Priority: High
   - Dependencies: Task 001-05
 - [x] **Task 001-13** — `secrets` redaction and `encodeVariants` (`[LOGIC IMPLEMENTATION]`,
   `tdd-strict`)
   - Use Cases: UC-3
   - RTM: R-08, R-14
-  - Description File: [task-001-13-impl-secrets.md](tasks/task-001-13-impl-secrets.md)
+  - Description File: [task-001-13-impl-secrets.md](../tasks/task-001-13-impl-secrets.md)
   - Priority: High
   - Dependencies: Task 001-05, Task 001-10
 - [x] **Task 001-14** — `rules` evaluation and dual ReDoS linter (`[LOGIC IMPLEMENTATION]`,
   `tdd-strict`)
   - Use Cases: UC-1, UC-6
   - RTM: R-11, R-14
-  - Description File: [task-001-14-impl-rules.md](tasks/task-001-14-impl-rules.md)
+  - Description File: [task-001-14-impl-rules.md](../tasks/task-001-14-impl-rules.md)
   - Priority: High
   - Dependencies: Task 001-05, Task 001-10, Task 001-11
 - [x] **Task 001-15** — Multi-unit `span` verifier (`[LOGIC IMPLEMENTATION]`, `tdd-strict`)
   - Use Cases: UC-1
   - RTM: R-03, R-13, R-14
-  - Description File: [task-001-15-impl-span.md](tasks/task-001-15-impl-span.md)
+  - Description File: [task-001-15-impl-span.md](../tasks/task-001-15-impl-span.md)
   - Priority: High
   - Dependencies: Task 001-06, Task 001-11
 - [x] **Task 001-16** — `output` inspection, `decideOutput`, and escaper (`[LOGIC IMPLEMENTATION]`,
   `tdd-strict`)
   - Use Cases: UC-4
   - RTM: R-09, R-14
-  - Description File: [task-001-16-impl-output.md](tasks/task-001-16-impl-output.md)
+  - Description File: [task-001-16-impl-output.md](../tasks/task-001-16-impl-output.md)
   - Priority: High
   - Dependencies: Task 001-06, Task 001-11, Task 001-13
 - [x] **Task 001-17** — `tool_policy` engine and approval verifier (`[LOGIC IMPLEMENTATION]`,
   `tdd-strict`)
   - Use Cases: UC-5
   - RTM: R-10, R-13
-  - Description File: [task-001-17-impl-tool-policy.md](tasks/task-001-17-impl-tool-policy.md)
+  - Description File: [task-001-17-impl-tool-policy.md](../tasks/task-001-17-impl-tool-policy.md)
   - Priority: High
   - Dependencies: Task 001-06, Task 001-10
 - [x] **Task 001-18** — `detectors` windowing, tokenizers, and `httpDetector`
   (`[LOGIC IMPLEMENTATION]`, `tdd-strict`)
   - Use Cases: UC-1, UC-7
   - RTM: R-01, R-05, R-12
-  - Description File: [task-001-18-impl-detectors.md](tasks/task-001-18-impl-detectors.md)
+  - Description File: [task-001-18-impl-detectors.md](../tasks/task-001-18-impl-detectors.md)
   - Priority: Critical
   - Dependencies: Task 001-07
 - [x] **Task 001-18a** — `detectors` `llmJudge` and `detect` runner
   (`[LOGIC IMPLEMENTATION]`, `tdd-strict`)
   - Use Cases: UC-1
   - RTM: R-01, R-02, R-05
-  - Description File: [task-001-18a-impl-llm-judge.md](tasks/task-001-18a-impl-llm-judge.md)
+  - Description File: [task-001-18a-impl-llm-judge.md](../tasks/task-001-18a-impl-llm-judge.md)
   - Priority: Critical
   - Dependencies: Task 001-07, Task 001-12
 - [x] **Task 001-19** — `core` policy, `severityOf`, `decide`, and audit (`[LOGIC IMPLEMENTATION]`,
   `tdd-strict`)
   - Use Cases: UC-1, UC-3, UC-4, UC-5
   - RTM: R-01, R-02, R-04, R-06, R-13, R-14
-  - Description File: [task-001-19-impl-core-policy-audit.md](tasks/task-001-19-impl-core-policy-audit.md)
+  - Description File: [task-001-19-impl-core-policy-audit.md](../tasks/task-001-19-impl-core-policy-audit.md)
   - Priority: Critical
   - Dependencies: Task 001-08, Task 001-10
 - [x] **Task 001-20** — `core.runGuard` orchestration and A5 retry loop (`[LOGIC IMPLEMENTATION]`,
   `tdd-strict`)
   - Use Cases: UC-1
   - RTM: R-01, R-02, R-03, R-04, R-05, R-06, R-13, R-14
-  - Description File: [task-001-20-impl-core-runguard.md](tasks/task-001-20-impl-core-runguard.md)
+  - Description File: [task-001-20-impl-core-runguard.md](../tasks/task-001-20-impl-core-runguard.md)
   - Priority: Critical
   - Dependencies: Task 001-14, Task 001-15, Task 001-18, Task 001-18a, Task 001-19
 - [x] **Task 001-21** — Python ONNX sidecar core and HTTP handlers (`[LOGIC IMPLEMENTATION]`,
   `tdd-strict`)
   - Use Cases: UC-7
   - RTM: R-12
-  - Description File: [task-001-21-impl-sidecar-core.md](tasks/task-001-21-impl-sidecar-core.md)
+  - Description File: [task-001-21-impl-sidecar-core.md](../tasks/task-001-21-impl-sidecar-core.md)
   - Priority: High
   - Dependencies: Task 001-09
 - [x] **Task 001-22** — `eval-kit` / `eval_kit` and offline promptfoo (`[LOGIC IMPLEMENTATION]`,
   `tdd-strict`)
   - Use Cases: UC-6
   - RTM: R-11, R-13
-  - Description File: [task-001-22-impl-eval-kit.md](tasks/task-001-22-impl-eval-kit.md)
+  - Description File: [task-001-22-impl-eval-kit.md](../tasks/task-001-22-impl-eval-kit.md)
   - Priority: High
   - Dependencies: Task 001-08, Task 001-16, Task 001-17, Task 001-20
 
@@ -205,13 +205,13 @@ One checklist item maps one RTM requirement from [TASK.md](TASK.md) §1 to its i
   `tdd-strict`)
   - Use Cases: UC-7
   - RTM: R-12
-  - Description File: [task-001-23-hardening-sidecar-auth-413.md](tasks/task-001-23-hardening-sidecar-auth-413.md)
+  - Description File: [task-001-23-hardening-sidecar-auth-413.md](../tasks/task-001-23-hardening-sidecar-auth-413.md)
   - Priority: High
   - Dependencies: Task 001-18, Task 001-21
 - [x] **Task 001-24** — Cross-runtime golden corpus parity and audit suite (`[TESTING]`)
   - Use Cases: UC-1, UC-6
   - RTM: R-04, R-11, R-13, R-14
-  - Description File: [task-001-24-cross-runtime-parity-suite.md](tasks/task-001-24-cross-runtime-parity-suite.md)
+  - Description File: [task-001-24-cross-runtime-parity-suite.md](../tasks/task-001-24-cross-runtime-parity-suite.md)
   - Priority: Critical
   - Dependencies: Task 001-13, Task 001-16, Task 001-17, Task 001-20, Task 001-22, Task 001-23
 
@@ -220,19 +220,19 @@ One checklist item maps one RTM requirement from [TASK.md](TASK.md) §1 to its i
 - [x] **Task 001-25** — Sidecar Dockerfile and offline deny proxy (`[INFRASTRUCTURE]`)
   - Use Cases: UC-6, UC-7
   - RTM: R-11, R-12
-  - Description File: [task-001-25-infra-sidecar-docker.md](tasks/task-001-25-infra-sidecar-docker.md)
+  - Description File: [task-001-25-infra-sidecar-docker.md](../tasks/task-001-25-infra-sidecar-docker.md)
   - Priority: High
   - Dependencies: Task 001-23
 - [x] **Task 001-26** — GitHub Actions CI, isolated install smoke, and README (`[DEPLOYMENT]`)
   - Use Cases: UC-6, UC-7
   - RTM: R-06, R-07, R-11, R-12, R-13
-  - Description File: [task-001-26-ci-packaging-release-gate.md](tasks/task-001-26-ci-packaging-release-gate.md)
+  - Description File: [task-001-26-ci-packaging-release-gate.md](../tasks/task-001-26-ci-packaging-release-gate.md)
   - Priority: High
   - Dependencies: Task 001-24, Task 001-25
 
 ### Release Gate (after Task 001-26)
 
-The [TASK.md](TASK.md) §6 Acceptance Gate closes v1. The orchestrator runs these steps after Task
+The [TASK.md](../tasks/task-001-inguard-v1.md) §6 Acceptance Gate closes v1. The orchestrator runs these steps after Task
 001-26 is `done`:
 
 - [x] Full regression: `npm run build && npm test`, `pytest python/tests/`,
@@ -243,7 +243,7 @@ The [TASK.md](TASK.md) §6 Acceptance Gate closes v1. The orchestrator runs thes
     `git+file://` OK (on commit `f67e1bd`).
 - [x] `/security-audit` over `ts/src/`, `python/inguard/`, `schemas/`, `assets/`, `docker/`,
   `eval/`: `0` `CRITICAL`/`HIGH` findings. Findings below `HIGH` go to `docs/KNOWN_ISSUES.md`.
-  - [docs/audit/security-001.md](audit/security-001.md): C-1 (CRITICAL, pip-vendored certifi in
+  - [docs/audit/security-001.md](../audit/security-001.md): C-1 (CRITICAL, pip-vendored certifi in
     the CI/dev toolchain) fixed in remediation iteration 1; 0 CRITICAL / 0 HIGH after remediation.
     MEDIUM/LOW: SEC-9..SEC-16. The `iac` / `iac-misconfig` scan slots are `NOT_RUN` (checkov and
     trivy not installed): Q-7.

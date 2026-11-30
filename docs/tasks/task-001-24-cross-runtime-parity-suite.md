@@ -86,4 +86,4 @@ Verifies full TS/Python parity across all ten packages and feeds Gate 5 and late
 ## Notes
 
 `[TESTING]` task. Directly verifies the cross-runtime parity and text-free audit release gates
-from [TASK.md](../TASK.md) §6.
+from [task-001](task-001-inguard-v1.md) §6.

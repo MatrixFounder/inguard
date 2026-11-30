@@ -3,7 +3,7 @@
 - **Date:** 2026-11-28
 - **Reviewer:** Independent Round-2 Architecture Reviewer (fresh-context exhaustive re-audit) + Round-2 Fix Verification
 - **Target:** [ARCHITECTURE.md](../ARCHITECTURE.md) (1,146 lines, single living document `<= 1500`)
-- **Basis:** [TASK.md](../TASK.md), [task-001-review.md](task-001-review.md)
+- **Basis:** [task-001](../tasks/task-001-inguard-v1.md), [task-001-review.md](task-001-review.md)
 - **Figures:** `Figures: 2 · lint 0 error · rendered 11.17.2 + 10.9.8 + dark: pass`
 - **Status:** APPROVED (`has_critical_issues: false`)
 
@@ -11,7 +11,7 @@
 
 All **8 BLOCKING**, **10 MAJOR**, and **7 MINOR** technical findings from the fresh-context Round-2
 independent audit have been resolved in [ARCHITECTURE.md](../ARCHITECTURE.md) in lockstep with
-[TASK.md](../TASK.md). Figure 1 was updated to match the resolved pipeline (`detect and select /
+[task-001](../tasks/task-001-inguard-v1.md). Figure 1 was updated to match the resolved pipeline (`detect and select /
 httpDetector, L1 hits, coverage`, `severityOf` in `core`, clean legend), re-linted, re-rendered,
 and visually verified in light and dark themes. All automated gates pass with zero warnings.
 

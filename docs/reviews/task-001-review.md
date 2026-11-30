@@ -2,14 +2,14 @@
 
 - **Date:** 2026-11-28
 - **Reviewer:** Independent Round-2 Task Reviewer (fresh-context exhaustive re-audit) + Round-2 Fix Verification
-- **Target:** [TASK.md](../TASK.md) (706 lines)
+- **Target:** [task-001](../tasks/task-001-inguard-v1.md) (706 lines)
 - **Baselines:** [ARCHITECTURE.md](../ARCHITECTURE.md), [inguard-v1-TASK.md](../../reference/handoff/inguard-v1-TASK.md), [report.md](../../reference/report.md)
 - **Status:** APPROVED (`has_critical_issues: false`)
 
 ## General Assessment
 
 All **3 BLOCKING**, **10 MAJOR**, and **5 MINOR** findings raised by the fresh-context Round-2
-independent audit have been resolved in [TASK.md](../TASK.md) in lockstep with
+independent audit have been resolved in [task-001](../tasks/task-001-inguard-v1.md) in lockstep with
 [ARCHITECTURE.md](../ARCHITECTURE.md). All automated verification gates pass cleanly (`0 warn /
 0 info`, 9/9 `live` detectors, `0` prose lines `> 100` chars, `0` unresolved references with 16
 cross-repo coordinates pinned `@<rev>`).
@@ -128,5 +128,5 @@ note: path:line — 0 with a referent, 0 without (not examined), 16 pinned
 
 ## Final Verdict
 
-**Status: APPROVED (`has_critical_issues: false`).** [TASK.md](../TASK.md) is approved for Phase 3
+**Status: APPROVED (`has_critical_issues: false`).** [task-001](../tasks/task-001-inguard-v1.md) is approved for Phase 3
 Planning.

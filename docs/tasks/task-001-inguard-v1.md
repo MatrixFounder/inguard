@@ -8,11 +8,11 @@
 - **Slug:** inguard-v1
 - **Base revision:** none
 - **License:** proprietary (standalone `inguard` monorepo)
-- **Basis:** research report [report.md](../reference/report.md) (§1, Q4, Q6–Q11, Q13) and handoff
-  [inguard-v1-TASK.md](../reference/handoff/inguard-v1-TASK.md)
+- **Basis:** research report [report.md](../../reference/report.md) (§1, Q4, Q6–Q11, Q13) and handoff
+  [inguard-v1-TASK.md](../../reference/handoff/inguard-v1-TASK.md)
 - **First reference consumer:** `whip-insight`, backlog item WI-63 (integration out of scope)
 - **Condition for enabling `stop`:**
-  [judge-measurement-protocol.md](../reference/handoff/judge-measurement-protocol.md)
+  [judge-measurement-protocol.md](../../reference/handoff/judge-measurement-protocol.md)
 
 <!-- contract:rtm -->
 
@@ -290,7 +290,7 @@ A1/A2 applies fail-closed (`hold`) regardless of `'drop'`.
 - AC-1.7 — on a synthetic 40,000-token input and a single 2,500-token unit, no window exceeds
   `max_tokens`, and `verifySpan` maps a quote inside the split giant unit to raw unit offsets.
 - AC-1.8 — under `judge_coverage: all_windows`, the window containing `xe2379838` from
-  [dataset.jsonl](../reference/probe/dataset.jsonl) reaches the judge even when the classifier
+  [dataset.jsonl](../../reference/probe/dataset.jsonl) reaches the judge even when the classifier
   score is below threshold.
 - AC-1.9 — shipped default policy contains no `stop` action and maps `critical`/`high` to `mark`,
   `medium` to `audit`, and `low` to `pass`.
@@ -680,7 +680,7 @@ and per-window latencies.
 - CI publishes per-window sidecar latency and detector-free library overhead.
 
 **Why a Python sidecar.** Horizon JS tokenization diverges from Rust/Python on runs of `>= 2`
-spaces (`[139, 235344]` vs `[235248, 975]`, [report.md](../reference/report.md) Q10(е)) ⇒ moving
+spaces (`[139, 235344]` vs `[235248, 975]`, [report.md](../../reference/report.md) Q10(е)) ⇒ moving
 inference and exact tokenization to a Python sidecar preserves probe-baseline parity.
 
 ### Constraints and Assumptions
@@ -689,7 +689,7 @@ inference and exact tokenization to a Python sidecar preserves probe-baseline pa
 - Classifier threshold `0.5` is a starting hypothesis pending PROT-001 measurement.
 - L1 rule hits and classifier prefilter hits (`severity = null`) escalate windows to the judge and
   never trigger `mark` or `stop` directly.
-- [dataset.jsonl](../reference/probe/dataset.jsonl) is a smoke regression corpus, not a `stop`
+- [dataset.jsonl](../../reference/probe/dataset.jsonl) is a smoke regression corpus, not a `stop`
   acceptance gate.
 - Consumer `JudgeTransport` supports JSON Schema structured output.
 
