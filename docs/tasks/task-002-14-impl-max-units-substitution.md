@@ -102,12 +102,12 @@ Task 002-15 switches the shipped defaults to `wi63-v2`. A judge on `wi63-v1` kee
 
 ## Acceptance Criteria
 
-- [ ] AC-7.3: `runGuard` passes `span.max_units` on the first and every retry call; `detect`
+- [x] AC-7.3: `runGuard` passes `span.max_units` on the first and every retry call; `detect`
   forwards it.
-- [ ] AC-7.4: TC-UNIT-01 to TC-UNIT-03 pass in both runtimes.
-- [ ] AC-7.6: TC-E2E-01 passes in both languages; parity pins match.
-- [ ] AC-7.7 (source id): TC-UNIT-04 passes.
-- [ ] Full regression passes; `.AGENTS.md` files updated.
+- [x] AC-7.4: TC-UNIT-01 to TC-UNIT-03 pass in both runtimes.
+- [x] AC-7.6: TC-E2E-01 passes in both languages; parity pins match.
+- [x] AC-7.7 (source id): TC-UNIT-04 passes.
+- [x] Full regression passes; `.AGENTS.md` files updated.
 
 ## Notes
 

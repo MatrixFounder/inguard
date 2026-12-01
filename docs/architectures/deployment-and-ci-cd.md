@@ -111,14 +111,25 @@ them.
      --severity HIGH,CRITICAL --skip-check-update --skip-version-check --ignorefile
      .trivyignore.yaml --quiet <path>`. HIGH or CRITICAL fails the job.
 - `cosign`: installed by `scripts/install-cosign.sh`, release binary `3.1.6`, sha256 from
-  `ci/tools.sha256`. The command is `verify-blob --bundle <file> --certificate-identity-regexp
-  <Trivy release workflow at the tag> --certificate-oidc-issuer
-  https://token.actions.githubusercontent.com`.
+  `ci/tools.sha256`. The command is `verify-blob --bundle <file> --certificate-identity <the exact
+  Trivy release workflow identity at the tag> --certificate-oidc-issuer
+  https://token.actions.githubusercontent.com` (the exact string is used; the anchored regexp
+  above is the fallback only if the identity cannot be read from the bundle). The test pins the
+  exact argument list; `--insecure-*`, `--trusted-root`, `--offline`, `--private-infrastructure`
+  and `-regexp` forms are rejected (Task 002-27a review, M-2).
 
 - `ci/tools.sha256` digests come from the release checksum file
   (`trivy_0.76.2_checksums.txt`), cross-checked against the digest that the GitHub release API
   reports for each asset. A digest copied from one source only is not accepted. The `cosign`
-  binary digest comes from the same two sources.
+  binary digest comes from the same two sources. Because both sources are served by the same
+  release, a version bump also checks the publisher's signature at pin time and records it: the
+  Trivy checksum file's sigstore bundle (identity above), and the `cosign-linux-amd64` sigstore
+  bundle (identity `keyless@projectsigstore.iam.gserviceaccount.com`, issuer
+  `https://accounts.google.com`), each chaining to the Fulcio root at its log time.
+- Minimum release age for tool binaries: a release of `trivy` or `cosign` is at least 7 days old
+  when a CI job first runs it (the commit that wires it into a job, Task 002-27b). `cosign`
+  `3.1.6` was published on 2026-11-25 22:06 UTC and qualifies from 2026-12-02 22:06 UTC; `trivy`
+  `0.76.2` was published on 2026-11-05 (Task 002-27a review, m-7).
 - Minimum release age: every PyPI release in a lock, including the whole checkov closure, is at
   least 7 days old at lock time, or the previous release is pinned. `checkov` `3.4.12` was
   published on 2026-11-30, so the lock takes an earlier release unless the age rule is met by then.

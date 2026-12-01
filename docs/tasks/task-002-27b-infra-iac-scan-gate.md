@@ -66,6 +66,15 @@ security audit read `RAN`.
 - Decide whether gate 6 also audits the tool locks (`ci/locks/checkov.lock`,
   `ci/locks/pip-audit.lock`) and record the decision.
 
+#### Carried from the Task 002-27a review
+
+- The real-network installer test (TC-E2E-01 of 002-27a) is opt-in (`INGUARD_TEST_NETWORK=1`); set
+  it in the IaC scan job so the verified install path runs once per CI run, not in gate 2.
+- The scan step neutralises or asserts the absence of scanner config files that could carry
+  suppressions (`trivy.yaml`, `.checkov.yaml`, `.checkov.yml` in the working directory and home).
+- Tool binaries follow the 7-day minimum release age when this job first runs them
+  (`deployment-and-ci-cd.md`); `cosign` `3.1.6` qualifies from 2026-12-02 22:06 UTC.
+
 #### Carried from the Task 002-25 review
 
 - Add `iac-scan: ['ci/locks/checkov.lock']` (or the final job name) to the AC-1.2 per-job lock

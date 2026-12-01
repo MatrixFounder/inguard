@@ -186,7 +186,7 @@ One item maps one RTM requirement of [TASK.md](TASK.md) §1 to its tasks:
   - Description File: [002-13](tasks/task-002-13-impl-construction-checks.md)
   - Priority: High
   - Dependencies: Task 002-08, Task 002-12
-- [ ] [R-07] **Task 002-14** — `{{MAX_UNITS}}` substitution and `runGuard` `max_units`
+- [x] [R-07] **Task 002-14** — `{{MAX_UNITS}}` substitution and `runGuard` `max_units`
   (`[LOGIC IMPLEMENTATION]`, `tdd-strict`)
   - Use Cases: UC-6
   - Description File: [002-14](tasks/task-002-14-impl-max-units-substitution.md)
@@ -404,8 +404,8 @@ The `v0.2.0` tag is an operator action after the merge (TASK §3).
     {"id": "002-11", "title": "detector_error mapping", "stage": "Stage 2 Logic", "est": 3, "deps": ["002-01"], "status": "done"},
     {"id": "002-12", "title": "Detect result validation", "stage": "Stage 2 Logic", "est": 3, "deps": ["002-11"], "status": "done"},
     {"id": "002-13", "title": "Construction checks", "stage": "Stage 2 Logic", "est": 4, "deps": ["002-08", "002-12"], "status": "done"},
-    {"id": "002-14", "title": "MAX_UNITS substitution", "stage": "Stage 2 Logic", "est": 3, "deps": ["002-05", "002-13"], "status": "in-progress"},
-    {"id": "002-15", "title": "Ship wi63-v2 defaults", "stage": "Stage 2 Logic", "est": 4, "deps": ["002-14"], "status": "not-started"},
+    {"id": "002-14", "title": "MAX_UNITS substitution", "stage": "Stage 2 Logic", "est": 3, "deps": ["002-05", "002-13"], "status": "done"},
+    {"id": "002-15", "title": "Ship wi63-v2 defaults", "stage": "Stage 2 Logic", "est": 4, "deps": ["002-14"], "status": "in-progress"},
     {"id": "002-16", "title": "L1 gap fold", "stage": "Stage 2 Logic", "est": 4, "deps": ["002-06"], "status": "done"},
     {"id": "002-17", "title": "L1 diacritic fold, lint", "stage": "Stage 2 Logic", "est": 4, "deps": ["002-16"], "status": "done"},
     {"id": "002-18", "title": "YAML directive gate", "stage": "Stage 2 Logic", "est": 3, "deps": ["002-06"], "status": "done"},
@@ -465,9 +465,9 @@ gantt
     002-13 Construction checks:done, crit, t002x13, 10, 4ms
     002-16 L1 gap fold:done, t002x16, 11, 4ms
     002-18 YAML directive gate:done, t002x18, 11, 3ms
-    002-14 MAX_UNITS substitution:active, crit, t002x14, 14, 3ms
+    002-14 MAX_UNITS substitution:done, crit, t002x14, 14, 3ms
     002-17 L1 diacritic fold, lint:done, t002x17, 15, 4ms
-    002-15 Ship wi63-v2 defaults:crit, t002x15, 17, 4ms
+    002-15 Ship wi63-v2 defaults:active, crit, t002x15, 17, 4ms
   section Stage 3 Test infra
     002-19 Rename test fixtures:done, t002x19, 0, 2ms
     002-20 Parity runner residuals:t002x20, 0, 3ms
@@ -499,7 +499,7 @@ Legend: green fill — done · amber fill — in progress · white fill — not 
 
 Ready to start — every dependency done:
 
-- **002-14** MAX\_UNITS substitution — 3 h, critical path, in progress
+- **002-15** Ship wi63-v2 defaults — 4 h, critical path, in progress
 - **002-29** Container port and stop — 3 h, slack 1 h
 - **002-21** Unicode full-set sweeps — 3 h, slack 3 h, in progress
 - **002-26** Gate 7 script, CI tests — 4 h, slack 4 h
@@ -513,7 +513,7 @@ Ready to start — every dependency done:
 - **002-35** ReDoS delimiter repeats — 3 h, slack 19 h
 - **002-20** Parity runner residuals — 3 h, slack 22 h
 
-Critical path — 29 h by estimates, 4 of 8 tasks done, 17 h remaining: 002-01 → 002-11 → 002-12 → 002-13 → 002-14 → 002-15 → 002-37 → 002-38.
+Critical path — 29 h by estimates, 5 of 8 tasks done, 17 h remaining: 002-01 → 002-11 → 002-12 → 002-13 → 002-14 → 002-15 → 002-37 → 002-38.
 
 <!-- generated:plan-gantt-end -->
 

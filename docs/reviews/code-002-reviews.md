@@ -483,3 +483,29 @@ orchestrator re-computed on return; the orchestrator ran the regression evidence
   `sdist` installed from `core-cp312.lock` / `requirements-sidecar.lock` (3.12) and
   `core-cp314.lock` / `dev-cp314.lock` (3.14), each `OK`, then `all install paths passed`. The same
   run is the CI evidence for 002-13 and 002-18.
+
+## 002-14 — `{{MAX_UNITS}}` substitution and `runGuard` `max_units` (stream s1, worktree `injection-guard-s1`)
+
+- **Round 1** (worktree fingerprint `7bfcbbadb605`): CHANGES_REQUESTED, critical. The C-12 core matched
+  in both runtimes (540 differential cases, byte-identical prompts apart from documented cases;
+  goldens reproduce; the policy path converts integer-valued floats, so `max_units: 2.0` is
+  parity-safe). B-1 (fail-open): the policy schema had no upper bound for `span.max_units`, the judge
+  rejects above 2^53 − 1, so a schema-valid policy turned every run into an overridable
+  `judge_error` that resolved to `pass` under `on_detector_error: pass`; hand-built invalid values
+  moved from always-`hold` to overridable. M-1: the Python judge's integer check accepted lying
+  `int` subclasses. MINOR: tests through `detect` only, the deadline-first order unpinned, judge
+  system texts not compared by parity, docs, a pre-existing lone-surrogate rubric parity break,
+  harness `null` handling. C-12 amended by the orchestrator (schema bound, fail-closed pre-check,
+  exact-copy rule, surrogate rejection).
+- **Round 2** (`59fb20683c05`, match): CHANGES_REQUESTED, not critical. All round-1 findings fixed
+  (schema mutants S1–S3, pre-check mutants, T15, T16, P15, P8 killed; a planted Python-only system
+  text change made parity fail with 46 diffs; bundled `policy_sha256` unchanged). R2-M1: the
+  pre-check discarded the value it checked and the pipeline read `span.max_units` again (a flipping
+  getter reached the judge; a lying `int(1)` split the judge's limit from `verifySpan`'s).
+- **Bounded follow-up round** (past the retry limit): the checked value is used for the judge and
+  `verifySpan` in both runtimes (read-once and `Lie(1)` tests; the re-read mutants fail); the
+  pre-check is pinned before the first detector call (prefilter on: 0 prefilter and 0 tokenizer
+  calls). Verified by the orchestrator in the code and by regression.
+- **Integration:** rebased onto `06ae93d` without conflicts; stream regression `npm test` 497/497,
+  `pytest` 941 passed / 5 skipped, `run-parity` 1478 / 0 (1465 corpus items, AC-1.6 120),
+  `smoke-install-ts` passes; cherry-picked as `e110e0f`.

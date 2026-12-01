@@ -815,16 +815,28 @@ state**, and **Neighbour-rule trace**.
   literal rubric is consumer text.
 - **Procedure:**
   1. At construction: derive `id` and `revision` from the unsubstituted rubric (`judge:wi63-v2`;
-     a literal rubric gets `judge:custom` and the first 12 hex digits of `sha256(text)`).
+     a literal rubric gets `judge:custom` and the first 12 hex digits of `sha256(text)`). A literal
+     rubric that holds an unpaired surrogate is rejected at construction in both runtimes
+     (`TypeError` / `ValueError`); before, Python raised `UnicodeEncodeError` while TS hashed U+FFFD
+     (Task 002-14 review, MINOR-5).
   2. On the first `run` (cached unsubstituted): load the rubric text (a bundled id after
      `verifyAssetPins`), normalize CRLF, trim the end.
-  3. Per `run` call: Resolve `maxUnits`: absent -> `2`. Present and not a positive safe integer (TS: a
-     `number` with `Number.isSafeInteger`; Python: an `int` that is not a `bool`, at most
-     `2^53 - 1`) -> add `judge_error`, send no transport call.
+  3. Per `run` call, after the deadline check: resolve `maxUnits` once: absent, `undefined`,
+     `null`, `None` -> `2`. Present and not a positive safe integer (TS: a `number` with
+     `Number.isSafeInteger` and `>= 1`; Python: an exact `int` copy of a non-`bool` `int`, in
+     `1..2^53 - 1`, the same check as `max_tokens`) -> add `judge_error`, send no transport call.
+     A Python `float` such as `2.0` is rejected while TS cannot tell `2.0` from `2`; no vector
+     asserts it. The policy path is unaffected: the policy loader converts integer-valued floats to
+     `int` in Python.
   4. Per call: replace every occurrence of `{{MAX_UNITS}}` by the decimal digits of the integer.
   5. Per call: append the substituted text to the fence `system` block; the retry note is unchanged.
 - **Windowed norms:** `runGuard` passes `policy.span.max_units` on the first call and on every
-  retry call, so the quote limit the judge sees equals the limit `verifySpan` enforces.
+  retry call, so the quote limit the judge sees equals the limit `verifySpan` enforces. The policy
+  schema bounds `span.max_units` to `1..2^53 - 1` (the judge's range), and `runGuard` checks the
+  resolved `policy.span.max_units` once before the first detector call and fails closed with
+  `core:runguard/policy_invalid` (always `hold`) when it is not a positive safe integer, so a
+  policy value can never turn into an overridable `judge_error` that resolves to `pass` (Task
+  002-14 review, B-1).
 - **Data-model state:** `policy_sha256` identifies the rubric only when the judge is built from
   the rubric that the policy names. `runGuard` does not check this (AD-6).
   One `wi63-v2` sha256 covers every `max_units`. Measurement identity is
