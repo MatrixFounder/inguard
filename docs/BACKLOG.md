@@ -76,6 +76,7 @@ resolution.
 ## Discovered issues / work-items
 
 <!-- feedback:discovered-issues -->
+- **WI-18** [Decision-model detector as a cheap L2 prefilter](backlog/wi-18-decision-model-detector-as-a-cheap-l2-prefilter.md) — effort `M`, status `open`, opened 2026-12-01
 
 - **WI-17** [Transport and bind hardening for the sidecar and detector clients](backlog/wi-17-transport-and-bind-hardening-for-the-sidecar-and-detector-clients.md) — effort `S`, status `open`, opened 2026-11-30
 - **WI-16** [SBOM and consumer certifi floor](backlog/wi-16-sbom-and-consumer-certifi-floor.md) — effort `S`, status `open`, opened 2026-11-30

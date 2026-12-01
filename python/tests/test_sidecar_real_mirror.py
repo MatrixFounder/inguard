@@ -13,7 +13,12 @@ import statistics
 import pytest
 from starlette.testclient import TestClient
 
-from inguard.sidecar import DEFAULT_HORIZON_MODEL_SHA256, SidecarConfig, create_app
+from inguard.sidecar import (
+    DEFAULT_HORIZON_MODEL_SHA256,
+    DEFAULT_HORIZON_TOKENIZER_SHA256,
+    SidecarConfig,
+    create_app,
+)
 
 _MIRROR = os.environ.get("INGUARD_REAL_MIRROR_DIR")
 
@@ -25,6 +30,7 @@ def client():
     cfg = SidecarConfig(
         model_dir=Path(_MIRROR or "."),
         expected_model_sha256=DEFAULT_HORIZON_MODEL_SHA256,
+        expected_tokenizer_sha256=DEFAULT_HORIZON_TOKENIZER_SHA256,
         intra_op_num_threads=1,
     )
     with TestClient(create_app(cfg)) as c:

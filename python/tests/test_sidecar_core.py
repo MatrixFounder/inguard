@@ -22,6 +22,7 @@ from tokenizers import Tokenizer
 from inguard._schemas import validate_schema
 from inguard.sidecar import (
     DEFAULT_HORIZON_MODEL_SHA256,
+    DEFAULT_HORIZON_TOKENIZER_SHA256,
     DEFAULT_MODEL_FILE,
     SidecarConfig,
     SidecarError,
@@ -83,7 +84,7 @@ def test_unit_tampered_tokenizer_fails(art: SyntheticModelArtifacts) -> None:
     art.tokenizer_path.write_bytes(art.tokenizer_path.read_bytes() + b" ")
     with pytest.raises(SidecarError) as exc:
         verify_model_artifacts(_cfg(art))
-    assert _code(exc) == "model_sha256_mismatch"
+    assert _code(exc) == "tokenizer_sha256_mismatch"
 
 
 @pytest.mark.parametrize("bad", ["", "   ", "abc", "z" * 64, "0" * 63, "0" * 65])
@@ -95,7 +96,7 @@ def test_unit_blank_or_malformed_digest_fails_closed(
     assert _code(exc) == "model_sha256_mismatch"
     with pytest.raises(SidecarError) as exc2:
         verify_model_artifacts(_cfg(art, expected_tokenizer_sha256=bad))
-    assert _code(exc2) == "model_sha256_mismatch"
+    assert _code(exc2) == "tokenizer_sha256_invalid"
 
 
 def test_unit_default_digest_is_horizon_so_synthetic_fails(art: SyntheticModelArtifacts) -> None:
@@ -149,7 +150,7 @@ def test_unit_config_from_env_defaults_and_overrides(
     assert cfg.model_dir == Path("/env/dir")
     assert cfg.model_file == "onnx/model_quantized.onnx"
     assert cfg.expected_model_sha256 == DEFAULT_HORIZON_MODEL_SHA256
-    assert cfg.expected_tokenizer_sha256 is None
+    assert cfg.expected_tokenizer_sha256 == DEFAULT_HORIZON_TOKENIZER_SHA256
     assert (cfg.max_windows, cfg.max_tokenize_texts, cfg.max_concurrency) == (128, 256, 1)
     # CLI override wins over env
     assert config_from_env(model_dir=str(art.model_dir)).model_dir == art.model_dir
@@ -198,6 +199,7 @@ def test_unit_cli_success_serves_with_cli_overrides(
     monkeypatch.setattr(sidecar_main, "_serve", lambda app, host, port: calls.append((app, host, port)))
     monkeypatch.setenv("INGUARD_MODEL_DIR", "/does/not/exist")
     monkeypatch.setenv("INGUARD_MODEL_SHA256", art.model_sha256)
+    monkeypatch.setenv("INGUARD_TOKENIZER_SHA256", art.tokenizer_sha256)
     monkeypatch.setenv("INGUARD_MODEL_FILE", art.model_rel_path)
     assert sidecar_main.main(["--model-dir", str(art.model_dir), "--port", "9191"]) == 0
     assert len(calls) == 1
@@ -274,6 +276,7 @@ def test_e2e_real_subprocess_boot_and_zero_network(art: SyntheticModelArtifacts)
         {
             "HF_HUB_OFFLINE": "0",
             "INGUARD_MODEL_SHA256": art.model_sha256,
+            "INGUARD_TOKENIZER_SHA256": art.tokenizer_sha256,
             "INGUARD_MODEL_FILE": art.model_rel_path,
             "HTTPS_PROXY": "http://127.0.0.1:1",
             "HTTP_PROXY": "http://127.0.0.1:1",
@@ -866,23 +869,6 @@ def test_unit_loaded_model_requires_session_and_tokenizer() -> None:
         LoadedModel(model_sha256="0" * 64, tokenizer_sha256="0" * 64)  # type: ignore[call-arg]
 
 
-def test_unit_tokenizer_unpinned_warning_event(
-    art: SyntheticModelArtifacts, caplog: pytest.LogCaptureFixture
-) -> None:
-    with caplog.at_level(logging.DEBUG):
-        with TestClient(create_app(_cfg(art, expected_tokenizer_sha256=None))):
-            pass
-    ev = [json.loads(r.getMessage()) for r in caplog.records if r.name.startswith("inguard.sidecar")]
-    unpinned = [e for e in ev if e["event"] == "tokenizer_unpinned"]
-    assert len(unpinned) == 1
-    assert [r for r in caplog.records if "tokenizer_unpinned" in r.getMessage()][0].levelno == logging.WARNING
-    caplog.clear()
-    with caplog.at_level(logging.DEBUG):
-        with TestClient(create_app(_cfg(art))):
-            pass
-    assert not any("tokenizer_unpinned" in r.getMessage() for r in caplog.records)
-
-
 def _startup_failed_line(err: str) -> dict[str, object]:
     lines = [ln for ln in err.splitlines() if '"startup_failed"' in ln]
     assert len(lines) == 1, err
@@ -892,8 +878,7 @@ def _startup_failed_line(err: str) -> dict[str, object]:
 def _boot_env(mp: pytest.MonkeyPatch, art: SyntheticModelArtifacts, tok_sha: str | None = None) -> None:
     mp.setenv("INGUARD_MODEL_SHA256", art.model_sha256)
     mp.setenv("INGUARD_MODEL_FILE", art.model_rel_path)
-    if tok_sha is not None:
-        mp.setenv("INGUARD_TOKENIZER_SHA256", tok_sha)
+    mp.setenv("INGUARD_TOKENIZER_SHA256", art.tokenizer_sha256 if tok_sha is None else tok_sha)
     mp.setattr(sidecar_main, "_serve", lambda *a, **k: pytest.fail("must not bind"))
 
 

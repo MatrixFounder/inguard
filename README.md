@@ -169,8 +169,11 @@ docker run -d --name inguard-sidecar \
   inguard-sidecar
 ```
 
-Always set `INGUARD_TOKENIZER_SHA256`: it is optional for startup, but without it the tokenizer file is
-unpinned (the sidecar logs `tokenizer_unpinned`) and token counts and offsets could silently change.
+`INGUARD_TOKENIZER_SHA256` defaults to the pinned Horizon `tokenizer.json` digest, so the check is on
+unless you turn it off. Any other tokenizer file needs its own digest. The only opt-out is the value
+`unpinned` (trimmed and case-insensitive, so `UNPINNED` also opts out); the sidecar then logs a
+`tokenizer_pin_disabled` warning. A blank or malformed value fails startup with
+`tokenizer_sha256_invalid`, and a digest mismatch fails with `tokenizer_sha256_mismatch`.
 
 The container needs no network access at all (`HF_HUB_OFFLINE=1`; zero hub egress). Memory: a
 2 MiB `/v1/tokenize` request with offsets peaks near 770 MB RSS, so use **3 GiB for the Horizon
@@ -180,7 +183,7 @@ model**; `1g` is enough only for the small synthetic test fixture. You can also 
 | Variable | Default | Purpose |
 | --- | --- | --- |
 | `INGUARD_MODEL_SHA256` | Horizon base digest | 64-hex digest of the ONNX file; startup fails closed on mismatch or blank |
-| `INGUARD_TOKENIZER_SHA256` | unset | Optional digest of `tokenizer.json`; unset logs `tokenizer_unpinned` |
+| `INGUARD_TOKENIZER_SHA256` | Horizon `tokenizer.json` digest | 64-hex digest of `tokenizer.json`, or `unpinned` to opt out (logs `tokenizer_pin_disabled`); blank or malformed fails with `tokenizer_sha256_invalid`, a mismatch with `tokenizer_sha256_mismatch` |
 | `INGUARD_MODEL_DIR`, `INGUARD_MODEL_FILE` | CLI `--model-dir`; `onnx/model_quantized.onnx` | Model directory and the contained relative ONNX path |
 | `INGUARD_AUTH_TOKEN` | unset | Enables constant-time bearer auth on every route except `/healthz`; must be an RFC 6750 `b64token` (letters, digits, `-._~+/`, trailing `=`) or startup fails with `invalid_configuration` |
 | `INGUARD_MAX_BODY_BYTES` | `2097152` | Streamed payload cap; larger bodies get `413 payload_too_large`. Invalid value fails startup |

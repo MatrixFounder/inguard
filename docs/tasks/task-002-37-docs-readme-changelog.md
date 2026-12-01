@@ -91,6 +91,12 @@ code.
 - The final sweep over every task, §10.2 (CI) and every `.AGENTS.md` included, is Task 002-38
   (plan review M-9).
 
+#### Carried from the Task 002-10 code review
+
+- `README.md` env table: the `INGUARD_PORT` row still says "Read by the image HEALTHCHECK only"
+  (stale since Task 002-09, which wires it into the CLI); the `INGUARD_AUTH_TOKEN` row lacks the
+  32-character minimum and the non-loopback-bind requirement.
+
 ### Component Integration
 
 Release Gate items that live in the PR description (renderings, oid, advisory, timings) are

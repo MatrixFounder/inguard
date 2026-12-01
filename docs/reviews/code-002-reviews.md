@@ -184,3 +184,23 @@ orchestrator re-computed on return; the orchestrator ran the regression evidence
 - **Evidence (orchestrator):** `npm test` 399/399, `pytest` 652 passed / 5 skipped, `run-parity` 15 files /
   1137 / 0, both smoke scripts exit 0, `bash -n` on the container script. The container smoke itself
   is verified by CI gate 8 only (no Docker on the host); AC-3.4's container part stays open until then.
+- **CI:** run `46610432522` on `78e11e8`: all jobs green, including gate 8 (container starts with a 32+ character token; the no-token run on `0.0.0.0` fails with exactly `[auth_token_required]`). AC-3.4 container part closed.
+
+## 002-10 — fail-closed Horizon tokenizer digest (R-04)
+
+- **Round 1** (fingerprint `5cd4445ea1e4`, match): CHANGES_REQUESTED, `has_critical_issues: false`. The
+  implementation matches R-04 and C-9 step 5 on a real-CLI subprocess matrix and under uvicorn for the
+  embedder path; every fixture start pins the fixture digest (container script checked through a
+  docker shim; gate 5 steps run verbatim). MJ-1 no test pinned that the `unpinned` opt-out keeps the
+  model pin (mutant M22 survived the full suite). MINOR: event count on the real CLI (M19), no event
+  for invalid values (M20), a tamper that broke the JSON, a whole-file word ban in TC-UNIT-06,
+  annotation, duplicated normalization, docs; README rows for `INGUARD_PORT` / `INGUARD_AUTH_TOKEN`
+  carried to 002-37.
+- **Round 2** (fingerprint `9c2ae5f8333c`; it moved to `40fa86e04a2c` during the round only through the
+  orchestrator's `docs/PLAN.md` status edit for the parallel streams — the reviewed diff, sha256
+  `db8bd01d51c6`, was unchanged): **APPROVED**, `has_critical_issues: false`. 24 of 24 mutants killed,
+  including M19, M20, M22. Follow-ups applied: proxy-safe readiness probe with early exit and
+  port-race retry, the vacuous socket probe removed, TC-E2E-01 on `Popen` with an early stop, docs,
+  line widths.
+- **Evidence (orchestrator):** `npm test` 399/399, `pytest` 680 passed / 5 skipped, `run-parity` 1137 / 0,
+  both smoke scripts exit 0.

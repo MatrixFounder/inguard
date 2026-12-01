@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import json
 from pathlib import Path
 import subprocess
@@ -59,7 +60,7 @@ def test_unit_tokenizer_digest_literal_and_export() -> None:
     assert sidecar.STARTUP_FAILURE_CODES is STARTUP_FAILURE_CODES
     assert "TOKENIZER_SHA256_UNPINNED" in sidecar.__all__
     assert "STARTUP_FAILURE_CODES" in sidecar.__all__
-    assert sidecar.SidecarConfig(model_dir=Path("x")).expected_tokenizer_sha256 is None
+    assert sidecar.SidecarConfig(model_dir=Path("x")).expected_tokenizer_sha256 == _TOKENIZER_D7
 
 
 def test_unit_startup_failure_codes_closed_set() -> None:
@@ -145,7 +146,10 @@ def test_unit_main_warmup_overflow_is_model_load_failed(
         monkeypatch.delenv(name, raising=False)
     monkeypatch.setenv("INGUARD_MODEL_FILE", art.model_rel_path)
     monkeypatch.setenv("INGUARD_MODEL_SHA256", art.model_sha256)
-    monkeypatch.delenv("INGUARD_TOKENIZER_SHA256", raising=False)
+    # The test edits tokenizer.json on purpose, so pin the edited file's digest.
+    monkeypatch.setenv(
+        "INGUARD_TOKENIZER_SHA256", hashlib.sha256(art.tokenizer_path.read_bytes()).hexdigest()
+    )
     assert sidecar_main.main(["--model-dir", str(art.model_dir)]) == 1
     lines = [ln for ln in capsys.readouterr().err.splitlines() if "startup_failed" in ln]
     assert len(lines) == 1

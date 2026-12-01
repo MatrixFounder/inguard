@@ -129,7 +129,7 @@ port from the Dockerfile `CMD`, adds the `INGUARD_PORT=9090` smoke run, and the 
 - [x] AC-3.2: TC-UNIT-02 passes; the rule lives in `_validated_token`.
 - [x] AC-3.3: opt-in `1` waives only step 4 and logs `unauthenticated_bind_allowed`; other values
   fail.
-- [ ] AC-3.4: all seven unit cases pass; the container smoke starts once with a 32+ character
+- [x] AC-3.4: all seven unit cases pass; the container smoke starts once with a 32+ character
   token that the client sends (gate 8 run id in the hand-back).
 - [x] AC-3.5 (code part): no host check in `create_app`.
 - [x] AC-3.6 (code part): TC-UNIT-03 passes.

@@ -110,14 +110,14 @@ already pass `INGUARD_TOKENIZER_SHA256` with the fixture digest. TC-UNIT-06 asse
 
 ## Acceptance Criteria
 
-- [ ] AC-4.1: the constant is exported next to `DEFAULT_HORIZON_MODEL_SHA256` (Task 002-04
+- [x] AC-4.1: the constant is exported next to `DEFAULT_HORIZON_MODEL_SHA256` (Task 002-04
   literal test still passes).
-- [ ] AC-4.2 to AC-4.6: TC-E2E-01 and TC-UNIT-01 to TC-UNIT-05 pass.
-- [ ] AC-4.7: TC-UNIT-06 passes; fixture tests use the fixture digest.
-- [ ] AC-4.8 (code part): `test_sidecar_real_mirror.py` expects the constant.
-- [ ] AC-4.8 (evidence): the reproduction of Task 002-04 exists in its hand-back; this task
+- [x] AC-4.2 to AC-4.6: TC-E2E-01 and TC-UNIT-01 to TC-UNIT-05 pass.
+- [x] AC-4.7: TC-UNIT-06 passes; fixture tests use the fixture digest.
+- [x] AC-4.8 (code part): `test_sidecar_real_mirror.py` expects the constant.
+- [x] AC-4.8 (evidence): the reproduction of Task 002-04 exists in its hand-back; this task
   changes no digest value.
-- [ ] Full regression passes; `.AGENTS.md` updated.
+- [x] Full regression passes; `.AGENTS.md` updated.
 
 ## Notes
 
