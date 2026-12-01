@@ -29,7 +29,7 @@ import type { Doc, Finding, Lang } from '../_types.js';
 import { CHANNELS } from '../_types.js';
 import { validateSchema } from '../_schemas.js';
 import { mapNormSpanToRaw, normalize } from '../normalize/index.js';
-import { buildL1Targets, L1_GAP_FOLD, L1_RAW_PREPASS } from './_l1_view.js';
+import { buildL1Targets, diacriticFold, L1_GAP_FOLD, L1_RAW_PREPASS } from './_l1_view.js';
 import { BASE_PROBE_CHARS, buildBaseProbeInputs } from './_probes.js';
 
 export interface CompiledRule {
@@ -101,7 +101,9 @@ const UTF8_FATAL_DECODER = new TextDecoder('utf-8', { fatal: true });
 const COMPILED_CACHE = new WeakMap<RulePack, readonly InternalCompiledRule[]>();
 
 // Inline Node child worker script: receives JSON over stdin, measures compile +
-// test() runtime on child hrtime clock (excluding process startup), writes JSON.
+// test() runtime as child CPU time (user + system; excludes process startup and the time the
+// scheduler gives to other processes, so a loaded host cannot push a clean rule over the budget; a
+// catastrophic pattern is CPU-bound and is still measured in full), writes JSON.
 const PROBE_WORKER_JS = `
 'use strict';
 let raw = '';
@@ -118,7 +120,7 @@ process.stdin.on('end', () => {
   const baseProbes = req.baseProbes || [];
   const results = [];
   for (const item of (req.rules || [])) {
-    const t0 = process.hrtime.bigint();
+    const c0 = process.cpuUsage();
     let re;
     try {
       re = new RegExp(item.pattern, 'u');
@@ -136,7 +138,8 @@ process.stdin.on('end', () => {
       re.lastIndex = 0;
       re.test(p);
     }
-    const ms = Number(process.hrtime.bigint() - t0) / 1e6;
+    const c1 = process.cpuUsage(c0);
+    const ms = (c1.user + c1.system) / 1000;
     results.push({ id: item.id, ok: true, ms });
   }
   process.stdout.write(JSON.stringify({ ok: true, results }));
@@ -487,9 +490,14 @@ function buildPatternProbes(expandedPattern: string): string[] {
 
 /**
  * Code points the L1 view can never contain: A-Z, А-Я, Ё, ё, the C-15 gap-fold and raw pre-pass
- * sets, and U+2028/U+2029 (`normalize` maps them to a line feed).
+ * sets (the latter includes U+001C..U+001F), U+2028/U+2029 (`normalize` maps them to a line feed),
+ * and, for an EN pack (`enPack`), every code point that C-15 step 4 folds to a plain letter
+ * (precomposed Latin letters such as `é`, `ế`, `ǘ`).
  */
-function isUnfoldableCp(cp: number): boolean {
+function isUnfoldableCp(cp: number, enPack: boolean): boolean {
+  if (enPack && cp >= 0xc0 && cp <= 0x10ffff && !(cp >= 0xd800 && cp <= 0xdfff)) {
+    if (diacriticFold(String.fromCodePoint(cp)) !== null) return true;
+  }
   return (
     (cp >= 0x41 && cp <= 0x5a) ||
     (cp >= 0x410 && cp <= 0x42f) ||
@@ -502,7 +510,7 @@ function isUnfoldableCp(cp: number): boolean {
 }
 
 /** True if the pattern (macros intact) holds literals, raw or as `\x`/`\u` escapes, the view never has. */
-function hasUnfoldableLiteral(pattern: string): boolean {
+function hasUnfoldableLiteral(pattern: string, enPack: boolean): boolean {
   const cps = Array.from(pattern);
   const hex = (from: number, len: number): string => cps.slice(from, from + len).join('');
   let i = 0;
@@ -529,7 +537,7 @@ function hasUnfoldableLiteral(pattern: string): boolean {
         cp = parseInt(hex(i + 2, 4), 16);
         width = 6;
       }
-      if (cp >= 0 && isUnfoldableCp(cp)) return true;
+      if (cp >= 0 && isUnfoldableCp(cp, enPack)) return true;
       i += width;
       continue;
     }
@@ -546,7 +554,7 @@ function hasUnfoldableLiteral(pattern: string): boolean {
         continue;
       }
     }
-    if (isUnfoldableCp(ch.codePointAt(0)!)) return true;
+    if (isUnfoldableCp(ch.codePointAt(0)!, enPack)) return true;
     i += 1;
   }
   return false;
@@ -1106,7 +1114,7 @@ export function lintRulePack(pack: RulePack, opts?: LintOptions): LintResult {
       );
       continue;
     }
-    if (hasUnfoldableLiteral(rule.pattern)) {
+    if (hasUnfoldableLiteral(rule.pattern, lang === 'en')) {
       errorByIndex.set(i, Object.freeze({ ruleId, reason: 'literal_not_in_folded_view' }));
       continue;
     }

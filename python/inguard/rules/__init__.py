@@ -177,6 +177,10 @@ def _build_base_probe_inputs() -> tuple[str, ...]:
 
 _BASE_PROBES: tuple[str, ...] = _build_base_probe_inputs()
 
+# Per-rule time is child CPU time (`time.process_time`), not wall time (Q-14): on a loaded host the
+# scheduler can stretch the wall time of a clean rule past `REDOS_PROBE_MS` and reject it falsely,
+# while a catastrophic pattern is CPU-bound and is still measured in full. The outer kill
+# (`START_ALLOWANCE_MS`, in `_run_probe_batch`) stays wall-clock. TS twin: `PROBE_WORKER_JS`.
 _PROBE_WORKER_PY = """
 import json, re, sys, time
 try:
@@ -187,7 +191,7 @@ except Exception:
 base_probes = req.get("baseProbes", [])
 results = []
 for item in req.get("rules", []):
-    t0 = time.perf_counter()
+    t0 = time.process_time()
     try:
         rx = re.compile(item["pattern"], re.ASCII)
     except re.error:
@@ -200,7 +204,7 @@ for item in req.get("rules", []):
         probes.append(((ch + " ") * 1000) + "!")
     for p in probes:
         rx.search(p)
-    ms = (time.perf_counter() - t0) * 1000.0
+    ms = (time.process_time() - t0) * 1000.0
     results.append({"id": item["id"], "ok": True, "ms": ms})
 sys.stdout.write(json.dumps({"ok": True, "results": results}))
 """
@@ -508,9 +512,13 @@ def _build_pattern_probes(expanded_pattern: str) -> list[str]:
     return probes
 
 
-def _is_unfoldable_cp(cp: int) -> bool:
+def _is_unfoldable_cp(cp: int, en_pack: bool) -> bool:
     """Code points the L1 view can never contain: A-Z, А-Я, Ё, ё, the C-15 gap-fold and
-    raw pre-pass sets, and U+2028/U+2029 (`normalize` maps them to a line feed)."""
+    raw pre-pass sets, U+2028/U+2029 (`normalize` maps them to a line feed), and for EN packs
+    every precomposed Latin letter that step 4 folds."""
+    if en_pack and 0xC0 <= cp <= 0x10FFFF and cp not in range(0xD800, 0xE000):
+        if _diacritic_fold(chr(cp)) is not None:
+            return True
     return (
         0x41 <= cp <= 0x5A
         or 0x410 <= cp <= 0x42F
@@ -519,7 +527,7 @@ def _is_unfoldable_cp(cp: int) -> bool:
     )
 
 
-def _has_unfoldable_literal(pattern: str) -> bool:
+def _has_unfoldable_literal(pattern: str, en_pack: bool) -> bool:
     """True if the pattern (macros intact) holds literals, written raw or as `\\x`/`\\u` escapes,
     that the lowercased ё-folded view never has."""
     i = 0
@@ -542,7 +550,7 @@ def _has_unfoldable_literal(pattern: str) -> bool:
                     cp, width = int(pattern[i + 3 : j], 16), j + 1 - i
             elif nxt == "u" and re.fullmatch(r"[0-9A-Fa-f]{4}", pattern[i + 2 : i + 6]):
                 cp, width = int(pattern[i + 2 : i + 6], 16), 6
-            if cp >= 0 and _is_unfoldable_cp(cp):
+            if cp >= 0 and _is_unfoldable_cp(cp, en_pack):
                 return True
             i += width
             continue
@@ -551,7 +559,7 @@ def _has_unfoldable_literal(pattern: str) -> bool:
             if j > 0:
                 i = j + 2
                 continue
-        if _is_unfoldable_cp(ord(ch)):
+        if _is_unfoldable_cp(ord(ch), en_pack):
             return True
         i += 1
     return False
@@ -869,7 +877,10 @@ def _prepare_scan_rules(pack: RulePack) -> list[tuple[str, re.Pattern[str]]]:
 
 
 # Rule C-15 step 1: raw pre-pass (`normalize` strips these as Cc and would glue the words).
-L1_RAW_PREPASS: frozenset[str] = frozenset({"\u000b", "\u000c", "\u0085"})
+# U+001C..U+001F are not `White_Space`, but `str.isspace` reads them as spaces.
+L1_RAW_PREPASS: frozenset[str] = frozenset(
+    {"\u000b", "\u000c", "\u001c", "\u001d", "\u001e", "\u001f", "\u0085"}
+)
 # Rule C-15 step 3: gap fold on the view. U+2028/U+2029 are not here: `normalize` maps them.
 L1_GAP_FOLD: frozenset[str] = frozenset(
     {
@@ -901,6 +912,29 @@ def _l1_gap_fold(view: str) -> str:
     return "".join(out)
 
 
+def _diacritic_fold(ch: str) -> str | None:
+    """Rule C-15 step 4 for one code point: the letter `a..z` when the full canonical
+    decomposition (NFD, not the single-step `unicodedata.decomposition`) is that letter followed
+    by marks that are all `Mn` and the code point is not in the divergence list; else `None`.
+    """
+    cp = ord(ch)
+    if cp < 0xC0:
+        return None
+    d = unicodedata.normalize("NFD", ch)
+    if len(d) < 2 or not ("a" <= d[0] <= "z"):
+        return None
+    if any(unicodedata.category(m) != "Mn" for m in d[1:]):
+        return None
+    return None if _is_divergent(cp) else d[0]
+
+
+def _diacritic_fold_view(view: str) -> str:
+    """Rule C-15 step 4 on the view (1:1 per code point)."""
+    if view.isascii():
+        return view
+    return "".join(_diacritic_fold(ch) or ch for ch in view)
+
+
 @dataclass(frozen=True)
 class _L1Targets:
     """The L1 view of one unit: the strings `scan_rules` matches.
@@ -908,7 +942,8 @@ class _L1Targets:
     Attributes:
         norm: `normalize(raw_unit_text')` (raw pre-pass applied); its `to_src` maps spans back to
             the raw unit text.
-        view: `match_view(norm.text)` after the C-15 step 3 gap fold and marks on separators.
+        view: `match_view(norm.text)` after the C-15 step 3 gap fold and marks on separators;
+            EN packs also step 4 (diacritic fold).
         folded: EN packs: `view` with the Cyrillic and digit fold; any other pack: `view`.
         targets: Scan targets in order, `(view, folded)` when they differ, otherwise `(view,)`.
         utf16_to_cp: Always `None`; Python indexes by code point already (TS builds the map).
@@ -926,7 +961,7 @@ def _build_l1_targets(raw_unit_text: str, en_pack: bool) -> _L1Targets:
 
     Every step maps one code point to one code point, so `norm.to_src` stays valid for the
     returned strings. Steps: raw pre-pass (C-15 step 1), `normalize`, `match_view`, gap fold and marks
-    on separators (step 3), then the EN fold. Task 002-17 adds step 4 (diacritic fold).
+    on separators (step 3), the EN diacritic fold (step 4), then the EN Cyrillic and digit fold.
 
     Args:
         raw_unit_text: Untrusted raw `Unit.text`.
@@ -937,6 +972,8 @@ def _build_l1_targets(raw_unit_text: str, en_pack: bool) -> _L1Targets:
     """
     norm = normalize(raw_unit_text.translate(_L1_RAW_PREPASS_TABLE))
     view = _l1_gap_fold(match_view(norm.text))
+    if en_pack:
+        view = _diacritic_fold_view(view)
     folded = _fold_en_view(view) if en_pack else view
     targets = (view, folded) if folded != view else (view,)
     return _L1Targets(norm=norm, view=view, folded=folded, targets=targets)
@@ -1141,7 +1178,7 @@ def lint_rule_pack(pack: RulePack, opts: LintOptions | None = None) -> LintResul
                 rule_id=rid, reason=safety.reason or "invalid_syntax"
             )
             continue
-        if _has_unfoldable_literal(rule.pattern):
+        if _has_unfoldable_literal(rule.pattern, pack.lang == "en"):
             error_by_index[idx] = LintRuleError(rule_id=rid, reason="literal_not_in_folded_view")
             continue
 

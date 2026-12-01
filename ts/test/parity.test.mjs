@@ -41,9 +41,9 @@ test('TC-E2E-01: scripts/run-parity.mjs exits 0 with zero TS/Python diffs over a
   const r = runParity();
   assert.equal(r.signal, null, `signal ${r.signal}`);
   assert.equal(r.status, 0, `exit ${r.status}\n${r.stderr.slice(-3000)}`);
-  // exact pins: 1141 corpus items (4 restricted to one runtime) + 17 runner-generated entries
-  assert.match(r.stderr, /TOTAL\s+files=15 compared=1154 diffs=0/);
-  assert.match(r.stderr, /expected: corpus-items=1141 \(runtime-restricted: 4\) runner-generated=17/);
+  // exact pins: 1156 corpus items (4 restricted to one runtime) + 17 runner-generated entries
+  assert.match(r.stderr, /TOTAL\s+files=15 compared=1169 diffs=0/);
+  assert.match(r.stderr, /expected: corpus-items=1156 \(runtime-restricted: 4\) runner-generated=17/);
   assert.match(r.stderr, /AC-1\.6: 84 \(runtime x vector\) AuditRecord\[\] scanned/);
   assert.match(r.stderr, /lintRulePack \(ts\): en-core\.yaml=ok ru-core\.yaml=ok/);
   assert.match(r.stderr, /lintRulePack \(python\): en-core\.yaml=ok ru-core\.yaml=ok/);

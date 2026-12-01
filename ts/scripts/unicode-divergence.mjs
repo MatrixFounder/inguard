@@ -3,7 +3,8 @@
  * Unicode-version parity sweep for `normalize` / `matchView`.
  *
  * Runs every code point through NFKC, 1:1 simple lowercase (first code point of
- * `toLowerCase()`, `U+0130 -> 'i'`) and the `Cf` / `M` / `Mn` category tests in this Node
+ * `toLowerCase()`, `U+0130 -> 'i'`), the `Cf` / `M` / `Mn` category tests and the Latin diacritic
+ * fold of rule C-15 step 4 (full NFD is one letter a..z plus `Mn` marks only) in this Node
  * runtime and in Python (`PYTHON` env var, else `.venv/bin/python`, else `python3`), then
  * compares the two tables.
  *
@@ -37,9 +38,11 @@ for cp in range(0x110000):
     n = unicodedata.normalize("NFKC", ch)
     lo = "i" if cp == 0x130 else ch.lower()[0]
     cat = unicodedata.category(ch)
+    d = unicodedata.normalize("NFD", ch)
+    fold = d[0] if (len(d) > 1 and "a" <= d[0] <= "z" and all(unicodedata.category(m) == "Mn" for m in d[1:])) else ""
     flags = ("f" if cat == "Cf" else "") + ("m" if cat.startswith("M") else "") + ("n" if cat == "Mn" else "")
-    if n != ch or lo != ch or flags:
-        out.append("%X:%s:%X:%s" % (cp, n.encode("utf-8").hex(), ord(lo), flags))
+    if n != ch or lo != ch or flags or fold:
+        out.append("%X:%s:%X:%s:%s" % (cp, n.encode("utf-8").hex(), ord(lo), flags, fold))
 sys.stdout.write("\n".join(out))
 `;
 
@@ -55,10 +58,13 @@ export function dumpNode() {
     const lo = cp === 0x130 ? 'i' : String.fromCodePoint(ch.toLowerCase().codePointAt(0));
     const flags =
       (reCf.test(ch) ? 'f' : '') + (reM.test(ch) ? 'm' : '') + (reMn.test(ch) ? 'n' : '');
-    if (n !== ch || lo !== ch || flags !== '') {
+    const d = Array.from(ch.normalize('NFD'));
+    const fold =
+      d.length > 1 && d[0] >= 'a' && d[0] <= 'z' && d.slice(1).every((m) => reMn.test(m)) ? d[0] : '';
+    if (n !== ch || lo !== ch || flags !== '' || fold !== '') {
       out.push(
         `${cp.toString(16).toUpperCase()}:${Buffer.from(n, 'utf8').toString('hex')}:` +
-          `${lo.codePointAt(0).toString(16).toUpperCase()}:${flags}`,
+          `${lo.codePointAt(0).toString(16).toUpperCase()}:${flags}:${fold}`,
       );
     }
   }
@@ -82,7 +88,7 @@ export function dumpPython() {
   throw new Error(`No usable Python interpreter found (set PYTHON): ${lastErr?.message ?? ''}`);
 }
 
-function parseDump(text) {
+export function parseDump(text) {
   const map = new Map();
   for (const line of text.split('\n')) {
     if (line === '') continue;
@@ -90,8 +96,11 @@ function parseDump(text) {
       map.header = line.slice(1);
       continue;
     }
-    const [cp, n, lo, flags] = line.split(':');
-    map.set(Number.parseInt(cp, 16), `${n}:${lo}:${flags ?? ''}`);
+    const parts = line.split(':');
+    const [cp, n, lo, flags] = parts;
+    // A dump from before the step 4 column has 4 fields; the table then carries no fold column.
+    if (parts.length < 5) map.noFold = true;
+    map.set(Number.parseInt(cp, 16), `${n}:${lo}:${flags ?? ''}:${parts[4] ?? ''}`);
   }
   return map;
 }
@@ -102,8 +111,16 @@ export function divergentFrom(tables) {
   const bad = [];
   for (const cp of [...all].sort((a, b) => a - b)) {
     const ch = String.fromCodePoint(cp);
-    const identity = `${Buffer.from(ch, 'utf8').toString('hex')}:${cp.toString(16).toUpperCase()}:`;
-    const vals = new Set(tables.map((t) => t.get(cp) ?? identity));
+    const identity = `${Buffer.from(ch, 'utf8').toString('hex')}:${cp.toString(16).toUpperCase()}::`;
+    // A table without the fold column is compared on the first three fields; when any table
+    // lacks the column, only the tables that have it are compared on all four.
+    const anyOld = tables.some((t) => t.noFold);
+    const cut = (v) => v.slice(0, v.lastIndexOf(':'));
+    const vals = new Set(tables.map((t) => (anyOld ? cut(t.get(cp) ?? identity) : (t.get(cp) ?? identity))));
+    if (anyOld && new Set(tables.filter((t) => !t.noFold).map((t) => t.get(cp) ?? identity)).size > 1) {
+      bad.push(cp);
+      continue;
+    }
     if (vals.size > 1) bad.push(cp);
   }
   return bad;
@@ -164,7 +181,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
       const doc = {
         schema: 'inguard.unicode_divergence/1',
         description:
-          'Code points whose NFKC, 1:1 simple lowercase, or Cf/M/Mn category differ between the ' +
+          'Code points whose NFKC, 1:1 simple lowercase, Cf/M/Mn category, or the Latin diacritic fold (rule C-15 step 4) differ between the ' +
           'supported runtimes. normalize() and matchView() pass them through unchanged in TS and ' +
           'Python (divergent marks are therefore not stripped). Regenerate (merging) with: ' +
           'node ts/scripts/unicode-divergence.mjs --write [--extra dump...]',

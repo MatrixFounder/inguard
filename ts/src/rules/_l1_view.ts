@@ -9,8 +9,13 @@ import { isDivergentCodePoint } from '../normalize/_divergent.js';
 import { matchView, normalize } from '../normalize/index.js';
 import type { NormalizedText } from '../normalize/index.js';
 
-/** Rule C-15 step 1: raw pre-pass (`normalize` strips these as Cc and would glue the words). */
-export const L1_RAW_PREPASS: ReadonlySet<string> = new Set(['\u000b', '\u000c', '\u0085']);
+/**
+ * Rule C-15 step 1: raw pre-pass (`normalize` strips these as Cc and would glue the words).
+ * U+001C..U+001F are not `White_Space` but Python `str.isspace` reads them as spaces.
+ */
+export const L1_RAW_PREPASS: ReadonlySet<string> = new Set([
+  '\u000b', '\u000c', '\u001c', '\u001d', '\u001e', '\u001f', '\u0085',
+]);
 
 /** Rule C-15 step 3: gap fold on the view. U+2028/U+2029 are not here: `normalize` maps them. */
 export const L1_GAP_FOLD: ReadonlySet<string> = new Set([
@@ -22,8 +27,15 @@ export const L1_GAP_FOLD: ReadonlySet<string> = new Set([
 const L1_SEPARATORS: ReadonlySet<string> = new Set([' ', '\t', '\n']);
 const RE_MARK = /^\p{M}$/u;
 
-const RE_PREPASS = /[\u000b\u000c\u0085]/u;
+const RE_PREPASS = /[\u000b\u000c\u001c-\u001f\u0085]/u;
 const RE_GAP_OR_MARK = /[\p{M}\u00a0\u1680\u2000-\u200a\u202f\u205f\u3000\u2800]/u;
+/**
+ * Fast path of step 4: every code point `diacriticFold` can change lies in Latin-1 Supplement to
+ * Latin Extended-B (U+00C0..U+024F) or Latin Extended Additional (U+1E00..U+1EFF); a test sweeps
+ * all code points against it.
+ */
+export const RE_DIACRITIC_CANDIDATE = /[\u00c0-\u024f\u1e00-\u1eff]/u;
+const RE_MN = /^\p{Mn}$/u;
 
 function rawPrepass(text: string): string {
   if (!RE_PREPASS.test(text)) return text;
@@ -51,6 +63,32 @@ function gapFoldView(view: string): string {
       prevSep = false;
     }
   }
+  return out;
+}
+
+/**
+ * Rule C-15 step 4 for one code point: the letter `a..z` when the full canonical decomposition
+ * (NFD) is that letter followed by marks that are all `Mn` and the code point is not in the
+ * divergence list; otherwise `null` (unchanged).
+ *
+ * @internal
+ */
+export function diacriticFold(ch: string): string | null {
+  const cp = ch.codePointAt(0)!;
+  if (cp < 0xc0) return null;
+  const d = Array.from(ch.normalize('NFD'));
+  if (d.length < 2) return null;
+  const base = d[0]!;
+  if (base < 'a' || base > 'z') return null;
+  for (let k = 1; k < d.length; k += 1) if (!RE_MN.test(d[k]!)) return null;
+  return isDivergentCodePoint(cp) ? null : base;
+}
+
+/** Rule C-15 step 4 on the view (1:1 per code point; every fold maps one BMP code point to one). */
+function diacriticFoldView(view: string): string {
+  if (!RE_DIACRITIC_CANDIDATE.test(view)) return view;
+  let out = '';
+  for (const ch of view) out += diacriticFold(ch) ?? ch;
   return out;
 }
 
@@ -153,7 +191,7 @@ function buildUtf16ToCp(text: string): Int32Array {
 export interface L1Targets {
   /** `normalize(rawUnitText')` (raw pre-pass applied); its `toSrc` maps spans back to the raw unit text. */
   readonly norm: NormalizedText;
-  /** `matchView(norm.text)` after the C-15 step 3 gap fold and marks on separators. */
+  /** `matchView(norm.text)` after the C-15 step 3 gap fold and marks on separators; EN packs also step 4. */
   readonly view: string;
   /**
    * EN packs: `view` with the Cyrillic and digit fold; any other pack: `view`. Invariant: `folded`
@@ -172,7 +210,7 @@ export interface L1Targets {
  * one code point, so `norm.toSrc` stays valid for the returned strings.
  *
  * Steps: raw pre-pass (C-15 step 1), `normalize`, `matchView`, gap fold and marks on separators
- * (step 3), then the EN fold; Task 002-17 adds step 4 (diacritic fold). The index map is built
+ * (step 3), the EN diacritic fold (step 4), then the EN Cyrillic and digit fold. The index map is built
  * last, because step 3 can replace an astral mark by a one-unit space.
  *
  * @internal Not part of the public API: this leaf module is not in the package `exports` map.
@@ -181,7 +219,8 @@ export interface L1Targets {
  */
 export function buildL1Targets(rawUnitText: string, enPack: boolean): L1Targets {
   const norm = normalize(rawPrepass(rawUnitText));
-  const view = gapFoldView(matchView(norm.text));
+  const gapFolded = gapFoldView(matchView(norm.text));
+  const view = enPack ? diacriticFoldView(gapFolded) : gapFolded;
   const folded = enPack ? foldEnView(view) : view;
   const utf16ToCp = buildUtf16ToCp(view);
   const targets = folded !== view ? [view, folded] : [view];
