@@ -10,7 +10,15 @@
 
 import { URL_BAD_CHARS, classifyDetectorUrl } from '../_loopback.js';
 import { validateSchema } from '../_schemas.js';
-import { checkExpectedModelSha256 } from './_options.js';
+import {
+  checkExpectedModelSha256,
+  checkMaxBatch,
+  checkMaxBodyBytes,
+  checkMaxTokens,
+  checkModel,
+  checkRevision,
+  checkTimeoutMs,
+} from './_options.js';
 import { TokenizerError } from './types.js';
 import type {
   DetectOptions,
@@ -37,7 +45,8 @@ export interface WindowsOptions {
 
 export interface SidecarTokenizerOptions {
   readonly url: string;
-  readonly timeoutMs: number;
+  /** Request timeout in milliseconds: a positive integer of at most `2^31 - 1`; `undefined` means the default `5000`, `null` is rejected (rule C-11). */
+  readonly timeoutMs?: number;
   readonly authToken?: string;
   readonly maxBatch?: number;
   readonly maxBodyBytes?: number;
@@ -53,6 +62,7 @@ export interface HttpDetectorOptions extends SidecarTokenizerOptions {
   readonly maxTokens?: number;
 }
 
+const DEFAULT_TIMEOUT_MS = 5000;
 const DEFAULT_TOKENIZE_BATCH = 256;
 const DEFAULT_SCORE_BATCH = 128;
 const DEFAULT_MAX_TOKENS = 1024;
@@ -318,18 +328,17 @@ function checkClientUrl(url: unknown, allowInsecureHttp: unknown, path: string):
   return endpoint;
 }
 
-function checkPositiveInt(name: string, value: unknown, fallback: number): number {
+/** An absent (`undefined`) option takes `fallback`; any other value must pass `check` (rule C-11). */
+function optionOr(value: unknown, check: (v: unknown) => void, fallback: number): number {
   if (value === undefined) {
     return fallback;
   }
-  if (typeof value !== 'number' || !Number.isInteger(value) || value < 1) {
-    throw new TypeError(`${name} must be a positive integer`);
-  }
-  return value;
+  check(value);
+  return value as number;
 }
 
 function checkAuthToken(token: unknown): string | undefined {
-  if (token === undefined || token === '') {
+  if (token === undefined || token === null || token === '') {
     return undefined;
   }
   if (typeof token !== 'string' || !B64TOKEN_RE.test(token)) {
@@ -480,11 +489,13 @@ interface TokenizeCall {
  * `http:` URL without `allowInsecureHttp: true`, throws `TypeError` at construction (rule C-10);
  * a response whose `model_sha256` differs from `expectedModelSha256` raises `tokenizer_error`.
  *
- * @param opts - Sidecar URL, timeout, optional bearer token, and batch cap (`256`).
+ * @param opts - Sidecar URL, optional timeout (positive integer ms up to `2^31 - 1`, default 5000), bearer token, and batch cap (`256`).
  * @returns `Tokenizer` backed by the sidecar.
  * @throws {TypeError} At construction, for a URL rejected by rule C-10, a non-boolean `allowInsecureHttp`
  *   (other than `undefined`/`null`), an `expectedModelSha256` that is not 64 lowercase hex, an
- *   invalid `authToken`, or a non-positive-integer `maxBatch` / `maxBodyBytes`.
+ *   invalid `authToken`, a `timeoutMs` that is not a positive integer of at most `2^31 - 1` (`undefined`
+ *   means 5000; `null` is rejected), or a `maxBatch` / `maxBodyBytes` that is not a positive safe integer
+ *   (`null` is rejected). `undefined` and `null` mean absent for `authToken`.
  */
 export function sidecarTokenizer(opts: SidecarTokenizerOptions): Tokenizer {
   // Read each validated option once; only these locals are used afterwards (a caller object or getter can change later).
@@ -492,8 +503,11 @@ export function sidecarTokenizer(opts: SidecarTokenizerOptions): Tokenizer {
   const endpoint: string | null = checkClientUrl(url, allowInsecureHttp, '/v1/tokenize');
   checkExpectedModelSha256(expectedModelSha256);
   const expectedSha = expectedModelSha256 ?? undefined;
-  const maxBatch = checkPositiveInt('maxBatch', opts.maxBatch, DEFAULT_TOKENIZE_BATCH);
-  const maxBodyBytes = checkPositiveInt('maxBodyBytes', opts.maxBodyBytes, DEFAULT_MAX_BODY_BYTES);
+  const timeoutOpt = opts.timeoutMs;
+  if (timeoutOpt !== undefined) checkTimeoutMs(timeoutOpt);
+  const timeoutMs = timeoutOpt ?? DEFAULT_TIMEOUT_MS;
+  const maxBatch = optionOr(opts.maxBatch, checkMaxBatch, DEFAULT_TOKENIZE_BATCH);
+  const maxBodyBytes = optionOr(opts.maxBodyBytes, checkMaxBodyBytes, DEFAULT_MAX_BODY_BYTES);
   const authToken = checkAuthToken(opts.authToken);
 
   function plan(texts: readonly string[]): [number, number][] {
@@ -520,7 +534,7 @@ export function sidecarTokenizer(opts: SidecarTokenizerOptions): Tokenizer {
       throw new TokenizerError('tokenizer_timeout');
     }
     const payload = wantOffsets ? { texts, return_offsets: true } : { texts };
-    const r = await postJson(endpoint, payload, opts.timeoutMs, authToken, signal);
+    const r = await postJson(endpoint, payload, timeoutMs, authToken, signal);
     if (!r.ok) {
       const f = r.failure;
       if (f.kind === 'timeout') throw new TokenizerError('tokenizer_timeout');
@@ -933,31 +947,45 @@ function sanitizeId(model: string): string {
  * `window_exceeds_max_tokens`, `deadline_exceeded`). Results of chunks scored before a failure
  * are kept; scoring stops at the first failing chunk. Batches are bounded by `maxBatch` windows
  * and `maxBodyBytes` of serialized UTF-8; a single window over the byte budget yields
- * `sidecar_413` without a request. A non-finite `timeoutMs`/`deadlineMs` yields
+ * `sidecar_413` without a request. A non-finite `deadlineMs` yields
  * `sidecar_timeout`; `deadlineMs <= 0` yields `deadline_exceeded`.
  *
- * @param opts - Sidecar URL, model name, timeout, optional bearer token, and batch caps.
+ * @param opts - Sidecar URL, model name, optional timeout (default 5000 ms), bearer token, and batch caps.
  * @returns `Detector` with id `sidecar:<model>`.
  * @throws {TypeError} At construction, for a URL rejected by rule C-10 (static defect, or remote
  *   `http:` without `allowInsecureHttp: true`), a non-boolean `allowInsecureHttp`, an
  *   `expectedModelSha256` that is not 64 lowercase hex, an `authToken` that is not an RFC 6750
- *   `b64token`, or a non-positive-integer `maxBatch` / `maxBodyBytes` / `maxTokens`. A response
+ *   `b64token`, a `revision` that is not a 1..128 code-point single-line identifier, a `maxTokens` that
+ *   is not a positive safe integer, a `model` that is not a 1..128 code-point single-line identifier (it is
+ *   the default `revision` and part of the id), a `timeoutMs` that is not a positive integer of at most
+ *   `2^31 - 1` (`undefined` means 5000; `null` is rejected), or a `maxBatch` / `maxBodyBytes` that is not a
+ *   positive safe integer. `undefined` and
+ *   `null` mean absent for `authToken`, `revision`, `allowInsecureHttp` and `expectedModelSha256`; `null`
+ *   `maxTokens` / `timeoutMs` / `maxBatch` / `maxBodyBytes` is rejected (rule C-11). A response
  *   whose `model_sha256` differs from `expectedModelSha256` yields `sidecar_error` and no findings.
  */
 export function httpDetector(opts: HttpDetectorOptions): Detector {
   // Read each validated option once; only these locals are used afterwards (a caller object or getter can change later).
-  const { url, allowInsecureHttp, expectedModelSha256 } = opts;
+  const { url, allowInsecureHttp, expectedModelSha256, model } = opts;
   const endpoint: string | null = checkClientUrl(url, allowInsecureHttp, '/v1/score');
   checkExpectedModelSha256(expectedModelSha256);
   const expectedSha = expectedModelSha256 ?? undefined;
-  const maxBatch = checkPositiveInt('maxBatch', opts.maxBatch, DEFAULT_SCORE_BATCH);
-  const maxBodyBytes = checkPositiveInt('maxBodyBytes', opts.maxBodyBytes, DEFAULT_MAX_BODY_BYTES);
-  const maxTokens = checkPositiveInt('maxTokens', opts.maxTokens, DEFAULT_MAX_TOKENS);
+  const timeoutOpt = opts.timeoutMs;
+  if (timeoutOpt !== undefined) checkTimeoutMs(timeoutOpt);
+  const baseTimeoutMs: number = timeoutOpt ?? DEFAULT_TIMEOUT_MS;
+  const maxBatch = optionOr(opts.maxBatch, checkMaxBatch, DEFAULT_SCORE_BATCH);
+  const maxBodyBytes = optionOr(opts.maxBodyBytes, checkMaxBodyBytes, DEFAULT_MAX_BODY_BYTES);
+  const maxTokensOpt = opts.maxTokens;
+  if (maxTokensOpt !== undefined) checkMaxTokens(maxTokensOpt);
+  const maxTokens = maxTokensOpt ?? DEFAULT_MAX_TOKENS;
+  const revisionOpt = opts.revision;
+  if (revisionOpt !== undefined && revisionOpt !== null) checkRevision(revisionOpt);
   const authToken = checkAuthToken(opts.authToken);
-  const id = sanitizeId(opts.model);
+  checkModel(model);
+  const id = sanitizeId(model);
   return {
     id,
-    revision: opts.revision ?? opts.model,
+    revision: revisionOpt ?? model,
     maxTokens,
     async run(ws: readonly Window[], runOpts?: DetectOptions): Promise<DetectResult> {
       const findings: Finding[] = [];
@@ -1002,7 +1030,7 @@ export function httpDetector(opts: HttpDetectorOptions): Detector {
         }
         const started = Date.now();
         for (const [lo, hi] of plan) {
-          let timeoutMs: unknown = opts.timeoutMs;
+          let timeoutMs: unknown = baseTimeoutMs;
           if (deadline !== undefined && typeof timeoutMs === 'number' && Number.isFinite(timeoutMs)) {
             const remaining = deadline - (Date.now() - started);
             if (remaining <= 0) {

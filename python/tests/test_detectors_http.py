@@ -982,11 +982,18 @@ async def test_lone_surrogate_fails_closed_locally() -> None:
 async def test_never_throws_nonfinite_timeouts_and_foreign_errors() -> None:
     nan = float("nan")
     with serve(score_handler()) as srv:
+        # Task 002-13 (C-11): construction rejects these; the run-time guard still covers a later attribute assignment.
         for timeout in (nan, float("inf"), None, "x"):
-            det = HttpDetector(url=srv.url, model="m", timeout_ms=timeout)  # type: ignore[arg-type]
+            with pytest.raises(ValueError):
+                HttpDetector(url=srv.url, model="m", timeout_ms=timeout)  # type: ignore[arg-type]
+            with pytest.raises(ValueError):
+                SidecarTokenizer(url=srv.url, timeout_ms=timeout)  # type: ignore[arg-type]
+            det = HttpDetector(url=srv.url, model="m")
+            det.timeout_ms = timeout  # type: ignore[assignment]
             res = await det.run(mk_windows(1))
             assert res.errors == (DetectorError(source="sidecar:m", code="sidecar_timeout"),)
-            tok = SidecarTokenizer(url=srv.url, timeout_ms=timeout)  # type: ignore[arg-type]
+            tok = SidecarTokenizer(url=srv.url)
+            tok.timeout_ms = timeout  # type: ignore[assignment]
             await expect_code(tok.count_tokens_batch(["a"]), "tokenizer_timeout")
         det = HttpDetector(url=srv.url, model="m", timeout_ms=1000)
         for deadline in (nan, float("inf")):
@@ -1265,7 +1272,7 @@ async def test_trust_env_false_ignores_proxy_env(monkeypatch: pytest.MonkeyPatch
 
 async def test_detector_id_sanitized_by_code_point() -> None:
     assert HttpDetector(url="http://127.0.0.1:1", model="😀model").id == "sidecar:-model"
-    assert HttpDetector(url="http://127.0.0.1:1", model="😀" * 150).id == "sidecar:" + "-" * 100
+    assert HttpDetector(url="http://127.0.0.1:1", model="😀" * 128).id == "sidecar:" + "-" * 100
 
 
 async def test_offline_static_table_vectors() -> None:
@@ -1274,7 +1281,7 @@ async def test_offline_static_table_vectors() -> None:
             "\U00010940\U00010941\U00010942 x",
             "Hello, мир! 123_x",
             "ПриветЁ́ 日本語 한국어 ñandú",
-            "a　b c d\te",
+            "a　b c\u2028d\te",
             "😀😀 ok",
             "\u0085x\u001fy",
         ]
@@ -1362,3 +1369,21 @@ async def test_expected_model_sha256_mismatch_yields_error_and_no_findings() -> 
     with serve(tokenize_handler(word_offsets, sha=a)) as srv:
         tok = SidecarTokenizer(url=srv.url, timeout_ms=5000, expected_model_sha256=a)
         assert (await tok.count_tokens_batch(["a b"])).counts == (4,)
+
+
+# ---------------------------------------------------------------------------
+# Task 002-13: HttpDetector construction checks for revision and max_tokens (AC-6.7).
+# ---------------------------------------------------------------------------
+
+
+def test_t13_http_detector_revision_and_max_tokens_checks() -> None:
+    base = {"url": "https://example.com", "model": "m"}
+    assert HttpDetector(**base, revision="r1", max_tokens=7).revision == "r1"
+    assert HttpDetector(**base, max_tokens=2**53 - 1).max_tokens == 2**53 - 1
+    assert HttpDetector(**base).revision == "m"
+    for revision in ("", "a\x1cb", "a\u2028b", "a\x85b", "a\rb", "a\u200bb", "x" * 129, "\ud83d", 1, True):
+        with pytest.raises(ValueError):
+            HttpDetector(**base, revision=revision)  # type: ignore[arg-type]
+    for max_tokens in (0, -1, 1.5, 1.0, float("nan"), float("inf"), 2**53, True, False, "5", None):
+        with pytest.raises(ValueError):
+            HttpDetector(**base, max_tokens=max_tokens)  # type: ignore[arg-type]

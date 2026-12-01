@@ -37,6 +37,7 @@ from inguard.detectors.types import (
     Window,
     WindowMeta,
 )
+from inguard.detectors._options import check_max_tokens, check_revision, exact_str
 from inguard.fence import FenceOptions, fence, verify_asset_pins
 
 _DEFAULT_DEADLINE_MS = 30_000
@@ -66,7 +67,7 @@ def _classify_transport_error(err: BaseException) -> ErrorCode:
     try:
         if _is_timeout_like(err):
             return "judge_timeout"
-        if isinstance(err, json.JSONDecodeError):
+        if isinstance(err, ValueError):  # JSONDecodeError, UnicodeDecodeError, orjson.JSONDecodeError (C-11)
             return "judge_invalid"
         return "judge_error"
     except Exception:
@@ -168,6 +169,13 @@ class LlmJudge:
     Any other string is literal rubric text. A transport reply is a `Mapping` with a
     `"json"` key or an object with a `json` attribute; `json` may be the parsed object or
     the model's raw JSON text. `rng` is a TEST SEAM only (production uses the CSPRNG).
+
+    Raises:
+        ValueError: At construction, for an invalid transport, `lang`, `rubric`, `detector_id`, an unknown
+            bundled rubric id, a `revision` that is not a single-line identifier of 1..128 code points, or a
+            `max_tokens` that is not a positive safe integer (`int`, not `bool`, at most `2**53 - 1`; `None`
+            is rejected). `detector_id=None` and `revision=None` mean absent. At run time, a transport
+            `ValueError` (any subclass) is `judge_invalid`.
     """
 
     def __init__(
@@ -193,11 +201,18 @@ class LlmJudge:
             except (OSError, ValueError):
                 exists = False
             if not exists:
-                raise ValueError(f"LlmJudge: unknown bundled rubric id {rubric_id!r} for lang {lang!r}")
-        if detector_id is not None and (
-            not isinstance(detector_id, str) or not _ID_RE.match(detector_id)
-        ):
-            raise ValueError("LlmJudge: detector_id must match ^[a-z0-9:._/@-]{1,128}$")
+                raise ValueError(
+                    f"LlmJudge: unknown bundled rubric id {rubric_id!r} for lang {lang!r}; "
+                    "a rubric matching ^[a-z0-9][a-z0-9._-]{0,63}$ names a bundled rubric, "
+                    "any other string is literal text"
+                )
+        if detector_id is not None:
+            if not issubclass(type(detector_id), str) or not _ID_RE.match(exact_str(detector_id)):
+                raise ValueError("LlmJudge: detector_id must match ^[a-z0-9:._/@-]{1,128}$")
+            detector_id = exact_str(detector_id)  # exact `str` copy, stored below
+        if revision is not None:
+            revision = check_revision(revision)  # exact `str` copy, stored below
+        max_tokens = check_max_tokens(max_tokens)  # exact `int` copy
         self.transport = transport
         self.rubric = rubric
         self.lang = lang

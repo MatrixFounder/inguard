@@ -201,7 +201,8 @@ async def test_partial_window_invalid() -> None:
 
 async def test_transport_throw_is_judge_error() -> None:
     """TC-UNIT-02: transport exceptions never propagate."""
-    for exc in (RuntimeError("boom"), ValueError("x"), OSError("net")):
+    # A `ValueError` subclass is a parse failure (`judge_invalid`, Task 002-13); see the block at the file end.
+    for exc in (RuntimeError("boom"), OSError("net")):
         res = await judge_with(Recorder(exc)).run([win(0)])
         assert [(e.source, e.code) for e in res.errors] == [(SRC, "judge_error")]
         assert res.findings == ()
@@ -1341,3 +1342,136 @@ async def test_n1_findings_parsed_from_json_text_match_the_ts_runtime() -> None:
     ]
     for extra in bad:
         assert await _outcome("acme:rules", DetectResult(findings=(finding(extra),))) == MAL, extra
+
+
+# ---------------------------------------------------------------------------
+# Task 002-13: transport parse failures (AC-6.5) and construction checks (AC-6.6, AC-6.7)
+# ---------------------------------------------------------------------------
+
+
+async def test_t13_transport_value_error_subclasses_are_judge_invalid() -> None:
+    """TC-UNIT-02 (AC-6.5): any `ValueError` subclass raised by the transport is `judge_invalid`."""
+
+    class Custom(ValueError):
+        pass
+
+    excs = (
+        ValueError("bad json"),
+        UnicodeDecodeError("utf-8", b"\xff", 0, 1, "invalid start byte"),
+        json.JSONDecodeError("m", "d", 0),
+        Custom("x"),
+        UnicodeEncodeError("ascii", "\u00e9", 0, 1, "bad"),
+    )
+    for exc in excs:
+        res = await judge_with(Recorder(exc)).run([win(0)])
+        assert [(e.source, e.code) for e in res.errors] == [(SRC, "judge_invalid")], repr(exc)
+    for exc in (RuntimeError("boom"), OSError("net"), KeyError("k"), TypeError("t"), AttributeError("a")):
+        res = await judge_with(Recorder(exc)).run([win(0)])
+        assert [e.code for e in res.errors] == ["judge_error"], repr(exc)
+
+    class TimeoutValue(ValueError):
+        code = "ETIMEDOUT"
+
+    res = await judge_with(Recorder(TimeoutValue("t"))).run([win(0)])
+    assert [e.code for e in res.errors] == ["judge_timeout"]  # the timeout check stays first
+
+
+async def test_t13_value_error_mapping_is_transport_only() -> None:
+    """A `ValueError` from `detect`'s own validation or from a custom `run` keeps its mapping (C-11)."""
+
+    async def raises() -> Any:
+        raise ValueError("bad json")
+
+    for det_id, code in (("judge:x", "judge_error"), ("acme:rules", "detector_error"), ("sidecar:m", "sidecar_error")):
+        res = await detect([win(0)], _Det(det_id, raises))
+        assert [e.code for e in res.errors] == [code], det_id
+
+    async def malformed() -> Any:
+        return DetectResult(findings="nope")  # type: ignore[arg-type]
+
+    res = await detect([win(0)], _Det("judge:x", malformed))
+    assert [e.code for e in res.errors] == ["judge_error"]
+
+
+async def test_t13_base_exceptions_from_transport_still_propagate() -> None:
+    for exc in (KeyboardInterrupt(), SystemExit(1)):
+        with pytest.raises(type(exc)):
+            await judge_with(Recorder(exc)).run([win(0)])
+
+    class Gone(BaseException):
+        pass
+
+    with pytest.raises(Gone):
+        await judge_with(Recorder(Gone())).run([win(0)])
+
+
+async def test_t13_generator_exit_from_transport_is_not_swallowed() -> None:
+    """`GeneratorExit` is a `BaseException` and is not an `Exception`: the transport mapping never catches it."""
+    with pytest.raises(GeneratorExit):
+        await judge_with(Recorder(GeneratorExit())).run([win(0)])
+
+
+def _t13_option_vectors() -> list[dict[str, Any]]:
+    path = Path(__file__).resolve().parents[2] / "corpus" / "detector_options.json"
+    return [v for v in json.loads(path.read_text("utf-8"))["vectors"] if v["option"] in ("revision", "max_tokens")]
+
+
+def test_t13_llm_judge_construction_equals_corpus_expected() -> None:
+    """TC-E2E-01 (AC-6.7)."""
+    n = 0
+    for v in _t13_option_vectors():
+        if v["constructor"] != "llm_judge":
+            continue
+        kw = {"revision" if v["option"] == "revision" else "max_tokens": v["value"]}
+        try:
+            judge_with(Recorder(None), **kw)
+            got = "accepted"
+        except ValueError:
+            got = "rejected"
+        assert got == v["expected"], v["id"]
+        n += 1
+    assert n == 19  # 17 value vectors + the two JSON-null vectors (C-11 null rule)
+
+
+def test_t13_llm_judge_option_edge_values() -> None:
+    """TC-UNIT-01 (AC-6.7): line-break-like characters, bool, float, subclasses and an option read once."""
+    for bad in ("a\x1cb", "a\x1db", "a\x1eb", "a\x1fb", "a\x85b", "a\u2028b", "a\u2029b", "a\rb", "a\nb", "a\x7fb",
+                "a\u200eb", "a\u202eb", "a\u2066b", "a\ufeffb", "a\ud800b", "\ud83d", 1, b"r1", ["r1"]):
+        with pytest.raises(ValueError):
+            judge_with(Recorder(None), revision=bad)
+    judge_with(Recorder(None), revision="\U0001f600")
+    for bad in (True, False, 1.0, 5.0, 1.5, float("nan"), float("inf"), -0.0, 0, -1, 2**53, "5", None, b"5", 5j):
+        with pytest.raises(ValueError):
+            judge_with(Recorder(None), max_tokens=bad)
+    judge_with(Recorder(None), max_tokens=1)
+    judge_with(Recorder(None), max_tokens=2**53 - 1)
+
+    class Lying(int):
+        def __le__(self, other: object) -> bool:
+            return False
+
+        def __lt__(self, other: object) -> bool:
+            return False
+
+        def __gt__(self, other: object) -> bool:
+            return False
+
+    with pytest.raises(ValueError):
+        judge_with(Recorder(None), max_tokens=Lying(0))
+
+    class LyingStr(str):
+        def __len__(self) -> int:
+            return 1
+
+    with pytest.raises(ValueError):
+        judge_with(Recorder(None), revision=LyingStr("a" * 129))
+    with pytest.raises(ValueError):
+        judge_with(Recorder(None), revision=LyingStr("a\nb"))
+
+
+def test_t13_literal_lowercase_rubric_error_names_the_bundled_id_rule() -> None:
+    """TC-UNIT-03 (AC-6.6)."""
+    with pytest.raises(ValueError) as ei:
+        LlmJudge(transport=Recorder(None), rubric="custom", lang="en")
+    assert "^[a-z0-9][a-z0-9._-]{0,63}$" in str(ei.value)
+    assert "'custom'" in str(ei.value)

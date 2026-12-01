@@ -8,6 +8,7 @@
  * Severity is never computed here (it stays in `core`; zero `core` imports).
  */
 
+import { checkMaxTokens, checkRevision } from './_options.js';
 import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 
@@ -215,15 +216,21 @@ function validateReply(json: unknown): Record<string, unknown>[] | null {
  * Any other string is literal rubric text. A transport reply is a plain object
  * `{json, callId?}`; `json` may be the parsed object or the model's raw JSON text.
  *
- * @param opts - Consumer transport, rubric identifier/text, and language.
+ * @param opts - Consumer transport, rubric identifier/text, language, and optional `id`, `revision`,
+ *   `maxTokens`. `undefined` and `null` mean absent for `id`, `revision` and `rng`; `maxTokens: null` is rejected (rule C-11).
  * @returns `Detector` whose `run` fences each window per attempt and validates replies.
- * @throws {TypeError} On an invalid transport, language, `id`, or unknown bundled rubric id.
+ * @throws {TypeError} On an invalid transport, language, `id`, `revision` (1..128 code points, single-line
+ *   identifier), `maxTokens` (positive safe integer), or unknown bundled rubric id.
  */
 export function llmJudge(opts: LlmJudgeOptions): Detector {
-  if (!isPlainObject(opts) || typeof opts.transport !== 'function') {
+  if (!isPlainObject(opts)) {
     throw new TypeError('llmJudge: opts.transport must be a function');
   }
-  const { transport, rubric, lang } = opts;
+  // Read each option once (required ones included); only these locals are used afterwards.
+  const { transport, rubric, lang, id: idOpt, revision: revisionOpt, maxTokens: maxTokensOpt, rng: rngOpt } = opts;
+  if (typeof transport !== 'function') {
+    throw new TypeError('llmJudge: opts.transport must be a function');
+  }
   if (lang !== 'ru' && lang !== 'en') {
     throw new TypeError(`llmJudge: invalid lang ${String(lang)}`);
   }
@@ -239,19 +246,21 @@ export function llmJudge(opts: LlmJudgeOptions): Detector {
       exists = false;
     }
     if (!exists) {
-      throw new TypeError(`llmJudge: unknown bundled rubric id '${rubricId}' for lang '${lang}'`);
+      throw new TypeError(`llmJudge: unknown bundled rubric id '${rubricId}' for lang '${lang}'; a rubric matching ^[a-z0-9][a-z0-9._-]{0,63}$ names a bundled rubric, any other string is literal text`);
     }
   }
-  if (opts.id !== undefined && (typeof opts.id !== 'string' || !ID_RE.test(opts.id))) {
+  if (idOpt !== undefined && idOpt !== null && (typeof idOpt !== 'string' || !ID_RE.test(idOpt))) {
     throw new TypeError('llmJudge: id must match ^[a-z0-9:._/@-]{1,128}$');
   }
-  const id = opts.id ?? `judge:${rubricId ?? 'custom'}`;
-  const revision = opts.revision ?? (rubricId !== null ? rubricId : sha256Hex(rubric).slice(0, 12));
+  const id = idOpt ?? `judge:${rubricId ?? 'custom'}`;
+  if (revisionOpt !== undefined && revisionOpt !== null) checkRevision(revisionOpt);
+  if (maxTokensOpt !== undefined) checkMaxTokens(maxTokensOpt);
+  const revision = revisionOpt ?? (rubricId !== null ? rubricId : sha256Hex(rubric).slice(0, 12));
 
   const detector: Detector = {
     id,
     revision,
-    maxTokens: opts.maxTokens ?? 1024,
+    maxTokens: maxTokensOpt ?? 1024,
     async run(ws: readonly Window[], runOpts?: DetectOptions): Promise<DetectResult> {
       const findings: Finding[] = [];
       const windowMeta: WindowMeta[] = [];
@@ -302,7 +311,7 @@ export function llmJudge(opts: LlmJudgeOptions): Detector {
             lang,
             label: 'transcript',
             mode: 'judge',
-            ...(opts.rng !== undefined ? { rng: opts.rng } : {}),
+            ...(rngOpt !== undefined && rngOpt !== null ? { rng: rngOpt } : {}),
           });
           nonceSha256 = sha256Hex(fenced.nonce);
           const note = attempt > 1 ? retryNote(retry?.reasons ?? [], lang) : '';

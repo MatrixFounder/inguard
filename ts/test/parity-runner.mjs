@@ -61,7 +61,6 @@ const spanMod = await import('inguard/span');
 const toolPolicyMod = await import('inguard/tool_policy');
 const schemasMod = await import(new URL('../../dist/esm/_schemas.js', import.meta.url).href);
 const loopbackMod = await import(new URL('../../dist/esm/_loopback.js', import.meta.url).href);
-const detectorOptionsMod = await import(new URL('../../dist/esm/detectors/_options.js', import.meta.url).href);
 const yamlGateMod = await import(new URL('../../dist/esm/_yaml_gate.js', import.meta.url).href);
 const redosMod = await import(new URL('../../dist/esm/_redos.js', import.meta.url).href);
 const harness = await import('./_run-guard-harness.mjs');
@@ -663,26 +662,31 @@ async function evalDetectorUrls() {
   return out;
 }
 
-// detector_options: validator verdict per vector of corpus/detector_options.json (Task 002-03)
+// detector_options: named-constructor verdict per vector of corpus/detector_options.json (Tasks 002-03, 002-13)
 async function evalDetectorOptions() {
   const corpus = readJson('corpus/detector_options.json');
-  const validators = {
-    revision: detectorOptionsMod.checkRevision,
-    max_tokens: detectorOptionsMod.checkMaxTokens,
-    expected_model_sha256: detectorOptionsMod.checkExpectedModelSha256,
+  // Every vector builds the named constructor with the one option set (JSON null stays null: absent or rejected by rule C-11).
+  const KEYS = {
+    revision: 'revision',
+    max_tokens: 'maxTokens',
+    expected_model_sha256: 'expectedModelSha256',
+    allow_insecure_http: 'allowInsecureHttp',
+    detector_id: 'id',
+    auth_token: 'authToken',
+    max_batch: 'maxBatch',
+    max_body_bytes: 'maxBodyBytes',
+    timeout_ms: 'timeoutMs',
+    model: 'model',
   };
   const out = {};
   for (const v of corpus.vectors) {
     out[v.id] = await attempt(() => {
       try {
-        if (v.option === 'allow_insecure_http') {
-          // constructor-only vector: JSON null = option absent (rule C-10)
-          const o = { url: v.url, timeoutMs: 1000, allowInsecureHttp: v.value };
-          if (v.constructor === 'http_detector') detectors.httpDetector({ ...o, model: 'm' });
-          else detectors.sidecarTokenizer(o);
-          return { verdict: 'accepted' };
-        }
-        validators[v.option](v.value);
+        const extra = { [KEYS[v.option]]: v.value };
+        const o = { url: v.url ?? 'https://example.com', timeoutMs: 1000, ...extra };
+        if (v.constructor === 'http_detector') detectors.httpDetector({ model: 'm', ...o });
+        else if (v.constructor === 'sidecar_tokenizer') detectors.sidecarTokenizer(o);
+        else detectors.llmJudge({ transport: async () => ({ json: {} }), rubric: 'wi63-v1', lang: 'en', ...extra });
         return { verdict: 'accepted' };
       } catch (e) {
         if (e instanceof TypeError) return { verdict: 'rejected' };

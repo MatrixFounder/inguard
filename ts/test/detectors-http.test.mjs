@@ -1107,11 +1107,10 @@ test('never throws: non-finite timeouts, foreign tokenizer errors, invalid chunk
   for (const [label, mod] of await loadModules()) {
     const tokErr = (code) => (e) => e.name === 'TokenizerError' && e.code === code;
     await withServer(scoreHandler(), async (srv) => {
-      for (const timeoutMs of [Number.NaN, undefined, Infinity, 'x']) {
-        const det = mod.httpDetector({ url: srv.url, model: 'm', timeoutMs });
-        assert.deepEqual((await det.run(mkWindows(1))).errors, [{ source: 'sidecar:m', code: 'sidecar_timeout' }], `${label} ${timeoutMs}`);
-        const tok = mod.sidecarTokenizer({ url: srv.url, timeoutMs });
-        await assert.rejects(tok.countTokensBatch(['a']), tokErr('tokenizer_timeout'), label);
+      // Task 002-13 (C-11): a non-finite or non-numeric timeout is now a construction TypeError (no run-time sidecar_timeout).
+      for (const timeoutMs of [Number.NaN, Infinity, 'x', null]) {
+        assert.throws(() => mod.httpDetector({ url: srv.url, model: 'm', timeoutMs }), TypeError, `${label} ${timeoutMs}`);
+        assert.throws(() => mod.sidecarTokenizer({ url: srv.url, timeoutMs }), TypeError, `${label} ${timeoutMs}`);
       }
       const det = mod.httpDetector({ url: srv.url, model: 'm', timeoutMs: 1000 });
       for (const deadlineMs of [Number.NaN, Infinity]) {
@@ -1441,7 +1440,7 @@ test('detector id is sanitized by code point', async () => {
   for (const [label, mod] of await loadModules()) {
     assert.equal(mod.httpDetector({ url: 'http://127.0.0.1:1', model: '😀model', timeoutMs: 1 }).id, 'sidecar:-model', label);
     assert.equal(
-      mod.httpDetector({ url: 'http://127.0.0.1:1', model: '😀'.repeat(150), timeoutMs: 1 }).id,
+      mod.httpDetector({ url: 'http://127.0.0.1:1', model: '😀'.repeat(128), timeoutMs: 1 }).id,
       `sidecar:${'-'.repeat(100)}`,
       label,
     );
@@ -1454,7 +1453,7 @@ test('offlineTokenizer classification uses a static table (vectors shared with P
       '\u{10940}\u{10941}\u{10942} x',
       'Hello, мир! 123_x',
       'ПриветЁ́ 日本語 한국어 ñandú',
-      'a　b c d\te',
+      'a　b c\u2028d\te',
       '😀😀 ok',
       '\u0085x\u001fy',
     ]);
@@ -1605,5 +1604,24 @@ test('n-1: expectedModelSha256 null means no digest check; both clients work aga
       const tok = mod.sidecarTokenizer({ url: srv.url, timeoutMs: 5000, expectedModelSha256: null });
       assert.deepEqual((await tok.countTokensBatch(['a b'])).counts, [4], label);
     });
+  }
+});
+
+// ---------------------------------------------------------------------------
+// Task 002-13: httpDetector construction checks for revision and maxTokens (AC-6.7).
+// ---------------------------------------------------------------------------
+
+test('Task 002-13: httpDetector rejects a bad revision or maxTokens at construction in ESM and CJS', async () => {
+  for (const [label, mod] of await loadModules()) {
+    const base = { url: 'https://example.com', model: 'm' };
+    assert.equal(mod.httpDetector({ ...base, revision: 'r1', maxTokens: 7 }).revision, 'r1', label);
+    assert.equal(mod.httpDetector({ ...base, maxTokens: 2 ** 53 - 1 }).maxTokens, 2 ** 53 - 1, label);
+    assert.equal(mod.httpDetector(base).revision, 'm', label);
+    for (const revision of ['', 'a\u001cb', 'a\u2028b', 'a\u0085b', 'a\rb', 'a\u200bb', 'x'.repeat(129), '\ud83d', 1, true]) {
+      assert.throws(() => mod.httpDetector({ ...base, revision }), TypeError, `${label} ${JSON.stringify(revision)}`);
+    }
+    for (const maxTokens of [0, -1, 1.5, NaN, Infinity, -0, 2 ** 53, true, '5', null, 5n]) {
+      assert.throws(() => mod.httpDetector({ ...base, maxTokens }), TypeError, `${label} ${String(maxTokens)}`);
+    }
   }
 });

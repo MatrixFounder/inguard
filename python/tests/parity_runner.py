@@ -97,12 +97,7 @@ from inguard._loopback import is_loopback_bind_host  # noqa: E402
 from inguard._yaml_gate import has_yaml_directive  # noqa: E402
 from inguard._redos import check_regex_safety  # noqa: E402
 from inguard._types import Doc, Unit, Window  # noqa: E402
-from inguard.detectors import HttpDetector, SidecarTokenizer  # noqa: E402
-from inguard.detectors._options import (  # noqa: E402
-    check_expected_model_sha256,
-    check_max_tokens,
-    check_revision,
-)
+from inguard.detectors import HttpDetector, LlmJudge, SidecarTokenizer  # noqa: E402
 
 RUNTIME = "python"
 GENERATED_CLOCK_VECTOR = "all_windows_escalates_xe2379838"
@@ -722,25 +717,26 @@ async def eval_detector_urls() -> dict[str, Any]:
 
 
 async def eval_detector_options() -> dict[str, Any]:
-    """Validator verdict per vector of corpus/detector_options.json."""
+    """Constructor verdict per vector of corpus/detector_options.json (JSON null is `None`)."""
     corpus = read_json("corpus/detector_options.json")
-    validators = {
-        "revision": check_revision,
-        "max_tokens": check_max_tokens,
-        "expected_model_sha256": check_expected_model_sha256,
-    }
-    out: dict[str, Any] = {}
-    def construct(v: dict[str, Any]) -> None:
-        # constructor-only vector: JSON null is `None` (option absent, rule C-10)
-        if v["constructor"] == "http_detector":
-            HttpDetector(v["url"], "m", allow_insecure_http=v["value"])
-        else:
-            SidecarTokenizer(v["url"], allow_insecure_http=v["value"])
 
+    async def _transport(req: Any) -> Any:  # never called
+        raise AssertionError("unreachable")
+
+    def construct(v: dict[str, Any]) -> None:
+        kw = {v["option"]: v["value"]}
+        url = v.get("url", "https://example.com")
+        if v["constructor"] == "http_detector":
+            HttpDetector(url, **({"model": "m"} | kw))
+        elif v["constructor"] == "sidecar_tokenizer":
+            SidecarTokenizer(url, **kw)
+        else:
+            LlmJudge(_transport, "wi63-v1", "en", **kw)
+
+    out: dict[str, Any] = {}
     for v in corpus["vectors"]:
-        run = (lambda v=v: construct(v)) if v["option"] == "allow_insecure_http" else (lambda v=v: validators[v["option"]](v["value"]))
         out[v["id"]] = await attempt(
-            lambda run=run: {"verdict": "accepted" if _built(run) == "allowed" else "rejected"}
+            lambda v=v: {"verdict": "accepted" if _built(lambda: construct(v)) == "allowed" else "rejected"}
         )
     return out
 

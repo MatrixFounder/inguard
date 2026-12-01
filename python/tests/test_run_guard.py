@@ -209,6 +209,10 @@ class WrappedJudge:
             self.idx += 1
             if item.get("throw") == "error":
                 raise RuntimeError("boom")
+            if item.get("throw") == "parse_error":
+                raise ValueError("bad json")
+            if item.get("throw") == "runtime_error":
+                raise RuntimeError("runtime failure")
             if item.get("throw") == "timeout":
                 raise asyncio.TimeoutError()
             return JudgeResponse(json=item.get("raw", item.get("json")), call_id=item.get("callId"))

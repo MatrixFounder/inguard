@@ -854,3 +854,31 @@ test('N-1: JSON-parsed findings accept integer-valued floats and reject the rest
     assert.deepEqual(await outcome(rules({ findings: [JSON.parse(text(extra))] })), MAL, extra);
   }
 });
+
+// ---------------------------------------------------------------------------
+// Task 002-13: transport parse failures (AC-6.5) and construction checks (AC-6.6, AC-6.7).
+// ---------------------------------------------------------------------------
+
+test('Task 002-13: a transport SyntaxError is judge_invalid; other errors are judge_error', async () => {
+  for (const mod of [{ llmJudge }, cjs]) {
+    const run = (err) => mod.llmJudge({ transport: async () => { throw err; }, rubric: 'wi63-v1', lang: 'en' }).run([win(0)]);
+    assert.deepEqual((await run(new SyntaxError('bad json'))).errors, [{ source: 'judge:wi63-v1', code: 'judge_invalid' }]);
+    assert.deepEqual((await run(new RangeError('x'))).errors, [{ source: 'judge:wi63-v1', code: 'judge_error' }]);
+    assert.deepEqual((await run(new TypeError('x'))).errors, [{ source: 'judge:wi63-v1', code: 'judge_error' }]);
+    assert.deepEqual((await run(new Error('x'))).errors, [{ source: 'judge:wi63-v1', code: 'judge_error' }]);
+  }
+});
+
+test('Task 002-13: llmJudge rejects a bad revision or maxTokens at construction in ESM and CJS', () => {
+  for (const mod of [{ llmJudge }, cjs]) {
+    const mk = (extra) => mod.llmJudge({ transport: async () => ({ json: {} }), rubric: 'wi63-v1', lang: 'en', ...extra });
+    assert.equal(mk({ revision: 'r1', maxTokens: 7 }).revision, 'r1');
+    assert.equal(mk({}).maxTokens, 1024);
+    for (const revision of ['', 'a\u001cb', 'a\u2028b', 'a\u0085b', 'a\rb', 'a\u200bb', 'x'.repeat(129), '\ud83d', 1, true]) {
+      assert.throws(() => mk({ revision }), TypeError, JSON.stringify(revision));
+    }
+    for (const maxTokens of [0, -1, 1.5, NaN, Infinity, -0, 2 ** 53, true, '5', null, 5n]) {
+      assert.throws(() => mk({ maxTokens }), TypeError, String(maxTokens));
+    }
+  }
+});

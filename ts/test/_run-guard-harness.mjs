@@ -151,6 +151,8 @@ export function buildAdapters(CORPUS, vector, det, opts = {}) {
       const item = jd.responses[idx++];
       if (item === undefined) throw new Error('recorded transport exhausted');
       if (item.throw === 'error') throw new Error('boom');
+      if (item.throw === 'parse_error') throw new SyntaxError('bad json');
+      if (item.throw === 'runtime_error') throw new Error('runtime failure');
       if (item.throw === 'timeout') {
         const e = new Error('timeout');
         e.name = 'TimeoutError';
