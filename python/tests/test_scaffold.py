@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 from importlib import resources as importlib_resources
 from pathlib import Path
 
@@ -68,8 +69,15 @@ def test_get_resource_dir_prefers_bundled_directory(
     assert resolved == bundled_schemas.resolve()
 
 
+# The one dependency without an upper bound (AC-1.8): an upper bound would block CA bundle
+# updates, which are the purpose of the floor (orchestrator decision M-5, 2026-12-01).
+LOWER_BOUND_ONLY = {
+    "certifi": "an upper bound would block CA bundle updates, the purpose of the 2026.10.18 floor",
+}
+
+
 def test_pyproject_dependencies_are_bounded_to_tested_versions() -> None:
-    """Finding 10: runtime deps are bounded; tokenizers is pinned exactly."""
+    """Finding 10: runtime deps are bounded; tokenizers is pinned exactly; certifi is floor-only."""
     import tomllib
 
     data = tomllib.loads((REPO_ROOT / "pyproject.toml").read_text(encoding="utf-8"))
@@ -79,6 +87,7 @@ def test_pyproject_dependencies_are_bounded_to_tested_versions() -> None:
         "jsonschema": "jsonschema>=4.26.0,<4.27",
         "PyYAML": "PyYAML>=6.0.4,<6.1",
         "httpx": "httpx>=0.29.0,<0.30",
+        "certifi": "certifi>=2026.10.18",
     }
     assert sorted(deps) == sorted(expected.values())
     assert sorted(extra) == sorted(
@@ -91,8 +100,18 @@ def test_pyproject_dependencies_are_bounded_to_tested_versions() -> None:
             "numpy>=2.5.5,<2.6",
         ]
     )
-    for spec in [*deps, *extra]:
+    dev = data["project"]["optional-dependencies"]["dev"]
+    assert sorted(dev) == sorted(
+        ["pytest>=9.2.0,<9.3", "pytest-asyncio>=0.24.0,<1.6", "build>=1.2.0,<1.7"]
+    )
+    for spec in [*deps, *extra, *dev]:
+        name = re.split(r"[<>=!~\[ ]", spec, maxsplit=1)[0]
+        if name in LOWER_BOUND_ONLY:
+            continue
         assert "==" in spec or "<" in spec, spec  # no open-ended upper bound
+    certifi = [spec for spec in deps if spec.startswith("certifi")]
+    assert certifi == ["certifi>=2026.10.18"]
+    assert ">=" in certifi[0] and "<" not in certifi[0] and "==" not in certifi[0]
 
 
 def test_resolved_policy_dataclasses_have_no_defaults_and_are_keyword_only() -> None:
