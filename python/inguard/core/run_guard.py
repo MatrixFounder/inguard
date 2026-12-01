@@ -11,14 +11,15 @@ from __future__ import annotations
 from collections.abc import Mapping
 from dataclasses import dataclass, replace
 import asyncio
-import bisect
 from datetime import datetime, timedelta, timezone
 import json
 import math
 import time
 from typing import Any
 
+from inguard._ids import DEFAULT_SOURCE, safe_source
 from inguard._resources import resolve_resource_path
+from inguard.core._overlap import overlapping_windows
 from inguard.core.audit import build_audit_record
 from inguard.core.decide import decide
 from inguard.core.policy import resolve_policy
@@ -49,7 +50,7 @@ from inguard.core.types import (
     Window,
 )
 from inguard.detectors import DetectOptions, DetectRetryContext, WindowsOptions, detect, windows
-from inguard.normalize import NormalizeOptions, map_norm_span_to_raw, normalize
+from inguard.normalize import NormalizeOptions, normalize
 from inguard.rules import load_rule_pack, scan_rules
 from inguard.span import VerifySpanOptions
 from inguard.span._prepared import prepare_document, verify_span_prepared
@@ -259,36 +260,6 @@ def _resolve_input(doc: Doc, policy_input: Any) -> Any:
     return PolicyResolutionError(code="policy_missing")
 
 
-def _overlapping_windows(wins: Any, l1: list[Finding], norms: dict[int, Any]) -> set[int]:
-    """Mark windows overlapping an L1 hit via precomputed raw bounds and one bisect per window."""
-    out: set[int] = set()
-    hits = sorted(
-        (((f.span.unit_from, f.span.char_from), (f.span.unit_to, f.span.char_to)) for f in l1 if f.span is not None),
-        key=lambda h: h[0],
-    )
-    if not hits:
-        return out
-    max_end: list[tuple[int, int]] = []
-    for h in hits:
-        max_end.append(h[1] if not max_end or max_end[-1] < h[1] else max_end[-1])
-    starts = [h[0] for h in hits]
-    for w in wins:
-        start = (w.unit_from, 0)
-        end: tuple[int | float, int | float] = (w.unit_to, math.inf)
-        if w.sub_char_from is not None and w.sub_char_to is not None:
-            nu = norms.get(w.unit_from)
-            if nu is None:
-                out.add(w.idx)
-                continue
-            rf, rt = map_norm_span_to_raw(nu.to_src, w.sub_char_from, w.sub_char_to)
-            start = (w.unit_from, rf)
-            end = (w.unit_to, rt)
-        lo = bisect.bisect_left(starts, end)
-        if lo > 0 and start < max_end[lo - 1]:
-            out.add(w.idx)
-    return out
-
-
 async def run_guard(
     doc: Doc,
     policy_input: PolicyInput,
@@ -420,7 +391,14 @@ async def _pipeline(
     retry_non_crit: list[_DropInfo] = []
     final_drops: list[_DropInfo] = []
     intermediate: list[_DropInfo] = []
-    judge_source = judge.id if judge is not None else "core:deadline"
+    # One sanitized judge source for every judge-attributed error (rule C-11): an off-pattern or
+    # unreadable id would make the audit reject the whole record.
+    judge_source = "core:deadline"
+    if judge is not None:
+        try:
+            judge_source = safe_source(judge.id)
+        except Exception:  # noqa: BLE001 - an unreadable id falls back to the default source
+            judge_source = DEFAULT_SOURCE
 
     def timeout_error() -> None:
         if judge_on:
@@ -462,7 +440,7 @@ async def _pipeline(
             wins = ()
 
         if len(wins) > 0:
-            flagged = _overlapping_windows(wins, l1, norms)
+            flagged = overlapping_windows(wins, l1, norms)
             if prefilter_on:
                 res = await detect(
                     wins,
@@ -502,8 +480,11 @@ async def _pipeline(
                             flagged.add(w.idx)
                             missing = True
                     if missing:
-                        is_sidecar = isinstance(prefilter.id, str) and prefilter.id.startswith("sidecar:")
-                        _add_error(errors, prefilter.id, "sidecar_error" if is_sidecar else "detector_error")
+                        pid = prefilter.id
+                        is_sidecar = isinstance(pid, str) and pid.startswith("sidecar:")
+                        # An off-pattern id would make the audit reject the error row (rule C-11).
+                        src = safe_source(pid)
+                        _add_error(errors, src, "sidecar_error" if is_sidecar else "detector_error")
 
             if judge_on:
                 selected = (
@@ -528,10 +509,10 @@ async def _pipeline(
                         try:
                             sev = severity_of(f)
                         except Exception:  # noqa: BLE001
-                            _add_error(errs, judge.id, "judge_invalid")
+                            _add_error(errs, judge_source, "judge_invalid")
                             continue
                         if win is None:
-                            _add_error(errs, judge.id, "judge_invalid")
+                            _add_error(errs, judge_source, "judge_invalid")
                             continue
                         base = _shape(f, severity=sev)
                         vr = verify_span_prepared(
@@ -570,7 +551,7 @@ async def _pipeline(
                 if selected:
                     rem1 = remaining()
                     if rem1 is not None and rem1 <= 0:
-                        _add_error(errors, judge.id, "judge_timeout")
+                        _add_error(errors, judge_source, "judge_timeout")
                     else:
                         res = await detect(selected, judge, DetectOptions(deadline_ms=rem1))
                         for e in res.errors:
@@ -601,7 +582,7 @@ async def _pipeline(
                     for widx in todo:
                         rem = remaining()
                         if rem is not None and rem <= 0:
-                            _add_error(errors, judge.id, "judge_timeout")
+                            _add_error(errors, judge_source, "judge_timeout")
                             retry_failed = True
                             aborted = True
                             break

@@ -9,12 +9,14 @@
 
 import { resolvePackagePath } from '../_pkgRoot.js';
 import { CHANNELS, ERROR_CODES } from '../_types.js';
+import { DEFAULT_SOURCE, safeSource } from '../_ids.js';
 import { detect, windows } from '../detectors/index.js';
 import type { DetectResult, WindowMeta } from '../detectors/index.js';
-import { mapNormSpanToRaw, normalize } from '../normalize/index.js';
+import { normalize } from '../normalize/index.js';
 import { loadRulePack, scanRules } from '../rules/index.js';
 import { prepareDocument, verifySpanPrepared } from '../span/_prepared.js';
 import { buildAuditRecord } from './audit.js';
+import { overlappingWindows, type NormUnit } from './_overlap.js';
 import { decide } from './decide.js';
 import { resolvePolicy } from './policy.js';
 import { severityOf } from './severity.js';
@@ -251,63 +253,6 @@ function resolveInput(doc: Doc, input: PolicyInput): PolicyResolution {
   return { ok: false, code: 'policy_missing' };
 }
 
-interface NormUnit {
-  readonly text: string;
-  readonly toSrc: readonly number[];
-}
-
-/**
- * Marks windows overlapping an L1 hit. Raw window bounds are computed once per window as a
- * half-open `[ (unit, char), (unit, char) )` interval; hits are sorted by start with a prefix
- * maximum of their ends, so each window is answered by one binary search (O((W + H) log H)).
- */
-function overlappingWindows(
-  wins: readonly Window[],
-  l1: readonly Finding[],
-  norms: ReadonlyMap<number, NormUnit>,
-): Set<number> {
-  const out = new Set<number>();
-  type Pos = readonly [number, number];
-  const lt = (a: Pos, b: Pos): boolean => a[0] < b[0] || (a[0] === b[0] && a[1] < b[1]);
-  const hits = l1
-    .filter((f) => f.span !== null && f.span !== undefined)
-    .map((f) => {
-      const s = f.span!;
-      return [[s.unit_from, s.char_from], [s.unit_to, s.char_to]] as [Pos, Pos];
-    })
-    .sort((x, y) => (lt(x[0], y[0]) ? -1 : lt(y[0], x[0]) ? 1 : 0));
-  if (hits.length === 0) return out;
-  const maxEnd: Pos[] = [];
-  for (const h of hits) {
-    const prev = maxEnd[maxEnd.length - 1];
-    maxEnd.push(prev === undefined || lt(prev, h[1]) ? h[1] : prev);
-  }
-  for (const w of wins) {
-    let start: Pos = [w.unit_from, 0];
-    let end: Pos = [w.unit_to, Number.POSITIVE_INFINITY];
-    if (w.sub_char_from !== undefined && w.sub_char_to !== undefined) {
-      const nu = norms.get(w.unit_from);
-      if (nu === undefined) {
-        out.add(w.idx);
-        continue;
-      }
-      const [rf, rt] = mapNormSpanToRaw(nu.toSrc, w.sub_char_from, w.sub_char_to);
-      start = [w.unit_from, rf];
-      end = [w.unit_to, rt];
-    }
-    // hits with start < window end form a prefix; the window overlaps iff some end > window start
-    let lo = 0;
-    let hi = hits.length;
-    while (lo < hi) {
-      const mid = (lo + hi) >> 1;
-      if (lt(hits[mid]![0], end)) lo = mid + 1;
-      else hi = mid;
-    }
-    if (lo > 0 && lt(start, maxEnd[lo - 1]!)) out.add(w.idx);
-  }
-  return out;
-}
-
 /**
  * Inspects an untrusted external `Doc` before an LLM step and returns the final
  * `Decision` plus text-free `AuditRecord[]` rows. Never throws.
@@ -435,7 +380,16 @@ async function pipeline(
   const retryNonCrit: DropInfo[] = [];
   let finalDrops: DropInfo[] = [];
   const intermediate: DropInfo[] = [];
-  const judgeSource = judge?.id ?? 'core:deadline';
+  // One sanitized judge source for every judge-attributed error (rule C-11): an off-pattern or
+  // unreadable id would make the audit reject the whole record.
+  let judgeSource = 'core:deadline';
+  if (judge) {
+    try {
+      judgeSource = safeSource(judge.id);
+    } catch {
+      judgeSource = DEFAULT_SOURCE;
+    }
+  }
   const timeoutError = (): void =>
     addError(errors, judgeOn ? judgeSource : 'core:deadline', judgeOn ? 'judge_timeout' : 'deadline_exceeded');
 
@@ -539,8 +493,11 @@ async function pipeline(
             }
           }
           if (missing) {
-            const isSidecar = typeof pre.id === 'string' && pre.id.startsWith('sidecar:');
-            addError(errors, pre.id, isSidecar ? 'sidecar_error' : 'detector_error');
+            const preId: unknown = pre.id;
+            const isSidecar = typeof preId === 'string' && preId.startsWith('sidecar:');
+            // An off-pattern id would make the audit reject the error row (rule C-11).
+            const src = safeSource(preId);
+            addError(errors, src, isSidecar ? 'sidecar_error' : 'detector_error');
           }
         }
       }
@@ -567,11 +524,11 @@ async function pipeline(
             try {
               sev = severityOf(f);
             } catch {
-              addError(out.errors, jd.id, 'judge_invalid');
+              addError(out.errors, judgeSource, 'judge_invalid');
               continue;
             }
             if (win === undefined) {
-              addError(out.errors, jd.id, 'judge_invalid');
+              addError(out.errors, judgeSource, 'judge_invalid');
               continue;
             }
             const base = shape(f, { severity: sev });
@@ -608,7 +565,7 @@ async function pipeline(
         if (selected.length > 0) {
           const rem1 = remaining();
           if (rem1 !== undefined && rem1 <= 0) {
-            addError(errors, jd.id, 'judge_timeout');
+            addError(errors, judgeSource, 'judge_timeout');
           } else {
             const res = await detect(selected, jd, { ...deadlineOpt(rem1), ...signalOpt });
             for (const e of res.errors ?? []) addError(errors, e.source, e.code);
@@ -638,7 +595,7 @@ async function pipeline(
           for (const widx of todo) {
             const rem = remaining();
             if (rem !== undefined && rem <= 0) {
-              addError(errors, jd.id, 'judge_timeout');
+              addError(errors, judgeSource, 'judge_timeout');
               retryFailed = true;
               aborted = true;
               break;

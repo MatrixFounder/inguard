@@ -519,7 +519,8 @@ async function evalRunGuard() {
   const CORPUS = readJson('corpus/run_guard.json');
   const runOne = async (vector, clockStart, rngBase) => {
     const { adapters, counters } = harness.buildAdapters(CORPUS, vector, detectors, { clockStart, rngBase });
-    const res = await core.runGuard(vector.doc, harness.buildPolicyInput(CORPUS, vector), adapters);
+    const policy = harness.buildPolicyInput(CORPUS, vector);
+    const res = await harness.runWithBudget(counters, () => core.runGuard(vector.doc, policy, adapters));
     const decision = clone(res.decision);
     const audit = clone(res.audit);
     const r = {

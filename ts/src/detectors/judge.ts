@@ -13,6 +13,7 @@ import fs from 'node:fs';
 
 import { ERROR_CODES } from '../_types.js';
 import { getSchema, validateSchema } from '../_schemas.js';
+import { SOURCE_ID_RE as ID_RE, safeSource } from '../_ids.js';
 import { resolvePackagePath } from '../_pkgRoot.js';
 import { fence, verifyAssetPins } from '../fence/index.js';
 import type {
@@ -44,7 +45,6 @@ export interface LlmJudgeOptions {
 const DEFAULT_DEADLINE_MS = 30_000;
 const MAX_TIMER_MS = 2_147_483_647;
 const RUBRIC_ID_RE = /^[a-z0-9][a-z0-9._-]{0,63}$/;
-const ID_RE = /^[a-z0-9:._/@-]{1,128}$/;
 const CALL_ID_RE =
   /^[^\u0000-\u001F\u007F-\u009F\u200B-\u200F\u2028-\u202E\u2066-\u2069\uFEFF\uD800-\uDFFF]{1,128}$/u;
 const CUTOFF_GRACE_MS = 250;
@@ -374,8 +374,8 @@ export function llmJudge(opts: LlmJudgeOptions): Detector {
   return detector;
 }
 
-function errorCodes(detector: Detector): { timeout: ErrorCode; error: ErrorCode } {
-  const detId = typeof detector.id === 'string' ? detector.id : '';
+function errorCodes(detector: Detector, id: unknown): { timeout: ErrorCode; error: ErrorCode } {
+  const detId = typeof id === 'string' ? id : '';
   if (JUDGE_DETECTORS.has(detector) || detId.startsWith('judge:')) {
     return { timeout: 'judge_timeout', error: 'judge_error' };
   }
@@ -385,21 +385,77 @@ function errorCodes(detector: Detector): { timeout: ErrorCode; error: ErrorCode 
   return { timeout: 'deadline_exceeded', error: 'detector_error' };
 }
 
-function isValidDetectResult(result: unknown): result is DetectResult {
-  if (!isPlainObject(result)) return false;
-  const { findings, errors, windowMeta } = result;
-  if (!Array.isArray(findings) || !findings.every((f) => isPlainObject(f))) return false;
-  if (errors !== undefined) {
-    if (!Array.isArray(errors)) return false;
-    for (const e of errors) {
-      if (!isPlainObject(e) || typeof e['source'] !== 'string') return false;
-      if (typeof e['code'] !== 'string' || !ERROR_CODE_SET.has(e['code'])) return false;
+/** Pre-validation copy of an array: real elements only, read once; `null` for a non-array or a sparse one. */
+function snapshotArray(v: unknown): unknown[] | null {
+  if (!Array.isArray(v)) return null;
+  const n = v.length;
+  // A sparse array (huge `length`, few keys) is malformed; this keeps the copy loop bounded by real keys.
+  if (Object.keys(v).length < n) return null;
+  const out: unknown[] = [];
+  for (let i = 0; i < n; i += 1) out.push(v[i]);
+  return out;
+}
+
+/** Null-prototype own-key copy of a plain object (getters run once, inherited keys never count). */
+function snapshotObject(v: unknown): Record<string, unknown> | null {
+  if (!isPlainObject(v)) return null;
+  return Object.assign(Object.create(null) as Record<string, unknown>, v);
+}
+
+/**
+ * Validates a `Detector.run` result (rule C-11) on a fresh snapshot and returns that snapshot, so a
+ * getter, `Proxy`, `Symbol.iterator`, or prototype-chained `span` cannot differ between the check
+ * and the later use. Returns `null` for a malformed result.
+ */
+function snapshotDetectResult(result: unknown): DetectResult | null {
+  const top = snapshotObject(result);
+  if (top === null) return null;
+  const rawFindings = snapshotArray(top['findings']);
+  if (rawFindings === null) return null;
+  const findings: Finding[] = [];
+  for (const raw of rawFindings) {
+    const f = snapshotObject(raw);
+    if (f === null) return null;
+    let span: Record<string, unknown> | null = null;
+    if (f['span'] !== undefined && f['span'] !== null) {
+      span = snapshotObject(f['span']);
+      if (span === null) return null;
+      f['span'] = span;
     }
+    if (!validateSchema('finding', f).ok) return null;
+    const out: Record<string, unknown> = { ...f };
+    if (span !== null) out['span'] = { ...span };
+    findings.push(out as unknown as Finding);
   }
-  if (windowMeta !== undefined) {
-    if (!Array.isArray(windowMeta) || !windowMeta.every((m) => isPlainObject(m))) return false;
+  const res: { -readonly [K in keyof DetectResult]: DetectResult[K] } = { findings };
+  if (top['modelSha256'] !== undefined) res.modelSha256 = top['modelSha256'] as string;
+  if (top['errors'] !== undefined) {
+    const rawErrors = snapshotArray(top['errors']);
+    if (rawErrors === null) return null;
+    const errors: DetectorError[] = [];
+    for (const raw of rawErrors) {
+      const e = snapshotObject(raw);
+      if (e === null) return null;
+      const source = e['source'];
+      const code = e['code'];
+      if (typeof source !== 'string' || !ID_RE.test(source)) return null;
+      if (typeof code !== 'string' || !ERROR_CODE_SET.has(code)) return null;
+      errors.push({ source, code: code as ErrorCode });
+    }
+    res.errors = errors;
   }
-  return true;
+  if (top['windowMeta'] !== undefined) {
+    const rawMeta = snapshotArray(top['windowMeta']);
+    if (rawMeta === null) return null;
+    const metas: WindowMeta[] = [];
+    for (const raw of rawMeta) {
+      const m = snapshotObject(raw);
+      if (m === null) return null;
+      metas.push({ ...m } as unknown as WindowMeta);
+    }
+    res.windowMeta = metas;
+  }
+  return res;
 }
 
 /**
@@ -486,14 +542,18 @@ export async function detect(
     ) {
       return fail('adapter_missing');
     }
-    if (typeof detector.id === 'string') source = detector.id;
-    codes = errorCodes(detector);
+    // Read `id` once. An off-pattern id would make the audit reject the error row (C-11), so keep
+    // the default source then.
+    const detId: unknown = detector.id;
+    source = safeSource(detId, source);
+    codes = errorCodes(detector, detId);
     const dl: unknown = opts?.deadlineMs;
     if (dl !== undefined && (typeof dl !== 'number' || !Number.isFinite(dl) || dl <= 0)) {
       return fail('deadline_exceeded');
     }
     const result = await runWithCutoff(ws, detector, opts, dl as number | undefined);
-    return isValidDetectResult(result) ? result : fail(codes.error);
+    const snap = snapshotDetectResult(result);
+    return snap !== null ? snap : fail(codes.error);
   } catch (err) {
     let timedOut = false;
     try {
