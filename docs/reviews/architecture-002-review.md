@@ -74,3 +74,25 @@ The Architect folded M-1 and m-1..m-34 without a further review round (verdict w
 COMMENTS). Register scan on the index and 10 chunks: 11 × exit 0, 15 `[WARN]` all in pre-existing
 prose; figure lint 0/0. Phase-boundary gate (orchestrator): `npm test` 334/334, `pytest` 534 passed /
 5 skipped, `run-parity` 907 vectors / 0 diffs, ledger contract check in sync.
+
+## Amendment (2026-12-01, from the Task 002-03 code review)
+
+The 002-03 code review reproduced cross-runtime divergences in rule C-10 (Node v24, httpx 0.29.0):
+TAB/LF/CR (stripped by WHATWG, rejected by httpx), the expanded IPv6 loopback form, port 99999,
+a space in the host, an empty host, and U+3000 in the path. The Architect amended C-10 so the raw
+grammar decides every static defect (S1–S10, one named class `URL_BAD_CHARS`, S8 port grammar, S10
+remote `http:` the only waivable defect) and the runtime parser only confirms loopback (step 7);
+only boolean `true` waives S10; C-11 `maxTokens` is a positive safe integer. D-8 is unchanged. AD-1
+and the functional-architecture URL bullet follow. No further review round: the change narrows the
+rule toward D-8 and is pinned by isolating corpus vectors in Task 002-03.
+
+## Amendment 2 (2026-12-01, from the Task 002-03 code review, round 2)
+
+Round 2 found hosts that pass S1–S8 while the two parsers disagree (`127.0.0.01`, `0177.0.0.1`,
+`1.2.3.4.5`, `999999999999`, `1.2.3.0x100`, `xn--` labels), an S9 text that claimed no isolating
+vector, and an S4 recipe masked by S7. The Architect amended S7: no empty label; no `xn--` label;
+a host whose last label starts with a digit or `0x` must be a canonical dotted quad; an unterminated
+`[` is S7; S7 is not waived by the opt-in. S9's isolating vector is `https://[1::2::3]`; S4's puts the
+backslash in the path. The classifier module owns the whole rule including the strict opt-in type
+(TS `unknown`, Python `object`). Evidence (Architect's seeded fuzz): 58,477 unbracketed and 35,740
+bracketed hosts, no accept/reject or host-text difference between Node 24 `new URL` and httpx 0.29.

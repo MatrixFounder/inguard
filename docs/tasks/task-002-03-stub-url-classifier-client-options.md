@@ -141,16 +141,23 @@ both runtimes return identical stub results on every URL, host, and option vecto
 - `.venv/bin/python -m pytest python/tests`
 - `node scripts/run-parity.mjs`
 
+> **Amended 2026-12-01 (code review rounds 1–2, C-10 amendments 1–2).** The vector lists above
+> describe the round-1 corpus. The authoritative set is the amended rule C-10
+> (`docs/architectures/interfaces-and-contract-rules.md`). It requires isolating vectors for S1, S2,
+> S4, S5, S7, S8, S9 and S10, and mutant-killing vectors for S3 and S6. It also requires the strict
+> opt-in type vectors and the `--host` loopback set. Both tests pin every required vector with its
+> `expected`.
+
 <!-- contract:acceptance -->
 
 ## Acceptance Criteria
 
-- [ ] Stub modules, validators, and options exist in both runtimes with the signatures above.
-- [ ] `corpus/detector_urls.json` holds every vector form named in AC-3.8 and rule C-10.
-- [ ] `corpus/detector_options.json` holds every vector listed above.
-- [ ] TC-E2E-01, TC-E2E-02, and the unit tests pass on the stubs; parity pins match.
-- [ ] No infrastructure, container, or hardening file is touched.
-- [ ] Full regression passes; `.AGENTS.md` files of `ts/src`, `python/inguard`, and the test
+- [x] Stub modules, validators, and options exist in both runtimes with the signatures above.
+- [x] `corpus/detector_urls.json` holds every vector form named in AC-3.8 and rule C-10.
+- [x] `corpus/detector_options.json` holds every vector listed above.
+- [x] TC-E2E-01, TC-E2E-02, and the unit tests pass on the stubs; parity pins match.
+- [x] No infrastructure, container, or hardening file is touched.
+- [x] Full regression passes; `.AGENTS.md` files of `ts/src`, `python/inguard`, and the test
   directories updated.
 
 ## Notes

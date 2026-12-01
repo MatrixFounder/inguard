@@ -1,0 +1,189 @@
+"""Task 002-03 (stub stage): corpus/detector_urls.json through the loopback classifier stubs and
+both client constructors. Task 002-08 flips the assertions from the stub values to `expected`."""
+
+from __future__ import annotations
+
+import inspect
+import json
+from pathlib import Path
+
+import pytest
+
+from inguard._loopback import classify_detector_url, is_loopback_bind_host
+from inguard.detectors import HttpDetector, SidecarTokenizer
+
+CORPUS = json.loads((Path(__file__).resolve().parents[2] / "corpus" / "detector_urls.json").read_text("utf-8"))
+
+# (url, allow_insecure_http, expected) per amended rule C-10 (S1..S10, step 4/5 host forms).
+# Written independently of the corpus so a flipped corpus `expected` fails.
+REQUIRED_URLS = [
+    ("http://localhost", False, "allowed"),
+    ("http://LOCALHOST:8080", False, "allowed"),
+    ("http://127.0.0.1:8080", False, "allowed"),
+    ("http://127.255.0.1", False, "allowed"),
+    ("http://[::1]:8080", False, "allowed"),
+    ("http://[0:0:0:0:0:0:0:1]", False, "allowed"),
+    ("HTTPS://Localhost", False, "allowed"),
+    ("http://127.1", False, "rejected"),
+    ("http://0x7f.0.0.1", False, "rejected"),
+    ("http://2130706433", False, "rejected"),
+    ("http://0177.0.0.1", False, "rejected"),
+    ("http://localhost.", False, "rejected"),
+    ("http://[::ffff:127.0.0.1]", False, "rejected"),
+    ("http://0.0.0.0", False, "rejected"),
+    ("http://127.0.0.1.evil.com", False, "rejected"),
+    ("http://127.0.0.256", False, "rejected"),
+    ("http://127.0.0.01", False, "rejected"),
+    ("http://10.0.0.5", False, "rejected"),
+    ("HTTP://10.0.0.5", False, "rejected"),
+    ("https://example.com", False, "allowed"),
+    ("ftp://127.0.0.1", False, "rejected"),
+    ("http://user@127.0.0.1", False, "rejected"),
+    ("http://127.0.0.1\\x", False, "rejected"),
+    ("http://[::1", False, "rejected"),
+    ("https:example.com", False, "rejected"),
+    ("https:/example.com", False, "rejected"),
+    ("http://127.0.0.1/\t", False, "rejected"),
+    ("https://example.com\t", False, "rejected"),
+    ("https://example.com\n", False, "rejected"),
+    ("http://LOCALHOST/\t", False, "rejected"),
+    ("https://example.com/\u3000", False, "rejected"),
+    ("https://example.com/\u00a0", False, "rejected"),
+    ("https://example.com/\u007f", False, "rejected"),
+    ("https://example.com/\ufeff", False, "rejected"),
+    ("https://", False, "rejected"),
+    ("https://:8080", False, "rejected"),
+    ("https://exa mple.com", False, "rejected"),
+    ("https://exa!mple.com", False, "rejected"),
+    ("https://ex\u00e4mple.com", False, "rejected"),
+    ("https://[::1%25eth0]", False, "rejected"),
+    ("https://[::g]", False, "rejected"),
+    ("http://127.0.0.1:99999", False, "rejected"),
+    ("http://127.0.0.1:", False, "rejected"),
+    ("http://127.0.0.1:0", False, "rejected"),
+    ("http://127.0.0.1:080", False, "rejected"),
+    ("https://example.com:65536", False, "rejected"),
+    ("https://example.com:80a", False, "rejected"),
+    ("http://127.0.0.1:65535", False, "allowed"),
+    ("https://[::1]:", False, "rejected"),
+    ("http://10.0.0.5", True, "allowed"),
+    ("ftp://10.0.0.5", True, "rejected"),
+    ("http://u@10.0.0.5", True, "rejected"),
+    ("http://10.0.0.5\\x", True, "rejected"),
+    ("http://[::1", True, "rejected"),
+    ("https://u@example.com", False, "rejected"),
+    ("https://example.com", "false", "rejected"),
+    ("https://example.com", 1, "rejected"),
+    ("http://10.0.0.5", "false", "rejected"),
+    ("http://10.0.0.5", 1, "rejected"),
+    ("http://10.0.0.5", None, "rejected"),
+    ("https://example.com", None, "allowed"),
+    ("https://10.0.0.5", False, "allowed"),
+    ("https://[2001:db8::1]", False, "allowed"),
+    ("http://LOCALHOST/x", False, "allowed"),
+    ("HTTP://10.0.0.5", True, "allowed"),
+    ("ftp://example.com", False, "rejected"),
+    ("https://user@example.com", False, "rejected"),
+    ("https://example.com/\\x", False, "rejected"),
+    ("https://exa%20mple.com", False, "rejected"),
+    ("https://127.0.0.01", False, "rejected"),
+    ("https://127.0.0.256", False, "rejected"),
+    ("https://0177.0.0.1", False, "rejected"),
+    ("https://1.2.3.4.5", False, "rejected"),
+    ("https://999999999999", False, "rejected"),
+    ("https://1.2.3.0x100", False, "rejected"),
+    ("https://xn--ls8h", False, "rejected"),
+    ("https://xn--a", False, "rejected"),
+    ("https://XN--A", False, "rejected"),
+    ("https://example.com.", False, "rejected"),
+    ("https://a..b", False, "rejected"),
+    ("https://[::1", False, "rejected"),
+    ("http://127.0.0.01", True, "rejected"),
+    ("http://127.0.0.1:65536", False, "rejected"),
+    ("http://127.0.0.1:80a", False, "rejected"),
+    ("https://[1::2::3]", False, "rejected"),
+    ("http://10.0.0.5", "true", "rejected")
+
+]  # fmt: skip
+REQUIRED_HOSTS = [
+    ("localhost", "loopback"),
+    ("LOCALHOST", "loopback"),
+    ("127.0.0.1", "loopback"),
+    ("127.255.255.254", "loopback"),
+    ("::1", "loopback"),
+    ("0:0:0:0:0:0:0:1", "loopback"),
+    ("[::1]", "non-loopback"),
+    ("0.0.0.0", "non-loopback"),
+    ("::", "non-loopback"),
+    ("127.1", "non-loopback"),
+    ("localhost.", "non-loopback"),
+    ("", "non-loopback"),
+    ("0x7f.0.0.1", "non-loopback"),
+    ("2130706433", "non-loopback"),
+    ("0177.0.0.1", "non-loopback"),
+    ("::ffff:127.0.0.1", "non-loopback"),
+    ("127.0.0.1.evil.com", "non-loopback"),
+    ("[0:0:0:0:0:0:0:1]", "non-loopback"),
+    ("127.0.0.256", "non-loopback"),
+    ("127.0.0.01", "non-loopback")
+
+]  # fmt: skip
+
+
+def _same(a: object, b: object) -> bool:
+    return type(a) is type(b) and a == b
+
+
+def test_corpus_holds_every_required_form_once() -> None:
+    """TC-UNIT-01."""
+    assert sorted(CORPUS) == ["hosts", "urls"]
+    ids = [v["id"] for v in CORPUS["urls"] + CORPUS["hosts"]]
+    assert len(set(ids)) == len(ids)
+    for v in CORPUS["urls"]:
+        assert sorted(v) == ["allow_insecure_http", "expected", "id", "url"]
+        assert v["expected"] in ("allowed", "rejected")
+        assert v["allow_insecure_http"] is None or isinstance(v["allow_insecure_http"], (bool, str, int))
+    for v in CORPUS["hosts"]:
+        assert sorted(v) == ["expected", "host", "id"]
+        assert v["expected"] in ("loopback", "non-loopback")
+    assert len(CORPUS["urls"]) == len(REQUIRED_URLS)
+    for url, opt_in, expected in REQUIRED_URLS:
+        hits = [v for v in CORPUS["urls"] if v["url"] == url and _same(v["allow_insecure_http"], opt_in)]
+        assert len(hits) == 1, f"url form {url!r} opt-in={opt_in!r} present {len(hits)} times"
+        assert hits[0]["expected"] == expected, f"expected of {hits[0]['id']}"
+    assert len(CORPUS["hosts"]) == len(REQUIRED_HOSTS)
+    for host, expected in REQUIRED_HOSTS:
+        hits = [v for v in CORPUS["hosts"] if v["host"] == host]
+        assert len(hits) == 1, f"host form {host!r} present {len(hits)} times"
+        assert hits[0]["expected"] == expected, f"expected of {hits[0]['id']}"
+
+
+def test_stub_stage_every_url_constructs_both_clients_and_hosts_are_non_loopback() -> None:
+    """TC-E2E-01."""
+    for v in CORPUS["urls"]:
+        opt = v["allow_insecure_http"]
+        SidecarTokenizer(v["url"], allow_insecure_http=opt)
+        HttpDetector(v["url"], "m", allow_insecure_http=opt)
+        assert classify_detector_url(v["url"], allow_insecure_http=opt) == "allowed", v["id"]
+    for v in CORPUS["hosts"]:
+        assert is_loopback_bind_host(v["host"]) is False, v["id"]
+
+
+def test_constructors_accept_new_options_keyword_only_and_read_only() -> None:
+    """TC-UNIT-02: options exist, are keyword-only, and cannot be reassigned after construction."""
+    sha = "a" * 64
+    t = SidecarTokenizer("http://localhost:1", allow_insecure_http=True, expected_model_sha256=sha)
+    d = HttpDetector("http://localhost:1", "m", allow_insecure_http=True, expected_model_sha256=sha)
+    for c in (t, d):
+        assert c.allow_insecure_http is True
+        assert c.expected_model_sha256 == sha
+        with pytest.raises(AttributeError):
+            c.allow_insecure_http = False  # type: ignore[misc]
+        with pytest.raises(AttributeError):
+            c.expected_model_sha256 = None  # type: ignore[misc]
+    for cls in (SidecarTokenizer, HttpDetector):
+        params = inspect.signature(cls.__init__).parameters
+        for name in ("allow_insecure_http", "expected_model_sha256"):
+            assert params[name].kind is inspect.Parameter.KEYWORD_ONLY, f"{cls.__name__}.{name}"
+    with pytest.raises(TypeError):
+        SidecarTokenizer("http://localhost:1", bogus=True)  # type: ignore[call-arg]

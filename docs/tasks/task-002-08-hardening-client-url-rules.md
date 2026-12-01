@@ -46,6 +46,15 @@ Replace both stubs with rule C-10 of
 `classifyDetectorUrl` returns `rejected` for a static defect, and for `http:` with a non-loopback
 host unless `allowInsecureHttp` is `true`.
 
+#### Carried from the Task 002-03 code review (round 3)
+
+- R3-m1: `URL_BAD_CHARS` now includes every lone surrogate `U+D800..U+DFFF` (amended C-10).
+  Implement it in both classifiers and add the vector `https://example.com/` + `\ud800`,
+  expected `rejected`, to `corpus/detector_urls.json` and both `REQUIRED_URLS` lists.
+- R3-m2: the public option stays `allowInsecureHttp?: boolean` (TS); the classifier parameter is
+  `unknown`. The interface block and C-10 now say so; keep `detector-urls.test.mjs` pinning
+  `boolean` on the public option.
+
 #### File: `ts/src/detectors/http.ts`
 
 - `sidecarTokenizer(opts)` and `httpDetector(opts)` call `classifyDetectorUrl(opts.url,

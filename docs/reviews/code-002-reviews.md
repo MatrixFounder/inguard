@@ -41,3 +41,26 @@ orchestrator re-computed on return; the orchestrator ran the regression evidence
   arrays (content identical).
 - **Evidence (orchestrator):** `npm test` 345/345, `pytest` 545 passed / 5 skipped, `run-parity` 11 files /
   938 / 0, both smoke scripts exit 0 (wheel holds nine runtime schemas), positional refs 0 errors.
+- **CI:** run `46550322713` on `0e18d9c`: all jobs green.
+
+## 002-03 — stubs: loopback classifier, option validators, detector corpora
+
+- **Round 1** (fingerprint `9b33d92529ee`, match): CHANGES_REQUESTED, `has_critical_issues: true`. B-1 no
+  TAB/LF vectors, and C-10 itself diverged (TS `new URL` strips TAB/LF/CR, httpx rejects), so TS would
+  construct and then fail per call (the SEC-16 path D-8 closes). M-1/M-2 further parser divergences
+  (expanded IPv6, port 99999, space in host, empty host); M-3 defect rules not isolated; M-4 URL
+  `expected` unpinned; M-5 TS TC-UNIT-02 a tautology; M-6 stale pins; M-7 trailing-LF vectors.
+  C-10 amendment 1 by the Architect (raw grammar decides S1–S10, `URL_BAD_CHARS`, strict boolean
+  opt-in, C-11 safe integer).
+- **Round 2** (fingerprint `e45761aafc59`, match): CHANGES_REQUESTED, `has_critical_issues: true`. R2-B1 S4
+  not isolated (masked by S7); R2-M1 S9 isolatable but no vector; R2-M2 hosts passing S1–S8 still
+  diverging through the parsers (`127.0.0.01`, `1.2.3.4.5`, `xn--` labels). C-10 amendment 2 by the
+  Architect (S7: no empty label, no `xn--`, numeric last label ⇒ canonical dotted quad; fuzz 94k hosts).
+- **Round 3** (fingerprint `fbade7b2c329`, match): **APPROVED**, `has_critical_issues: false`. Amended-C-10
+  oracles in TS and Python: 86/86 URL, 20/20 host, 48/48 option vectors, 0 mismatches; per-rule removal
+  mutants S1, S2, S4, S5, S7, S8, S9, S10 and opt-in strictness killed in both runtimes; independent
+  40,000-URL fuzz: no host-text difference and no construct-then-fail URL in either runtime.
+  MINOR R3-m1 (lone surrogates) and R3-m2 (public option type) amended in C-10 by the orchestrator and
+  carried into Task 002-08. Round 3 is within the retry limit (two retries).
+- **Evidence (orchestrator):** `npm test` 350/350, `pytest` 550 passed / 5 skipped, `run-parity` 13 files /
+  1092 / 0 (pins 1079 / 1092 / 13), both smoke scripts exit 0, positional refs 0 errors.

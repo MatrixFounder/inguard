@@ -2,7 +2,7 @@
 """Python half of the cross-runtime parity harness (task 001-24).
 
 NOT a pytest module (no `test_` prefix): `scripts/run-parity.mjs` spawns it next to
-`ts/test/parity-runner.mjs` with `PYTHONPATH=python`. It evaluates every vector of the ten corpus
+`ts/test/parity-runner.mjs` with `PYTHONPATH=python`. It evaluates every vector of the twelve corpus
 JSON files plus `corpus/smoke_dataset.jsonl` and prints ONE JSON document on stdout:
 
     {"runtime": "python", "results": {<corpus>: <canonical-JSON string>}, "skipped": {...},
@@ -28,6 +28,9 @@ transport) is imported from `test_run_guard` instead of being copied. Vectors re
     pattern (trailing `*`) is replaced by the pattern itself (the suffix is timing-dependent).
     5. smoke_dataset case decisions drop null-valued keys (TS decisions omit what Python nulls).
     6. Vectors restricted via `runtimes` to the other runtime are skipped and listed in `skipped`.
+    7. detector_urls / detector_options (Task 002-03): a thrown contract error (TS `TypeError`,
+    Python `ValueError`) becomes the verdict `rejected`; any other error class falls through to
+    `{"$error": ...}` so it shows as a diff. JSON `null` for the opt-in is "option absent".
 
 Entries named `generated:*` are runner-local extras (not corpus items).
 """
@@ -87,7 +90,14 @@ from inguard.secrets import SecretOptions, encode_variants, redact_secrets  # no
 from inguard.span import VerifySpanOptions, verify_span  # noqa: E402
 from inguard.tool_policy import Approval, SessionLabels, ToolCall, check, verify_approval  # noqa: E402
 from inguard._schemas import SCHEMA_NAMES, get_schema, validate_schema  # noqa: E402
+from inguard._loopback import is_loopback_bind_host  # noqa: E402
 from inguard._types import Doc, Unit, Window  # noqa: E402
+from inguard.detectors import HttpDetector, SidecarTokenizer  # noqa: E402
+from inguard.detectors._options import (  # noqa: E402
+    check_expected_model_sha256,
+    check_max_tokens,
+    check_revision,
+)
 
 RUNTIME = "python"
 GENERATED_CLOCK_VECTOR = "all_windows_escalates_xe2379838"
@@ -677,6 +687,54 @@ async def eval_schemas() -> dict[str, Any]:
 
 
 # ---------------------------------------------------------------------------------------------
+# detector_urls / detector_options (Task 002-03)
+# ---------------------------------------------------------------------------------------------
+def _built(make: Any) -> str:
+    try:
+        make()
+    except ValueError:  # the contract error class; anything else falls through to `$error`
+        return "rejected"
+    return "allowed"
+
+
+async def eval_detector_urls() -> dict[str, Any]:
+    """Client construction per URL vector, loopback verdict per host vector."""
+    corpus = read_json("corpus/detector_urls.json")
+    out: dict[str, Any] = {}
+    for v in corpus["urls"]:
+        opt = v["allow_insecure_http"]
+        out[v["id"]] = await attempt(
+            lambda v=v, opt=opt: {
+                "http_detector": _built(lambda: HttpDetector(v["url"], "m", allow_insecure_http=opt)),
+                "sidecar_tokenizer": _built(lambda: SidecarTokenizer(v["url"], allow_insecure_http=opt)),
+            }
+        )
+    for v in corpus["hosts"]:
+        out[v["id"]] = await attempt(
+            lambda v=v: {"verdict": "loopback" if is_loopback_bind_host(v["host"]) else "non-loopback"}
+        )
+    return out
+
+
+async def eval_detector_options() -> dict[str, Any]:
+    """Validator verdict per vector of corpus/detector_options.json."""
+    corpus = read_json("corpus/detector_options.json")
+    validators = {
+        "revision": check_revision,
+        "max_tokens": check_max_tokens,
+        "expected_model_sha256": check_expected_model_sha256,
+    }
+    out: dict[str, Any] = {}
+    for v in corpus["vectors"]:
+        out[v["id"]] = await attempt(
+            lambda v=v: {
+                "verdict": "accepted" if _built(lambda: validators[v["option"]](v["value"])) == "allowed" else "rejected"
+            }
+        )
+    return out
+
+
+# ---------------------------------------------------------------------------------------------
 # smoke_dataset.jsonl (deterministic offline eval-kit runner)
 # ---------------------------------------------------------------------------------------------
 async def eval_smoke() -> dict[str, Any]:
@@ -766,6 +824,8 @@ async def main() -> None:
         "tool_policy": eval_tool_policy,
         "run_guard": eval_run_guard,
         "schemas": eval_schemas,
+        "detector_urls": eval_detector_urls,
+        "detector_options": eval_detector_options,
         "smoke_dataset": eval_smoke,
     }
     results: dict[str, str] = {}

@@ -41,6 +41,30 @@ Open-question ids below carry the prefix `T2-` to separate them from TASK 001 OQ
   topologies: (a) same pod or host, loopback bind, `http://127.0.0.1`, no token; (b) TLS
   terminated by a proxy or service mesh, `https:` client URL; (c) `allowInsecureHttp` on a
   trusted network, token in clear text. README guidance is a PLAN item.
+- **Agreement by construction.** The raw grammar of rule C-10 (defects S1 to S10) decides every
+  static defect and every host verdict. Only S9 (malformed IPv6 text) and the loopback
+  confirmation consult a parser. Both parsers throw on the same malformed IPv6 inputs.
+  - Cause: a code review found the parser-based check disagreeing between runtimes (TAB, LF,
+    empty host, port out of range, expanded IPv6 loopback, IPv4 shapes such as `0177.0.0.1` and
+    `1.2.3.4.5`, punycode labels such as `xn--a`).
+  - Rule: S7 rejects empty labels, any label starting `xn--`, and every unbracketed host whose
+    last label starts with a digit or `0x` unless it is a canonical dotted quad. Consequence:
+    `127.0.0.01`, `127.0.0.256`, `127.1`, and `localhost.` are construction errors for URLs
+    (not waivable); for `--host` they are non-loopback.
+  - Rejected: let the parser decide the host and accept differences — the verdict would depend
+    on the runtime. Rejected: map WHATWG IPv4 parsing into httpx — a second grammar in each
+    runtime with no consumer need. Rejected: allow punycode with a shared IDNA profile — no rule
+    is provably shared by UTS 46 and IDNA2008, and endpoints are internal services (non-ASCII
+    names are not supported; operators use ASCII names).
+  - Opt-in type: only boolean `true` waives remote `http:`; any other non-boolean value is a
+    construction error (fail closed). One shared classifier module per runtime owns the whole rule,
+    including this check.
+  - The class `URL_BAD_CHARS` is named once and reused per call.
+  - Corpus: `corpus/detector_urls.json` carries an isolating vector per defect S1, S2, S4, S5,
+    S7, S8, S9, S10 (the S4 backslash sits in the path). S3 and S6 are pinned by vectors that
+    kill a userinfo-stripping or empty-host-accepting mutant. The full vector list is in rule C-10.
+  - This stays inside D-8: every static defect is a construction error, and the opt-in waives
+    only remote `http:`.
 - Status: D-8 confirmed by the operator, 2026-11-30.
 
 ## AD-2. `detector_error`, `decision/2`, `audit/2` (D-5)

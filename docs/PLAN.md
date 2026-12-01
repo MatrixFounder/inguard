@@ -117,7 +117,7 @@ One item maps one RTM requirement of [TASK.md](TASK.md) §1 to its tasks:
 
 ### Stage 1: Stubs
 
-- [ ] [R-03] [R-06] **Task 002-03** — Loopback classifier, option validators,
+- [x] [R-03] [R-06] **Task 002-03** — Loopback classifier, option validators,
   `corpus/detector_urls.json`, `corpus/detector_options.json` (`[STUB CREATION]`)
   - Use Cases: UC-1, UC-2
   - Description File: [002-03](tasks/task-002-03-stub-url-classifier-client-options.md)
@@ -391,7 +391,7 @@ The `v0.2.0` tag is an operator action after the merge (TASK §3).
   "tasks": [
     {"id": "002-01", "title": "Error code, schema v2", "stage": "Stage 0 Contracts", "est": 4, "deps": [], "status": "done"},
     {"id": "002-02", "title": "Rules and doc schemas", "stage": "Stage 0 Contracts", "est": 4, "deps": ["002-01"], "status": "done"},
-    {"id": "002-03", "title": "Stub URL and options", "stage": "Stage 1 Stubs", "est": 4, "deps": [], "status": "not-started"},
+    {"id": "002-03", "title": "Stub URL and options", "stage": "Stage 1 Stubs", "est": 4, "deps": [], "status": "done"},
     {"id": "002-04", "title": "Stub sidecar startup", "stage": "Stage 1 Stubs", "est": 3, "deps": [], "status": "not-started"},
     {"id": "002-05", "title": "Stub maxUnits, wi63-v2", "stage": "Stage 1 Stubs", "est": 3, "deps": [], "status": "not-started"},
     {"id": "002-06", "title": "Stub L1 view, YAML gate", "stage": "Stage 1 Stubs", "est": 3, "deps": ["002-02"], "status": "not-started"},
@@ -449,7 +449,7 @@ gantt
     002-01 Error code, schema v2:done, crit, t002x01, 0, 4ms
     002-02 Rules and doc schemas:done, t002x02, 4, 4ms
   section Stage 1 Stubs
-    002-03 Stub URL and options:t002x03, 0, 4ms
+    002-03 Stub URL and options:done, t002x03, 0, 4ms
     002-04 Stub sidecar startup:t002x04, 0, 3ms
     002-05 Stub maxUnits, wi63-v2:t002x05, 0, 3ms
     002-07 Stub perf counters, redos:t002x07, 0, 3ms
@@ -498,7 +498,7 @@ Legend: green fill — done · white fill — not started · red border — crit
 Ready to start — every dependency done:
 
 - **002-11** detector\_error mapping — 3 h, critical path
-- **002-03** Stub URL and options — 4 h, slack 1 h
+- **002-08** Client URL rules — 4 h, slack 1 h
 - **002-06** Stub L1 view, YAML gate — 3 h, slack 2 h
 - **002-24** Hash locks and bounds — 4 h, slack 4 h
 - **002-04** Stub sidecar startup — 3 h, slack 6 h
@@ -508,7 +508,7 @@ Ready to start — every dependency done:
 - **002-07** Stub perf counters, redos — 3 h, slack 18 h
 - **002-20** Parity runner residuals — 3 h, slack 22 h
 
-Critical path — 29 h by estimates, 1 of 8 tasks done, 28 h remaining: 002-01 → 002-11 → 002-12 → 002-13 → 002-14 → 002-15 → 002-37 → 002-38.
+Critical path — 29 h by estimates, 1 of 8 tasks done, 25 h remaining: 002-01 → 002-11 → 002-12 → 002-13 → 002-14 → 002-15 → 002-37 → 002-38.
 
 <!-- generated:plan-gantt-end -->
 

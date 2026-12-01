@@ -1,0 +1,340 @@
+{
+  "vectors": [
+    {
+      "id": "llm_judge:revision:plain",
+      "constructor": "llm_judge",
+      "option": "revision",
+      "value": "r1",
+      "expected": "accepted"
+    },
+    {
+      "id": "http_detector:revision:plain",
+      "constructor": "http_detector",
+      "option": "revision",
+      "value": "r1",
+      "expected": "accepted"
+    },
+    {
+      "id": "llm_judge:revision:128-cp-astral",
+      "constructor": "llm_judge",
+      "option": "revision",
+      "value": "\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "expected": "accepted"
+    },
+    {
+      "id": "http_detector:revision:128-cp-astral",
+      "constructor": "http_detector",
+      "option": "revision",
+      "value": "\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "expected": "accepted"
+    },
+    {
+      "id": "llm_judge:revision:empty",
+      "constructor": "llm_judge",
+      "option": "revision",
+      "value": "",
+      "expected": "rejected"
+    },
+    {
+      "id": "http_detector:revision:empty",
+      "constructor": "http_detector",
+      "option": "revision",
+      "value": "",
+      "expected": "rejected"
+    },
+    {
+      "id": "llm_judge:revision:129-cp",
+      "constructor": "llm_judge",
+      "option": "revision",
+      "value": "\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "expected": "rejected"
+    },
+    {
+      "id": "http_detector:revision:129-cp",
+      "constructor": "http_detector",
+      "option": "revision",
+      "value": "\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "expected": "rejected"
+    },
+    {
+      "id": "llm_judge:revision:line-separator",
+      "constructor": "llm_judge",
+      "option": "revision",
+      "value": "a\u2028b",
+      "expected": "rejected"
+    },
+    {
+      "id": "http_detector:revision:line-separator",
+      "constructor": "http_detector",
+      "option": "revision",
+      "value": "a\u2028b",
+      "expected": "rejected"
+    },
+    {
+      "id": "llm_judge:revision:file-separator",
+      "constructor": "llm_judge",
+      "option": "revision",
+      "value": "a\u001cb",
+      "expected": "rejected"
+    },
+    {
+      "id": "http_detector:revision:file-separator",
+      "constructor": "http_detector",
+      "option": "revision",
+      "value": "a\u001cb",
+      "expected": "rejected"
+    },
+    {
+      "id": "llm_judge:revision:newline",
+      "constructor": "llm_judge",
+      "option": "revision",
+      "value": "a\nb",
+      "expected": "rejected"
+    },
+    {
+      "id": "http_detector:revision:newline",
+      "constructor": "http_detector",
+      "option": "revision",
+      "value": "a\nb",
+      "expected": "rejected"
+    },
+    {
+      "id": "llm_judge:revision:trailing-lf",
+      "constructor": "llm_judge",
+      "option": "revision",
+      "value": "r1\n",
+      "expected": "rejected"
+    },
+    {
+      "id": "http_detector:revision:trailing-lf",
+      "constructor": "http_detector",
+      "option": "revision",
+      "value": "r1\n",
+      "expected": "rejected"
+    },
+    {
+      "id": "llm_judge:revision:zero-width-space",
+      "constructor": "llm_judge",
+      "option": "revision",
+      "value": "a\u200bb",
+      "expected": "rejected"
+    },
+    {
+      "id": "http_detector:revision:zero-width-space",
+      "constructor": "http_detector",
+      "option": "revision",
+      "value": "a\u200bb",
+      "expected": "rejected"
+    },
+    {
+      "id": "llm_judge:max_tokens:1024",
+      "constructor": "llm_judge",
+      "option": "max_tokens",
+      "value": 1024,
+      "expected": "accepted"
+    },
+    {
+      "id": "http_detector:max_tokens:1024",
+      "constructor": "http_detector",
+      "option": "max_tokens",
+      "value": 1024,
+      "expected": "accepted"
+    },
+    {
+      "id": "llm_judge:max_tokens:max-safe-integer",
+      "constructor": "llm_judge",
+      "option": "max_tokens",
+      "value": 9007199254740991,
+      "expected": "accepted"
+    },
+    {
+      "id": "http_detector:max_tokens:max-safe-integer",
+      "constructor": "http_detector",
+      "option": "max_tokens",
+      "value": 9007199254740991,
+      "expected": "accepted"
+    },
+    {
+      "id": "llm_judge:max_tokens:zero",
+      "constructor": "llm_judge",
+      "option": "max_tokens",
+      "value": 0,
+      "expected": "rejected"
+    },
+    {
+      "id": "http_detector:max_tokens:zero",
+      "constructor": "http_detector",
+      "option": "max_tokens",
+      "value": 0,
+      "expected": "rejected"
+    },
+    {
+      "id": "llm_judge:max_tokens:negative",
+      "constructor": "llm_judge",
+      "option": "max_tokens",
+      "value": -1,
+      "expected": "rejected"
+    },
+    {
+      "id": "http_detector:max_tokens:negative",
+      "constructor": "http_detector",
+      "option": "max_tokens",
+      "value": -1,
+      "expected": "rejected"
+    },
+    {
+      "id": "llm_judge:max_tokens:fractional",
+      "constructor": "llm_judge",
+      "option": "max_tokens",
+      "value": 1.5,
+      "expected": "rejected"
+    },
+    {
+      "id": "http_detector:max_tokens:fractional",
+      "constructor": "http_detector",
+      "option": "max_tokens",
+      "value": 1.5,
+      "expected": "rejected"
+    },
+    {
+      "id": "llm_judge:max_tokens:boolean",
+      "constructor": "llm_judge",
+      "option": "max_tokens",
+      "value": true,
+      "expected": "rejected"
+    },
+    {
+      "id": "http_detector:max_tokens:boolean",
+      "constructor": "http_detector",
+      "option": "max_tokens",
+      "value": true,
+      "expected": "rejected"
+    },
+    {
+      "id": "llm_judge:max_tokens:string",
+      "constructor": "llm_judge",
+      "option": "max_tokens",
+      "value": "5",
+      "expected": "rejected"
+    },
+    {
+      "id": "http_detector:max_tokens:string",
+      "constructor": "http_detector",
+      "option": "max_tokens",
+      "value": "5",
+      "expected": "rejected"
+    },
+    {
+      "id": "llm_judge:max_tokens:unsafe-integer",
+      "constructor": "llm_judge",
+      "option": "max_tokens",
+      "value": 9007199254740992,
+      "expected": "rejected"
+    },
+    {
+      "id": "http_detector:max_tokens:unsafe-integer",
+      "constructor": "http_detector",
+      "option": "max_tokens",
+      "value": 9007199254740992,
+      "expected": "rejected"
+    },
+    {
+      "id": "http_detector:expected_model_sha256:lowercase-64",
+      "constructor": "http_detector",
+      "option": "expected_model_sha256",
+      "value": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+      "expected": "accepted"
+    },
+    {
+      "id": "sidecar_tokenizer:expected_model_sha256:lowercase-64",
+      "constructor": "sidecar_tokenizer",
+      "option": "expected_model_sha256",
+      "value": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+      "expected": "accepted"
+    },
+    {
+      "id": "http_detector:expected_model_sha256:uppercase-64",
+      "constructor": "http_detector",
+      "option": "expected_model_sha256",
+      "value": "0123456789ABCDEF0123456789ABCDEF0123456789ABCDEF0123456789ABCDEF",
+      "expected": "rejected"
+    },
+    {
+      "id": "sidecar_tokenizer:expected_model_sha256:uppercase-64",
+      "constructor": "sidecar_tokenizer",
+      "option": "expected_model_sha256",
+      "value": "0123456789ABCDEF0123456789ABCDEF0123456789ABCDEF0123456789ABCDEF",
+      "expected": "rejected"
+    },
+    {
+      "id": "http_detector:expected_model_sha256:leading-space",
+      "constructor": "http_detector",
+      "option": "expected_model_sha256",
+      "value": " 0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+      "expected": "rejected"
+    },
+    {
+      "id": "sidecar_tokenizer:expected_model_sha256:leading-space",
+      "constructor": "sidecar_tokenizer",
+      "option": "expected_model_sha256",
+      "value": " 0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+      "expected": "rejected"
+    },
+    {
+      "id": "http_detector:expected_model_sha256:63-hex",
+      "constructor": "http_detector",
+      "option": "expected_model_sha256",
+      "value": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcde",
+      "expected": "rejected"
+    },
+    {
+      "id": "sidecar_tokenizer:expected_model_sha256:63-hex",
+      "constructor": "sidecar_tokenizer",
+      "option": "expected_model_sha256",
+      "value": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcde",
+      "expected": "rejected"
+    },
+    {
+      "id": "http_detector:expected_model_sha256:number",
+      "constructor": "http_detector",
+      "option": "expected_model_sha256",
+      "value": 123,
+      "expected": "rejected"
+    },
+    {
+      "id": "sidecar_tokenizer:expected_model_sha256:number",
+      "constructor": "sidecar_tokenizer",
+      "option": "expected_model_sha256",
+      "value": 123,
+      "expected": "rejected"
+    },
+    {
+      "id": "http_detector:expected_model_sha256:trailing-lf",
+      "constructor": "http_detector",
+      "option": "expected_model_sha256",
+      "value": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef\n",
+      "expected": "rejected"
+    },
+    {
+      "id": "sidecar_tokenizer:expected_model_sha256:trailing-lf",
+      "constructor": "sidecar_tokenizer",
+      "option": "expected_model_sha256",
+      "value": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef\n",
+      "expected": "rejected"
+    },
+    {
+      "id": "http_detector:expected_model_sha256:65-hex",
+      "constructor": "http_detector",
+      "option": "expected_model_sha256",
+      "value": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0",
+      "expected": "rejected"
+    },
+    {
+      "id": "sidecar_tokenizer:expected_model_sha256:65-hex",
+      "constructor": "sidecar_tokenizer",
+      "option": "expected_model_sha256",
+      "value": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0",
+      "expected": "rejected"
+    }
+  ]
+}

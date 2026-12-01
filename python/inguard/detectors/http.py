@@ -407,6 +407,10 @@ class SidecarTokenizer:
     `max_body_bytes` of serialized UTF-8; a single text over the byte budget raises
     `sidecar_413` without a request.
 
+    Keyword-only `allow_insecure_http` (rule C-10 opt-in for a remote `http:` URL; only `True`
+    waives) and `expected_model_sha256` (64 lowercase hex) are STUBS until Task 002-08: they are
+    stored read-only and not yet validated or enforced.
+
     Raises:
         ValueError: At construction, for an `auth_token` that is not an RFC 6750 `b64token` or a
             non-positive-integer `max_batch` / `max_body_bytes`.
@@ -419,13 +423,30 @@ class SidecarTokenizer:
         auth_token: str | None = None,
         max_batch: int = _DEFAULT_TOKENIZE_BATCH,
         max_body_bytes: int = _DEFAULT_MAX_BODY_BYTES,
+        *,
+        allow_insecure_http: bool | None = False,
+        expected_model_sha256: str | None = None,
     ) -> None:
         self.url = url
         self.timeout_ms = timeout_ms
+        # STUB (Task 002-03): stored privately (no post-construction bypass); Task 002-08 validates
+        # and enforces both (rule C-10).
+        self._allow_insecure_http = allow_insecure_http
+        self._expected_model_sha256 = expected_model_sha256
         self.auth_token = _check_auth_token(auth_token)
         self.max_batch = _check_pos_int("max_batch", max_batch)
         self.max_body_bytes = _check_pos_int("max_body_bytes", max_body_bytes)
         self._endpoint = _resolve_endpoint(url, "/v1/tokenize")
+
+    @property
+    def allow_insecure_http(self) -> bool | None:
+        """Opt-in for a remote `http:` URL (rule C-10); read-only."""
+        return self._allow_insecure_http
+
+    @property
+    def expected_model_sha256(self) -> str | None:
+        """Expected 64-lowercase-hex model digest (rule C-10); read-only."""
+        return self._expected_model_sha256
 
     def _plan(self, texts: Sequence[str]) -> list[tuple[int, int]]:
         plan = _plan_batches(texts, self.max_batch, self.max_body_bytes)
@@ -786,6 +807,9 @@ class HttpDetector:
     windows and `max_body_bytes` of serialized UTF-8; a single window over the byte budget
     yields `sidecar_413` without a request.
 
+    Keyword-only `allow_insecure_http` and `expected_model_sha256` are STUBS until Task 002-08
+    (see `SidecarTokenizer`): stored read-only, not yet validated or enforced.
+
     Raises:
         ValueError: At construction, for an `auth_token` that is not an RFC 6750 `b64token` or a
             non-positive-integer `max_batch` / `max_body_bytes` / `max_tokens`.
@@ -801,10 +825,17 @@ class HttpDetector:
         revision: str | None = None,
         max_tokens: int = _DEFAULT_MAX_TOKENS,
         max_body_bytes: int = _DEFAULT_MAX_BODY_BYTES,
+        *,
+        allow_insecure_http: bool | None = False,
+        expected_model_sha256: str | None = None,
     ) -> None:
         self.url = url
         self.model = model
         self.timeout_ms = timeout_ms
+        # STUB (Task 002-03): stored privately (no post-construction bypass); Task 002-08 validates
+        # and enforces both (rule C-10).
+        self._allow_insecure_http = allow_insecure_http
+        self._expected_model_sha256 = expected_model_sha256
         self.auth_token = _check_auth_token(auth_token)
         self.max_batch = _check_pos_int("max_batch", max_batch)
         self.max_body_bytes = _check_pos_int("max_body_bytes", max_body_bytes)
@@ -812,6 +843,16 @@ class HttpDetector:
         self._revision = revision if revision is not None else model
         self._max_tokens = _check_pos_int("max_tokens", max_tokens)
         self._endpoint = _resolve_endpoint(url, "/v1/score")
+
+    @property
+    def allow_insecure_http(self) -> bool | None:
+        """Opt-in for a remote `http:` URL (rule C-10); read-only."""
+        return self._allow_insecure_http
+
+    @property
+    def expected_model_sha256(self) -> str | None:
+        """Expected 64-lowercase-hex model digest (rule C-10); read-only."""
+        return self._expected_model_sha256
 
     @property
     def id(self) -> str:

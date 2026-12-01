@@ -39,17 +39,16 @@ export interface SidecarTokenizerOptions {
   readonly authToken?: string;
   readonly maxBatch?: number;
   readonly maxBodyBytes?: number;
+  /** Opt-in for a remote `http:` URL (rule C-10). STUB: accepted, not yet enforced (Task 002-08). */
+  readonly allowInsecureHttp?: boolean;
+  /** Expected 64-lowercase-hex model digest (rule C-10). STUB: accepted, not yet enforced (Task 002-08). */
+  readonly expectedModelSha256?: string;
 }
 
-export interface HttpDetectorOptions {
-  readonly url: string;
+export interface HttpDetectorOptions extends SidecarTokenizerOptions {
   readonly model: string;
-  readonly timeoutMs: number;
-  readonly authToken?: string;
-  readonly maxBatch?: number;
   readonly revision?: string;
   readonly maxTokens?: number;
-  readonly maxBodyBytes?: number;
 }
 
 const DEFAULT_TOKENIZE_BATCH = 256;

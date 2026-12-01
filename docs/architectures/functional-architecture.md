@@ -176,7 +176,7 @@ character offsets across every package use **Unicode code points**.
   - `sidecarTokenizer(opts)` — Input: `{url, timeoutMs, authToken?, maxBatch?, maxBodyBytes?,
     allowInsecureHttp?, expectedModelSha256?}`. Output: `Tokenizer` calling `POST /v1/tokenize`
     with client batch chunking and redirects disabled. Python: `SidecarTokenizer(url,
-    timeout_ms, auth_token, max_batch, max_body_bytes, allow_insecure_http,
+    timeout_ms, auth_token, max_batch, max_body_bytes, *, allow_insecure_http,
     expected_model_sha256)`. UC-1, UC-7.
   - `offlineTokenizer()` — Input: none. Output: deterministic Unicode-word `Tokenizer`
     (`special_token_overhead = 2`) for offline unit tests and golden corpus parity. UC-1, UC-6.
@@ -198,11 +198,12 @@ character offsets across every package use **Unicode code points**.
     `NODE_USE_ENV_PROXY` or installs a global dispatcher — operators must not enable either for
     sidecar traffic (documented in the README).
   - Construction-time URL rule (rule C-10, AD-1): both clients validate `url` when they are
-    built. A static defect throws `TypeError` (TS) / `ValueError` (Python): an `http:` URL with a
-    non-loopback host, a scheme other than `http`/`https`, `@` in the authority, `\` anywhere,
-    or a URL the runtime parser rejects. These cases no longer yield a per-call `sidecar_error` /
-    `tokenizer_error`. `allowInsecureHttp: true` (Python `allow_insecure_http=True`) waives the
-    first case only. `https:` and loopback `http:` are unchanged.
+    built. A static defect throws `TypeError` (TS) / `ValueError` (Python). The defects are S1 to
+    S10 of rule C-10: scheme, `//`, `@`, `\`, bad characters, empty host, host characters, port,
+    parser failure, and remote `http:`. These cases no longer yield a per-call `sidecar_error` /
+    `tokenizer_error`. Only the boolean `true` of `allowInsecureHttp` (Python
+    `allow_insecure_http`) waives the remote `http:` case (S10); any other non-boolean value is a
+    construction error. `https:` and loopback `http:` are unchanged.
   - `expectedModelSha256` (Python `expected_model_sha256`): 64 lowercase hex characters, else a
     construction error (no trimming, no case folding). When set, a response whose `model_sha256`
     differs yields `sidecar_error` / `tokenizer_error` and no findings. The mismatch stays a
@@ -222,8 +223,8 @@ character offsets across every package use **Unicode code points**.
     maxTokens?, maxBodyBytes?, allowInsecureHttp?, expectedModelSha256?}`. Output: `Detector`
     calling `POST /v1/score` with client batch chunking and redirects disabled. Python:
     `HttpDetector(url, model, timeout_ms, auth_token, max_batch, revision, max_tokens,
-    max_body_bytes, allow_insecure_http, expected_model_sha256)`. `revision` and `maxTokens`
-    follow the `llmJudge` validation below. UC-1, UC-7.
+    max_body_bytes, *, allow_insecure_http, expected_model_sha256)` (the last two are
+    keyword-only). `revision` and `maxTokens` follow the `llmJudge` validation below. UC-1, UC-7.
   - `llmJudge(opts)` — Input: `{transport, rubric, lang, id?, revision?, maxTokens?}`. Output: `Detector` fencing each window
     via `fence(window.text, {lang, label: 'transcript', mode: 'judge'})`, combining `rubric` into
     `system`, calling `JudgeTransport`, stripping inbound `severity`, and validating strict
@@ -244,7 +245,7 @@ character offsets across every package use **Unicode code points**.
     `judge_timeout`.
   - Construction checks (TASK 002 R-06): `revision` matches the single-line identifier pattern of
     section 4.1 and has 1..128 code points (code points, not UTF-16 units); `maxTokens` /
-    `max_tokens` is a positive integer. A violation throws `TypeError` (TS) / `ValueError`
+    `max_tokens` is a positive safe integer. A violation throws `TypeError` (TS) / `ValueError`
     (Python). The README documents the lowercase single-word literal rubric workaround: add
     whitespace or punctuation; the construction error names the id rule.
   - Transport parse failures map to `judge_invalid`: any `ValueError` subclass in Python

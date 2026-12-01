@@ -3,7 +3,7 @@
  * TypeScript half of the cross-runtime parity harness (task 001-24).
  *
  * NOT a test file (no `.test.mjs` suffix): `scripts/run-parity.mjs` spawns it next to
- * `python/tests/parity_runner.py`. It evaluates every vector of the ten corpus JSON files plus
+ * `python/tests/parity_runner.py`. It evaluates every vector of the twelve corpus JSON files plus
  * `corpus/smoke_dataset.jsonl` with the BUILT package (`npm run build` first) and prints ONE JSON
  * document on stdout:
  *
@@ -29,6 +29,9 @@
  *      pattern (trailing `*`) is replaced by the pattern itself (the suffix is timing-dependent).
  *   5. smoke_dataset case decisions drop null-valued keys (TS decisions omit what Python nulls).
  *   6. Vectors restricted via `runtimes` to the other runtime are skipped and listed in `skipped`.
+ *   7. detector_urls / detector_options (Task 002-03): a thrown contract error (TS `TypeError`,
+ *      Python `ValueError`) becomes the verdict `rejected`; any other error class falls through to
+ *      `{"$error": ...}` so it shows as a diff. JSON `null` for the opt-in is "option absent".
  *
  * Entries named `generated:*` are runner-local extras (not corpus items).
  *
@@ -54,6 +57,8 @@ const secretsMod = await import('inguard/secrets');
 const spanMod = await import('inguard/span');
 const toolPolicyMod = await import('inguard/tool_policy');
 const schemasMod = await import(new URL('../../dist/esm/_schemas.js', import.meta.url).href);
+const loopbackMod = await import(new URL('../../dist/esm/_loopback.js', import.meta.url).href);
+const detectorOptionsMod = await import(new URL('../../dist/esm/detectors/_options.js', import.meta.url).href);
 const harness = await import('./_run-guard-harness.mjs');
 
 const readJson = (rel) => JSON.parse(fs.readFileSync(path.join(REPO_ROOT, rel), 'utf8'));
@@ -624,6 +629,58 @@ async function evalSchemas() {
 }
 
 // ---------------------------------------------------------------------------------------------
+// detector_urls: client construction per URL vector, loopback verdict per host vector (Task 002-03)
+async function evalDetectorUrls() {
+  const corpus = readJson('corpus/detector_urls.json');
+  // A thrown contract error (TypeError) is `rejected`; any other error falls through to `$error`.
+  const built = (make) => {
+    try {
+      make();
+      return 'allowed';
+    } catch (e) {
+      if (e instanceof TypeError) return 'rejected';
+      throw e;
+    }
+  };
+  const out = {};
+  for (const v of corpus.urls) {
+    // JSON null = option absent (`undefined`); other non-boolean values pass through unchanged.
+    const o = { url: v.url, timeoutMs: 1000, allowInsecureHttp: v.allow_insecure_http === null ? undefined : v.allow_insecure_http };
+    out[v.id] = await attempt(() => ({
+      http_detector: built(() => detectors.httpDetector({ ...o, model: 'm' })),
+      sidecar_tokenizer: built(() => detectors.sidecarTokenizer(o)),
+    }));
+  }
+  for (const v of corpus.hosts) {
+    out[v.id] = await attempt(() => ({ verdict: loopbackMod.isLoopbackBindHost(v.host) ? 'loopback' : 'non-loopback' }));
+  }
+  return out;
+}
+
+// detector_options: validator verdict per vector of corpus/detector_options.json (Task 002-03)
+async function evalDetectorOptions() {
+  const corpus = readJson('corpus/detector_options.json');
+  const validators = {
+    revision: detectorOptionsMod.checkRevision,
+    max_tokens: detectorOptionsMod.checkMaxTokens,
+    expected_model_sha256: detectorOptionsMod.checkExpectedModelSha256,
+  };
+  const out = {};
+  for (const v of corpus.vectors) {
+    out[v.id] = await attempt(() => {
+      try {
+        validators[v.option](v.value);
+        return { verdict: 'accepted' };
+      } catch (e) {
+        if (e instanceof TypeError) return { verdict: 'rejected' };
+        throw e;
+      }
+    });
+  }
+  return out;
+}
+
+// ---------------------------------------------------------------------------------------------
 const EVALUATORS = {
   canonical_hash: evalCanonicalHash,
   normalize: evalNormalize,
@@ -635,6 +692,8 @@ const EVALUATORS = {
   tool_policy: evalToolPolicy,
   run_guard: evalRunGuard,
   schemas: evalSchemas,
+  detector_urls: evalDetectorUrls,
+  detector_options: evalDetectorOptions,
   smoke_dataset: evalSmoke,
 };
 

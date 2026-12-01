@@ -53,7 +53,7 @@ export interface Adapters {
 ```ts
 export interface SidecarTokenizerOptions {
   url: string; timeoutMs: number; authToken?: string; maxBatch?: number; maxBodyBytes?: number;
-  allowInsecureHttp?: boolean;     // default false; waives only "http: with a non-loopback host"
+  allowInsecureHttp?: boolean;     // only boolean true waives "http: with a non-loopback host"; other non-booleans: TypeError
   expectedModelSha256?: string;    // 64 lowercase hex, else TypeError
 }
 export interface HttpDetectorOptions extends SidecarTokenizerOptions {
@@ -68,13 +68,13 @@ export interface LlmJudgeOptions {
 ```python
 class SidecarTokenizer:
     def __init__(self, url: str, timeout_ms: int = 5000, auth_token: str | None = None,
-                 max_batch: int = 256, max_body_bytes: int = 2_000_000,
-                 allow_insecure_http: bool = False,
+                 max_batch: int = 256, max_body_bytes: int = 2_000_000, *,
+                 allow_insecure_http: object = False,
                  expected_model_sha256: str | None = None) -> None: ...
 class HttpDetector:
     def __init__(self, url: str, model: str, timeout_ms: int = 5000, auth_token: str | None = None,
                  max_batch: int = 128, revision: str | None = None, max_tokens: int = 1024,
-                 max_body_bytes: int = 2_000_000, allow_insecure_http: bool = False,
+                 max_body_bytes: int = 2_000_000, *, allow_insecure_http: object = False,
                  expected_model_sha256: str | None = None) -> None: ...
 class LlmJudge:
     def __init__(self, transport, rubric: str, lang: Lang, detector_id: str | None = None,
@@ -90,8 +90,8 @@ class DetectOptions:
 | client URL static defect | `TypeError` at construction | `ValueError` at construction | C-10 |
 | `expectedModelSha256` not 64 lowercase hex | `TypeError` | `ValueError` | C-10 |
 | `revision` outside the identifier pattern or 1..128 code points | `TypeError` | `ValueError` | C-11 |
-| `maxTokens` / `max_tokens` not a positive integer | `TypeError` | `ValueError` | C-11 |
-| `maxUnits` / `max_units` present, not a positive integer | `judge_error`, no transport call | same | C-12 |
+| `maxTokens` / `max_tokens` not a positive safe integer | `TypeError` | `ValueError` | C-11 |
+| `maxUnits` / `max_units` present, not a positive safe integer | `judge_error`, no transport call | same | C-12 |
 | policy text with a `%` directive | `PolicyError` (`policy_invalid`) | `PolicyError` | C-13 |
 | rule pack with a `%` directive | `RangeError` | `ValueError` | C-13 |
 | transport parse failure | `SyntaxError` -> `judge_invalid` | any `ValueError` -> `judge_invalid` | C-11 |
@@ -548,43 +548,131 @@ state**, and **Neighbour-rule trace**.
 - **Input owner:** the client `url` is operator configuration, but a consumer can build it from a
   tenant setting, so construction treats it as untrusted text. The sidecar `--host` is an
   operator CLI value. The `model_sha256` of a response is **untrusted** (the remote chooses it).
-- **Classifier.** One grammar serves the clients and the `--host` guard. It never calls a
-  library `is_loopback` and makes no DNS lookup.
-  1. Scheme: the text before the first `:`, ASCII-lowercased, must be `http` or `https`. The
-     remainder must start with `//`. Else: static defect.
-  2. Authority: the text after `//` up to the first `/`, `?`, or `#`. A `@` in it, or a `\` anywhere
-     in the URL: static defect.
-  3. Host and port: an authority that starts with `[` takes the host up to `]`; the rest must be
-     empty or `:` + digits. Otherwise the host is the text before the first `:`, and the rest must
-     be empty or `:` + digits. Any other shape is non-loopback.
-  4. Loopback hosts: `localhost` (ASCII case-insensitive, no trailing dot); a dotted quad of
-     four decimal octets in `0..255` without leading zeros whose first octet is `127`; `[::1]` or
-     `[0:0:0:0:0:0:0:1]` (hex case-insensitive). For `--host` the two IPv6 forms are written
-     without brackets and brackets make the host non-loopback.
-  5. Parser agreement: a host that step 4 calls loopback counts only if the runtime parser also
-     yields a loopback host. The comparison is per runtime, on the lowercased parser host.
-     - TS: `new URL(url).hostname` must be `localhost`, a dotted quad with first octet `127`, or
-       `[::1]` (WHATWG keeps the brackets).
-     - Python: `httpx.URL(url).host`, the parser that sends the request, must be `localhost`, a
-       dotted quad with first octet `127`, or `::1` (httpx drops the brackets).
+- **Classifier.** One raw grammar decides every static defect and the host, in both runtimes.
+  It never calls a library `is_loopback` and makes no DNS lookup. The runtime URL parser decides
+  nothing about defects that the grammar can state; it only confirms loopback (step 7).
+  **Why.** A parser-based defect check differs between `new URL` (strips TAB, LF, CR) and
+  `httpx.URL` (rejects them) and made the same URL `allowed` in one runtime and `rejected` in the
+  other. A raw grammar is identical by construction.
+- **Bad-character class `URL_BAD_CHARS`.** It is named once and reused by construction and by the
+  per-call `resolveEndpoint` / `_resolve_endpoint`. Members: `U+0000..U+0020`, `U+007F..U+00A0`,
+  `U+1680`, `U+2000..U+200A`, `U+2028`, `U+2029`, `U+202F`, `U+205F`, `U+3000`, `U+FEFF`, and
+  every lone surrogate `U+D800..U+DFFF`. WHATWG replaces a lone surrogate with `U+FFFD`, while
+  httpx raises (002-03 review R3-m1). The backslash is tested beside it. Any code point of the class, anywhere in the URL, is
+  a static defect.
+- **Static-defect list.** The corpus pins one case per item. Isolating vectors exist for S1, S2,
+  S4, S5, S7, S8, S9, and S10: only that rule rejects the vector. S3 and S6 cannot be isolated,
+  because S7 or S8 also reject their inputs; their vectors kill a mutant that strips userinfo or
+  accepts an empty host. For S4 the backslash sits in the path (`https://example.com/` then
+  `\x`), because a backslash in the authority is also an S7 defect. For S10 the vector is
+  rejected only with the opt-in off.
+  - S1. Scheme (text before the first `:`, ASCII-lowercased) is not `http` or `https`.
+  - S2. The remainder does not start with `//`.
+  - S3. `@` in the authority.
+  - S4. A `\` anywhere in the URL.
+  - S5. A code point of `URL_BAD_CHARS` anywhere in the URL.
+  - S6. Empty host (`https://`, `https://:8080`).
+  - S7. Host defect. After S3 to S6, the host must satisfy all of these.
+    - An unbracketed host matches `[A-Za-z0-9._-]+`.
+    - It has no empty label: no leading dot, no `..`, no trailing dot.
+    - No label starts with `xn--` (ASCII case-insensitive). Detector endpoints are internal
+      services; punycode is rejected so that no IDNA variant (UTS 46 in WHATWG, IDNA2008 in
+      httpx) can decide a verdict.
+    - If the last label starts with a digit or is `0x` or `0X` followed by anything, the whole
+      host is a canonical dotted quad: four decimal octets in `0..255`, no leading zero. Every
+      other host with such a last label is a defect (`127.0.0.01`, `127.0.0.256`,
+      `0177.0.0.1`, `127.1`, `0x7f.0.0.1`, `2130706433`, `1.2.3.4.5`, `1.2.3.0x100`).
+    - A bracketed host starts with `[`, has a closing `]`, and matches `[0-9A-Fa-f:.]+` inside
+      (no zone id). An authority that starts with `[` and has no `]` is a defect.
+    **Why.** Both parsers agree on every host that passes these rules. Without the last two
+    rules WHATWG and httpx differ on IPv4 shapes and on punycode labels:
+    - `0177.0.0.1` parses in WHATWG and fails in httpx; `1.2.3.4.5` is the reverse;
+    - `xn--a` is accepted by UTS 46 and rejected by IDNA2008.
 
-     A URL the parser cannot parse is a static defect.
-  6. Non-loopback: every other form, including `127.1`, `0x7f.0.0.1`, `2130706433`,
-     `0177.0.0.1`, `localhost.`, `[::ffff:127.0.0.1]`, `0.0.0.0`, `::`, the empty string, and
-     `127.0.0.1.evil.com`.
-- **Construction rule.** `https:` passes. `http:` with a loopback host passes. `http:` with a
-  non-loopback host is a static defect unless `allowInsecureHttp` / `allow_insecure_http` is
-  `true`; that option waives this case only. Every static defect throws `TypeError` (TS) /
-  `ValueError` (Python) at construction, as the existing `authToken` check does.
+    Evidence (2026-12-01, Node 24 `new URL`, httpx 0.29): a seeded fuzz of 58,477 unbracketed
+    and 35,740 bracketed hosts found no accept/reject or host-text divergence among hosts that
+    pass S7.
+  - S8. Port defect. The port is absent, or `:` followed by one or more digits matching
+    `[1-9][0-9]{0,4}` with a value of at most `65535`. An empty port (`http://127.0.0.1:`), port
+    `0`, a leading zero, a non-digit, and a value above `65535` are defects.
+  - S9. The runtime parser throws on a URL that S1 to S8 accepted. Both parsers throw on the same
+    inputs, so the verdict is identical. Isolating vector: `https://[1::2::3]` (an invalid IPv6
+    literal that S7 does not parse). S9 is the only item where a parser decides, and only for
+    malformed IPv6 text.
+  - S10. `http:` with a non-loopback host (steps 6 and 7). Only this item is waived by
+    `allowInsecureHttp` / `allow_insecure_http`.
+- **Procedure.**
+  1. Read the scheme and `//`; apply S1, S2.
+  2. Authority: the text after `//` up to the first `/`, `?`, or `#`. Apply S3 to it, S4 and S5
+     to the whole URL.
+  3. Host and port: an authority that starts with `[` takes the host up to `]` (no `]` is S7),
+     and the rest must be empty or `:` + digits. Otherwise the host is the text before the first
+     `:`, and the rest must be empty or `:` + digits (one or more). Apply S6, S7, S8.
+  4. Loopback hosts: `localhost` (ASCII case-insensitive, no trailing dot); a canonical dotted
+     quad whose first octet is `127`; `[::1]` or `[0:0:0:0:0:0:0:1]` (hex case-insensitive). For
+     `--host` the two IPv6 forms are written without brackets and brackets make the host
+     non-loopback.
+  5. Non-loopback: every other host that passed S7, such as `0.0.0.0`, `10.0.0.5`,
+     `127.0.0.1.evil.com`, `[::ffff:127.0.0.1]`, `[0::1]`. For `--host` there is no S7: the guard
+     has no defect outcome, so `127.1`, `0x7f.0.0.1`, `2130706433`, `0177.0.0.1`, `127.0.0.01`,
+     `127.0.0.256`, `localhost.`, `[::1]`, `::ffff:127.0.0.1`, `0.0.0.0`, `::`, and the empty
+     string are non-loopback there. For URLs the shapes of S7 are construction errors instead.
+  6. Construction decision: `https:` passes. `http:` with a loopback host passes. `http:` with a
+     non-loopback host is S10.
+  7. Parser agreement (loopback defence): a host that step 4 calls loopback counts only if the
+     runtime parser also yields a loopback host, compared on the lowercased parser host.
+     - TS: `new URL(url).hostname` is `localhost`, a dotted quad with first octet `127`, or
+       `[::1]` (WHATWG keeps the brackets, and writes the expanded form as `[::1]`).
+     - Python: `httpx.URL(url).host` is `localhost`, a dotted quad with first octet `127`,
+       `::1`, or `0:0:0:0:0:0:0:1` (httpx drops the brackets and keeps the written form).
+     If the parser disagrees, the host is non-loopback (S10 for `http:`).
+- **Module ownership.** One shared classifier module per runtime owns the whole rule: the
+  grammar, `URL_BAD_CHARS`, the loopback classification, and the strict opt-in type. Both
+  clients and the sidecar `--host` guard call it. The classifier parameter is
+  `allowInsecureHttp: unknown` (TS), matching Python `allow_insecure_http: object`, so a
+  non-boolean reaches the strict check. The public client option stays typed `boolean`: TS
+  callers get a compile-time error, and JS callers still reach the runtime check (002-03 review
+  R3-m2).
+- **Construction rule.** Every static defect S1 to S9 throws `TypeError` (TS) / `ValueError`
+  (Python) at construction, as the existing `authToken` check does. S10 throws unless the
+  opt-in is the boolean `true`. A value that is neither a boolean nor absent (for example the
+  string `"false"` read from an environment variable, or `1`) is a construction error; the
+  option never reads as truthy. `undefined` / `None` / `false` mean off.
+- **Per-call functions agree.** `resolveEndpoint` / `_resolve_endpoint` keep rejecting the same
+  items as defensive code. No URL that construction accepted can fail there. The per-call
+  `sidecar_error` path of SEC-16 therefore no longer exists for URL defects.
 - **`expectedModelSha256`.** 64 lowercase hex characters, else a construction error. The client
   compares it with `model_sha256` of every response of a public call. A difference yields
   `sidecar_error` / `tokenizer_error` and no findings.
 - **Windowed norms:** classification runs once per construction and costs `O(len(url))`. No
   per-call cost, no DNS, no timeout.
-- **Data-model state:** none stored. `corpus/detector_urls.json` holds URL -> `allowed | rejected`
-  vectors and `--host` -> `loopback | non-loopback` vectors: every form of step 4 and 6, `HTTP://10.0.0.5`,
-  `http://10.0.0.5`, `https://example.com`, `http://127.0.0.1.evil.com`, and one vector per static
-  defect. Both runtimes evaluate the file; the Python `--host` guard evaluates the host section.
+- **Data-model state:** none stored. `corpus/detector_urls.json` holds URL vectors (`url`,
+  `allow_insecure_http`, `expected` = `allowed | rejected`) and `--host` vectors
+  (`loopback | non-loopback`). Both runtimes evaluate the file; the Python `--host` guard
+  evaluates the host section. Required URL vectors (opt-in off unless stated):
+  - allowed: `https://example.com`, `https://10.0.0.5`, `https://[2001:db8::1]`,
+    `http://127.0.0.1:8080`, `http://localhost`, `http://LOCALHOST/x`, `http://[::1]:8080`,
+    `http://[0:0:0:0:0:0:0:1]`, `http://10.0.0.5` (opt-in `true`), `HTTP://10.0.0.5` (opt-in
+    `true`);
+  - S1: `ftp://example.com`; S2: `https:example.com`;
+  - S3: `https://user@example.com`; S6: `https://`, `https://:8080`;
+  - S4: `https://example.com/` followed by a backslash and `x`;
+  - S5: `http://127.0.0.1/` + TAB, `https://example.com` + TAB, `https://example.com` + LF,
+    `http://LOCALHOST/` + TAB, `https://example.com/` + U+3000, `https://exa mple.com`;
+  - S7: `https://exa%20mple.com`, `https://127.0.0.01`, `https://127.0.0.256`,
+    `https://0177.0.0.1`, `https://1.2.3.4.5`, `https://999999999999`, `https://1.2.3.0x100`,
+    `https://xn--ls8h`, `https://xn--a`, `https://XN--A`, `https://example.com.`,
+    `https://a..b`, `https://[::1`, `http://127.1`, and `http://127.0.0.01` with opt-in `true`
+    (S7 is not waived);
+  - S8: `http://127.0.0.1:`, `http://127.0.0.1:0`, `http://127.0.0.1:080`,
+    `http://127.0.0.1:65536`, `http://127.0.0.1:99999`, `http://127.0.0.1:80a`;
+  - S9: `https://[1::2::3]`;
+  - S10 (rejected with opt-in off): `http://10.0.0.5`, `HTTP://10.0.0.5`,
+    `http://127.0.0.1.evil.com`, `http://0.0.0.0`;
+  - opt-in type (construction error): `http://10.0.0.5` with `"false"`, with `1`, with `"true"`.
+
+  Required `--host` vectors: loopback `localhost`, `LOCALHOST`, `127.0.0.1`, `127.255.255.254`,
+  `::1`, `0:0:0:0:0:0:0:1`; non-loopback the forms listed in step 5.
 - **Consequence for deployments (M-1).** The sidecar has no TLS listener and the image binds
   `0.0.0.0`, so a networked client URL is `http://<non-loopback>`. WI-17, an operator decision,
   rejects that URL without `allowInsecureHttp`; D-8 only moves the check to construction time.
@@ -629,8 +717,12 @@ state**, and **Neighbour-rule trace**.
 - **Transport parse failures:** a parse failure raised by the transport maps to `judge_invalid`
   (always-`hold`): any `ValueError` subclass in Python, `SyntaxError` in TS.
 - **Construction checks:** `revision` matches the single-line identifier pattern (section 4.1)
-  and has 1..128 code points; `maxTokens` / `max_tokens` is a positive integer. A test string holds
-  a line break that Python `splitlines()` and JS treat differently and an astral character.
+  and has 1..128 code points; `maxTokens` / `max_tokens` is a positive safe integer.
+  - TS: `Number.isSafeInteger` and `> 0`.
+  - Python: an `int` that is not a `bool`, at most `2^53 - 1`. A Python float, including `1.0`, is
+    rejected, and no vector asserts `1.0`.
+
+  A test string holds a line break that Python `splitlines()` and JS treat differently and an astral character.
 - **`maxUnits` in `detect`:** `detect` forwards `maxUnits` unchanged and does not validate it. A
   non-judge detector ignores the value. `llmJudge` validates it (rule C-12).
 - **Windowed norms:** the `deadlineMs + 250` ms hard cut-off and the budget order are unchanged.

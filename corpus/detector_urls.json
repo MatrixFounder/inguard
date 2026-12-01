@@ -1,0 +1,622 @@
+{
+  "urls": [
+    {
+      "id": "loopback:localhost",
+      "url": "http://localhost",
+      "allow_insecure_http": false,
+      "expected": "allowed"
+    },
+    {
+      "id": "loopback:localhost-upper-port",
+      "url": "http://LOCALHOST:8080",
+      "allow_insecure_http": false,
+      "expected": "allowed"
+    },
+    {
+      "id": "loopback:127.0.0.1-port",
+      "url": "http://127.0.0.1:8080",
+      "allow_insecure_http": false,
+      "expected": "allowed"
+    },
+    {
+      "id": "loopback:127.255.0.1",
+      "url": "http://127.255.0.1",
+      "allow_insecure_http": false,
+      "expected": "allowed"
+    },
+    {
+      "id": "loopback:ipv6-port",
+      "url": "http://[::1]:8080",
+      "allow_insecure_http": false,
+      "expected": "allowed"
+    },
+    {
+      "id": "loopback:ipv6-expanded",
+      "url": "http://[0:0:0:0:0:0:0:1]",
+      "allow_insecure_http": false,
+      "expected": "allowed"
+    },
+    {
+      "id": "loopback:https-localhost-mixed",
+      "url": "HTTPS://Localhost",
+      "allow_insecure_http": false,
+      "expected": "allowed"
+    },
+    {
+      "id": "s7:dotted-short-127.1",
+      "url": "http://127.1",
+      "allow_insecure_http": false,
+      "expected": "rejected"
+    },
+    {
+      "id": "s7:hex-octet",
+      "url": "http://0x7f.0.0.1",
+      "allow_insecure_http": false,
+      "expected": "rejected"
+    },
+    {
+      "id": "s7:decimal-int",
+      "url": "http://2130706433",
+      "allow_insecure_http": false,
+      "expected": "rejected"
+    },
+    {
+      "id": "s7:octal-octet",
+      "url": "http://0177.0.0.1",
+      "allow_insecure_http": false,
+      "expected": "rejected"
+    },
+    {
+      "id": "s7:localhost-trailing-dot",
+      "url": "http://localhost.",
+      "allow_insecure_http": false,
+      "expected": "rejected"
+    },
+    {
+      "id": "non-loopback:ipv4-mapped-ipv6",
+      "url": "http://[::ffff:127.0.0.1]",
+      "allow_insecure_http": false,
+      "expected": "rejected"
+    },
+    {
+      "id": "non-loopback:0.0.0.0",
+      "url": "http://0.0.0.0",
+      "allow_insecure_http": false,
+      "expected": "rejected"
+    },
+    {
+      "id": "non-loopback:127.0.0.1.evil.com",
+      "url": "http://127.0.0.1.evil.com",
+      "allow_insecure_http": false,
+      "expected": "rejected"
+    },
+    {
+      "id": "remote:http-10.0.0.5",
+      "url": "http://10.0.0.5",
+      "allow_insecure_http": false,
+      "expected": "rejected"
+    },
+    {
+      "id": "remote:http-upper-10.0.0.5",
+      "url": "HTTP://10.0.0.5",
+      "allow_insecure_http": false,
+      "expected": "rejected"
+    },
+    {
+      "id": "remote:https-example.com",
+      "url": "https://example.com",
+      "allow_insecure_http": false,
+      "expected": "allowed"
+    },
+    {
+      "id": "defect:scheme-ftp",
+      "url": "ftp://127.0.0.1",
+      "allow_insecure_http": false,
+      "expected": "rejected"
+    },
+    {
+      "id": "defect:userinfo",
+      "url": "http://user@127.0.0.1",
+      "allow_insecure_http": false,
+      "expected": "rejected"
+    },
+    {
+      "id": "defect:backslash-in-authority",
+      "url": "http://127.0.0.1\\x",
+      "allow_insecure_http": false,
+      "expected": "rejected"
+    },
+    {
+      "id": "s7:unterminated-bracket",
+      "url": "http://[::1",
+      "allow_insecure_http": false,
+      "expected": "rejected"
+    },
+    {
+      "id": "s2:no-slashes",
+      "url": "https:example.com",
+      "allow_insecure_http": false,
+      "expected": "rejected"
+    },
+    {
+      "id": "s2:one-slash",
+      "url": "https:/example.com",
+      "allow_insecure_http": false,
+      "expected": "rejected"
+    },
+    {
+      "id": "s5:tab-after-loopback-path",
+      "url": "http://127.0.0.1/\t",
+      "allow_insecure_http": false,
+      "expected": "rejected"
+    },
+    {
+      "id": "s5:tab-https",
+      "url": "https://example.com\t",
+      "allow_insecure_http": false,
+      "expected": "rejected"
+    },
+    {
+      "id": "s5:lf-https",
+      "url": "https://example.com\n",
+      "allow_insecure_http": false,
+      "expected": "rejected"
+    },
+    {
+      "id": "s5:tab-localhost-upper",
+      "url": "http://LOCALHOST/\t",
+      "allow_insecure_http": false,
+      "expected": "rejected"
+    },
+    {
+      "id": "s5:ideographic-space",
+      "url": "https://example.com/\u3000",
+      "allow_insecure_http": false,
+      "expected": "rejected"
+    },
+    {
+      "id": "s5:nbsp",
+      "url": "https://example.com/\u00a0",
+      "allow_insecure_http": false,
+      "expected": "rejected"
+    },
+    {
+      "id": "s5:del",
+      "url": "https://example.com/\u007f",
+      "allow_insecure_http": false,
+      "expected": "rejected"
+    },
+    {
+      "id": "s5:bom",
+      "url": "https://example.com/\ufeff",
+      "allow_insecure_http": false,
+      "expected": "rejected"
+    },
+    {
+      "id": "s6:empty-host",
+      "url": "https://",
+      "allow_insecure_http": false,
+      "expected": "rejected"
+    },
+    {
+      "id": "s6:empty-host-port",
+      "url": "https://:8080",
+      "allow_insecure_http": false,
+      "expected": "rejected"
+    },
+    {
+      "id": "s5:space-in-host",
+      "url": "https://exa mple.com",
+      "allow_insecure_http": false,
+      "expected": "rejected"
+    },
+    {
+      "id": "s7:bang-in-host",
+      "url": "https://exa!mple.com",
+      "allow_insecure_http": false,
+      "expected": "rejected"
+    },
+    {
+      "id": "s7:non-ascii-host",
+      "url": "https://ex\u00e4mple.com",
+      "allow_insecure_http": false,
+      "expected": "rejected"
+    },
+    {
+      "id": "s7:ipv6-zone-id",
+      "url": "https://[::1%25eth0]",
+      "allow_insecure_http": false,
+      "expected": "rejected"
+    },
+    {
+      "id": "s7:ipv6-bad-char",
+      "url": "https://[::g]",
+      "allow_insecure_http": false,
+      "expected": "rejected"
+    },
+    {
+      "id": "s8:port-99999",
+      "url": "http://127.0.0.1:99999",
+      "allow_insecure_http": false,
+      "expected": "rejected"
+    },
+    {
+      "id": "s8:port-empty",
+      "url": "http://127.0.0.1:",
+      "allow_insecure_http": false,
+      "expected": "rejected"
+    },
+    {
+      "id": "s8:port-zero",
+      "url": "http://127.0.0.1:0",
+      "allow_insecure_http": false,
+      "expected": "rejected"
+    },
+    {
+      "id": "s8:port-leading-zero",
+      "url": "http://127.0.0.1:080",
+      "allow_insecure_http": false,
+      "expected": "rejected"
+    },
+    {
+      "id": "s8:port-65536-https",
+      "url": "https://example.com:65536",
+      "allow_insecure_http": false,
+      "expected": "rejected"
+    },
+    {
+      "id": "s8:port-non-digit-https",
+      "url": "https://example.com:80a",
+      "allow_insecure_http": false,
+      "expected": "rejected"
+    },
+    {
+      "id": "s8:port-65535",
+      "url": "http://127.0.0.1:65535",
+      "allow_insecure_http": false,
+      "expected": "allowed"
+    },
+    {
+      "id": "s8:ipv6-port-empty",
+      "url": "https://[::1]:",
+      "allow_insecure_http": false,
+      "expected": "rejected"
+    },
+    {
+      "id": "s7:quad-octet-256",
+      "url": "http://127.0.0.256",
+      "allow_insecure_http": false,
+      "expected": "rejected"
+    },
+    {
+      "id": "s7:quad-leading-zero",
+      "url": "http://127.0.0.01",
+      "allow_insecure_http": false,
+      "expected": "rejected"
+    },
+    {
+      "id": "defect:backslash-in-authority-opt-in",
+      "url": "http://10.0.0.5\\x",
+      "allow_insecure_http": true,
+      "expected": "rejected"
+    },
+    {
+      "id": "s7:unterminated-bracket-opt-in",
+      "url": "http://[::1",
+      "allow_insecure_http": true,
+      "expected": "rejected"
+    },
+    {
+      "id": "s3:userinfo-https",
+      "url": "https://u@example.com",
+      "allow_insecure_http": false,
+      "expected": "rejected"
+    },
+    {
+      "id": "opt-in-type:string-false-https",
+      "url": "https://example.com",
+      "allow_insecure_http": "false",
+      "expected": "rejected"
+    },
+    {
+      "id": "opt-in-type:number-1-https",
+      "url": "https://example.com",
+      "allow_insecure_http": 1,
+      "expected": "rejected"
+    },
+    {
+      "id": "opt-in-type:string-false-http",
+      "url": "http://10.0.0.5",
+      "allow_insecure_http": "false",
+      "expected": "rejected"
+    },
+    {
+      "id": "opt-in-type:number-1-http",
+      "url": "http://10.0.0.5",
+      "allow_insecure_http": 1,
+      "expected": "rejected"
+    },
+    {
+      "id": "opt-in-type:null-is-off",
+      "url": "http://10.0.0.5",
+      "allow_insecure_http": null,
+      "expected": "rejected"
+    },
+    {
+      "id": "opt-in-type:null-https",
+      "url": "https://example.com",
+      "allow_insecure_http": null,
+      "expected": "allowed"
+    },
+    {
+      "id": "allowed:https-10.0.0.5",
+      "url": "https://10.0.0.5",
+      "allow_insecure_http": false,
+      "expected": "allowed"
+    },
+    {
+      "id": "allowed:https-ipv6-global",
+      "url": "https://[2001:db8::1]",
+      "allow_insecure_http": false,
+      "expected": "allowed"
+    },
+    {
+      "id": "allowed:localhost-path",
+      "url": "http://LOCALHOST/x",
+      "allow_insecure_http": false,
+      "expected": "allowed"
+    },
+    {
+      "id": "allowed:opt-in-upper-http-10.0.0.5",
+      "url": "HTTP://10.0.0.5",
+      "allow_insecure_http": true,
+      "expected": "allowed"
+    },
+    {
+      "id": "s1:ftp-example.com",
+      "url": "ftp://example.com",
+      "allow_insecure_http": false,
+      "expected": "rejected"
+    },
+    {
+      "id": "s3:userinfo-user-https",
+      "url": "https://user@example.com",
+      "allow_insecure_http": false,
+      "expected": "rejected"
+    },
+    {
+      "id": "s4:backslash-in-path",
+      "url": "https://example.com/\\x",
+      "allow_insecure_http": false,
+      "expected": "rejected"
+    },
+    {
+      "id": "s7:percent-in-host",
+      "url": "https://exa%20mple.com",
+      "allow_insecure_http": false,
+      "expected": "rejected"
+    },
+    {
+      "id": "s7:https-quad-leading-zero",
+      "url": "https://127.0.0.01",
+      "allow_insecure_http": false,
+      "expected": "rejected"
+    },
+    {
+      "id": "s7:https-quad-octet-256",
+      "url": "https://127.0.0.256",
+      "allow_insecure_http": false,
+      "expected": "rejected"
+    },
+    {
+      "id": "s7:https-octal-octet",
+      "url": "https://0177.0.0.1",
+      "allow_insecure_http": false,
+      "expected": "rejected"
+    },
+    {
+      "id": "s7:five-octets",
+      "url": "https://1.2.3.4.5",
+      "allow_insecure_http": false,
+      "expected": "rejected"
+    },
+    {
+      "id": "s7:decimal-int-12-digits",
+      "url": "https://999999999999",
+      "allow_insecure_http": false,
+      "expected": "rejected"
+    },
+    {
+      "id": "s7:hex-last-label-0x100",
+      "url": "https://1.2.3.0x100",
+      "allow_insecure_http": false,
+      "expected": "rejected"
+    },
+    {
+      "id": "s7:punycode-idn",
+      "url": "https://xn--ls8h",
+      "allow_insecure_http": false,
+      "expected": "rejected"
+    },
+    {
+      "id": "s7:punycode-xn--a",
+      "url": "https://xn--a",
+      "allow_insecure_http": false,
+      "expected": "rejected"
+    },
+    {
+      "id": "s7:punycode-upper",
+      "url": "https://XN--A",
+      "allow_insecure_http": false,
+      "expected": "rejected"
+    },
+    {
+      "id": "s7:trailing-dot",
+      "url": "https://example.com.",
+      "allow_insecure_http": false,
+      "expected": "rejected"
+    },
+    {
+      "id": "s7:empty-label",
+      "url": "https://a..b",
+      "allow_insecure_http": false,
+      "expected": "rejected"
+    },
+    {
+      "id": "s7:unterminated-bracket-https",
+      "url": "https://[::1",
+      "allow_insecure_http": false,
+      "expected": "rejected"
+    },
+    {
+      "id": "s7:quad-leading-zero-opt-in",
+      "url": "http://127.0.0.01",
+      "allow_insecure_http": true,
+      "expected": "rejected"
+    },
+    {
+      "id": "s8:port-65536",
+      "url": "http://127.0.0.1:65536",
+      "allow_insecure_http": false,
+      "expected": "rejected"
+    },
+    {
+      "id": "s8:port-non-digit-http",
+      "url": "http://127.0.0.1:80a",
+      "allow_insecure_http": false,
+      "expected": "rejected"
+    },
+    {
+      "id": "s9:invalid-ipv6-literal",
+      "url": "https://[1::2::3]",
+      "allow_insecure_http": false,
+      "expected": "rejected"
+    },
+    {
+      "id": "opt-in-type:string-true-http",
+      "url": "http://10.0.0.5",
+      "allow_insecure_http": "true",
+      "expected": "rejected"
+    },
+    {
+      "id": "opt-in:http-10.0.0.5",
+      "url": "http://10.0.0.5",
+      "allow_insecure_http": true,
+      "expected": "allowed"
+    },
+    {
+      "id": "opt-in:ftp-10.0.0.5",
+      "url": "ftp://10.0.0.5",
+      "allow_insecure_http": true,
+      "expected": "rejected"
+    },
+    {
+      "id": "opt-in:userinfo-10.0.0.5",
+      "url": "http://u@10.0.0.5",
+      "allow_insecure_http": true,
+      "expected": "rejected"
+    }
+  ],
+  "hosts": [
+    {
+      "id": "host:localhost",
+      "host": "localhost",
+      "expected": "loopback"
+    },
+    {
+      "id": "host:LOCALHOST",
+      "host": "LOCALHOST",
+      "expected": "loopback"
+    },
+    {
+      "id": "host:127.0.0.1",
+      "host": "127.0.0.1",
+      "expected": "loopback"
+    },
+    {
+      "id": "host:127.255.255.254",
+      "host": "127.255.255.254",
+      "expected": "loopback"
+    },
+    {
+      "id": "host:ipv6-short",
+      "host": "::1",
+      "expected": "loopback"
+    },
+    {
+      "id": "host:ipv6-expanded",
+      "host": "0:0:0:0:0:0:0:1",
+      "expected": "loopback"
+    },
+    {
+      "id": "host:bracketed-ipv6",
+      "host": "[::1]",
+      "expected": "non-loopback"
+    },
+    {
+      "id": "host:0.0.0.0",
+      "host": "0.0.0.0",
+      "expected": "non-loopback"
+    },
+    {
+      "id": "host:ipv6-unspecified",
+      "host": "::",
+      "expected": "non-loopback"
+    },
+    {
+      "id": "host:127.1",
+      "host": "127.1",
+      "expected": "non-loopback"
+    },
+    {
+      "id": "host:localhost-trailing-dot",
+      "host": "localhost.",
+      "expected": "non-loopback"
+    },
+    {
+      "id": "host:empty",
+      "host": "",
+      "expected": "non-loopback"
+    },
+    {
+      "id": "host:hex-octet",
+      "host": "0x7f.0.0.1",
+      "expected": "non-loopback"
+    },
+    {
+      "id": "host:decimal-int",
+      "host": "2130706433",
+      "expected": "non-loopback"
+    },
+    {
+      "id": "host:octal-octet",
+      "host": "0177.0.0.1",
+      "expected": "non-loopback"
+    },
+    {
+      "id": "host:ipv4-mapped",
+      "host": "::ffff:127.0.0.1",
+      "expected": "non-loopback"
+    },
+    {
+      "id": "host:127.0.0.1.evil.com",
+      "host": "127.0.0.1.evil.com",
+      "expected": "non-loopback"
+    },
+    {
+      "id": "host:bracketed-ipv6-expanded",
+      "host": "[0:0:0:0:0:0:0:1]",
+      "expected": "non-loopback"
+    },
+    {
+      "id": "host:octet-256",
+      "host": "127.0.0.256",
+      "expected": "non-loopback"
+    },
+    {
+      "id": "host:leading-zero-octet",
+      "host": "127.0.0.01",
+      "expected": "non-loopback"
+    }
+  ]
+}
