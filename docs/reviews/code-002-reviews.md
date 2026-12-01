@@ -64,3 +64,24 @@ orchestrator re-computed on return; the orchestrator ran the regression evidence
   carried into Task 002-08. Round 3 is within the retry limit (two retries).
 - **Evidence (orchestrator):** `npm test` 350/350, `pytest` 550 passed / 5 skipped, `run-parity` 13 files /
   1092 / 0 (pins 1079 / 1092 / 13), both smoke scripts exit 0, positional refs 0 errors.
+- **CI:** run `46559339322` on `086cbb0`: all jobs green.
+
+## 002-04 — stubs: sidecar startup contract, digest constants, startup codes
+
+- **Round 1** (fingerprint `ff098769545e`, match): CHANGES_REQUESTED, `has_critical_issues: true`. B-1 the new
+  `_fail` membership check turned a reachable warm-up `WindowExceedsMaxTokens` (code outside the
+  closed set) into an uncaught traceback instead of one `startup_failed` line (reproduced with a
+  1025-special-token tokenizer). M-1 the `SidecarErrorCode` members were checked by a tautology.
+  MINOR: `__main__.__all__` helpers unchecked; no subprocess timeout; env leakage; docs; stale doc
+  references (pinned `@086cbb0`); a 002-10 carry-over; the scratch download (deleted).
+- **Round 2** (fingerprint `a20cbbfd8cc5`, match): **APPROVED**, `has_critical_issues: false`. `main()` maps the
+  warm-up overflow to `model_load_failed` (data-model §4.1, C-9 step 5) — four mutants killed; the
+  `get_args(SidecarErrorCode)` check kills drop/add mutants; 25 of 26 mutants killed (the survivor is
+  the inherent stub-stage `main()` wiring). Doc nits (task deviation note, CHANGELOG item for
+  002-37, `.AGENTS.md`, 002-10 placement) applied by the orchestrator.
+- **AC-4.8 evidence:** HF paths-info LFS oid and `shasum -a 256` of the downloaded `tokenizer.json`
+  both `f90a8f9bb9f8e1dc73296a6c838548018f8a9a1d7ee19a2b0240aa47cf629fa5`, 34,387,758 bytes, revision
+  `678a931cd44e0d00c86a6dc9bb23652f8a08cb6c` (reproduced independently by the orchestrator and the
+  developer).
+- **Evidence (orchestrator):** `npm test` 350/350, `pytest` 557 passed / 5 skipped, `run-parity` 1092 / 0,
+  both smoke scripts exit 0.

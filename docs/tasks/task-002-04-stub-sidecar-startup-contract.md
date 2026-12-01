@@ -115,15 +115,20 @@ If the value differs or cannot be reproduced, the constant is not committed and 
 
 ## Acceptance Criteria
 
-- [ ] AC-4.1 (constant and literal test): TC-UNIT-01 passes.
-- [ ] AC-4.8 (evidence): the reproduction above is in the hand-back; Task 002-38 copies it into
+- [x] AC-4.1 (constant and literal test): TC-UNIT-01 passes.
+- [x] AC-4.8 (evidence): the reproduction above is in the hand-back; Task 002-38 copies it into
   the PR description.
-- [ ] Constants, code set, and helper signatures exist and are exported as listed.
-- [ ] Startup behaviour is unchanged; TC-E2E-01 passes.
-- [ ] No Dockerfile, container script, or middleware file is touched.
-- [ ] Full regression passes; `python/inguard/.AGENTS.md` updated.
+- [x] Constants, code set, and helper signatures exist and are exported as listed.
+- [x] Startup behaviour is unchanged; TC-E2E-01 passes.
+- [x] No Dockerfile, container script, or middleware file is touched.
+- [x] Full regression passes; `python/inguard/.AGENTS.md` updated.
 
 ## Notes
+
+**Deviation (code review B-1, 2026-12-01).** One startup output changed: a warm-up
+`WindowExceedsMaxTokens` now prints `startup_failed` with `model_load_failed` and
+`detail: "WindowExceedsMaxTokens"` instead of `window_exceeds_max_tokens`. This follows data-model
+§4.1 and rule C-9 step 5; the new `_fail` membership check would otherwise raise a traceback.
 
 `[STUB CREATION]` task, Python only.
 

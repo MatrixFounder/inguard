@@ -123,7 +123,7 @@ One item maps one RTM requirement of [TASK.md](TASK.md) §1 to its tasks:
   - Description File: [002-03](tasks/task-002-03-stub-url-classifier-client-options.md)
   - Priority: Critical
   - Dependencies: none
-- [ ] [R-03] [R-04] **Task 002-04** — Sidecar startup contract: digest constants, startup codes,
+- [x] [R-03] [R-04] **Task 002-04** — Sidecar startup contract: digest constants, startup codes,
   CLI helpers, digest reproduction (`[STUB CREATION]`)
   - Use Cases: UC-1
   - Description File: [002-04](tasks/task-002-04-stub-sidecar-startup-contract.md)
@@ -392,7 +392,7 @@ The `v0.2.0` tag is an operator action after the merge (TASK §3).
     {"id": "002-01", "title": "Error code, schema v2", "stage": "Stage 0 Contracts", "est": 4, "deps": [], "status": "done"},
     {"id": "002-02", "title": "Rules and doc schemas", "stage": "Stage 0 Contracts", "est": 4, "deps": ["002-01"], "status": "done"},
     {"id": "002-03", "title": "Stub URL and options", "stage": "Stage 1 Stubs", "est": 4, "deps": [], "status": "done"},
-    {"id": "002-04", "title": "Stub sidecar startup", "stage": "Stage 1 Stubs", "est": 3, "deps": [], "status": "not-started"},
+    {"id": "002-04", "title": "Stub sidecar startup", "stage": "Stage 1 Stubs", "est": 3, "deps": [], "status": "done"},
     {"id": "002-05", "title": "Stub maxUnits, wi63-v2", "stage": "Stage 1 Stubs", "est": 3, "deps": [], "status": "not-started"},
     {"id": "002-06", "title": "Stub L1 view, YAML gate", "stage": "Stage 1 Stubs", "est": 3, "deps": ["002-02"], "status": "not-started"},
     {"id": "002-07", "title": "Stub perf counters, redos", "stage": "Stage 1 Stubs", "est": 3, "deps": [], "status": "not-started"},
@@ -450,7 +450,7 @@ gantt
     002-02 Rules and doc schemas:done, t002x02, 4, 4ms
   section Stage 1 Stubs
     002-03 Stub URL and options:done, t002x03, 0, 4ms
-    002-04 Stub sidecar startup:t002x04, 0, 3ms
+    002-04 Stub sidecar startup:done, t002x04, 0, 3ms
     002-05 Stub maxUnits, wi63-v2:t002x05, 0, 3ms
     002-07 Stub perf counters, redos:t002x07, 0, 3ms
     002-06 Stub L1 view, YAML gate:t002x06, 8, 3ms
@@ -501,8 +501,8 @@ Ready to start — every dependency done:
 - **002-08** Client URL rules — 4 h, slack 1 h
 - **002-06** Stub L1 view, YAML gate — 3 h, slack 2 h
 - **002-24** Hash locks and bounds — 4 h, slack 4 h
-- **002-04** Stub sidecar startup — 3 h, slack 6 h
 - **002-19** Rename test fixtures — 2 h, slack 6 h
+- **002-10** Fail-closed tokenizer pin — 3 h, slack 7 h
 - **002-05** Stub maxUnits, wi63-v2 — 3 h, slack 11 h
 - **002-27a** IaC tool installers — 3 h, slack 13 h
 - **002-07** Stub perf counters, redos — 3 h, slack 18 h

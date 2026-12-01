@@ -37,6 +37,10 @@ code.
      transport `ValueError` maps there, a non-parse error included (R-06);
   10. widened L1 matching, which can raise judge calls (R-08).
 
+  Also in `0.2.0`, outside "Breaking changes" (Task 002-04 review N-1): a sidecar warm-up window
+  overflow at startup reports `model_load_failed` with `detail: "WindowExceedsMaxTokens"` instead
+  of `window_exceeds_max_tokens`.
+
 ### Changes in Existing Files
 
 #### File: `README.md`

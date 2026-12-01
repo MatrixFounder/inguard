@@ -56,6 +56,12 @@ before bind.
 
 - Describe the default digest, the opt-out, the two codes, and the event.
 
+#### File: `python/tests/test_stub_sidecar_startup.py` (carried from the Task 002-04 review, m-7)
+
+- It asserts that `SidecarConfig(model_dir=...)` has `expected_tokenizer_sha256 is None`, the
+  stub-stage default. This task changes the default to `DEFAULT_HORIZON_TOKENIZER_SHA256`; update
+  that assertion in the same change.
+
 ### New Files
 
 - `python/tests/test_sidecar_tokenizer_digest.py` — the tests below.

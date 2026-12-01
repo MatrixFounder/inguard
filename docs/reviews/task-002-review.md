@@ -41,7 +41,7 @@ Coverage is complete: all 11 open issues and WI-1..WI-17 map to a requirement; e
 
 - **m-1** SEC-13 target status `fixed` overstates while 401 rate limiting remains: use `mitigated` or keep `documented` re-scoped.
 - **m-2** AC-3.2: "a non-empty token shorter than 32" (empty = auth off today); AC-3.3: which opt-in values enable, whether others fail startup.
-- **m-3** R-04: tokenizer mismatch today emits `model_sha256_mismatch` (`model.py:161-162`) — the switch is operator-visible (CHANGELOG); code for a malformed tokenizer digest; whether `unpinned` is matched after trim/lowercase; test that a custom `INGUARD_MODEL_SHA256` with the tokenizer digest unset yields a mismatch, not an implicit unpin.
+- **m-3** R-04: tokenizer mismatch today emits `model_sha256_mismatch` (`model.py:161-162@086cbb0`) — the switch is operator-visible (CHANGELOG); code for a malformed tokenizer digest; whether `unpinned` is matched after trim/lowercase; test that a custom `INGUARD_MODEL_SHA256` with the tokenizer digest unset yields a mismatch, not an implicit unpin.
 - **m-4** AC-3.5: does 1..65535 apply to `--port` (argparse accepts 0/negative); is an invalid `INGUARD_PORT` an error when `--port` overrides it — validate both, always.
 - **m-5** AC-11.14 contradicts AC-3.5 (fixed `INGUARD_PORT=9090` in the container smoke) and traces to no ledger item — scope to host-side live harnesses or drop.
 - **m-6** AC-11.7 "README lines 9–10" will drift — cite the sentence ("Failures are fail-closed by default…").
@@ -102,7 +102,7 @@ Return TASK.md to the Analyst: fix B-1 and B-2; resolve M-1..M-13 (M-4/M-5/M-6 c
 - **R2-1 (MAJOR, medium):** D-8 and D-9 are labelled `operator`, but they are Analyst judgment calls — relabel to `analyst` or record operator confirmation.
 - **R2-2 (MINOR):** D-8 covers only remote `http:`; other static URL defects (non-`http(s)` scheme, `@`, `\`, unparsable) still fail per call with an A1 code — extend construction-time validation or record the residual in the SEC-16 note and README.
 - **R2-3 (MINOR):** digest casing and the `unpinned` match are ambiguous — validate after the existing trim + lowercase; state how `unpinned` compares; `None` yields `tokenizer_sha256_invalid`.
-- **R2-4 (MINOR):** startup codes inconsistent — reuse `invalid_configuration` (`__main__.py:80-86`, ARCHITECTURE §10.3) or give every startup failure a code; list all new codes in OQ-2.
+- **R2-4 (MINOR):** startup codes inconsistent — reuse `invalid_configuration` (`__main__.py:80-86@086cbb0`, ARCHITECTURE §10.3) or give every startup failure a code; list all new codes in OQ-2.
 - **R2-5 (MINOR):** some AC-9.2 must-stay-accepted vectors are likely rejected by both parsers today (`%` line after `---`; `%` at column 0 in a top-level block scalar) — give exact accept texts proven accepted in both runtimes.
 - **R2-6 (MINOR):** no core-only lock — add a `.` lock for CPython 3.12/3.14 or state the trade-off for gate 4 and the sdist base smoke.
 - **R2-7 (MINOR):** `--no-index` project installs need `--no-build-isolation` with the build lock pre-installed — say so in AC-1.2.

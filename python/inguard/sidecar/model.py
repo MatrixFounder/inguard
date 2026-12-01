@@ -29,6 +29,25 @@ DEFAULT_MODEL_FILE = "onnx/model_quantized.onnx"
 DEFAULT_HORIZON_MODEL_SHA256 = (
     "682d805f93f823d5a1ac73bd55808719c5489f14846faf20b97fd40dfc28b4be"
 )
+# sha256 of `tokenizer.json` in Hugging Face repository `Horizon-Labs/prompt-injection-guard-base`
+# at revision `678a931cd44e0d00c86a6dc9bb23652f8a08cb6c` (34,387,758 bytes; TASK D-7).
+DEFAULT_HORIZON_TOKENIZER_SHA256 = (
+    "f90a8f9bb9f8e1dc73296a6c838548018f8a9a1d7ee19a2b0240aa47cf629fa5"
+)
+# `INGUARD_TOKENIZER_SHA256=unpinned` is the explicit opt-out of the tokenizer pin (Task 002-10).
+TOKENIZER_SHA256_UNPINNED = "unpinned"
+# Closed set of `startup_failed` codes (ARCHITECTURE §4.1, rule C-9).
+STARTUP_FAILURE_CODES: frozenset[str] = frozenset(
+    {
+        "invalid_configuration",
+        "auth_token_required",
+        "model_file_missing",
+        "tokenizer_sha256_invalid",
+        "model_sha256_mismatch",
+        "tokenizer_sha256_mismatch",
+        "model_load_failed",
+    }
+)
 TOKENIZER_FILE = "tokenizer.json"
 MAX_WINDOW_TOKENS = 1024
 
@@ -42,6 +61,8 @@ _HEX64 = re.compile(r"[0-9a-f]{64}")
 SidecarErrorCode = Literal[
     "model_file_missing",
     "model_sha256_mismatch",
+    "tokenizer_sha256_invalid",
+    "tokenizer_sha256_mismatch",
     "window_exceeds_max_tokens",
 ]
 
@@ -325,9 +346,12 @@ def load_model(config: SidecarConfig) -> LoadedModel:
 
 __all__ = [
     "DEFAULT_HORIZON_MODEL_SHA256",
+    "DEFAULT_HORIZON_TOKENIZER_SHA256",
     "DEFAULT_MODEL_FILE",
     "INJECTION_CLASS_INDEX",
     "MAX_WINDOW_TOKENS",
+    "STARTUP_FAILURE_CODES",
+    "TOKENIZER_SHA256_UNPINNED",
     "LoadedModel",
     "SidecarConfig",
     "SidecarError",
