@@ -40,12 +40,18 @@ passes the nested-quantifier check when:
 
 #### File: `ts/test/stub-perf.test.mjs` and `python/tests/test_stub_perf.py`
 
-- TC-E2E-02 of Task 002-07 (all six vectors `safe: false`) changes to assert `expected_safe`,
+- TC-E2E-02 of Task 002-07 (all seven vectors `safe: false`) changes to assert `expected_safe`,
   or moves into the two files above.
 
 #### File: `ts/src/.AGENTS.md`, `python/inguard/.AGENTS.md`
 
 - Describe the accepted shape.
+
+#### Carried from the Task 002-07 code review
+
+- N-5: rule C-2 does not say that `D` is an unquantified atom. Implement it as one: a body such
+  as `(a+)+` or `(a{1,5})+` has no `D`, so it stays rejected. The existing catastrophic fixtures
+  cover these shapes.
 
 ### Component Integration
 
@@ -59,8 +65,10 @@ through the same check (rule C-7, C-8); they gain the same accepted shape.
 ### End-to-end Tests
 
 1. **TC-E2E-01 (AC-13.3):** `corpus/redos.json` in both runtimes and `run-parity`.
-   - Expected Result: `(?:[0-9]{1,3}\.){3}[0-9]{1,3}` and `^[a-z]+(?:-[a-z]+)*$` are safe;
-     `(?:[0-9]+\.?)+`, `(?:[a-z.]+\.)+`, `(?:\w+\s?)*`, `(a?b)+` are unsafe; parity `diffs=0`.
+   - Expected Result: `(?:[0-9]{1,3}\.){3}[0-9]{1,3}`, `^[a-z]+(?:-[a-z]+)*$` and `(a?b)+` are
+     safe; `(?:[0-9]+\.?)+`, `(?:[a-z.]+\.)+`, `(?:[a-z]+\s?)*` are unsafe through this rule, and
+     `(?:\w+\s?)*` stays unsafe through `shorthand_char_class`; parity `diffs=0` (amended
+     2026-12-01, Task 002-07 review M-2/M-3).
    - Fails when the disjointness condition is dropped (`(?:[a-z.]+\.)+` then passes).
 
 ### Unit Tests

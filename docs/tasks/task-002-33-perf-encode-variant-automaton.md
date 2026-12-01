@@ -36,6 +36,16 @@ variants, so that the output text is scanned once and findings and offsets stay 
 
 - Describe the automaton and the retained reference.
 
+#### Carried from the Task 002-07 code review
+
+- m-2: since Task 002-07, `checkOutput` / `check_output` build one pattern list from every
+  candidate's `encodeVariants` and scan once. The match path therefore lost its short-circuit:
+  up to about 4.3x in TS on a matching 1 MB output, bounded by the old no-match cost. Record the
+  before and after timings of both paths in the AC-12.5 notes.
+- m-6: `corpus/output.json` never exercises the sliding n-gram encoded-variant candidates (a
+  mutant that uses only the first candidate survives). The seeded generator of this task embeds
+  variants of n-gram candidates, not only of whole fragments.
+
 ### Component Integration
 
 `checkOutput` already calls `buildMatcher` (Task 002-07); its public signature is unchanged.

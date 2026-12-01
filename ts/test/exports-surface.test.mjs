@@ -179,7 +179,15 @@ for (const [subpath, expected] of Object.entries(SURFACE)) {
 }
 
 test('internal leaf modules are not importable through the package', async () => {
-  for (const spec of ['inguard/rules/_l1_view', 'inguard/_yaml_gate', 'inguard/_loopback']) {
+  for (const spec of [
+    'inguard/rules/_l1_view',
+    'inguard/_yaml_gate',
+    'inguard/_loopback',
+    'inguard/span/_prepared',
+    'inguard/span/_stats',
+    'inguard/tool_policy/_stats',
+    'inguard/output/_aho',
+  ]) {
     await assert.rejects(import(spec), `${spec} must not resolve`);
     assert.throws(() => require(spec), `${spec} must not resolve (CJS)`);
   }
@@ -190,6 +198,19 @@ test('the internal L1 view types never appear in the public .d.ts files', () => 
     for (const rel of ['index.d.ts', 'rules/index.d.ts']) {
       const dts = fs.readFileSync(new URL(`../../dist/${dir}/${rel}`, import.meta.url), 'utf8');
       assert.doesNotMatch(dts, /L1Targets|buildL1Targets/, `${dir}/${rel}`);
+    }
+  }
+});
+
+test('the Task 002-07 internal names never appear in the public .d.ts files', () => {
+  for (const dir of ['esm', 'cjs']) {
+    for (const rel of ['index.d.ts', 'span/index.d.ts', 'tool_policy/index.d.ts', 'output/index.d.ts', 'core/index.d.ts']) {
+      const dts = fs.readFileSync(new URL(`../../dist/${dir}/${rel}`, import.meta.url), 'utf8');
+      assert.doesNotMatch(
+        dts,
+        /__spanStats|__toolPolicyStats|__resetSpanStats|__resetToolPolicyStats|__count\w*|\bMatch\b|PreparedDoc|SpanStats|ToolPolicyStats|prepareDocument|verifySpanPrepared|buildMatcher|linearScan|TOOL_POLICY_CACHE_MAX_ENTRIES/,
+        `${dir}/${rel}`,
+      );
     }
   }
 });

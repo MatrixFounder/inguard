@@ -29,6 +29,23 @@ from inguard.normalize import (
 )
 
 
+# Test-only counter (rule C-14, Task 002-07): each normalization of a document unit inside this
+# module, i.e. each miss of the per-unit cache in `verify_span`. Not counted: the quote, the
+# per-unit `normalize` of `run_guard`, the view built by `scan_rules`.
+_UNIT_PREPARATIONS = 0
+
+
+def _span_stats() -> dict[str, int]:
+    """Test-only: reads the unit-preparation counter as `{"unit_preparations": n}`."""
+    return {"unit_preparations": _UNIT_PREPARATIONS}
+
+
+def _reset_span_stats() -> None:
+    """Test-only: clears the unit-preparation counter."""
+    global _UNIT_PREPARATIONS
+    _UNIT_PREPARATIONS = 0
+
+
 @dataclass(frozen=True)
 class VerifySpanOptions:
     """Configuration for `verify_span` window bounds and normalization."""
@@ -328,6 +345,8 @@ def verify_span(
         cached = prepared_by_idx.get(array_idx)
         if cached is not None:
             return cached
+        global _UNIT_PREPARATIONS
+        _UNIT_PREPARATIONS += 1
         unit = doc.units[array_idx]
         norm = normalize(unit.text, norm_opts)
         tokens = _tokenize_folded(match_view(norm.text))

@@ -1,0 +1,39 @@
+{
+  "vectors": [
+    {
+      "id": "accept-dotted-quad",
+      "pattern": "(?:[0-9]{1,3}\\.){3}[0-9]{1,3}",
+      "expected_safe": true
+    },
+    {
+      "id": "accept-hyphen-words",
+      "pattern": "^[a-z]+(?:-[a-z]+)*$",
+      "expected_safe": true
+    },
+    {
+      "id": "reject-digits-optional-dot",
+      "pattern": "(?:[0-9]+\\.?)+",
+      "expected_safe": false
+    },
+    {
+      "id": "reject-letters-dot-overlap",
+      "pattern": "(?:[a-z.]+\\.)+",
+      "expected_safe": false
+    },
+    {
+      "id": "reject-word-optional-space",
+      "pattern": "(?:\\w+\\s?)*",
+      "expected_safe": false
+    },
+    {
+      "id": "reject-letters-optional-space",
+      "pattern": "(?:[a-z]+\\s?)*",
+      "expected_safe": false
+    },
+    {
+      "id": "accept-optional-a-then-b",
+      "pattern": "(a?b)+",
+      "expected_safe": true
+    }
+  ]
+}

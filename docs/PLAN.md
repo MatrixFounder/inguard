@@ -143,7 +143,7 @@ One item maps one RTM requirement of [TASK.md](TASK.md) §1 to its tasks:
   - Description File: [002-06](tasks/task-002-06-stub-l1-view-yaml-gate.md)
   - Priority: High
   - Dependencies: Task 002-02
-- [ ] [R-12] [R-13] **Task 002-07** — Performance counters, reference paths, `corpus/redos.json`
+- [x] [R-12] [R-13] **Task 002-07** — Performance counters, reference paths, `corpus/redos.json`
   (`[STUB CREATION]`, cuttable)
   - Use Cases: UC-3
   - Description File: [002-07](tasks/task-002-07-stub-perf-counters-redos-corpus.md)
@@ -397,7 +397,7 @@ The `v0.2.0` tag is an operator action after the merge (TASK §3).
     {"id": "002-04", "title": "Stub sidecar startup", "stage": "Stage 1 Stubs", "est": 3, "deps": [], "status": "done"},
     {"id": "002-05", "title": "Stub maxUnits, wi63-v2", "stage": "Stage 1 Stubs", "est": 3, "deps": [], "status": "done"},
     {"id": "002-06", "title": "Stub L1 view, YAML gate", "stage": "Stage 1 Stubs", "est": 3, "deps": ["002-02"], "status": "done"},
-    {"id": "002-07", "title": "Stub perf counters, redos", "stage": "Stage 1 Stubs", "est": 3, "deps": [], "status": "not-started"},
+    {"id": "002-07", "title": "Stub perf counters, redos", "stage": "Stage 1 Stubs", "est": 3, "deps": [], "status": "done"},
     {"id": "002-08", "title": "Client URL rules", "stage": "Stage 2 Logic", "est": 4, "deps": ["002-03"], "status": "not-started"},
     {"id": "002-09", "title": "Sidecar bind guard, port", "stage": "Stage 2 Logic", "est": 4, "deps": ["002-04", "002-08"], "status": "not-started"},
     {"id": "002-10", "title": "Fail-closed tokenizer pin", "stage": "Stage 2 Logic", "est": 3, "deps": ["002-04"], "status": "not-started"},
@@ -454,7 +454,7 @@ gantt
     002-03 Stub URL and options:done, t002x03, 0, 4ms
     002-04 Stub sidecar startup:done, t002x04, 0, 3ms
     002-05 Stub maxUnits, wi63-v2:done, t002x05, 0, 3ms
-    002-07 Stub perf counters, redos:t002x07, 0, 3ms
+    002-07 Stub perf counters, redos:done, t002x07, 0, 3ms
     002-06 Stub L1 view, YAML gate:done, t002x06, 8, 3ms
   section Stage 2 Logic
     002-10 Fail-closed tokenizer pin:t002x10, 3, 3ms
@@ -507,7 +507,9 @@ Ready to start — every dependency done:
 - **002-10** Fail-closed tokenizer pin — 3 h, slack 7 h
 - **002-18** YAML directive gate — 3 h, slack 7 h
 - **002-27a** IaC tool installers — 3 h, slack 13 h
-- **002-07** Stub perf counters, redos — 3 h, slack 18 h
+- **002-33** Encode-variant automaton — 4 h, slack 18 h
+- **002-31** Tool policy cache — 3 h, slack 19 h
+- **002-35** ReDoS delimiter repeats — 3 h, slack 19 h
 - **002-20** Parity runner residuals — 3 h, slack 22 h
 
 Critical path — 29 h by estimates, 1 of 8 tasks done, 25 h remaining: 002-01 → 002-11 → 002-12 → 002-13 → 002-14 → 002-15 → 002-37 → 002-38.

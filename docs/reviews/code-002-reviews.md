@@ -126,3 +126,22 @@ orchestrator re-computed on return; the orchestrator ran the regression evidence
   and N-4 type-only re-export check applied in a follow-up.
 - **Evidence (orchestrator):** `npm test` 375/375, `pytest` 584 passed / 5 skipped, `run-parity` 14 files /
   1110 / 0 (pins 1097 / 1110 / 14), both smoke scripts exit 0, positional refs 10 of 10.
+- **CI:** run `46573318855` on `c8514b7`: all jobs green.
+
+## 002-07 — stubs: performance counters, prepared-document and matcher seams, `corpus/redos.json`
+
+- **Round 1** (fingerprint `1c47e3318b77`; reviewer pinned the diff by sha256 instead): CHANGES_REQUESTED,
+  `has_critical_issues: false`. All five developer deviations accepted; routing `checkOutput` through
+  the `_aho` seam is behaviour-identical (4,000-case differential, 0 diffs in both runtimes;
+  no-match cost unchanged, match path loses its short-circuit until 002-33). M-1 stale corpus counts
+  and runner docs. M-2 `(a?b)+` was pinned as rejected although the AD-13 rule accepts it (decided:
+  accepted; C-2 and 002-35 amended). M-3 `(?:\w+\s?)*` is rejected earlier by `shorthand_char_class`
+  (portable twin `(?:[a-z]+\s?)*` added). MINOR: three-drop witness, two sources of normalize options,
+  `.d.ts` regex gaps, `Match.index` units, pattern copy, CJS-vs-ESM comparison.
+- **Round 2** (fingerprint `bdc27621692e`, reproduced by the reviewer): **APPROVED**, `has_critical_issues: false`.
+  Precedence mutants RT8a/b and RP5a/b/c killed; type-only export mutants killed. Follow-ups applied:
+  TS `verifySpanPrepared` throws `TypeError` on an explicit `normalizeOpts` (mirrors Python
+  `ValueError`); `.AGENTS.md` contract; `\bMatch\b` in the negative regex. N-4 (no run_guard vector
+  with non-default normalize options) carried to 002-32; N-5 (`D` is an unquantified atom) to 002-35.
+- **Evidence (orchestrator):** `npm test` 387/387, `pytest` 591 passed / 5 skipped, `run-parity` 15 files /
+  1117 / 0 (pins 1104 / 1117 / 15), both smoke scripts exit 0.

@@ -50,6 +50,14 @@ prepared document, so that results stay identical while `normalize` runs once pe
 
 - Describe the internal module.
 
+#### Carried from the Task 002-07 code review
+
+- N-4: nothing tests that `runGuard` / `run_guard` pass the policy's normalize options into span
+  verification. Since Task 002-07, `prepareDocument(doc, normOpts)` is the only channel for them.
+  Add a `corpus/run_guard.json` vector with `normalize.format_chars: false` and a ZWSP inside the
+  unit, whose outcome differs from the default options; the mutant `prepareDocument(doc)` must
+  fail it in both runtimes.
+
 ### Component Integration
 
 `corpus/span.json` and `corpus/run_guard.json` outcomes and goldens stay identical.

@@ -267,3 +267,19 @@ def test_internal_view_builder_is_not_public() -> None:
     rules = importlib.import_module("inguard.rules")
     assert "_build_l1_targets" not in rules.__all__
     assert "_L1Targets" not in rules.__all__
+
+
+def test_task_002_07_internal_names_are_not_public() -> None:
+    hidden = {
+        "span": {"_span_stats", "_reset_span_stats", "prepare_document", "verify_span_prepared", "PreparedDoc"},
+        "tool_policy": {
+            "_tool_policy_stats",
+            "_reset_tool_policy_stats",
+            "_COMPILE_COUNT",
+            "TOOL_POLICY_CACHE_MAX_ENTRIES",
+        },
+        "output": {"build_matcher", "linear_scan", "Match"},
+    }
+    for name, names in hidden.items():
+        mod = importlib.import_module(f"inguard.{name}")
+        assert not names & set(mod.__all__), name

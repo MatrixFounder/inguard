@@ -630,7 +630,27 @@ def _parse_dot_path(path_str: str) -> tuple[str, ...] | None:
     return segments
 
 
+# Upper bound of the compiled-policy cache (rule C-14). STUB: not used yet (Task 002-31).
+TOOL_POLICY_CACHE_MAX_ENTRIES = 64
+
+# Test-only compile counter (Task 002-07): each policy compile increments it.
+_COMPILE_COUNT = 0
+
+
+def _tool_policy_stats() -> dict[str, int]:
+    """Test-only: reads the policy-compile counter as `{"compile_count": n}`."""
+    return {"compile_count": _COMPILE_COUNT}
+
+
+def _reset_tool_policy_stats() -> None:
+    """Test-only: clears the policy-compile counter."""
+    global _COMPILE_COUNT
+    _COMPILE_COUNT = 0
+
+
 def _compile_policy(raw_policy: dict[str, Any]) -> _CompiledPolicy | None:
+    global _COMPILE_COUNT
+    _COMPILE_COUNT += 1
     sv = validate_schema("tool-policy", raw_policy)
     if not sv.ok:
         return None

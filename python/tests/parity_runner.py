@@ -2,7 +2,7 @@
 """Python half of the cross-runtime parity harness (task 001-24).
 
 NOT a pytest module (no `test_` prefix): `scripts/run-parity.mjs` spawns it next to
-`ts/test/parity-runner.mjs` with `PYTHONPATH=python`. It evaluates every vector of the thirteen corpus
+`ts/test/parity-runner.mjs` with `PYTHONPATH=python`. It evaluates every vector of the fourteen corpus
 JSON files plus `corpus/smoke_dataset.jsonl` and prints ONE JSON document on stdout:
 
     {"runtime": "python", "results": {<corpus>: <canonical-JSON string>}, "skipped": {...},
@@ -33,6 +33,7 @@ transport) is imported from `test_run_guard` instead of being copied. Vectors re
     `{"$error": ...}` so it shows as a diff. JSON `null` for the opt-in is "option absent".
     8. yaml_directives (Task 002-06): per vector `{"gate": <bool>}` from `has_yaml_directive`. Task
     002-18 adds the loader outcome.
+    9. redos (Task 002-07): per vector `{"safe": <bool>}` from `check_regex_safety(...).ok`.
 
 Entries named `generated:*` are runner-local extras (not corpus items).
 """
@@ -94,6 +95,7 @@ from inguard.tool_policy import Approval, SessionLabels, ToolCall, check, verify
 from inguard._schemas import SCHEMA_NAMES, get_schema, validate_schema  # noqa: E402
 from inguard._loopback import is_loopback_bind_host  # noqa: E402
 from inguard._yaml_gate import has_yaml_directive  # noqa: E402
+from inguard._redos import check_regex_safety  # noqa: E402
 from inguard._types import Doc, Unit, Window  # noqa: E402
 from inguard.detectors import HttpDetector, SidecarTokenizer  # noqa: E402
 from inguard.detectors._options import (  # noqa: E402
@@ -737,6 +739,15 @@ async def eval_detector_options() -> dict[str, Any]:
     return out
 
 
+async def eval_redos() -> dict[str, Any]:
+    """Portable-dialect safety verdict per vector of corpus/redos.json (Task 002-07)."""
+    corpus = read_json("corpus/redos.json")
+    out: dict[str, Any] = {}
+    for v in corpus["vectors"]:
+        out[v["id"]] = await attempt(lambda v=v: {"safe": check_regex_safety(v["pattern"]).ok})
+    return out
+
+
 async def eval_yaml_directives() -> dict[str, Any]:
     """Raw directive gate verdict per vector of corpus/yaml_directives.json (Task 002-06)."""
     corpus = read_json("corpus/yaml_directives.json")
@@ -839,6 +850,7 @@ async def main() -> None:
         "detector_urls": eval_detector_urls,
         "detector_options": eval_detector_options,
         "yaml_directives": eval_yaml_directives,
+        "redos": eval_redos,
         "smoke_dataset": eval_smoke,
     }
     results: dict[str, str] = {}

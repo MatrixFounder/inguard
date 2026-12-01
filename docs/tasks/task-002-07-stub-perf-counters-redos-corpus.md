@@ -32,8 +32,12 @@ references.
     to `linearScan`.
 - `python/inguard/output/_aho.py` — `linear_scan(...)`, `build_matcher(...)`, same stub.
 - `corpus/redos.json` — `{"vectors": [{"id", "pattern", "expected_safe"}]}`.
-  - Accept: `(?:[0-9]{1,3}\.){3}[0-9]{1,3}` and `^[a-z]+(?:-[a-z]+)*$` (AC-13.1).
-  - Reject: `(?:[0-9]+\.?)+`, `(?:[a-z.]+\.)+`, `(?:\w+\s?)*`, `(a?b)+` (AC-13.3, rule C-2).
+  - Accept: `(?:[0-9]{1,3}\.){3}[0-9]{1,3}`, `^[a-z]+(?:-[a-z]+)*$` (AC-13.1), and `(a?b)+`.
+  - Reject: `(?:[0-9]+\.?)+`, `(?:[a-z.]+\.)+`, `(?:[a-z]+\s?)*`, and `(?:\w+\s?)*` (AC-13.3,
+    rule C-2).
+  - Amended 2026-12-01 (code review M-2/M-3): `(a?b)+` moves to accept under the AD-13 rule as
+    written; `(?:[a-z]+\s?)*` is added because `(?:\w+\s?)*` is rejected earlier by
+    `shorthand_char_class`. Seven vectors.
 - `ts/test/stub-perf.test.mjs` and `python/tests/test_stub_perf.py` — stub-stage tests. Tasks
   002-31, 002-32, and 002-35 change their assertions to the target values; Task 002-33 keeps
   TC-UNIT-03 as it is.
@@ -87,7 +91,7 @@ fills the cache, 002-32 the prepared document, 002-33 the automaton, 002-35 the 
    `corpus/tool_policy.json` in both runtimes after the moves.
    - Expected Result: every golden and outcome unchanged; parity `diffs=0`.
 2. **TC-E2E-02:** `corpus/redos.json` in both runtimes.
-   - Expected Result: today's outcome, `safe: false`, for all six vectors; parity `diffs=0`.
+   - Expected Result: today's outcome, `safe: false`, for all seven vectors; parity `diffs=0`.
    - Note: Task 002-35 asserts `expected_safe`.
 
 ### Unit Tests
@@ -114,11 +118,11 @@ fills the cache, 002-32 the prepared document, 002-33 the automaton, 002-35 the 
 
 ## Acceptance Criteria
 
-- [ ] Internal modules, the constant, and the counters exist in both runtimes; no public export
+- [x] Internal modules, the constant, and the counters exist in both runtimes; no public export
   changes.
-- [ ] `corpus/redos.json` holds the AC-13.1 and AC-13.3 patterns; parity pins match.
-- [ ] Every existing corpus outcome and golden is unchanged.
-- [ ] Full regression passes; `.AGENTS.md` files updated.
+- [x] `corpus/redos.json` holds the AC-13.1 and AC-13.3 patterns; parity pins match.
+- [x] Every existing corpus outcome and golden is unchanged.
+- [x] Full regression passes; `.AGENTS.md` files updated.
 
 ## Notes
 

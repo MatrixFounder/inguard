@@ -13,7 +13,7 @@ import { detect, windows } from '../detectors/index.js';
 import type { DetectResult, WindowMeta } from '../detectors/index.js';
 import { mapNormSpanToRaw, normalize } from '../normalize/index.js';
 import { loadRulePack, scanRules } from '../rules/index.js';
-import { verifySpan } from '../span/index.js';
+import { prepareDocument, verifySpanPrepared } from '../span/_prepared.js';
 import { buildAuditRecord } from './audit.js';
 import { decide } from './decide.js';
 import { resolvePolicy } from './policy.js';
@@ -409,6 +409,7 @@ async function pipeline(
   const signalOpt = ad.signal !== undefined && ad.signal !== null ? { signal: ad.signal } : {};
 
   const normOpts = { formatChars: policy.normalize.format_chars, nfkc: policy.normalize.nfkc };
+  const prepared = prepareDocument(doc, normOpts);
   const norms = new Map<number, NormUnit>();
   const normDoc: Doc = {
     channel: doc.channel,
@@ -571,7 +572,7 @@ async function pipeline(
               continue;
             }
             const base = shape(f, { severity: sev });
-            const vr = verifySpan(base, doc, { maxUnits, window: win, normalizeOpts: normOpts });
+            const vr = verifySpanPrepared(base, prepared, { maxUnits, window: win });
             const meta = metas.get(win.idx);
             if (vr.ok) {
               const finding = { ...base, span: { ...vr.span } };

@@ -3,7 +3,7 @@
  * TypeScript half of the cross-runtime parity harness (task 001-24).
  *
  * NOT a test file (no `.test.mjs` suffix): `scripts/run-parity.mjs` spawns it next to
- * `python/tests/parity_runner.py`. It evaluates every vector of the thirteen corpus JSON files plus
+ * `python/tests/parity_runner.py`. It evaluates every vector of the fourteen corpus JSON files plus
  * `corpus/smoke_dataset.jsonl` with the BUILT package (`npm run build` first) and prints ONE JSON
  * document on stdout:
  *
@@ -34,6 +34,7 @@
  *      `{"$error": ...}` so it shows as a diff. JSON `null` for the opt-in is "option absent".
  *   8. yaml_directives (Task 002-06): per vector `{"gate": <bool>}` from `hasYamlDirective`. Task
  *      002-18 adds the loader outcome.
+ *   9. redos (Task 002-07): per vector `{"safe": <bool>}` from `checkRegexSafety(...).ok`.
  *
  * Entries named `generated:*` are runner-local extras (not corpus items).
  *
@@ -62,6 +63,7 @@ const schemasMod = await import(new URL('../../dist/esm/_schemas.js', import.met
 const loopbackMod = await import(new URL('../../dist/esm/_loopback.js', import.meta.url).href);
 const detectorOptionsMod = await import(new URL('../../dist/esm/detectors/_options.js', import.meta.url).href);
 const yamlGateMod = await import(new URL('../../dist/esm/_yaml_gate.js', import.meta.url).href);
+const redosMod = await import(new URL('../../dist/esm/_redos.js', import.meta.url).href);
 const harness = await import('./_run-guard-harness.mjs');
 
 const readJson = (rel) => JSON.parse(fs.readFileSync(path.join(REPO_ROOT, rel), 'utf8'));
@@ -693,6 +695,16 @@ async function evalYamlDirectives() {
   return out;
 }
 
+// redos: portable-dialect safety verdict per vector of corpus/redos.json (Task 002-07)
+async function evalRedos() {
+  const corpus = readJson('corpus/redos.json');
+  const out = {};
+  for (const v of corpus.vectors) {
+    out[v.id] = await attempt(() => ({ safe: redosMod.checkRegexSafety(v.pattern).ok }));
+  }
+  return out;
+}
+
 // ---------------------------------------------------------------------------------------------
 const EVALUATORS = {
   canonical_hash: evalCanonicalHash,
@@ -708,6 +720,7 @@ const EVALUATORS = {
   detector_urls: evalDetectorUrls,
   detector_options: evalDetectorOptions,
   yaml_directives: evalYamlDirectives,
+  redos: evalRedos,
   smoke_dataset: evalSmoke,
 };
 

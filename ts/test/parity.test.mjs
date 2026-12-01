@@ -36,14 +36,14 @@ function runParity(env = {}, args = []) {
   });
 }
 
-test('TC-E2E-01: scripts/run-parity.mjs exits 0 with zero TS/Python diffs over all thirteen corpus files + smoke_dataset', (t) => {
+test('TC-E2E-01: scripts/run-parity.mjs exits 0 with zero TS/Python diffs over all fourteen corpus files + smoke_dataset', (t) => {
   if (!requirePython(t)) return;
   const r = runParity();
   assert.equal(r.signal, null, `signal ${r.signal}`);
   assert.equal(r.status, 0, `exit ${r.status}\n${r.stderr.slice(-3000)}`);
-  // exact pins: 1097 corpus items (4 restricted to one runtime) + 17 runner-generated entries
-  assert.match(r.stderr, /TOTAL\s+files=14 compared=1110 diffs=0/);
-  assert.match(r.stderr, /expected: corpus-items=1097 \(runtime-restricted: 4\) runner-generated=17/);
+  // exact pins: 1104 corpus items (4 restricted to one runtime) + 17 runner-generated entries
+  assert.match(r.stderr, /TOTAL\s+files=15 compared=1117 diffs=0/);
+  assert.match(r.stderr, /expected: corpus-items=1104 \(runtime-restricted: 4\) runner-generated=17/);
   assert.match(r.stderr, /AC-1\.6: 74 \(runtime x vector\) AuditRecord\[\] scanned/);
   assert.match(r.stderr, /lintRulePack \(ts\): en-core\.yaml=ok ru-core\.yaml=ok/);
   assert.match(r.stderr, /lintRulePack \(python\): en-core\.yaml=ok ru-core\.yaml=ok/);

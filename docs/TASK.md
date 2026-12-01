@@ -491,7 +491,7 @@ overridable through `channel_error_overrides` and `on_detector_error`.
   `llmJudge` instances keep judge codes whatever their `id`; `sidecar:*` mappings are unchanged.
 - AC-5.4 — `runGuard` and `run_guard` emit `detector_error`, not `sidecar_error`, when a prefilter
   whose id does not start with `sidecar:` leaves windows unscored
-  (`ts/src/core/runGuard.ts:540` `addError(errors, pre.id, 'sidecar_error')`). A `sidecar:*`
+  (`ts/src/core/runGuard.ts:540@a2ba8a7` `addError(errors, pre.id, 'sidecar_error')`). A `sidecar:*`
   prefilter keeps `sidecar_error`.
 - AC-5.5 — `decide`: `detector_error` → the action from `channel_error_overrides` /
   `on_detector_error`, which the policy requires; never treated as an always-`hold` code. The

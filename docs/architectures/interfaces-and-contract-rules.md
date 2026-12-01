@@ -351,10 +351,13 @@ state**, and **Neighbour-rule trace**.
   The neighbour overlap rule above still applies to the group as a whole. The group's leading
   set is the set of `D` when `D` starts the body, and its trailing set is the set of `D` when `D`
   ends the body (the union of the body sets would reject `^[a-z]+(?:-[a-z]+)*$`).
-  - Accepted: `(?:[0-9]{1,3}\.){3}[0-9]{1,3}` (`D` = `\.`) and `^[a-z]+(?:-[a-z]+)*$`
-    (`D` = `-`).
+  - Accepted: `(?:[0-9]{1,3}\.){3}[0-9]{1,3}` (`D` = `\.`), `^[a-z]+(?:-[a-z]+)*$`
+    (`D` = `-`), and `(a?b)+` (`D` = `b`; each `b` closes exactly one iteration, so matching is
+    linear). Amended 2026-12-01 (Task 002-07 review M-2): the rule as written accepts `(a?b)+`,
+    and TASK AC-13.2 does not require it to stay rejected.
   - Rejected: `(?:[0-9]+\.?)+` (`D` optional), `(?:[a-z.]+\.)+` (the inner repeat matches
-    `D`), `(?:\w+\s?)*` (`D` optional), and `(a?b)+` as before.
+    `D`), and `(?:[a-z]+\s?)*` (`D` optional). `(?:\w+\s?)*` stays rejected earlier, by the
+    `shorthand_char_class` rule, so it does not exercise this rule.
 
   `corpus/redos.json` holds the accept and reject vectors. Both runtimes evaluate them and the
   parity runner pins the count. Every catastrophic fixture of the `canonical-redos` tests stays

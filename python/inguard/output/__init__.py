@@ -44,6 +44,7 @@ from inguard._types import (
 )
 from inguard._resources import resolve_resource_path
 from inguard.normalize import NormalizeOptions, match_view, normalize
+from inguard.output._aho import build_matcher
 from inguard.secrets import SecretOptions, encode_variants, redact_secrets
 
 
@@ -393,12 +394,9 @@ def _matches_protected_fragment(
             for i in range(len(raw_spans) - ngram_size + 1):
                 candidates.add(frag.text[raw_spans[i][0] : raw_spans[i + ngram_size - 1][1]])
 
-    for cand in candidates:
-        for variant in encode_variants(cand):
-            if variant in out_raw or variant in out_no_cf:
-                return True
-
-    return False
+    variants = [variant for cand in candidates for variant in encode_variants(cand)]
+    matcher = build_matcher(variants)
+    return bool(matcher.scan(out_raw)) or bool(matcher.scan(out_no_cf))
 
 
 # ---------------------------------------------------------------------------

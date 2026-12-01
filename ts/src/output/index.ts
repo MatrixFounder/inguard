@@ -33,6 +33,7 @@ import type {
 import { resolvePackagePath } from '../_pkgRoot.js';
 import { ACTIONS } from '../_types.js';
 import { matchView, normalize } from '../normalize/index.js';
+import { buildMatcher } from './_aho.js';
 import type { SecretOptions } from '../secrets/index.js';
 import { encodeVariants, redactSecrets } from '../secrets/index.js';
 
@@ -373,15 +374,14 @@ function matchesProtectedFragment(
     }
   }
 
+  const variants: string[] = [];
   for (const cand of candidates) {
     for (const variant of encodeVariants(cand)) {
-      if (outRaw.includes(variant) || outNoCf.includes(variant)) {
-        return true;
-      }
+      variants.push(variant);
     }
   }
-
-  return false;
+  const matcher = buildMatcher(variants);
+  return matcher.scan(outRaw).length > 0 || matcher.scan(outNoCf).length > 0;
 }
 
 // ---------------------------------------------------------------------------

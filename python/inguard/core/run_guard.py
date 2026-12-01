@@ -51,7 +51,8 @@ from inguard.core.types import (
 from inguard.detectors import DetectOptions, DetectRetryContext, WindowsOptions, detect, windows
 from inguard.normalize import NormalizeOptions, map_norm_span_to_raw, normalize
 from inguard.rules import load_rule_pack, scan_rules
-from inguard.span import VerifySpanOptions, verify_span
+from inguard.span import VerifySpanOptions
+from inguard.span._prepared import prepare_document, verify_span_prepared
 
 _BUNDLED_PACKS = ("ru-core", "en-core")
 _bundled_cache: dict[str, RulePack] = {}
@@ -398,6 +399,7 @@ async def _pipeline(
         return math.floor(budget - (time.monotonic() - t0) * 1000)
 
     norm_opts = NormalizeOptions(format_chars=policy.normalize.format_chars, nfkc=policy.normalize.nfkc)
+    prepared = prepare_document(doc, norm_opts)
     norms: dict[int, Any] = {}
     norm_units: list[Unit] = []
     for u in doc.units:
@@ -531,10 +533,10 @@ async def _pipeline(
                             _add_error(errs, judge.id, "judge_invalid")
                             continue
                         base = _shape(f, severity=sev)
-                        vr = verify_span(
+                        vr = verify_span_prepared(
                             base,
-                            doc,
-                            VerifySpanOptions(max_units=max_units, window=win, normalize_opts=norm_opts),
+                            prepared,
+                            VerifySpanOptions(max_units=max_units, window=win),
                         )
                         meta = metas.get(win.idx)
                         if vr.ok:

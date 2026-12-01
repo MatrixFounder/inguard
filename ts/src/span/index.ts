@@ -20,6 +20,7 @@ import type { Doc, DropReason, Finding, Span, Unit, Window } from '../_types.js'
 import { CHANNELS } from '../_types.js';
 import type { NormalizeOptions, NormalizedText } from '../normalize/index.js';
 import { mapNormSpanToRaw, matchView, normalize } from '../normalize/index.js';
+import { __countSpanUnitPreparation } from './_stats.js';
 
 export type { Doc, DropReason, Finding, NormalizeOptions, Span, Window };
 
@@ -336,6 +337,7 @@ export function verifySpan(
     if (cached !== undefined) {
       return cached;
     }
+    __countSpanUnitPreparation();
     const unit = doc.units[arrayIdx]!;
     const norm = normalize(unit.text, normOpts);
     const tokens = tokenizeFolded(matchView(norm.text));

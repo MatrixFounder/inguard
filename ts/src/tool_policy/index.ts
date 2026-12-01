@@ -30,6 +30,7 @@ import { canonicalJson, sha256Canonical } from '../_canonical.js';
 import { checkRegexSafety } from '../_redos.js';
 import { validateSchema } from '../_schemas.js';
 import type { ApprovalReason } from '../_types.js';
+import { TOOL_POLICY_CACHE_MAX_ENTRIES, __countToolPolicyCompile } from './_stats.js';
 
 export type { ApprovalReason };
 
@@ -142,6 +143,9 @@ const META_SCHEMA = 'https://json-schema.org/draft/2020-12/schema';
 const MAX_JSON_DEPTH = 64;
 const MAX_JSON_NODES = 100_000;
 const MAX_TOOL_NAME_CODE_POINTS = 256;
+// Rule C-14 cache bound (`TOOL_POLICY_CACHE_MAX_ENTRIES`, defined in `_stats.ts` so it stays off the
+// public API). STUB: not used yet; Task 002-31 sizes the compiled-policy cache with it.
+void TOOL_POLICY_CACHE_MAX_ENTRIES;
 /** Local `$ref` pointers only; no percent-encoding or exotic characters (parity with Python `referencing`). */
 const LOCAL_REF_RE = /^#(?:\/(?:[A-Za-z0-9_$.-]|~[01])*)+$/;
 const ARRAY_INDEX_RE = /^(?:0|[1-9][0-9]*)$/;
@@ -593,6 +597,7 @@ function parseDotPath(pathStr: string): readonly string[] | null {
 }
 
 function compilePolicy(rawPolicy: Record<string, unknown>): CompiledPolicy | null {
+  __countToolPolicyCompile();
   const sv = validateSchema('tool-policy', rawPolicy);
   if (!sv.ok) {
     return null;
