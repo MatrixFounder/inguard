@@ -96,3 +96,22 @@ a host whose last label starts with a digit or `0x` must be a canonical dotted q
 backslash in the path. The classifier module owns the whole rule including the strict opt-in type
 (TS `unknown`, Python `object`). Evidence (Architect's seeded fuzz): 58,477 unbracketed and 35,740
 bracketed hosts, no accept/reject or host-text difference between Node 24 `new URL` and httpx 0.29.
+
+## Amendment 3 (2026-12-01, from the Task 002-06 code review)
+
+The 002-06 review measured rule-pack inputs where C-13 left the L-1 differential open: NEL/LS/PS
+(PyYAML line breaks, not `yaml` line breaks) before a directive, and a `U+FEFF` at a later line
+start. The Architect amended C-13: a space is `U+0020` / `U+0009` only; lines still split on the
+three ASCII breaks; `U+0085`, `U+2028`, `U+2029` or a non-leading `U+FEFF` where the gate could miss
+a directive is a reject; the stale "vectors do not cover" line for `a: 1\n%x: 2` is fixed. The
+vectors are carried into Task 002-18.
+
+## Amendment 4 (2026-12-01, from the Task 002-06 code review, round 2)
+
+Round 2 found that the two YAML libraries split lines differently across the whole document, so a
+leading-run rule cannot close the L-1 differential for rule packs (`--- # c<NEL>%TAG …`; a raw
+NEL or LS inside a double-quoted `pattern` or `description` folds to a space in PyYAML only). The
+Architect added Gate A for rule packs (the policy character set: `U+0085`, `U+2028`, `U+2029`
+anywhere, `U+FEFF` except as the first code point), run before Gate B (the directive gate), and
+removed the amendment-3 exotic-break sub-rules as unreachable. AD-3 records the rejected
+alternative (split lines on the exotic breaks) and that L-1 closes only with both gates.

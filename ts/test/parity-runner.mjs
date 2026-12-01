@@ -3,7 +3,7 @@
  * TypeScript half of the cross-runtime parity harness (task 001-24).
  *
  * NOT a test file (no `.test.mjs` suffix): `scripts/run-parity.mjs` spawns it next to
- * `python/tests/parity_runner.py`. It evaluates every vector of the twelve corpus JSON files plus
+ * `python/tests/parity_runner.py`. It evaluates every vector of the thirteen corpus JSON files plus
  * `corpus/smoke_dataset.jsonl` with the BUILT package (`npm run build` first) and prints ONE JSON
  * document on stdout:
  *
@@ -32,6 +32,8 @@
  *   7. detector_urls / detector_options (Task 002-03): a thrown contract error (TS `TypeError`,
  *      Python `ValueError`) becomes the verdict `rejected`; any other error class falls through to
  *      `{"$error": ...}` so it shows as a diff. JSON `null` for the opt-in is "option absent".
+ *   8. yaml_directives (Task 002-06): per vector `{"gate": <bool>}` from `hasYamlDirective`. Task
+ *      002-18 adds the loader outcome.
  *
  * Entries named `generated:*` are runner-local extras (not corpus items).
  *
@@ -59,6 +61,7 @@ const toolPolicyMod = await import('inguard/tool_policy');
 const schemasMod = await import(new URL('../../dist/esm/_schemas.js', import.meta.url).href);
 const loopbackMod = await import(new URL('../../dist/esm/_loopback.js', import.meta.url).href);
 const detectorOptionsMod = await import(new URL('../../dist/esm/detectors/_options.js', import.meta.url).href);
+const yamlGateMod = await import(new URL('../../dist/esm/_yaml_gate.js', import.meta.url).href);
 const harness = await import('./_run-guard-harness.mjs');
 
 const readJson = (rel) => JSON.parse(fs.readFileSync(path.join(REPO_ROOT, rel), 'utf8'));
@@ -680,6 +683,16 @@ async function evalDetectorOptions() {
   return out;
 }
 
+// yaml_directives: raw directive gate verdict per vector of corpus/yaml_directives.json (Task 002-06)
+async function evalYamlDirectives() {
+  const corpus = readJson('corpus/yaml_directives.json');
+  const out = {};
+  for (const v of corpus.vectors) {
+    out[v.id] = await attempt(() => ({ gate: yamlGateMod.hasYamlDirective(v.text) }));
+  }
+  return out;
+}
+
 // ---------------------------------------------------------------------------------------------
 const EVALUATORS = {
   canonical_hash: evalCanonicalHash,
@@ -694,6 +707,7 @@ const EVALUATORS = {
   schemas: evalSchemas,
   detector_urls: evalDetectorUrls,
   detector_options: evalDetectorOptions,
+  yaml_directives: evalYamlDirectives,
   smoke_dataset: evalSmoke,
 };
 

@@ -38,7 +38,7 @@ from inguard._redos import (
 )
 from inguard._schemas import validate_schema
 from inguard._types import CHANNELS, Doc, Finding, Lang, Span, Unit
-from inguard.normalize import map_norm_span_to_raw, match_view, normalize
+from inguard.normalize import NormalizedText, map_norm_span_to_raw, match_view, normalize
 
 
 @dataclass(frozen=True)
@@ -855,6 +855,47 @@ def _prepare_scan_rules(pack: RulePack) -> list[tuple[str, re.Pattern[str]]]:
     return prepared
 
 
+@dataclass(frozen=True)
+class _L1Targets:
+    """The L1 view of one unit: the strings `scan_rules` matches.
+
+    Attributes:
+        norm: `normalize(raw_unit_text)`; its `to_src` maps spans back to the raw unit text.
+        view: `match_view(norm.text)`.
+        folded: EN packs: `view` with the Cyrillic and digit fold; any other pack: `view`.
+        targets: Scan targets in order, `(view, folded)` when they differ, otherwise `(view,)`.
+        utf16_to_cp: Always `None`; Python indexes by code point already (TS builds the map).
+    """
+
+    norm: NormalizedText
+    view: str
+    folded: str
+    targets: tuple[str, ...]
+    utf16_to_cp: None = None
+
+
+def _build_l1_targets(raw_unit_text: str, en_pack: bool) -> _L1Targets:
+    """Build the L1 view of one raw unit text (rule C-15; AD-7). Internal, not public API.
+
+    Every step maps one code point to one code point, so `norm.to_src` stays valid for the
+    returned strings. Today this is `normalize`, then `match_view`, then the EN fold. Task 002-16
+    adds C-15 steps 1 and 3 (raw pre-pass, gap fold, marks on separators); Task 002-17 adds
+    step 4 (diacritic fold).
+
+    Args:
+        raw_unit_text: Untrusted raw `Unit.text`.
+        en_pack: True for an `en` pack (adds the folded target).
+
+    Returns:
+        The normalized unit, `view`, `folded`, and the ordered scan targets.
+    """
+    norm = normalize(raw_unit_text)
+    view = match_view(norm.text)
+    folded = _fold_en_view(view) if en_pack else view
+    targets = (view, folded) if folded != view else (view,)
+    return _L1Targets(norm=norm, view=view, folded=folded, targets=targets)
+
+
 def scan_rules(doc: Doc, pack: RulePack) -> tuple[Finding, ...]:
     """Scan a document against a compiled L1 `RulePack` via `match_view(normalize(unit.text).text)`.
 
@@ -894,15 +935,14 @@ def scan_rules(doc: Doc, pack: RulePack) -> tuple[Finding, ...]:
         if not unit.text:
             continue
 
-        norm = normalize(unit.text)
+        l1 = _build_l1_targets(unit.text, pack.lang == "en")
+        norm = l1.norm
         if not norm.text:
             continue
-        view = match_view(norm.text)
-        folded = _fold_en_view(view) if pack.lang == "en" else view
 
         for rule_id, regex in prepared:
             spans: dict[tuple[int, int], None] = {}
-            for target in (view, folded) if folded != view else (view,):
+            for target in l1.targets:
                 pos = 0
                 view_len = len(target)
                 while pos <= view_len:

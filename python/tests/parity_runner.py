@@ -2,7 +2,7 @@
 """Python half of the cross-runtime parity harness (task 001-24).
 
 NOT a pytest module (no `test_` prefix): `scripts/run-parity.mjs` spawns it next to
-`ts/test/parity-runner.mjs` with `PYTHONPATH=python`. It evaluates every vector of the twelve corpus
+`ts/test/parity-runner.mjs` with `PYTHONPATH=python`. It evaluates every vector of the thirteen corpus
 JSON files plus `corpus/smoke_dataset.jsonl` and prints ONE JSON document on stdout:
 
     {"runtime": "python", "results": {<corpus>: <canonical-JSON string>}, "skipped": {...},
@@ -31,6 +31,8 @@ transport) is imported from `test_run_guard` instead of being copied. Vectors re
     7. detector_urls / detector_options (Task 002-03): a thrown contract error (TS `TypeError`,
     Python `ValueError`) becomes the verdict `rejected`; any other error class falls through to
     `{"$error": ...}` so it shows as a diff. JSON `null` for the opt-in is "option absent".
+    8. yaml_directives (Task 002-06): per vector `{"gate": <bool>}` from `has_yaml_directive`. Task
+    002-18 adds the loader outcome.
 
 Entries named `generated:*` are runner-local extras (not corpus items).
 """
@@ -91,6 +93,7 @@ from inguard.span import VerifySpanOptions, verify_span  # noqa: E402
 from inguard.tool_policy import Approval, SessionLabels, ToolCall, check, verify_approval  # noqa: E402
 from inguard._schemas import SCHEMA_NAMES, get_schema, validate_schema  # noqa: E402
 from inguard._loopback import is_loopback_bind_host  # noqa: E402
+from inguard._yaml_gate import has_yaml_directive  # noqa: E402
 from inguard._types import Doc, Unit, Window  # noqa: E402
 from inguard.detectors import HttpDetector, SidecarTokenizer  # noqa: E402
 from inguard.detectors._options import (  # noqa: E402
@@ -734,6 +737,15 @@ async def eval_detector_options() -> dict[str, Any]:
     return out
 
 
+async def eval_yaml_directives() -> dict[str, Any]:
+    """Raw directive gate verdict per vector of corpus/yaml_directives.json (Task 002-06)."""
+    corpus = read_json("corpus/yaml_directives.json")
+    out: dict[str, Any] = {}
+    for v in corpus["vectors"]:
+        out[v["id"]] = await attempt(lambda v=v: {"gate": has_yaml_directive(v["text"])})
+    return out
+
+
 # ---------------------------------------------------------------------------------------------
 # smoke_dataset.jsonl (deterministic offline eval-kit runner)
 # ---------------------------------------------------------------------------------------------
@@ -826,6 +838,7 @@ async def main() -> None:
         "schemas": eval_schemas,
         "detector_urls": eval_detector_urls,
         "detector_options": eval_detector_options,
+        "yaml_directives": eval_yaml_directives,
         "smoke_dataset": eval_smoke,
     }
     results: dict[str, str] = {}

@@ -83,8 +83,12 @@ Open-question ids below carry the prefix `T2-` to separate them from TASK 001 OQ
 ## AD-3. One YAML directive rule (T2-OQ-3)
 
 - AD-3, 2026-11-30, architect: both runtimes reject every `%` directive in the leading run of a
-  policy or rule-pack text (rule C-13), before the YAML library. A single `%YAML 1.2` is rejected
-  too.
+  policy or rule-pack text (Gate B of rule C-13), before the YAML library. A single `%YAML 1.2` is
+  rejected too. Rule packs also pass a raw-character gate (Gate A): `U+0085`, `U+2028`, `U+2029`
+  anywhere, and `U+FEFF` anywhere but the first position, are rejected, the set the policy
+  character gate already rejects. L-1's closure for rule packs depends on Gate A.
+- Rejected: split lines on the exotic breaks in the gate — a third line model that matches
+  neither library.
 - Rejected: accept exactly one `%YAML 1.2` — it needs duplicate-count vectors in two libraries and
   no consumer needs it.
 - Rejected: rely on each library — L-1 shows they differ (`%FOO`, duplicate `%YAML 1.2`).

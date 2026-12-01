@@ -769,35 +769,84 @@ state**, and **Neighbour-rule trace**.
 - **Wording:** the `{{MAX_UNITS}}` line reads correctly for any positive integer in EN and RU.
   The rubric owner approves the wording (TASK 002 OQ-4). This document fixes no wording.
 
-### Rule C-13: One YAML directive rule for policies and rule packs (AD-3)
+### Rule C-13: One YAML character gate and directive gate for policies and rule packs (AD-3)
 
 - **Input owner:** policy text can come from a tenant-facing editor; rule-pack text is a trusted
   asset but the loader is public. Both are treated as untrusted text.
-- **Gate (both runtimes, before the YAML library):**
+- **Why two gates.** PyYAML reads `U+0085`, `U+2028`, `U+2029` as YAML 1.1 line breaks; the
+  `yaml` package does not. The same text is then split into different lines, and the libraries
+  differ on directives and on folding inside quoted scalars. Measured on rule packs:
+  - `--- # c`, `U+0085`, `%TAG !! tag:example.com,2000:` and then a pack: TS loads it, PyYAML
+    raises `ParserError`.
+  - `pattern: "ignore<U+0085>previous"`: PyYAML folds the break to a space and finds one hit;
+    TS keeps it and finds none.
+  - `yaml` honours a `U+FEFF` at a line start; PyYAML does not.
+- **Definitions.** A space is `U+0020` or `U+0009` (YAML s-white) and nothing else; `U+00A0` and
+  the Unicode spaces are not spaces here. A line break is `\n`, `\r\n`, or `\r`.
+- **Gate A, raw-character gate (both runtimes, both kinds, first):** reject the text when it
+  contains `U+0085`, `U+2028`, or `U+2029` anywhere, or `U+FEFF` anywhere except as the single
+  first code point. For policies this is the existing character gate, which also rejects
+  `U+FEFF` at the start, TAB, and the other controls it lists. For rule packs it is new and
+  stands before the directive gate; a leading `U+FEFF` is stripped once afterwards.
+  Fail-closed reject is chosen over splitting lines on the exotic breaks: splitting would need a
+  third line model that matches neither library. Authors write the characters as escapes inside
+  double-quoted YAML (`\x85`, `\N`, `\L`, `\P`, `\u0085`), which both libraries decode
+  identically.
+- **Gate B, directive gate (both runtimes, both kinds, after Gate A, before the YAML library):**
   1. Remove one leading `U+FEFF`.
-  2. Read lines (`\n`, `\r\n`, `\r`) from the start. Skip lines that are empty, whitespace-only,
-     or whose first non-space character is `#`.
-  3. A line whose first code point is `%` -> reject. Any other line (content, `---`) ends the
-     scan.
-  4. Reject `%FOO`, `%TAG`, `%YAML 1.2` (single or duplicate), a directive after a comment, a
-     directive after a BOM. Accept `key: "%x"` and `key: |` followed by an indented `  %x`.
-     For policies the character gate already rejects `U+FEFF` (`policy_invalid`), so the BOM
-     vector is rejected by that gate; for rule packs the directive gate rejects it.
-  5. Vector `a: 1\n%x: 2` is rejected by both runtimes: the gate does not reject it, and both
-     YAML libraries refuse the stray `%` line (checked 2026-11-30: PyYAML raises `ScannerError`;
-     the `yaml` package reports one parse error). The developer re-checks both loaders before
-     committing, as for AC-9.2.
+  2. Read lines, split on the three line breaks only. Skip a line that is empty, consists of
+     spaces only, or whose first non-space code point is `#`.
+  3. A line whose first code point is `%` -> reject. Any other line (content, `---`) ends the run.
+  4. Accept `key: "%x"` and `key: |` followed by an indented `  %x`. Reject `%FOO`, `%TAG`,
+     `%YAML 1.2` (single or duplicate), a directive after a comment, and a directive after a BOM.
+  5. Vector `a: 1\n%x: 2` is rejected by both runtimes, but not by Gate B: the first line ends
+     the run. Both YAML libraries refuse the stray `%` line (checked 2026-11-30: PyYAML raises
+     `ScannerError`; the `yaml` package reports one parse error). The developer re-checks both
+     loaders before committing, as for AC-9.2.
+  Gate A makes the earlier sub-rules redundant: an exotic break or a non-leading `U+FEFF` cannot
+  reach Gate B.
 - **Outcome:** policies fail as `PolicyError` (`policy_invalid`); rule packs raise `RangeError`
-  (TS) / `ValueError` (Python). Error wording and order stay runtime-specific; only the code is
-  stable (README).
-- **Windowed norms:** the scan reads only the leading run, so its cost is bounded by that run.
-  The existing character gate, bracket pre-check, and node and depth caps run as before.
+  (TS) / `ValueError` (Python) from the rule-pack loader, for both gates. Error wording and order
+  stay runtime-specific; only the code is stable (README).
+- **L-1 scope.** The closure of L-1 (Task 002-38) depends on Gate A for rule packs. Without it
+  the differential stays open for packs, so L-1 is not closed by Gate B alone.
+- **Windowed norms:** Gate A reads the whole text once, linear in its length. Gate B reads only
+  the leading run. The existing bracket pre-check, node and depth caps run as before.
 - **Data-model state:** none. `corpus/yaml_directives.json` holds `{kind: policy | rule_pack, text,
-  outcome}` vectors; the parity runner pins the count.
-- **Neighbour-rule trace:** policy text `%YAML 1.2\n---\npolicy_id: x`: the character gate passes,
-  the directive gate rejects, `policy_invalid`. Text `# c\n%FOO\n---\n...`: the comment is
-  skipped, `%FOO` rejects. Text `a: 1\n%x: 2`: the first line ends the scan, so the gate does
-  not reject it; the YAML libraries decide, and the vectors do not cover this input.
+  outcome}` vectors; the parity runner pins the count. `<pack>` is a minimal valid rule pack and
+  `<policy>` a minimal valid policy.
+- **Vectors.** Outcome of every reject: `policy_invalid` for policies; `RangeError` (TS) /
+  `ValueError` (Python) for rule packs. The developer confirms each accept vector in both loaders
+  before committing.
+  - Existing in the corpus: `rule_pack:reject-stray-percent-line` (`a: 1\n%x: 2` completed to a
+    pack) and `rule_pack:accept-quoted-percent` (a later quoted scalar holds `%x`).
+  - Rule packs, reject (Gate B):
+    - TAB + `# c\n%FOO\n---\n<pack>`;
+    - TAB + `\n%FOO\n---\n<pack>` (a TAB is a space, so the leading lines are skipped);
+    - `# c\n%FOO\n---\n<pack>`.
+  - Rule packs, reject (Gate A):
+    - `U+0085` + `%FOO\n---\n<pack>`, and the same with `U+2028` and with `U+2029`;
+    - `# c\n` + `U+FEFF` + `%FOO\n---\n<pack>`, and `# c\n` + `U+FEFF` + `\n---\n<pack>`;
+    - `# c` + `U+0085` + `%TAG !! tag:example.com,2000:\n---\n<pack>`, the same with `U+2028`
+      and with `U+2029`, and `# c` + `U+0085` + `%FOO\n---\n<pack>`;
+    - `--- # c` + `U+0085` + `%TAG !! tag:example.com,2000:\n<pack>`;
+    - a pack with `pattern: "ignore` + `U+0085` + `previous"` (raw character);
+    - a pack with `description: "a` + `U+2028` + `b"` (raw character).
+  - Rule packs, accept (identical result in both runtimes):
+    - `# c\n---\n<pack>`;
+    - TAB + `\n# c\n---\n<pack>`;
+    - a pack with `pattern: "ignore\x85previous"` (a backslash and `x85` in the YAML source, decoded by YAML); the
+      pattern holds `U+0085` after decoding and the pack loads (lint rejects that literal under
+      C-15; loading does not);
+    - a pack with `description: "a\x85b"`; both runtimes load the same description.
+  - Policies, reject (character gate or Gate B): `U+0085` + `%FOO\n---\n<policy>`; `# c` +
+    `U+0085` + `%TAG !! tag:example.com,2000:\n---\n<policy>`; `# c\n` + `U+FEFF` +
+    `%FOO\n---\n<policy>`; `--- # c` + `U+0085` + `%TAG !! tag:example.com,2000:\n<policy>`.
+- **Neighbour-rule trace:** policy text `%YAML 1.2\n---\npolicy_id: x`: the character gate
+  passes, Gate B rejects, `policy_invalid`. Rule pack `# c`, `U+0085`, `%TAG ...`: Gate A
+  rejects before PyYAML can apply the `%TAG`. Text `# c\n%FOO\n---\n...`: the comment is
+  skipped, `%FOO` rejects. Text `a: 1\n%x: 2`: the first line ends the run, Gate B passes, both
+  YAML libraries reject it.
 
 ### Rule C-14: Result-identical performance paths (AD-8, AD-9; TASK 002 R-12)
 

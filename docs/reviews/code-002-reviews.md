@@ -104,3 +104,25 @@ orchestrator re-computed on return; the orchestrator ran the regression evidence
   `a0b349bef7cc09be9433809ad3e13b5e46712469e7b9f8971402842dd185530f`.
 - **Evidence (orchestrator):** `npm test` 355/355, `pytest` 563 passed / 5 skipped, `run-parity` 1092 / 0,
   both smoke scripts exit 0.
+- **CI:** run `46567387806` on `042b68d`: all jobs green. Operator approval request for the rubric
+  wording: PR #1 comment `7299544365`.
+
+## 002-06 — stubs: L1 view builder, YAML directive gate, `corpus/yaml_directives.json`
+
+- **Round 1** (fingerprint `fda2cc48c918`, match): CHANGES_REQUESTED, `has_critical_issues: false`. M-1
+  `buildL1Targets` / `L1Targets` leaked into the public TS API (root and `inguard/rules`, ESM and
+  CJS; no exports contract test; Python kept it private). M-2 C-13 left the L-1 differential open
+  for rule packs (NEL/LS/PS, BOM at a line start) — Architect amendment 3. MINOR: reference gates
+  disagreed on "space" (decided `U+0020` / `U+0009`); weak stray-line oracle; TS target order and
+  freezing unpinned; misleading "flip" wording; `Any` / `ReturnType` types; doc text; layout
+  invariant. Differential over 13,088 inputs: the extraction is a pure refactor (0 diffs, offsets
+  included, both runtimes).
+- **Round 2** (fingerprint `85c313c37b88`, match): **APPROVED**, `has_critical_issues: false`. Internal leaf
+  `ts/src/rules/_l1_view.ts`; new exports-surface tests (TS runtime keys of the root and every
+  subpath, ESM and CJS; Python `__all__`) kill re-export mutants; the 13,088-input differential is
+  re-run clean. N-2 (the libraries split lines differently across the whole document; a raw NEL/LS
+  inside a quoted `pattern` folds only in PyYAML) — Architect amendment 4: Gate A, a rule-pack
+  raw-character gate before the directive gate; vectors carried into 002-18. N-1 docstring sync
+  and N-4 type-only re-export check applied in a follow-up.
+- **Evidence (orchestrator):** `npm test` 375/375, `pytest` 584 passed / 5 skipped, `run-parity` 14 files /
+  1110 / 0 (pins 1097 / 1110 / 14), both smoke scripts exit 0, positional refs 10 of 10.

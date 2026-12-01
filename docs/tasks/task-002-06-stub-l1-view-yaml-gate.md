@@ -28,7 +28,7 @@ each change one function. The YAML corpus lands with the gate stub.
   - Reject, per kind: `%FOO`, `%YAML 1.2`, a duplicate `%YAML 1.2`, `%TAG`, a directive after
     a comment line, a directive after a leading `U+FEFF`.
   - Accept, per kind: `key: "%x"`, and `key: |` followed by the indented line `  %x`.
-  - Reject, per kind: `a: 1\n%x: 2` (the YAML libraries refuse it; ARCHITECTURE C-13 step 5).
+  - Reject, per kind: `a: 1\n%x: 2` (the YAML libraries refuse it; ARCHITECTURE C-13 step 6).
   - Each text is a complete policy or rule pack apart from the directive lines.
 - `ts/test/yaml-directives.test.mjs` and `python/tests/test_yaml_directives.py` — corpus tests.
 
@@ -94,11 +94,11 @@ Task 002-18 calls the gate from `loadPolicy` and `loadRulePack`.
 
 ## Acceptance Criteria
 
-- [ ] The extraction leaves every `corpus/rules.json` outcome unchanged in both runtimes.
-- [ ] Gate stubs exist in both runtimes; `corpus/yaml_directives.json` holds every AC-9.2 text
-  and the C-13 step 5 text.
-- [ ] TC-E2E-02 passes on the stubs; parity pins match.
-- [ ] Full regression passes; `.AGENTS.md` files updated.
+- [x] The extraction leaves every `corpus/rules.json` outcome unchanged in both runtimes.
+- [x] Gate stubs exist in both runtimes; `corpus/yaml_directives.json` holds every AC-9.2 text
+  and the C-13 step 6 text.
+- [x] TC-E2E-02 passes on the stubs; parity pins match.
+- [x] Full regression passes; `.AGENTS.md` files updated.
 
 ## Notes
 

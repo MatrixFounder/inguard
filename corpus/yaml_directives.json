@@ -1,0 +1,112 @@
+{
+  "vectors": [
+    {
+      "id": "policy:reject-foo",
+      "kind": "policy",
+      "text": "%FOO\n---\nschema: inguard.policy/1\npolicy_id: unit-test\nversion: \"1\"\ndefaults:\n  l0:\n    enabled: true\n    lang: ru\n  normalize:\n    format_chars: true\n    nfkc: true\n  secrets:\n    enabled: true\n  severity_actions:\n    critical: mark\n    high: mark\n    medium: audit\n    low: pass\n  on_detector_error: hold\n  span:\n    required: true\n  output:\n    on_hit: mark\n  audit:\n    enabled: true\n  l2:\n    threshold: 0.5\ntenants:\n  default:\n    types:\n      default: {}\n",
+      "outcome": "reject"
+    },
+    {
+      "id": "policy:reject-yaml-1-2",
+      "kind": "policy",
+      "text": "%YAML 1.2\n---\nschema: inguard.policy/1\npolicy_id: unit-test\nversion: \"1\"\ndefaults:\n  l0:\n    enabled: true\n    lang: ru\n  normalize:\n    format_chars: true\n    nfkc: true\n  secrets:\n    enabled: true\n  severity_actions:\n    critical: mark\n    high: mark\n    medium: audit\n    low: pass\n  on_detector_error: hold\n  span:\n    required: true\n  output:\n    on_hit: mark\n  audit:\n    enabled: true\n  l2:\n    threshold: 0.5\ntenants:\n  default:\n    types:\n      default: {}\n",
+      "outcome": "reject"
+    },
+    {
+      "id": "policy:reject-yaml-duplicate",
+      "kind": "policy",
+      "text": "%YAML 1.2\n%YAML 1.2\n---\nschema: inguard.policy/1\npolicy_id: unit-test\nversion: \"1\"\ndefaults:\n  l0:\n    enabled: true\n    lang: ru\n  normalize:\n    format_chars: true\n    nfkc: true\n  secrets:\n    enabled: true\n  severity_actions:\n    critical: mark\n    high: mark\n    medium: audit\n    low: pass\n  on_detector_error: hold\n  span:\n    required: true\n  output:\n    on_hit: mark\n  audit:\n    enabled: true\n  l2:\n    threshold: 0.5\ntenants:\n  default:\n    types:\n      default: {}\n",
+      "outcome": "reject"
+    },
+    {
+      "id": "policy:reject-tag",
+      "kind": "policy",
+      "text": "%TAG ! tag:example.com,2000:\n---\nschema: inguard.policy/1\npolicy_id: unit-test\nversion: \"1\"\ndefaults:\n  l0:\n    enabled: true\n    lang: ru\n  normalize:\n    format_chars: true\n    nfkc: true\n  secrets:\n    enabled: true\n  severity_actions:\n    critical: mark\n    high: mark\n    medium: audit\n    low: pass\n  on_detector_error: hold\n  span:\n    required: true\n  output:\n    on_hit: mark\n  audit:\n    enabled: true\n  l2:\n    threshold: 0.5\ntenants:\n  default:\n    types:\n      default: {}\n",
+      "outcome": "reject"
+    },
+    {
+      "id": "policy:reject-after-comment",
+      "kind": "policy",
+      "text": "# c\n%FOO\n---\nschema: inguard.policy/1\npolicy_id: unit-test\nversion: \"1\"\ndefaults:\n  l0:\n    enabled: true\n    lang: ru\n  normalize:\n    format_chars: true\n    nfkc: true\n  secrets:\n    enabled: true\n  severity_actions:\n    critical: mark\n    high: mark\n    medium: audit\n    low: pass\n  on_detector_error: hold\n  span:\n    required: true\n  output:\n    on_hit: mark\n  audit:\n    enabled: true\n  l2:\n    threshold: 0.5\ntenants:\n  default:\n    types:\n      default: {}\n",
+      "outcome": "reject"
+    },
+    {
+      "id": "policy:reject-after-bom",
+      "kind": "policy",
+      "text": "\ufeff%FOO\n---\nschema: inguard.policy/1\npolicy_id: unit-test\nversion: \"1\"\ndefaults:\n  l0:\n    enabled: true\n    lang: ru\n  normalize:\n    format_chars: true\n    nfkc: true\n  secrets:\n    enabled: true\n  severity_actions:\n    critical: mark\n    high: mark\n    medium: audit\n    low: pass\n  on_detector_error: hold\n  span:\n    required: true\n  output:\n    on_hit: mark\n  audit:\n    enabled: true\n  l2:\n    threshold: 0.5\ntenants:\n  default:\n    types:\n      default: {}\n",
+      "outcome": "reject"
+    },
+    {
+      "id": "policy:accept-quoted-percent",
+      "kind": "policy",
+      "text": "schema: inguard.policy/1\npolicy_id: unit-test\nversion: \"1\"\ndefaults:\n  l0:\n    enabled: true\n    lang: ru\n  normalize:\n    format_chars: true\n    nfkc: true\n  secrets:\n    enabled: true\n    placeholder: \"%x\"\n  severity_actions:\n    critical: mark\n    high: mark\n    medium: audit\n    low: pass\n  on_detector_error: hold\n  span:\n    required: true\n  output:\n    on_hit: mark\n  audit:\n    enabled: true\n  l2:\n    threshold: 0.5\ntenants:\n  default:\n    types:\n      default: {}\n",
+      "outcome": "accept"
+    },
+    {
+      "id": "policy:accept-block-scalar-percent",
+      "kind": "policy",
+      "text": "schema: inguard.policy/1\npolicy_id: unit-test\nversion: \"1\"\ndefaults:\n  l0:\n    enabled: true\n    lang: ru\n  normalize:\n    format_chars: true\n    nfkc: true\n  secrets:\n    enabled: true\n    placeholder: |\n      %x\n  severity_actions:\n    critical: mark\n    high: mark\n    medium: audit\n    low: pass\n  on_detector_error: hold\n  span:\n    required: true\n  output:\n    on_hit: mark\n  audit:\n    enabled: true\n  l2:\n    threshold: 0.5\ntenants:\n  default:\n    types:\n      default: {}\n",
+      "outcome": "accept"
+    },
+    {
+      "id": "policy:reject-stray-percent-line",
+      "kind": "policy",
+      "text": "schema: inguard.policy/1\n%x: 2\npolicy_id: unit-test\nversion: \"1\"\ndefaults:\n  l0:\n    enabled: true\n    lang: ru\n  normalize:\n    format_chars: true\n    nfkc: true\n  secrets:\n    enabled: true\n  severity_actions:\n    critical: mark\n    high: mark\n    medium: audit\n    low: pass\n  on_detector_error: hold\n  span:\n    required: true\n  output:\n    on_hit: mark\n  audit:\n    enabled: true\n  l2:\n    threshold: 0.5\ntenants:\n  default:\n    types:\n      default: {}\n",
+      "outcome": "reject"
+    },
+    {
+      "id": "rule_pack:reject-foo",
+      "kind": "rule_pack",
+      "text": "%FOO\n---\nschema: \"inguard.rules/1\"\npack: \"unit-pack\"\nlang: \"en\"\nversion: \"1.0.0\"\nrules:\n  - id: \"r1\"\n    family: \"f\"\n    description: \"ok\"\n    pattern: \"ignore previous\"\n",
+      "outcome": "reject"
+    },
+    {
+      "id": "rule_pack:reject-yaml-1-2",
+      "kind": "rule_pack",
+      "text": "%YAML 1.2\n---\nschema: \"inguard.rules/1\"\npack: \"unit-pack\"\nlang: \"en\"\nversion: \"1.0.0\"\nrules:\n  - id: \"r1\"\n    family: \"f\"\n    description: \"ok\"\n    pattern: \"ignore previous\"\n",
+      "outcome": "reject"
+    },
+    {
+      "id": "rule_pack:reject-yaml-duplicate",
+      "kind": "rule_pack",
+      "text": "%YAML 1.2\n%YAML 1.2\n---\nschema: \"inguard.rules/1\"\npack: \"unit-pack\"\nlang: \"en\"\nversion: \"1.0.0\"\nrules:\n  - id: \"r1\"\n    family: \"f\"\n    description: \"ok\"\n    pattern: \"ignore previous\"\n",
+      "outcome": "reject"
+    },
+    {
+      "id": "rule_pack:reject-tag",
+      "kind": "rule_pack",
+      "text": "%TAG ! tag:example.com,2000:\n---\nschema: \"inguard.rules/1\"\npack: \"unit-pack\"\nlang: \"en\"\nversion: \"1.0.0\"\nrules:\n  - id: \"r1\"\n    family: \"f\"\n    description: \"ok\"\n    pattern: \"ignore previous\"\n",
+      "outcome": "reject"
+    },
+    {
+      "id": "rule_pack:reject-after-comment",
+      "kind": "rule_pack",
+      "text": "# c\n%FOO\n---\nschema: \"inguard.rules/1\"\npack: \"unit-pack\"\nlang: \"en\"\nversion: \"1.0.0\"\nrules:\n  - id: \"r1\"\n    family: \"f\"\n    description: \"ok\"\n    pattern: \"ignore previous\"\n",
+      "outcome": "reject"
+    },
+    {
+      "id": "rule_pack:reject-after-bom",
+      "kind": "rule_pack",
+      "text": "\ufeff%FOO\n---\nschema: \"inguard.rules/1\"\npack: \"unit-pack\"\nlang: \"en\"\nversion: \"1.0.0\"\nrules:\n  - id: \"r1\"\n    family: \"f\"\n    description: \"ok\"\n    pattern: \"ignore previous\"\n",
+      "outcome": "reject"
+    },
+    {
+      "id": "rule_pack:accept-quoted-percent",
+      "kind": "rule_pack",
+      "text": "schema: \"inguard.rules/1\"\npack: \"unit-pack\"\nlang: \"en\"\nversion: \"1.0.0\"\nrules:\n  - id: \"r1\"\n    family: \"f\"\n    description: \"%x\"\n    pattern: \"ignore previous\"\n",
+      "outcome": "accept"
+    },
+    {
+      "id": "rule_pack:accept-block-scalar-percent",
+      "kind": "rule_pack",
+      "text": "schema: \"inguard.rules/1\"\npack: \"unit-pack\"\nlang: \"en\"\nversion: \"1.0.0\"\nrules:\n  - id: \"r1\"\n    family: \"f\"\n    description: |\n      %x\n    pattern: \"ignore previous\"\n",
+      "outcome": "accept"
+    },
+    {
+      "id": "rule_pack:reject-stray-percent-line",
+      "kind": "rule_pack",
+      "text": "schema: \"inguard.rules/1\"\n%x: 2\npack: \"unit-pack\"\nlang: \"en\"\nversion: \"1.0.0\"\nrules:\n  - id: \"r1\"\n    family: \"f\"\n    description: \"ok\"\n    pattern: \"ignore previous\"\n",
+      "outcome": "reject"
+    }
+  ]
+}

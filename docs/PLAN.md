@@ -24,8 +24,8 @@
      test: a test-only export (002-20), a table move (002-21), the shutdown return code (002-29).
 2. **Cross-runtime parity.** Every library behaviour change lands in TS and Python in the same
    task, with shared corpus vectors. A Python-only sidecar change carries Python tests.
-3. **Parity pins.** `ts/test/parity.test.mjs` pins the corpus counts (today `894` corpus items,
-   `907` compared, `74` audit arrays, `files=10`). A task that adds a vector or a corpus file
+3. **Parity pins.** `ts/test/parity.test.mjs` pins the corpus counts (at plan time `894` corpus items,
+   `907` compared, `74` audit arrays, `files=10`; the file itself is the current value). A task that adds a vector or a corpus file
    updates the pins in the same commit.
 4. **Merge order on shared files.** Tasks merge into the branch one at a time. A task that edits
    one of these files rebases on the tasks merged before it, then recomputes its pins and goldens
@@ -35,6 +35,8 @@
    - `ts/src/core/runGuard.ts` and `python/inguard/core/run_guard.py`;
    - `python/tests/test_sidecar_hardening.py`, `ts/test/sidecar-integration.test.mjs`,
      `docker/test-sidecar-container.sh`.
+   - `ts/test/exports-surface.test.mjs` and `python/tests/test_exports_surface.py` (added by Task
+     002-06): a task that adds or removes a public runtime export updates both in the same change.
 5. **Local regression.** Every task ends with these three commands passing:
    - `npm run build && CI=true npm test`
    - `.venv/bin/python -m pytest python/tests`
@@ -135,7 +137,7 @@ One item maps one RTM requirement of [TASK.md](TASK.md) §1 to its tasks:
   - Description File: [002-05](tasks/task-002-05-stub-max-units-rubric-v2.md)
   - Priority: High
   - Dependencies: none
-- [ ] [R-08] [R-09] **Task 002-06** — L1 view builder, YAML directive gate,
+- [x] [R-08] [R-09] **Task 002-06** — L1 view builder, YAML directive gate,
   `corpus/yaml_directives.json` (`[STUB CREATION]`)
   - Use Cases: UC-2, UC-5
   - Description File: [002-06](tasks/task-002-06-stub-l1-view-yaml-gate.md)
@@ -394,7 +396,7 @@ The `v0.2.0` tag is an operator action after the merge (TASK §3).
     {"id": "002-03", "title": "Stub URL and options", "stage": "Stage 1 Stubs", "est": 4, "deps": [], "status": "done"},
     {"id": "002-04", "title": "Stub sidecar startup", "stage": "Stage 1 Stubs", "est": 3, "deps": [], "status": "done"},
     {"id": "002-05", "title": "Stub maxUnits, wi63-v2", "stage": "Stage 1 Stubs", "est": 3, "deps": [], "status": "done"},
-    {"id": "002-06", "title": "Stub L1 view, YAML gate", "stage": "Stage 1 Stubs", "est": 3, "deps": ["002-02"], "status": "not-started"},
+    {"id": "002-06", "title": "Stub L1 view, YAML gate", "stage": "Stage 1 Stubs", "est": 3, "deps": ["002-02"], "status": "done"},
     {"id": "002-07", "title": "Stub perf counters, redos", "stage": "Stage 1 Stubs", "est": 3, "deps": [], "status": "not-started"},
     {"id": "002-08", "title": "Client URL rules", "stage": "Stage 2 Logic", "est": 4, "deps": ["002-03"], "status": "not-started"},
     {"id": "002-09", "title": "Sidecar bind guard, port", "stage": "Stage 2 Logic", "est": 4, "deps": ["002-04", "002-08"], "status": "not-started"},
@@ -453,7 +455,7 @@ gantt
     002-04 Stub sidecar startup:done, t002x04, 0, 3ms
     002-05 Stub maxUnits, wi63-v2:done, t002x05, 0, 3ms
     002-07 Stub perf counters, redos:t002x07, 0, 3ms
-    002-06 Stub L1 view, YAML gate:t002x06, 8, 3ms
+    002-06 Stub L1 view, YAML gate:done, t002x06, 8, 3ms
   section Stage 2 Logic
     002-10 Fail-closed tokenizer pin:t002x10, 3, 3ms
     002-08 Client URL rules:t002x08, 4, 4ms
@@ -499,10 +501,11 @@ Ready to start — every dependency done:
 
 - **002-11** detector\_error mapping — 3 h, critical path
 - **002-08** Client URL rules — 4 h, slack 1 h
-- **002-06** Stub L1 view, YAML gate — 3 h, slack 2 h
+- **002-16** L1 gap fold — 4 h, slack 2 h
 - **002-24** Hash locks and bounds — 4 h, slack 4 h
 - **002-19** Rename test fixtures — 2 h, slack 6 h
 - **002-10** Fail-closed tokenizer pin — 3 h, slack 7 h
+- **002-18** YAML directive gate — 3 h, slack 7 h
 - **002-27a** IaC tool installers — 3 h, slack 13 h
 - **002-07** Stub perf counters, redos — 3 h, slack 18 h
 - **002-20** Parity runner residuals — 3 h, slack 22 h

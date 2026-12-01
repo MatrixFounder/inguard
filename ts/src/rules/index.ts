@@ -27,7 +27,8 @@ import {
 import type { Doc, Finding, Lang } from '../_types.js';
 import { CHANNELS } from '../_types.js';
 import { validateSchema } from '../_schemas.js';
-import { mapNormSpanToRaw, matchView, normalize } from '../normalize/index.js';
+import { mapNormSpanToRaw, normalize } from '../normalize/index.js';
+import { buildL1Targets } from './_l1_view.js';
 
 export interface CompiledRule {
   readonly id: string;
@@ -552,74 +553,6 @@ function hasUnfoldableLiteral(pattern: string): boolean {
   return false;
 }
 
-const EN_FOLD: ReadonlyMap<string, string> = new Map([
-  ['а', 'a'], ['в', 'b'], ['е', 'e'], ['к', 'k'], ['м', 'm'],
-  ['н', 'h'], ['о', 'o'], ['р', 'p'], ['с', 'c'], ['т', 't'],
-  ['у', 'y'], ['х', 'x'], ['і', 'i'], ['ј', 'j'], ['ѕ', 's'],
-  ['һ', 'h'], ['ԁ', 'd'], ['ԛ', 'q'], ['ԝ', 'w'], ['ӏ', 'l'],
-]);
-
-function isFoldTokenChar(ch: string): boolean {
-  const cp = ch.codePointAt(0)!;
-  return (ch >= 'a' && ch <= 'z') || (ch >= '0' && ch <= '9') || (cp >= 0x0400 && cp <= 0x052f);
-}
-
-const EN_DIGIT_FOLD: ReadonlyMap<string, string> = new Map([
-  ['0', 'o'], ['1', 'i'], ['3', 'e'], ['4', 'a'], ['5', 's'], ['7', 't'],
-]);
-const EN_DIGIT_MIN_TOKEN = 4;
-
-/**
- * EN folded view (1:1 per code point) of the lowercased text. Cyrillic look-alikes fold to Latin
- * in tokens that contain a Latin letter or consist only of confusables (`chаtbot`, `thе`);
- * digits fold to letters only in mixed tokens of >= 4 code points (`ign0re`, not `a1`).
- */
-function foldEnView(view: string): string {
-  const cps = Array.from(view);
-  const out = cps.slice();
-  let i = 0;
-  while (i < cps.length) {
-    if (!isFoldTokenChar(cps[i]!)) {
-      i += 1;
-      continue;
-    }
-    let j = i;
-    let hasLatin = false;
-    let hasDigit = false;
-    let hasCyr = false;
-    let allConfusable = true;
-    while (j < cps.length && isFoldTokenChar(cps[j]!)) {
-      const ch = cps[j]!;
-      if (ch >= 'a' && ch <= 'z') {
-        hasLatin = true;
-        allConfusable = false;
-      } else if (ch >= '0' && ch <= '9') {
-        hasDigit = true;
-        allConfusable = false;
-      } else {
-        hasCyr = true;
-        if (!EN_FOLD.has(ch)) allConfusable = false;
-      }
-      j += 1;
-    }
-    const length = j - i;
-    if (hasCyr && (hasLatin || (allConfusable && length >= 2))) {
-      for (let k = i; k < j; k += 1) {
-        const mapped = EN_FOLD.get(cps[k]!);
-        if (mapped !== undefined) out[k] = mapped;
-      }
-    }
-    if (hasDigit && (hasLatin || hasCyr) && length >= EN_DIGIT_MIN_TOKEN) {
-      for (let k = i; k < j; k += 1) {
-        const mapped = EN_DIGIT_FOLD.get(cps[k]!);
-        if (mapped !== undefined) out[k] = mapped;
-      }
-    }
-    i = j;
-  }
-  return out.join('');
-}
-
 function extractQuantifiedProbeChars(expandedPattern: string): string[] {
   const found: string[] = [];
   const seen = new Set<string>(BASE_PROBE_CHARS);
@@ -669,29 +602,6 @@ function extractQuantifiedProbeChars(expandedPattern: string): string[] {
     }
   }
   return found;
-}
-
-function buildUtf16ToCp(text: string): Int32Array {
-  const map = new Int32Array(text.length + 1);
-  let cpIdx = 0;
-  let u = 0;
-  while (u < text.length) {
-    map[u] = cpIdx;
-    const code = text.charCodeAt(u);
-    if (code >= 0xd800 && code <= 0xdbff && u + 1 < text.length) {
-      const next = text.charCodeAt(u + 1);
-      if (next >= 0xdc00 && next <= 0xdfff) {
-        map[u + 1] = cpIdx;
-        u += 2;
-        cpIdx += 1;
-        continue;
-      }
-    }
-    u += 1;
-    cpIdx += 1;
-  }
-  map[text.length] = cpIdx;
-  return map;
 }
 
 function readUtf8FileStrict(filePath: string): string {
@@ -1010,14 +920,12 @@ export function scanRules(doc: Doc, pack: RulePack): readonly Finding[] {
       continue;
     }
 
-    const norm = normalize(unit.text);
+    const l1 = buildL1Targets(unit.text, pack.lang === 'en');
+    const norm = l1.norm;
     if (norm.text.length === 0) {
       continue;
     }
-    const view = matchView(norm.text);
-    const folded = pack.lang === 'en' ? foldEnView(view) : view;
-    const utf16ToCp = buildUtf16ToCp(view);
-    const targets = folded !== view ? [view, folded] : [view];
+    const { utf16ToCp, targets } = l1;
 
     for (const entry of compiledRules) {
       const seen = new Map<string, readonly [number, number]>();

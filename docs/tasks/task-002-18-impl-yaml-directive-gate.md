@@ -20,10 +20,13 @@ reject every leading `%` directive line.
 
 #### File: `ts/src/_yaml_gate.ts` and `python/inguard/_yaml_gate.py`
 
-Replace the stub with the rule C-13 scan:
+Replace the stub with the rule C-13 scan as amended (2026-12-01, amendments 3 and 4; the
+authoritative text is `docs/architectures/interfaces-and-contract-rules.md`). The steps below are
+the original outline; the carried sections at the end of this list add the rule-pack character
+gate, the `U+0020` / `U+0009` space definition, and the exotic-break and BOM rejects:
 
 1. Remove one leading `U+FEFF`.
-2. Read lines (`\n`, `\r\n`, `\r`) from the start. Skip a line that is empty, whitespace-only, or
+2. Read lines (`\n`, `\r\n`, `\r`) from the start. Skip a line that is empty, spaces-only, or
    whose first non-space character is `#`.
 3. A line whose first code point is `%` → return `true`. Any other line, `---` included, ends the
    scan → return `false`.
@@ -59,10 +62,44 @@ Replace the stub with the rule C-13 scan:
 
 - Describe the gate and its place in both loaders.
 
+#### Carried from the Task 002-06 code review (C-13 amendments 3 and 4, 2026-12-01)
+
+Rule C-13 now has two gates (ARCHITECTURE `interfaces-and-contract-rules.md`, AD-3):
+
+- Gate A, first: rejects `U+0085`, `U+2028`, `U+2029` anywhere and `U+FEFF` anywhere except as the
+  single first code point. For policies this is the existing character gate; for rule packs it is
+  new (`RangeError` / `ValueError` from the rule-pack loader).
+- Gate B, the directive gate. It strips one leading `U+FEFF` and splits lines on `\n`, `\r\n`,
+  `\r`. A space is `U+0020` / `U+0009` only. It skips empty, spaces-only and `#` lines. A line
+  starting with `%` is a reject; any other line ends the run.
+- L-1 closes in Task 002-38 only with both gates in place for rule packs.
+
+Vectors for `corpus/yaml_directives.json`; check each accept vector through both loaders before
+commit. `<pack>` is a minimal valid rule pack, `<policy>` a minimal valid policy.
+
+- Existing, keep: `rule_pack:reject-stray-percent-line`, `rule_pack:accept-quoted-percent`.
+- Rule packs, reject (Gate B): `\t# c\n%FOO\n---\n<pack>`; `\t\n%FOO\n---\n<pack>`;
+  `# c\n%FOO\n---\n<pack>`.
+- Rule packs, reject (Gate A):
+  - `\u0085%FOO\n---\n<pack>`, and the same with `\u2028` and with `\u2029`;
+  - `# c\n\uFEFF%FOO\n---\n<pack>`; `# c\n\uFEFF\n---\n<pack>`;
+  - `# c\u0085%TAG !! tag:example.com,2000:\n---\n<pack>`, and the same with `\u2028`, `\u2029`;
+  - `# c\u0085%FOO\n---\n<pack>`; `--- # c\u0085%TAG !! tag:example.com,2000:\n<pack>`;
+  - a pack with `pattern: "ignore` + raw `U+0085` + `previous"`;
+  - a pack with `description: "a` + raw `U+2028` + `b"`.
+- Rule packs, accept (identical result in both runtimes): `# c\n---\n<pack>`;
+  `\t\n# c\n---\n<pack>`; a pack with `pattern: "ignore\x85previous"` written as the YAML escape
+  (it loads; lint rejects that literal under C-15); a pack with `description: "a\x85b"`.
+- Policies, reject (`policy_invalid`): `\u0085%FOO\n---\n<policy>`;
+  `# c\u0085%TAG !! tag:example.com,2000:\n---\n<policy>`; `# c\n\uFEFF%FOO\n---\n<policy>`;
+  `--- # c\u0085%TAG !! tag:example.com,2000:\n<policy>`.
+- Extend the test reference gates (`ts/test/yaml-directives.test.mjs`,
+  `python/tests/test_yaml_directives.py`) to both gates.
+
 ### Component Integration
 
 Before committing, the developer re-checks both accept texts and the `a: 1\n%x: 2` text in
-PyYAML and the `yaml` package (AC-9.2, rule C-13 step 5).
+PyYAML and the `yaml` package (AC-9.2, rule C-13 step 6).
 
 <!-- contract:tests -->
 

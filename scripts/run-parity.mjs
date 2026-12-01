@@ -6,7 +6,7 @@
  *   - `node ts/test/parity-runner.mjs`
  *   - `$INGUARD_PYTHON python/tests/parity_runner.py` (default `.venv/bin/python`, `PYTHONPATH=python`,
  *     no `-I`)
- * over the twelve `corpus/*.json` files and `corpus/smoke_dataset.jsonl`. Each runner prints one
+ * over the thirteen `corpus/*.json` files and `corpus/smoke_dataset.jsonl`. Each runner prints one
  * canonical-JSON document per corpus file (sorted keys, snake_case wire shape); this script
  * deep-diffs them per vector (the golden digests below cover canonical serialization). Then it
  *   - checks the golden digests committed in the corpus (run_guard decision/audit sha256,
@@ -65,6 +65,7 @@ const CORPORA = [
   'schemas',
   'detector_urls',
   'detector_options',
+  'yaml_directives',
   'smoke_dataset',
 ];
 
@@ -243,6 +244,7 @@ const ID_SCHEMES = {
   schemas: { vectors: byId() },
   detector_urls: { urls: byId(), hosts: byId() },
   detector_options: { vectors: byId() },
+  yaml_directives: { vectors: byId() },
 };
 const PROBE_NAMES = [...Object.keys(REQUIRED_PROBES), 'zwsp_split'];
 /** Runner-generated entries (not corpus items); counted and pinned separately. */
