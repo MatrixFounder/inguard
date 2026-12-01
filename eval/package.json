@@ -15,6 +15,9 @@
   "overrides": {
     "mongodb": {
       "gcp-metadata": "^9.2.3"
+    },
+    "@opencode-ai/sdk": {
+      "cross-spawn": "7.1.2"
     }
   }
 }
