@@ -163,7 +163,7 @@ function adaptersFor(det, spec, rawNonces, seen) {
   };
   const judge = det.llmJudge({
     transport,
-    rubric: 'wi63-v1',
+    rubric: 'wi63-v2',
     lang: 'ru',
     rng: () => {
       call += 1;
@@ -212,7 +212,7 @@ function adaptersFor(det, spec, rawNonces, seen) {
 
 const ALL = { l2: { max_tokens: 1024, overlap_tokens: 0, judge_coverage: 'all_windows' }, span: { on_invalid_critical_span: 'hold' } };
 
-const J = 'judge:wi63-v1';
+const J = 'judge:wi63-v2';
 const PRE = 'sidecar:stub';
 
 function scenarios() {

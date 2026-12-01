@@ -33,7 +33,7 @@ import type {
 
 export interface LlmJudgeOptions {
   readonly transport: JudgeTransport;
-  /** Bundled rubric identifier (e.g. `'wi63-v1'`) or literal rubric text. */
+  /** Bundled rubric identifier (e.g. `'wi63-v2'`) or literal rubric text. */
   readonly rubric: string;
   readonly lang: Lang;
   readonly id?: string;

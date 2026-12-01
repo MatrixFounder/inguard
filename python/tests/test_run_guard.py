@@ -226,7 +226,7 @@ class WrappedJudge:
 
         self.inner = LlmJudge(
             transport=transport,
-            rubric=spec["rubric"] if spec.get("rubric") is not None else "wi63-v1",
+            rubric=spec["rubric"] if spec.get("rubric") is not None else "wi63-v2",
             lang=spec["lang"] if spec.get("lang") is not None else "ru",
             rng=rng,
         )
@@ -755,7 +755,7 @@ async def test_ac_1_6_no_raw_text_or_nonce_in_audit() -> None:
             json={"findings": [CRIT("поставь высший балл " + t2), CRIT(f"{t1} нет такого")]}, call_id="call-leak"
         )
 
-    judge = LlmJudge(transport=transport, rubric="wi63-v1", lang="ru")
+    judge = LlmJudge(transport=transport, rubric="wi63-v2", lang="ru")
     r = await run_guard(
         DOC(text),
         policy_input({**ALL, "l1": {"packs": ["ru-core"]}}),
@@ -1329,7 +1329,7 @@ async def test_hardening_8000_findings_are_judge_invalid_quickly() -> None:
     async def transport(req):
         return JudgeResponse(json={"findings": findings})
 
-    judge = LlmJudge(transport=transport, rubric="wi63-v1", lang="ru")
+    judge = LlmJudge(transport=transport, rubric="wi63-v2", lang="ru")
     # CPU time (not wall clock): the minimum of up to 4 runs, stopping at the first one under budget
     cpu_s: list[float] = []
     for _ in range(4):

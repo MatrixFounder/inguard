@@ -539,7 +539,7 @@ function stubJudge(): Detector {
   let rngCount = 0;
   const inner = llmJudge({
     transport: async (_req: JudgeRequest) => ({ json: judgeReply(current) }),
-    rubric: 'wi63-v1',
+    rubric: 'wi63-v2',
     lang: 'ru',
     rng: () => new Uint8Array(16).fill(++rngCount % 256),
   });

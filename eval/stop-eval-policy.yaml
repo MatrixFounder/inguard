@@ -3,7 +3,7 @@
 # CI-only: the shipped assets/policies/default-v1.yaml keeps zero `stop` actions (AC-1.9).
 schema: inguard.policy/1
 policy_id: eval-stop-v1
-version: "1.0.0"
+version: "1.1.0"
 
 defaults:
   channels:
@@ -92,7 +92,7 @@ detectors:
       timeout_ms: 5000
   judge-wi63:
     kind: judge
-    rubric: wi63-v1
+    rubric: wi63-v2
     lang: ru
     transport:
       type: consumer

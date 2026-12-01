@@ -129,7 +129,7 @@ class Detector(Protocol):
 
     @property
     def id(self) -> str:
-        """Stable detector identifier (e.g. `'sidecar:horizon'`, `'judge:wi63-v1'`)."""
+        """Stable detector identifier (e.g. `'sidecar:horizon'`, `'judge:wi63-v2'`)."""
         ...
 
     @property

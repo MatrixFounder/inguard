@@ -126,6 +126,8 @@ test('TC-E2E-01: default-v1.yaml passes policy.schema.json and satisfies AC-1.9 
 
     assert.equal(policyDoc.schema, 'inguard.policy/1', label);
     assert.equal(policyDoc.policy_id, 'default-v1', label);
+    assert.equal(policyDoc.version, '1.1.0', label);
+    assert.equal(policyDoc.defaults.l2.judge && policyDoc.detectors[policyDoc.defaults.l2.judge].rubric, 'wi63-v2', label);
     assert.deepEqual(
       policyDoc.defaults.severity_actions,
       { critical: 'mark', high: 'mark', medium: 'audit', low: 'pass' },

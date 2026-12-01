@@ -608,7 +608,7 @@ class _StubJudge:
             self._rng_count += 1
             return bytes([self._rng_count % 256]) * 16
 
-        self._inner = LlmJudge(transport=transport, rubric="wi63-v1", lang="ru", rng=rng)
+        self._inner = LlmJudge(transport=transport, rubric="wi63-v2", lang="ru", rng=rng)
 
     @property
     def id(self) -> str:

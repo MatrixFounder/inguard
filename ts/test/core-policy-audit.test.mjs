@@ -10,6 +10,19 @@ import YAML from 'yaml';
 const require = createRequire(import.meta.url);
 const REPO_ROOT = path.resolve(fileURLToPath(new URL('../..', import.meta.url)));
 const DEFAULT_YAML = fs.readFileSync(path.join(REPO_ROOT, 'assets/policies/default-v1.yaml'), 'utf8');
+// A text mutation must match exactly once (same rule in the Python twin), so a stale or
+// ambiguous pattern fails the test instead of silently testing another input.
+const mutate = (text, from, to) => {
+  const n = text.split(from).length - 1;
+  assert.equal(n, 1, `mutation pattern must occur exactly once (found ${n}): ${JSON.stringify(from)}`);
+  return text.replace(from, () => to);
+};
+// Replace every occurrence (at least one), for whole-text rewrites such as line endings.
+const mutateAll = (text, from, to) => {
+  const n = text.split(from).length - 1;
+  assert.ok(n >= 1, `mutation pattern no longer matches: ${JSON.stringify(from)}`);
+  return text.split(from).join(to);
+};
 
 const schemas = await import(new URL('../../dist/esm/_schemas.js', import.meta.url).href);
 const canonical = await import(new URL('../../dist/esm/_canonical.js', import.meta.url).href);
@@ -21,8 +34,8 @@ const MODS = [
 ];
 
 // Pinned cross-runtime values (identical literals live in python/tests/test_core_policy_audit.py).
-const DEFAULT_V1_SHA256 = '959c2f791d55fe4893e48ae1502c514831a30edc4fd47beef6dc735c17ef4af0';
-const E2E_GOLDEN_SHA256 = '5a003b89fef5e27844e13e2c5c442bd8967f94be60bbfd557cf3d21b914772b7';
+const DEFAULT_V1_SHA256 = '526d29e2de3c85748d72d1718dc26133434e17244ef1795ad08a2a1444e66b29';
+const E2E_GOLDEN_SHA256 = '89c5be2771772618738eb95317fe9cc2c7b448a838b7bc5562fbf3b5d86501cb';
 
 const TOKEN = 'zq7Xk9Lm2Pw4';
 const TOKEN2 = 'Hv3Rt8Yu5Bn6';
@@ -219,27 +232,24 @@ test('loadPolicy: rejects schema errors, bad windows, cycles, and non-string sca
 });
 
 test('loadPolicy: YAML 1.2 scalars agree across runtimes (yes/no stay strings, 1.0 stays number)', () => {
-  const yamlText = DEFAULT_YAML.replace('policy_id: default-v1', 'policy_id: yes').replace(
-    'version: "1.0.0"',
-    'version: no',
-  );
+  const yamlText = mutate(mutate(DEFAULT_YAML, 'policy_id: default-v1', 'policy_id: yes'), 'version: "1.1.0"', 'version: no');
   for (const [label, mod] of MODS) {
     const h = mod.loadPolicy(yamlText);
     assert.equal(h.policyDoc.policy_id, 'yes', label);
     assert.equal(h.policyDoc.version, 'no', label);
     assert.throws(
-      () => mod.loadPolicy(DEFAULT_YAML.replace('version: "1.0.0"', 'version: 1.0')),
+      () => mod.loadPolicy(mutate(DEFAULT_YAML, 'version: "1.1.0"', 'version: 1.0')),
       (e) => e.code === 'policy_invalid',
       label,
     );
     // YAML 1.2 core schema has no timestamp type: a date-looking scalar is a plain string.
     assert.equal(
-      mod.loadPolicy(DEFAULT_YAML.replace('version: "1.0.0"', 'version: 2026-01-01')).policyDoc.version,
+      mod.loadPolicy(mutate(DEFAULT_YAML, 'version: "1.1.0"', 'version: 2026-01-01')).policyDoc.version,
       '2026-01-01',
       label,
     );
     assert.equal(
-      mod.loadPolicy(DEFAULT_YAML.replace('policy_id: default-v1', 'policy_id: 1_000')).policyDoc.policy_id,
+      mod.loadPolicy(mutate(DEFAULT_YAML, 'policy_id: default-v1', 'policy_id: 1_000')).policyDoc.policy_id,
       '1_000',
       label,
     );
@@ -253,7 +263,7 @@ test('resolvePolicy: default-v1 default and strict_review types (AC-1.9)', () =>
     assert.equal(r.ok, true, label);
     const p = r.policy;
     assert.equal(p.policy_id, 'default-v1', label);
-    assert.equal(p.version, '1.0.0', label);
+    assert.equal(p.version, '1.1.0', label);
     assert.equal(p.policy_sha256, h.policySha256, label);
     assert.equal(p.tenant, 'default', label);
     assert.equal(p.type, 'default', label);
@@ -547,7 +557,7 @@ test('decide: fails closed on malformed policy, unknown error codes, and invalid
 });
 
 function auditFixtures(mod) {
-  const policyRef = { id: 'default-v1', version: '1.0.0', sha256: DEFAULT_V1_SHA256 };
+  const policyRef = { id: 'default-v1', version: '1.1.0', sha256: DEFAULT_V1_SHA256 };
   const ctx = {
     subject: { kind: 'job', id: 'job-1' },
     actor: { kind: 'pipeline', id: 'pipe-1' },
@@ -859,7 +869,7 @@ test('B1: anchors/aliases rejected; alias bomb fails fast; node budget enforced'
     const bombMs = minCpuMsWithin(() => assert.throws(() => mod.loadPolicy(bomb), isPolicyError, label), 200);
     assert.ok(bombMs < 200, `${label}: bomb rejected quickly (${bombMs}ms cpu)`);
     assert.throws(() => mod.loadPolicy('a: &x 1\nb: *x\n'), isPolicyError, label);
-    assert.throws(() => mod.loadPolicy(DEFAULT_YAML.replace('policy_id: default-v1', 'policy_id: &p default-v1')), isPolicyError, `${label}: bare anchor`);
+    assert.throws(() => mod.loadPolicy(mutate(DEFAULT_YAML, 'policy_id: default-v1', 'policy_id: &p default-v1')), isPolicyError, `${label}: bare anchor`);
     // node budget: a schema-valid document with > 100,000 nodes
     const big = baseDoc();
     for (let i = 0; i < 100001; i += 1) big.tenants.default.types[`t${i}`] = {};
@@ -905,7 +915,7 @@ test('B4: every % directive is rejected, %YAML 1.1, 1.2 and 1.3 included (T2-OQ-
     );
     assert.equal(mod.loadPolicy(DEFAULT_YAML).policySha256, base, label);
     assert.throws(
-      () => mod.loadPolicy(`%YAML 1.1\n---\n${DEFAULT_YAML.replace('policy_id: default-v1', 'policy_id: yes')}`),
+      () => mod.loadPolicy(`%YAML 1.1\n---\n${mutate(DEFAULT_YAML, 'policy_id: default-v1', 'policy_id: yes')}`),
       isPolicyError,
       label,
     );
@@ -929,7 +939,7 @@ test('B5: every explicit tag is rejected and no parser warning reaches stderr', 
         ['nfkc: true', 'nfkc: !!bool true'],
         ['policy_id: default-v1', 'policy_id: ! default-v1'],
       ]) {
-        assert.throws(() => mod.loadPolicy(DEFAULT_YAML.replace(repl[0], repl[1])), isPolicyError, `${label}: ${repl[1]}`);
+        assert.throws(() => mod.loadPolicy(mutate(DEFAULT_YAML, repl[0], repl[1])), isPolicyError, `${label}: ${repl[1]}`);
       }
     }
     await new Promise((resolve) => setImmediate(resolve));
@@ -991,21 +1001,21 @@ test('B6: PolicyError and AuditError messages never echo input values', () => {
 
 test('B7: integral floats become integers; -0 becomes 0; integers beyond 2^53 rejected', () => {
   for (const [label, mod] of MODS) {
-    const withL2 = (yamlBlock) => DEFAULT_YAML.replace('    max_tokens: 1024\n    overlap_tokens: 128\n  severity_actions', `${yamlBlock}\n  severity_actions`);
+    const withL2 = (yamlBlock) => mutate(DEFAULT_YAML, '    max_tokens: 1024\n    overlap_tokens: 128\n  severity_actions', `${yamlBlock}\n  severity_actions`);
     const ok = mod.loadPolicy(withL2('    max_tokens: 256.0\n    overlap_tokens: 64.0'));
     assert.equal(ok.policyDoc.defaults.l2.max_tokens, 256, label);
     assert.throws(() => mod.loadPolicy(withL2('    max_tokens: 128.0\n    overlap_tokens: 128')), isPolicyError, label);
-    const neg = mod.loadPolicy(DEFAULT_YAML.replace('threshold: 0.5\n    max_tokens', 'threshold: -0.0\n    max_tokens'));
+    const neg = mod.loadPolicy(mutate(DEFAULT_YAML, 'threshold: 0.5\n    max_tokens', 'threshold: -0.0\n    max_tokens'));
     assert.ok(Object.is(neg.policyDoc.defaults.l2.threshold, 0), `${label}: -0.0 -> 0`);
     const r = mod.resolvePolicy(neg, { tenant: 'default', type: 'default' });
     assert.ok(Object.is(r.policy.l2.threshold, 0), label);
     assert.throws(
-      () => mod.loadPolicy(DEFAULT_YAML.replace('max_encoded_token_len: 4096', 'max_encoded_token_len: 9007199254740993')),
+      () => mod.loadPolicy(mutate(DEFAULT_YAML, 'max_encoded_token_len: 4096', 'max_encoded_token_len: 9007199254740993')),
       isPolicyError,
       label,
     );
     assert.throws(
-      () => mod.loadPolicy(DEFAULT_YAML.replace('max_encoded_token_len: 4096', 'max_encoded_token_len: 1e300')),
+      () => mod.loadPolicy(mutate(DEFAULT_YAML, 'max_encoded_token_len: 4096', 'max_encoded_token_len: 1e300')),
       isPolicyError,
       label,
     );
@@ -1102,9 +1112,9 @@ test('L3: dangling or wrong-kind detector references are policy_invalid at load'
 
 // ------------------------------------------------------------------ review round 2
 
-const DEFAULT_SHA = '959c2f791d55fe4893e48ae1502c514831a30edc4fd47beef6dc735c17ef4af0';
-const YAML_PAIR_SHA = '6527bcdcc3467ca2f89187b567460f032cfc11291420b6fbdaa4ab272c34e4f3';
-const JSON_EMOJI_SHA = '12ab16d2fd2f39d47b700f9f0b2aa03aa7c533c00f60c342ea6dbda1948c13b4';
+const DEFAULT_SHA = '526d29e2de3c85748d72d1718dc26133434e17244ef1795ad08a2a1444e66b29';
+const YAML_PAIR_SHA = '947705d489ad62e3314660724535a8a5f00f5b87fdee6037cfdfc9d4dc2dc4d7';
+const JSON_EMOJI_SHA = '464c1322282811392f1ea3c2634dc5fbc8b65575f71a9aa88b8bd5d4d5e1d7f9';
 
 function defaultObj() {
   return structuredClone(YAML.parse(DEFAULT_YAML));
@@ -1135,7 +1145,7 @@ test('R2-2: 32 KB nested flow sequences/maps are rejected quickly', () => {
 });
 
 function withPolicyId(v) {
-  return DEFAULT_YAML.replace('policy_id: default-v1', `policy_id: ${v}`);
+  return mutate(DEFAULT_YAML, 'policy_id: default-v1', `policy_id: ${v}`);
 }
 
 test('R2-3a: YAML character gate (U+0085/2028/2029, TAB, bare CR, controls) with CRLF allowed', () => {
@@ -1147,10 +1157,10 @@ test('R2-3a: YAML character gate (U+0085/2028/2029, TAB, bare CR, controls) with
       withPolicyId('a\u0085b'),
       withPolicyId('a\u2028b'),
       withPolicyId('a\u2029b'),
-      DEFAULT_YAML.replace('policy_id: default-v1', 'policy_id:\tdefault-v1'),
+      mutate(DEFAULT_YAML, 'policy_id: default-v1', 'policy_id:\tdefault-v1'),
       withPolicyId('a\tb'),
       withPolicyId('"a\tb"'),
-      DEFAULT_YAML.replace(/\n/g, '\r'),
+      mutateAll(DEFAULT_YAML, '\n', '\r'),
       withPolicyId('"a\u0001b"'),
       withPolicyId('"a\u007fb"'),
       withPolicyId('"a\u0090b"'),
@@ -1161,7 +1171,7 @@ test('R2-3a: YAML character gate (U+0085/2028/2029, TAB, bare CR, controls) with
     for (const text of rejected) {
       assert.throws(() => mod.loadPolicy(text), isPolicyError, `${label}: ${JSON.stringify(text.slice(0, 200)).slice(0, 80)}`);
     }
-    assert.equal(mod.loadPolicy(DEFAULT_YAML.replace(/\n/g, '\r\n')).policySha256, DEFAULT_SHA, `${label}: CRLF`);
+    assert.equal(mod.loadPolicy(mutateAll(DEFAULT_YAML, '\n', '\r\n')).policySha256, DEFAULT_SHA, `${label}: CRLF`);
   }
 });
 
@@ -1188,12 +1198,12 @@ test('R2-3b: JSON path (`{` first): surrogate-pair escapes, raw U+2028/U+0085, s
       base.replace('{"schema"', '{"schema":"inguard.policy/1","schema"'),
       `${base},`,
       `${base} x`,
-      base.replace('}}', '},}'),
-      base.replace('"version":"1.0.0"', '"version":NaN'),
+      mutateAll(base, '}}', '},}'),
+      mutate(base, '"version":"1.1.0"', '"version":NaN'),
       base.replace('"default-v1"', "'default-v1'"),
-      base.replace('"threshold":0.5', '"threshold":.5'),
-      base.replace('"threshold":0.5', '"threshold":05'),
-      base.replace('"max_tokens":1024', '"max_tokens":9007199254740993'),
+      mutate(base, '"threshold":0.5,"max_tokens":1024,', '"threshold":.5,"max_tokens":1024,'),
+      mutate(base, '"threshold":0.5,"max_tokens":1024,', '"threshold":05,"max_tokens":1024,'),
+      mutate(base, '"threshold":0.5,"max_tokens":1024,', '"threshold":0.5,"max_tokens":9007199254740993,'),
       '{a: 1}',
       '{',
     ];
@@ -1201,7 +1211,7 @@ test('R2-3b: JSON path (`{` first): surrogate-pair escapes, raw U+2028/U+0085, s
       assert.throws(() => mod.loadPolicy(text), isPolicyError, `${label}: ${text.slice(0, 60)}`);
     }
     // 2^53 itself is allowed, integral floats collapse, -0 becomes 0, same digest as YAML
-    const ok = JSON.stringify(defaultObj()).replace('"max_tokens":1024', '"max_tokens":1024.0').replace('"threshold":0.5', '"threshold":-0.0');
+    const ok = mutate(JSON.stringify(defaultObj()), '"threshold":0.5,"max_tokens":1024,', '"threshold":-0.0,"max_tokens":1024.0,');
     assert.ok(Object.is(mod.loadPolicy(ok).policyDoc.defaults.l2.threshold, 0), label);
   }
 });
@@ -1285,8 +1295,7 @@ test('R2-4: decide accepts only plain-object findings; everything else is hold +
 
 test('R3-1: escaped surrogate pairs in YAML scalars combine; lone surrogates rejected; commented JSON is YAML', () => {
   for (const [label, mod] of MODS) {
-    const text = DEFAULT_YAML.replace('placeholder: "[удалено: <kind>]"', 'placeholder: "[\\ud83d\\ude00 <kind>]"');
-    assert.notEqual(text, DEFAULT_YAML);
+    const text = mutate(DEFAULT_YAML, 'placeholder: "[удалено: <kind>]"', 'placeholder: "[\\ud83d\\ude00 <kind>]"');
     // Amendment 9 (A2): a surrogate-pair escape is rejected in YAML text; `\U0001F600` loads
     assert.throws(() => mod.loadPolicy(text), isPolicyError, label);
     const h = mod.loadPolicy(text.replace('\\ud83d\\ude00', '\\U0001F600'));
@@ -1299,7 +1308,7 @@ test('R3-1: escaped surrogate pairs in YAML scalars combine; lone surrogates rej
     assert.throws(() => mod.loadPolicy(commented), isPolicyError, `${label}: commented JSON is YAML text, rejected by A2 and D2`);
     assert.equal(mod.loadPolicy(JSON.stringify(viaObj).replace('\u{1F600}', '\\ud83d\\ude00')).policySha256, h.policySha256, `${label}: JSON text keeps its escapes`);
     for (const lone of ['\\ud800', '\\udc00', '\\ud83dx']) {
-      const bad = DEFAULT_YAML.replace('placeholder: "[удалено: <kind>]"', `placeholder: "[${lone} <kind>]"`);
+      const bad = mutate(DEFAULT_YAML, 'placeholder: "[удалено: <kind>]"', `placeholder: "[${lone} <kind>]"`);
       assert.throws(() => mod.loadPolicy(bad), isPolicyError, `${label}: ${lone}`);
     }
   }
@@ -1316,7 +1325,7 @@ test('R3-2: huge JSON integer literals are PolicyError (beyond 2^53), not a runt
         assert.throws(() => mod.loadPolicy(text), (e) => isPolicyError(e) && /2\^53/.test(e.message), `${label}: ${digits.length} digits`);
       }
     }
-    const yamlBig = DEFAULT_YAML.replace('max_encoded_token_len: 4096', `max_encoded_token_len: ${'1'.repeat(5000)}`);
+    const yamlBig = mutate(DEFAULT_YAML, 'max_encoded_token_len: 4096', `max_encoded_token_len: ${'1'.repeat(5000)}`);
     assert.throws(() => mod.loadPolicy(yamlBig), isPolicyError, label);
     assert.throws(() => mod.loadPolicy(base.replace('"max_encoded_token_len":4096', `"max_encoded_token_len":-${'1'.repeat(5000)}`)), isPolicyError, label);
   }

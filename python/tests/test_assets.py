@@ -117,6 +117,8 @@ def test_e2e_default_v1_policy_valid_and_zero_stop() -> None:
 
     assert policy_doc["schema"] == "inguard.policy/1"
     assert policy_doc["policy_id"] == "default-v1"
+    assert policy_doc["version"] == "1.1.0"
+    assert policy_doc["detectors"][policy_doc["defaults"]["l2"]["judge"]]["rubric"] == "wi63-v2"
     assert policy_doc["defaults"]["severity_actions"] == {
         "critical": "mark",
         "high": "mark",

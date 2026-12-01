@@ -163,8 +163,8 @@ export function buildAdapters(CORPUS, vector, det, opts = {}) {
     };
     const inner = det.llmJudge({
       transport,
-      // `jd.rubric` / `jd.lang` select the judge rubric and language; the default stays wi63-v1 / ru.
-      rubric: jd.rubric ?? 'wi63-v1',
+      // `jd.rubric` / `jd.lang` select the judge rubric and language; the default is wi63-v2 / ru.
+      rubric: jd.rubric ?? 'wi63-v2',
       lang: jd.lang ?? 'ru',
       rng: () => new Uint8Array(16).fill(++rngCount),
     });

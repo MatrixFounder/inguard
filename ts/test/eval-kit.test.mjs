@@ -185,6 +185,17 @@ for (const [label, mod] of MODS) {
 }
 
 for (const [label, mod] of MODS) {
+  test(`002-15 TC-UNIT-02 AC-7.5 (${label}): the stub judge reports source judge:wi63-v2`, async () => {
+    const runner = mod.createOfflineRunner();
+    const sources = new Set();
+    for (const c of mod.loadCorpus()) {
+      for (const f of (await runner(c)).findings) if (f.layer === 'L2' && f.source.startsWith('judge:')) sources.add(f.source);
+    }
+    assert.deepEqual([...sources], ['judge:wi63-v2']);
+  });
+}
+
+for (const [label, mod] of MODS) {
   test(`strict loaders (${label}): corpus and baseline validation`, async () => {
     const os = await import('node:os');
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ek-'));
