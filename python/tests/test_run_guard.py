@@ -113,10 +113,11 @@ class CountingTokenizer:
 
 
 class StubPrefilter:
-    id = CORPUS["prefilter"]["id"]
     revision = CORPUS["prefilter"]["revision"]
 
     def __init__(self, spec: dict[str, Any], counters: dict[str, Any]) -> None:
+        # `id` swaps in a custom detector id; `throws`, `malformed` and `unscored` mirror the TS harness.
+        self.id = spec.get("id", CORPUS["prefilter"]["id"])
         self.spec = spec
         self.counters = counters
         self.max_tokens = spec.get("max_tokens", 1024)
@@ -125,6 +126,10 @@ class StubPrefilter:
         from inguard.core import DetectorError, Finding
 
         self.counters["prefilter"] += 1
+        if self.spec.get("throws"):
+            raise RuntimeError("boom")
+        if self.spec.get("malformed"):
+            return DetectResult(findings="not-a-list")  # type: ignore[arg-type]
         if self.spec.get("error"):
             return DetectResult(errors=(DetectorError(source=self.id, code=self.spec["error"]),))
         findings = []
@@ -149,6 +154,8 @@ class StubPrefilter:
             metas.append(WindowMeta(window_idx=w.idx, score=score, latency_ms=CORPUS["latency_ms"]["prefilter"]))
         if self.spec.get("omit_meta"):
             metas = []
+        unscored = set(self.spec.get("unscored", []))
+        metas = [m for m in metas if m.window_idx not in unscored]
         return DetectResult(
             findings=tuple(findings),
             model_sha256=CORPUS["prefilter"]["model_sha256"],
@@ -1076,3 +1083,28 @@ async def test_hardening_8000_findings_are_judge_invalid_quickly() -> None:
 async def test_ts_year_is_zero_padded() -> None:
     r = await run_guard(DOC(SAY), policy_input(ALL), plain_adapters(judge=StubJudge([{}]), now=lambda: -62135596800000))
     assert r.audit[0].ts == "0001-01-01T00:00:00.000Z"
+
+
+async def test_tc_unit_03_unscored_window_error_code_follows_prefilter_kind() -> None:
+    """AC-5.4: sidecar: prefilter -> sidecar_error; any other id -> detector_error (overridable)."""
+
+    def mk(det_id: str):
+        class P:
+            revision = "x"
+            max_tokens = 1024
+
+            def __init__(self) -> None:
+                self.id = det_id
+
+            async def run(self, ws, opts=None):
+                return DetectResult(window_meta=(WindowMeta(window_idx=ws[0].idx, score=0.0),))
+
+        return P()
+
+    pol = {"l2": {"prefilter": PRE, "max_tokens": 14, "overlap_tokens": 0}}
+    for det_id, want in (("sidecar:horizon", "sidecar_error"), ("acme:pre", "detector_error")):
+        r = await run_guard(TWO(), policy_input(pol), plain_adapters(prefilter=mk(det_id), judge=StubJudge([{}])))
+        assert [(e.source, e.code) for e in r.decision.errors] == [(det_id, want)], det_id
+    relaxed = {"on_detector_error": "pass", **pol}
+    rc = await run_guard(TWO(), policy_input(relaxed), plain_adapters(prefilter=mk("acme:pre"), judge=StubJudge([{}])))
+    assert rc.decision.action == "pass"

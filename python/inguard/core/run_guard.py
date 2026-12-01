@@ -502,7 +502,8 @@ async def _pipeline(
                             flagged.add(w.idx)
                             missing = True
                     if missing:
-                        _add_error(errors, prefilter.id, "sidecar_error")
+                        is_sidecar = isinstance(prefilter.id, str) and prefilter.id.startswith("sidecar:")
+                        _add_error(errors, prefilter.id, "sidecar_error" if is_sidecar else "detector_error")
 
             if judge_on:
                 selected = (

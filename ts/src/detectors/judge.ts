@@ -382,7 +382,7 @@ function errorCodes(detector: Detector): { timeout: ErrorCode; error: ErrorCode 
   if (detId.startsWith('sidecar:')) {
     return { timeout: 'sidecar_timeout', error: 'sidecar_error' };
   }
-  return { timeout: 'deadline_exceeded', error: 'sidecar_error' };
+  return { timeout: 'deadline_exceeded', error: 'detector_error' };
 }
 
 function isValidDetectResult(result: unknown): result is DetectResult {
@@ -471,7 +471,7 @@ export async function detect(
   let source = 'detector';
   let codes: { timeout: ErrorCode; error: ErrorCode } = {
     timeout: 'deadline_exceeded',
-    error: 'sidecar_error',
+    error: 'detector_error',
   };
   const fail = (code: ErrorCode): DetectResult => ({
     findings: [],

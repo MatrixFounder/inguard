@@ -594,6 +594,19 @@ for (const [label, core, det] of MODS) {
     assert.deepEqual(codes(r), []);
   });
 
+  test(`TC-UNIT-03 (${label}): an unscored window adds sidecar_error for a sidecar: prefilter, detector_error otherwise`, async () => {
+    const mk = (id) => ({ id, revision: 'x', maxTokens: 1024, async run(ws) { return { findings: [], windowMeta: ws.slice(0, 1).map((w) => ({ windowIdx: w.idx, score: 0 })), errors: [] }; } });
+    const pol = policyInput({ l2: { prefilter: PRE, max_tokens: 14, overlap_tokens: 0 } });
+    for (const [id, want] of [['sidecar:horizon', 'sidecar_error'], ['acme:pre', 'detector_error']]) {
+      const r = await core.runGuard(TWO(), pol, plainAdapters(det, { prefilter: mk(id), judge: stubJudge([{}]) }));
+      assert.deepEqual(r.decision.errors, [{ source: id, code: want }], id);
+    }
+    // an overridable detector_error: on_detector_error pass relaxes it, sidecar_error is an A1 code too, so the same override applies to it
+    const relaxed = policyInput({ on_detector_error: 'pass', l2: { prefilter: PRE, max_tokens: 14, overlap_tokens: 0 } });
+    const rc = await core.runGuard(TWO(), relaxed, plainAdapters(det, { prefilter: mk('acme:pre'), judge: stubJudge([{}]) }));
+    assert.equal(rc.decision.action, 'pass');
+  });
+
   test(`m1/m3/m5/m6/m7 (${label}): deadline values, dedup, auditContext, clock and null adapters`, async () => {
     for (const d of [Number.NaN, Number.NEGATIVE_INFINITY, 0, -5]) {
       const j = stubJudge([{}]);

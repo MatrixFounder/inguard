@@ -734,3 +734,62 @@ async def test_judge_response_limits_findings_and_as_said() -> None:
     assert [e.code for e in bad2049.errors] == ["judge_invalid"]
     raw = await run(JudgeResponse(json=json.dumps(mk(65).json)))
     assert [e.code for e in raw.errors] == ["judge_invalid"]
+
+
+async def test_tc_unit_01_detect_classifies_failures_by_detector_kind() -> None:
+    """AC-5.3 / rule C-11: custom ids get detector_error; judge and sidecar keep their codes."""
+    from inguard.detectors import LlmJudge
+
+    async def boom() -> Any:
+        raise RuntimeError("x")
+
+    async def hang() -> Any:
+        await asyncio.sleep(60)
+
+    async def malformed() -> Any:
+        return DetectResult(findings="x")  # type: ignore[arg-type]
+
+    async def code_of(det: Any, opts: Any = None) -> list[tuple[str, str]]:
+        r = await detect([win(0)], det, opts)
+        return [(e.source, e.code) for e in r.errors]
+
+    assert await code_of(_Det("acme:rules", boom)) == [("acme:rules", "detector_error")]
+    assert await code_of(_Det("judge:x", boom)) == [("judge:x", "judge_error")]
+    assert await code_of(_Det("sidecar:x", boom)) == [("sidecar:x", "sidecar_error")]
+    assert await code_of(_Det("acme:rules", malformed)) == [("acme:rules", "detector_error")]
+    assert await code_of(_Det("acme:rules", hang), DetectOptions(deadline_ms=20)) == [("acme:rules", "deadline_exceeded")]
+    for det_id in ("acme:rules", "judge:x", "sidecar:x"):
+        assert await code_of(_Det(det_id, boom), DetectOptions(deadline_ms=0)) == [(det_id, "deadline_exceeded")]
+
+    async def transport(req: Any) -> Any:
+        return {"json": {"findings": []}}
+
+    class BrandedBoom(LlmJudge):
+        async def run(self, ws, opts=None):  # type: ignore[override]
+            raise RuntimeError("x")
+
+    class BrandedHang(LlmJudge):
+        async def run(self, ws, opts=None):  # type: ignore[override]
+            await asyncio.sleep(60)
+
+    j = BrandedBoom(transport, "wi63-v1", "en", detector_id="acme:judge")
+    assert await code_of(j) == [("acme:judge", "judge_error")]
+    jh = BrandedHang(transport, "wi63-v1", "en", detector_id="acme:judge")
+    assert await code_of(jh, DetectOptions(deadline_ms=20)) == [("acme:judge", "judge_timeout")]
+    sj = BrandedBoom(transport, "wi63-v1", "en", detector_id="sidecar:x")
+    assert await code_of(sj) == [("sidecar:x", "judge_error")]
+
+    class BadId:
+        revision = "r"
+        max_tokens = 1
+
+        @property
+        def id(self) -> str:
+            raise RuntimeError("id")
+
+        async def run(self, ws: Any, opts: Any = None) -> Any:
+            return DetectResult()
+
+    assert await code_of(BadId()) == [("detector", "detector_error")]
+    look = _Det("acme:judge", boom)
+    assert await code_of(look) == [("acme:judge", "detector_error")]

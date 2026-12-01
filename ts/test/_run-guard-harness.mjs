@@ -51,14 +51,20 @@ export function buildAdapters(CORPUS, vector, det, opts = {}) {
 
   if (spec.prefilter !== null) {
     const pf = spec.prefilter ?? {};
+    // `pf.id` swaps in a custom detector id (e.g. `acme:rules`, `acme:pre`); `pf.throws` makes
+    // `run` throw; `pf.malformed` returns a non-list `findings`; `pf.unscored` lists window idxs
+    // left out of `windowMeta` (a prefilter scoring only some windows).
+    const preId = pf.id ?? CORPUS.prefilter.id;
     adapters.prefilter = {
-      id: CORPUS.prefilter.id,
+      id: preId,
       revision: CORPUS.prefilter.revision,
       maxTokens: pf.max_tokens ?? 1024,
       async run(ws, opts) {
         counters.prefilter += 1;
+        if (pf.throws) throw new Error('boom');
+        if (pf.malformed) return { findings: 'not-a-list', windowMeta: [], errors: [] };
         if (pf.error) {
-          return { findings: [], windowMeta: [], errors: [{ source: CORPUS.prefilter.id, code: pf.error }] };
+          return { findings: [], windowMeta: [], errors: [{ source: preId, code: pf.error }] };
         }
         const findings = [];
         const windowMeta = ws.map((w) => {
@@ -66,7 +72,7 @@ export function buildAdapters(CORPUS, vector, det, opts = {}) {
           if (opts?.threshold !== undefined && score >= opts.threshold) {
             findings.push({
               layer: 'L2',
-              source: CORPUS.prefilter.id,
+              source: preId,
               window_idx: w.idx,
               addressee: 'none',
               target: 'none',
@@ -79,6 +85,8 @@ export function buildAdapters(CORPUS, vector, det, opts = {}) {
           return { windowIdx: w.idx, score, latencyMs: CORPUS.latency_ms.prefilter };
         });
         if (pf.omit_meta) windowMeta.length = 0;
+        const unscored = new Set(pf.unscored ?? []);
+        if (unscored.size > 0) windowMeta.splice(0, windowMeta.length, ...windowMeta.filter((m) => !unscored.has(m.windowIdx)));
         return { findings, modelSha256: CORPUS.prefilter.model_sha256, windowMeta, errors: [] };
       },
     };

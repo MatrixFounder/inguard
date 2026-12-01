@@ -361,7 +361,7 @@ def _error_codes(detector: Any) -> tuple[ErrorCode, ErrorCode]:
         return "judge_timeout", "judge_error"
     if det_id.startswith("sidecar:"):
         return "sidecar_timeout", "sidecar_error"
-    return "deadline_exceeded", "sidecar_error"
+    return "deadline_exceeded", "detector_error"
 
 
 def _is_valid_detect_result(result: object) -> bool:
@@ -405,7 +405,7 @@ async def detect(
     """
     source = "detector"
     timeout_code: ErrorCode = "deadline_exceeded"
-    error_code: ErrorCode = "sidecar_error"
+    error_code: ErrorCode = "detector_error"
 
     def fail(code: ErrorCode) -> DetectResult:
         return DetectResult(findings=(), window_meta=(), errors=(DetectorError(source=source, code=code),))

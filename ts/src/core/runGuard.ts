@@ -538,7 +538,10 @@ async function pipeline(
               missing = true;
             }
           }
-          if (missing) addError(errors, pre.id, 'sidecar_error');
+          if (missing) {
+            const isSidecar = typeof pre.id === 'string' && pre.id.startsWith('sidecar:');
+            addError(errors, pre.id, isSidecar ? 'sidecar_error' : 'detector_error');
+          }
         }
       }
 
