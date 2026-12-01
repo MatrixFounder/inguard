@@ -47,6 +47,21 @@ the container smoke, so that the arm64 install and the `SIGINT` stop are exercis
 
 - Name gate 10 and its fallback.
 
+#### Carried from the Task 002-26 review (ci.yml surface pin)
+
+- Task 002-26 pins the executable surface of `ci.yml` (workflow keys, every job's keys, every
+  step's keys with `run` as logical lines) against a committed fixture, and keeps the
+  `gateProblems` rules as the policy layer. The fixture file and its regeneration helper are named
+  in `ts/test/.AGENTS.md`. A new job or step regenerates the fixture with that helper in the same
+  diff; the test never regenerates it.
+- New steps also pass `gateProblems`: no `set` or `shopt`; a step `if:` only as `always()`; no
+  job-level `if:`; `continue-on-error` only on the one advisory step of job `container`; a tool
+  under `$RUNNER_TEMP` only through the tool table (`bin/trivy`, `bin/cosign`,
+  `<name>-env/bin/{python,pip-audit,checkov}`), with no `..`, glob or brace characters in a
+  command word; no write to `$GITHUB_PATH`; no `$GITHUB_ENV` write other than the existing
+  `INGUARD_PYTHON` line; no assignment to `RUNNER_*`, `GITHUB_*`, `HOME`, `PATH`, `BASH_ENV`, `ENV`
+  or `DOCKER_CONFIG`; no `GITHUB_EVENT_PATH` and no bare `github` context in `${{ }}`.
+
 ### Component Integration
 
 Every committed digest comes from a verified source (AC-2.6): the base image index digest from

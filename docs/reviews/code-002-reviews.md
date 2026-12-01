@@ -585,3 +585,39 @@ orchestrator re-computed on return; the orchestrator ran the regression evidence
 - **Integration:** rebased onto `74adf08`; regression on the combined tree `npm test` 596 (595 pass,
   1 opt-in skip), `pytest` 947 passed / 5 skipped, `run-parity` 1479 / 0 (1466 corpus items, AC-1.6
   122), `make-baseline --check` ok, `smoke-install-ts` passes; cherry-picked as `c656dde`.
+- **CI:** run `46717367186` on `1e174d1` failed one job, `gate 2 - typescript (node 24)`, on the
+  secondary CPU-time ratio of the `runGuard` B2 test (7.07x against the bound 6.5; every counted
+  assertion passed) — filed and fixed as Q-15 (`3c818ab`, bound 12x). Run `46718425301` on `3c818ab`:
+  all jobs green.
+
+## 002-20 — parity runner residuals of Q-8 (stream s3, worktree `injection-guard-s3`)
+
+- **Round 1** (worktree fingerprint `db4a3c6798b2`, match): **APPROVED**, not critical. Accepted: the
+  fixed probe nonces are needles only for the `generated:*` run_guard entries, not for corpus
+  vectors (a mutant that adds them to the corpus needles makes `run-parity` fail on the `ab`×32
+  `prefilter.model_sha256` of `corpus/run_guard.json`); the test-only hooks `_unitsValid` /
+  `_check_doc_shape` stay outside `inguard/core` and `__all__` (pinned by the exports-surface
+  tests); the process-group kill (mutant "kill only the direct child" fails TC-UNIT-04; SIGTERM,
+  SIGINT, SIGHUP mid-run give 143, 130, 129 with no grandchild left); exit `2` at the version
+  boundaries. MINOR-1: the AC-1.6 summary said `clean` after a failed scan. MINOR-2: the Python
+  version probe was not grouped. MINOR-3: no planted failing case for the reap-on-close and exit
+  handlers (a double mutant survived).
+- **Follow-up round:** the summary line ends `FAILED (<n> problem(s))` when the scan adds a failure;
+  the version probe runs through the grouped, reaped `run()` path; three cleanup tests (exit-0 run,
+  SIGTERM → `{code: 143, signal: null}`, probe grandchild). The orchestrator changed the test
+  wrappers to append every grandchild pid (`>>`): the wrapper runs more than once per test, so the
+  overwrite left earlier `sleep 300` processes behind when a test failed.
+- **Focused check** (`8443f8f6f420`, match): **APPROVED**. The double mutant fails cleanup (a) and
+  (c), the signal-handler mutant fails (b), the `spawnSync` probe fails (c), an always-`clean`
+  summary fails TC-UNIT-01; no `sleep 300` survives a failing run. Four MINORs (dead `spawnSync`
+  import, unused `GEN_KEYS`, `leaks` → `problem(s)`, `.AGENTS.md` wording and coverage) were fixed by
+  the orchestrator; a probe killed by a signal now reports `killed by <signal>` (exit `2`, checked).
+- **Integration:** rebased onto `3c818ab` (conflict in the parity pins only: 1466 corpus items,
+  1479 compared, AC-1.6 122 from 002-15, plus the 002-20 summary-line pin); regression on the
+  combined tree `npm test` 608 (607 pass, 1 opt-in skip), `pytest` 948 passed / 5 skipped,
+  `run-parity` 1479 / 0, `smoke-install-ts` passes, `bash -n` on the Python smoke; cherry-picked as
+  `4f679d3`.
+- **Unidentified pytest failure:** the first pytest run of the pre-integration regression on the
+  `s3` tree reported `1 failed, 946 passed` while two reviewers and seven orphaned ReDoS probe
+  workers (P-4) loaded the host; the log was not kept. The rerun and six later runs (two under 16
+  artificial CPU burners) passed 947 / 947. Regressions now run pytest with `-rf` and keep the log.

@@ -119,6 +119,16 @@ Follow-up when the approval arrives after this task is `done` (N-3):
 - MINOR-9: U+001C..U+001F are not Unicode `White_Space`; `normalize` strips them as `Cc` and glues
   the words, so `ignore\x1fprevious\x1finstructions` has no hit. Record it as a SEC-11 residual.
 
+#### Carried from the Task 002-26 code review (Q-9 residual)
+
+- After Task 002-26 the executable surface of `ci.yml` is pinned against a committed fixture, and
+  the `gateProblems` rules stay as the policy layer. Record in the Q-9 resolution note, as the
+  residual of sub-items #1, #3 and #5: (a) an edit of `ci.yml` together with the fixture is caught
+  by code review and by the policy rules only, and the rule gaps the 002-26 review listed are
+  known gaps of that layer; (b) the committed scripts that `ci.yml` runs are covered by their own
+  tests; (c) the runner and docker environment outside the repository is not covered. Also record
+  that a SIGKILL of the test runner leaves the sandbox test's temporary directory behind.
+
 #### Carried from the Task 002-05 code review (m-8)
 
 - After the T2-OQ-4 approval, pin the approved `wi63-v2.{en,ru}.txt` sha256 values as literals in

@@ -81,6 +81,21 @@ security audit read `RAN`.
   table test in `ts/test/ci-workflow.test.mjs`; follow the installer guard rules listed in Task
   002-27a; the guard rejects `| sh` / `| bash`, which also covers "no `curl | sh`".
 
+#### Carried from the Task 002-26 review (ci.yml surface pin)
+
+- Task 002-26 pins the executable surface of `ci.yml` (workflow keys, every job's keys, every
+  step's keys with `run` as logical lines) against a committed fixture, and keeps the
+  `gateProblems` rules as the policy layer. The fixture file and its regeneration helper are named
+  in `ts/test/.AGENTS.md`. A new job or step regenerates the fixture with that helper in the same
+  diff; the test never regenerates it.
+- New steps also pass `gateProblems`: no `set` or `shopt`; a step `if:` only as `always()`; no
+  job-level `if:`; `continue-on-error` only on the one advisory step of job `container`; a tool
+  under `$RUNNER_TEMP` only through the tool table (`bin/trivy`, `bin/cosign`,
+  `<name>-env/bin/{python,pip-audit,checkov}`), with no `..`, glob or brace characters in a
+  command word; no write to `$GITHUB_PATH`; no `$GITHUB_ENV` write other than the existing
+  `INGUARD_PYTHON` line; no assignment to `RUNNER_*`, `GITHUB_*`, `HOME`, `PATH`, `BASH_ENV`, `ENV`
+  or `DOCKER_CONFIG`; no `GITHUB_EVENT_PATH` and no bare `github` context in `${{ }}`.
+
 ### Component Integration
 
 The developer confirms every flag against `--help` of the pinned versions in the CI log and

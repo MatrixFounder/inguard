@@ -112,6 +112,7 @@ frontmatter above (body preserved verbatim — never drop a clause); ③ add one
 - **P-1** [Long documents can exhaust the judge budget](issues/p-1-long-documents-can-exhaust-the-judge-budget.md) — severity `SEV-3`, status `documented`, opened 2026-11-30
 - **P-2** [Python runtime is several times slower than TS on large inputs](issues/p-2-python-runtime-is-several-times-slower-than-ts-on-large-inputs.md) — severity `SEV-4`, status `documented`, opened 2026-11-30
 - **P-3** [Sidecar memory peak on large tokenize requests](issues/p-3-sidecar-memory-peak-on-large-tokenize-requests.md) — severity `SEV-3`, status `documented`, opened 2026-11-30
+- **P-4** [ReDoS probe child outlives a killed linter](issues/p-4-redos-probe-child-outlives-a-killed-linter.md) — severity `SEV-3`, status `open`, opened 2026-12-01
 
 ## quality
 
