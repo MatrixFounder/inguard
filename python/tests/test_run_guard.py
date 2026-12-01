@@ -313,6 +313,10 @@ async def test_tc_e2e_01_corpus_vectors_match_golden() -> None:
         assert [x.code for x in res.decision.errors] == e["errors"], tag
         assert len(res.decision.findings) == e["findings"], tag
         assert [d.reason for d in res.decision.dropped] == e["dropped"], tag
+        if "spans" in e:
+            assert [
+                [f.span.unit_from, f.span.unit_to, f.span.char_from, f.span.char_to] for f in res.decision.findings
+            ] == e["spans"], f"{tag} spans"
         assert [r.record_kind for r in res.audit] == e["kinds"], tag
         assert counters["prefilter"] == e["prefilter_calls"], tag
         assert counters["judge_attempts"] == e["judge_calls"], tag

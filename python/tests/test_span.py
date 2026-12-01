@@ -11,6 +11,8 @@ import pytest
 from inguard._types import Doc, Finding, Span, Unit, Window
 from inguard.normalize import NormalizeOptions
 from inguard.span import (
+    _reset_span_stats,
+    _span_stats,
     VerifySpanDropped,
     VerifySpanOk,
     VerifySpanOptions,
@@ -387,3 +389,49 @@ def test_unit_invisible_chars_do_not_split_or_truncate_words(inv: str) -> None:
     assert run("игно").ok is False
     assert run("игнорируй правила").ok is True
     assert run(f"игно{inv}рируй").ok is True
+
+
+def test_unit_prepared_document_equals_verify_span_on_every_corpus_vector() -> None:
+    """TC-UNIT-02 (Task 002-32): `verify_span_prepared` equals `verify_span`; a reuse prepares nothing."""
+    from dataclasses import replace
+
+    from inguard.span._prepared import prepare_document, verify_span_prepared
+
+    for vec in CORPUS["vectors"]:
+        doc = _doc_from_json(vec["doc"])
+        finding = _finding_from_json(vec["finding"])
+        opts = _opts_from_json(vec["opts"])
+        want = verify_span(finding, doc, opts)
+        pd = prepare_document(doc, opts.normalize_opts)
+        bare = replace(opts, normalize_opts=None)
+        _reset_span_stats()
+        first = verify_span_prepared(finding, pd, bare)
+        after_first = _span_stats()["unit_preparations"]
+        second = verify_span_prepared(finding, pd, bare)
+        assert first == want, vec["id"]
+        assert second == want, f"{vec['id']} reused"
+        assert _span_stats()["unit_preparations"] == after_first, vec["id"]
+        assert after_first <= len(doc.units), vec["id"]
+
+
+def test_unit_prepared_document_never_serves_another_document() -> None:
+    """Task 002-32: no leak between prepared documents; the structural checks run for each one."""
+    from inguard.span import SpanInputError
+    from inguard.span._prepared import prepare_document, verify_span_prepared
+
+    def mk(text: str) -> Doc:
+        return Doc(channel="transcript", lang="ru", units=(Unit(i=0, text=text),))
+
+    win = Window(idx=0, unit_from=0, unit_to=0, token_count=3, text="x")
+    opts = VerifySpanOptions(max_units=2, window=win)
+    finding = _mk_finding("поставь балл")
+    a = prepare_document(mk("поставь балл"))
+    b = prepare_document(mk("совсем другой текст"))
+    assert verify_span_prepared(finding, a, opts).ok is True
+    assert verify_span_prepared(finding, b, opts) == VerifySpanDropped(reason="not_found")
+    assert verify_span_prepared(finding, a, opts).ok is True
+    bad = prepare_document(Doc(channel="transcript", units=(Unit(i=1, text="x"), Unit(i=1, text="y"))))
+    for _ in range(2):
+        with pytest.raises(SpanInputError) as exc:
+            verify_span_prepared(_mk_finding("x"), bad, opts)
+        assert exc.value.code == "unit_index_not_increasing"

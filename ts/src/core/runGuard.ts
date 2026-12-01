@@ -14,7 +14,7 @@ import { detect, windows } from '../detectors/index.js';
 import type { DetectResult, WindowMeta } from '../detectors/index.js';
 import { normalize } from '../normalize/index.js';
 import { loadRulePack, scanRules } from '../rules/index.js';
-import { prepareDocument, verifySpanPrepared } from '../span/_prepared.js';
+import { prepareDocument, seedPreparedUnit, verifySpanPrepared } from '../span/_prepared.js';
 import { buildAuditRecord } from './audit.js';
 import { overlappingWindows, type NormUnit } from './_overlap.js';
 import { decide } from './decide.js';
@@ -370,8 +370,10 @@ async function pipeline(
   const normDoc: Doc = {
     channel: doc.channel,
     ...(doc.lang !== undefined ? { lang: doc.lang } : {}),
-    units: doc.units.map((u) => {
+    units: doc.units.map((u, idx) => {
       const n = normalize(u.text, normOpts);
+      // Same function and options as the span preparation: hand the result over (normalized once per call).
+      seedPreparedUnit(prepared, idx, u.text, n);
       norms.set(u.i, { text: n.text, toSrc: n.toSrc });
       return { i: u.i, text: n.text };
     }),

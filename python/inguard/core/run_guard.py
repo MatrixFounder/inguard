@@ -53,7 +53,7 @@ from inguard.detectors import DetectOptions, DetectRetryContext, WindowsOptions,
 from inguard.normalize import NormalizeOptions, normalize
 from inguard.rules import load_rule_pack, scan_rules
 from inguard.span import VerifySpanOptions
-from inguard.span._prepared import prepare_document, verify_span_prepared
+from inguard.span._prepared import prepare_document, seed_prepared_unit, verify_span_prepared
 
 _BUNDLED_PACKS = ("ru-core", "en-core")
 _bundled_cache: dict[str, RulePack] = {}
@@ -393,8 +393,10 @@ async def _pipeline(
     prepared = prepare_document(doc, norm_opts)
     norms: dict[int, Any] = {}
     norm_units: list[Unit] = []
-    for u in doc.units:
+    for idx, u in enumerate(doc.units):
         n = normalize(u.text, norm_opts)
+        # Same function and options as the span preparation: hand the result over (normalized once per call).
+        seed_prepared_unit(prepared, idx, u.text, n)
         norms[u.i] = n
         norm_units.append(Unit(i=u.i, text=n.text))
     norm_doc = Doc(channel=doc.channel, lang=doc.lang, units=tuple(norm_units))

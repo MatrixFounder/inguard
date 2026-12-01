@@ -66,6 +66,13 @@ for (const [label, core, det] of MODS) {
       assert.deepEqual(res.decision.errors.map((x) => x.code), e.errors, `${tag} errors`);
       assert.equal(res.decision.findings.length, e.findings, `${tag} findings`);
       assert.deepEqual(res.decision.dropped.map((d) => d.reason), e.dropped, `${tag} dropped`);
+      if (e.spans !== undefined) {
+        assert.deepEqual(
+          res.decision.findings.map((f) => [f.span.unit_from, f.span.unit_to, f.span.char_from, f.span.char_to]),
+          e.spans,
+          `${tag} spans`,
+        );
+      }
       assert.deepEqual(res.audit.map((r) => r.record_kind), e.kinds, `${tag} audit kinds`);
       assert.equal(counters.prefilter, e.prefilter_calls, `${tag} prefilter calls`);
       assert.deepEqual(counters.judgeAttempts, e.judge_calls, `${tag} judge attempts`);

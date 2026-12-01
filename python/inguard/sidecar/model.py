@@ -75,6 +75,11 @@ class SidecarError(RuntimeError):
         super().__init__(code if message is None else message)
         self.code: SidecarErrorCode = code
 
+    def __reduce__(self) -> tuple[type, tuple[str, str], dict[str, object] | None]:
+        # Pickle / copy: `args` holds only the message, but `__init__` takes the code first. The
+        # instance state (`code`, `__notes__`, extra attributes) travels as BaseException's default does.
+        return (type(self), (self.code, str(self)), self.__dict__ or None)
+
 
 class WindowExceedsMaxTokens(SidecarError):
     """A `/v1/score` window exceeds `MAX_WINDOW_TOKENS` tokens (incl. special tokens)."""
@@ -82,6 +87,9 @@ class WindowExceedsMaxTokens(SidecarError):
     def __init__(self, token_count: int) -> None:
         super().__init__("window_exceeds_max_tokens")
         self.token_count = token_count
+
+    def __reduce__(self) -> tuple[type, tuple[int], dict[str, object] | None]:
+        return (type(self), (self.token_count,), self.__dict__ or None)
 
 
 @dataclass(frozen=True)
