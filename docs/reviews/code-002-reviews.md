@@ -562,3 +562,26 @@ orchestrator re-computed on return; the orchestrator ran the regression evidence
 - **Integration:** rebased onto `b99556d` without conflicts; regression on the combined tree `npm test`
   594 (593 pass, 1 opt-in skip), `pytest` 946 passed / 5 skipped, `run-parity` 1478 / 0,
   `unicode-divergence --check` ok (71), `smoke-install-ts` passes; cherry-picked as `9a45299`.
+- **CI:** run `46715044706` on `74adf08`: all jobs green, including the three gate 3 Unicode entries
+  (Node 22 / Python 3.12, Node 24 / Python 3.12, Node 24 / Python 3.14).
+
+## 002-15 — ship `wi63-v2` in the shipped policies and stub judges (stream s1, worktree `injection-guard-s1`)
+
+- **Round 1** (worktree fingerprint `00dbe119c16b`, match): CHANGES_REQUESTED, not critical. The reviewer
+  regenerated every golden, digest and the baseline independently from `36f1569` plus only the
+  switches: byte-identical; the only decision change is the judge `source`, the only audit changes
+  are that `source` and `policy.sha256`; rubric asset bytes and pins unchanged; both runtimes give
+  the same new policy digests; every removal mutant fails. MAJOR-1: stale `.AGENTS.md` (harness
+  default, new tests not indexed). MAJOR-2: positional references (pinned by the orchestrator).
+  MINOR: the R2-3b test fed different inputs to the two runtimes (TS replaced the first
+  occurrence, Python all), `mutate()` asymmetric, API doc examples naming v1, no `wi63-v1` golden
+  left, test ids and nits.
+- **Focused check** (`275d92decbde`, match): **APPROVED**. R2-3b targets the same `defaults.l2` block
+  and both runtimes now generate byte-identical inputs with the same rejection reasons; `mutate()`
+  asserts exactly one occurrence in both runtimes; the `wi63-v1` golden vector reproduces in both
+  runtimes and really runs v1. The orchestrator aligned the remaining reject-path `replace('}}', …)`
+  through `mutate_all` in both runtimes (n-2); n-1 (an index paragraph duplicated by new bullets)
+  accepted as accurate.
+- **Integration:** rebased onto `74adf08`; regression on the combined tree `npm test` 596 (595 pass,
+  1 opt-in skip), `pytest` 947 passed / 5 skipped, `run-parity` 1479 / 0 (1466 corpus items, AC-1.6
+  122), `make-baseline --check` ok, `smoke-install-ts` passes; cherry-picked as `c656dde`.

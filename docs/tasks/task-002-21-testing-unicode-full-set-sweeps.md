@@ -88,7 +88,7 @@ columns (AD-10).
 
 - [x] AC-10.7: both columns sweep all code points in both runtimes; the planted-difference tests
   pass; known divergences come from the one list.
-- [ ] The three Unicode CI entries pass (run ids in the hand-back).
+- [x] The three Unicode CI entries pass (run ids in the hand-back).
 - [x] Full regression passes; `.AGENTS.md` updated.
 
 ## Notes

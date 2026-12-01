@@ -192,7 +192,7 @@ One item maps one RTM requirement of [TASK.md](TASK.md) §1 to its tasks:
   - Description File: [002-14](tasks/task-002-14-impl-max-units-substitution.md)
   - Priority: High
   - Dependencies: Task 002-05, Task 002-13
-- [ ] [R-07] **Task 002-15** — Shipped defaults switch to `wi63-v2` (`[LOGIC IMPLEMENTATION]`)
+- [x] [R-07] **Task 002-15** — Shipped defaults switch to `wi63-v2` (`[LOGIC IMPLEMENTATION]`)
   - Use Cases: UC-2, UC-6
   - Description File: [002-15](tasks/task-002-15-impl-switch-to-wi63-v2.md)
   - Priority: High
@@ -405,7 +405,7 @@ The `v0.2.0` tag is an operator action after the merge (TASK §3).
     {"id": "002-12", "title": "Detect result validation", "stage": "Stage 2 Logic", "est": 3, "deps": ["002-11"], "status": "done"},
     {"id": "002-13", "title": "Construction checks", "stage": "Stage 2 Logic", "est": 4, "deps": ["002-08", "002-12"], "status": "done"},
     {"id": "002-14", "title": "MAX_UNITS substitution", "stage": "Stage 2 Logic", "est": 3, "deps": ["002-05", "002-13"], "status": "done"},
-    {"id": "002-15", "title": "Ship wi63-v2 defaults", "stage": "Stage 2 Logic", "est": 4, "deps": ["002-14"], "status": "in-progress"},
+    {"id": "002-15", "title": "Ship wi63-v2 defaults", "stage": "Stage 2 Logic", "est": 4, "deps": ["002-14"], "status": "done"},
     {"id": "002-16", "title": "L1 gap fold", "stage": "Stage 2 Logic", "est": 4, "deps": ["002-06"], "status": "done"},
     {"id": "002-17", "title": "L1 diacritic fold, lint", "stage": "Stage 2 Logic", "est": 4, "deps": ["002-16"], "status": "done"},
     {"id": "002-18", "title": "YAML directive gate", "stage": "Stage 2 Logic", "est": 3, "deps": ["002-06"], "status": "done"},
@@ -467,7 +467,7 @@ gantt
     002-18 YAML directive gate:done, t002x18, 11, 3ms
     002-14 MAX_UNITS substitution:done, crit, t002x14, 14, 3ms
     002-17 L1 diacritic fold, lint:done, t002x17, 15, 4ms
-    002-15 Ship wi63-v2 defaults:active, crit, t002x15, 17, 4ms
+    002-15 Ship wi63-v2 defaults:done, crit, t002x15, 17, 4ms
   section Stage 3 Test infra
     002-19 Rename test fixtures:done, t002x19, 0, 2ms
     002-20 Parity runner residuals:active, t002x20, 0, 3ms
@@ -499,8 +499,8 @@ Legend: green fill — done · amber fill — in progress · white fill — not 
 
 Ready to start — every dependency done:
 
-- **002-15** Ship wi63-v2 defaults — 4 h, critical path, in progress
 - **002-29** Container port and stop — 3 h, slack 1 h
+- **002-32** Prepared document — 3 h, slack 1 h
 - **002-26** Gate 7 script, CI tests — 4 h, slack 4 h, in progress
 - **002-34** Parallel probe test — 2 h, slack 4 h
 - **002-23** Deny proxy, harness — 3 h, slack 12 h
@@ -511,7 +511,7 @@ Ready to start — every dependency done:
 - **002-35** ReDoS delimiter repeats — 3 h, slack 19 h
 - **002-20** Parity runner residuals — 3 h, slack 22 h, in progress
 
-Critical path — 29 h by estimates, 5 of 8 tasks done, 17 h remaining: 002-01 → 002-11 → 002-12 → 002-13 → 002-14 → 002-15 → 002-37 → 002-38.
+Critical path — 29 h by estimates, 6 of 8 tasks done, 17 h remaining: 002-01 → 002-11 → 002-12 → 002-13 → 002-14 → 002-15 → 002-37 → 002-38.
 
 <!-- generated:plan-gantt-end -->
 

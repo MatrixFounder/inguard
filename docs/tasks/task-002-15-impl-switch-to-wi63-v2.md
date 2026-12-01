@@ -111,10 +111,10 @@ rubric with the policy (AD-6).
 
 ## Acceptance Criteria
 
-- [ ] AC-7.5 (code part): policies, eval-kit stub judges, `corpus/run_guard.json`, the offline
+- [x] AC-7.5 (code part): policies, eval-kit stub judges, `corpus/run_guard.json`, the offline
   baseline, and every `policy_sha256` expectation name or follow `wi63-v2`; `version` is `1.1.0`.
-- [ ] The default policy holds no `stop` action (gate 1).
-- [ ] Full regression passes; `.AGENTS.md` files updated.
+- [x] The default policy holds no `stop` action (gate 1).
+- [x] Full regression passes; `.AGENTS.md` files updated.
 
 ## Notes
 
