@@ -730,11 +730,17 @@ async def eval_detector_options() -> dict[str, Any]:
         "expected_model_sha256": check_expected_model_sha256,
     }
     out: dict[str, Any] = {}
+    def construct(v: dict[str, Any]) -> None:
+        # constructor-only vector: JSON null is `None` (option absent, rule C-10)
+        if v["constructor"] == "http_detector":
+            HttpDetector(v["url"], "m", allow_insecure_http=v["value"])
+        else:
+            SidecarTokenizer(v["url"], allow_insecure_http=v["value"])
+
     for v in corpus["vectors"]:
+        run = (lambda v=v: construct(v)) if v["option"] == "allow_insecure_http" else (lambda v=v: validators[v["option"]](v["value"]))
         out[v["id"]] = await attempt(
-            lambda v=v: {
-                "verdict": "accepted" if _built(lambda: validators[v["option"]](v["value"])) == "allowed" else "rejected"
-            }
+            lambda run=run: {"verdict": "accepted" if _built(run) == "allowed" else "rejected"}
         )
     return out
 

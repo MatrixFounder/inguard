@@ -115,3 +115,13 @@ Architect added Gate A for rule packs (the policy character set: `U+0085`, `U+20
 anywhere, `U+FEFF` except as the first code point), run before Gate B (the directive gate), and
 removed the amendment-3 exotic-break sub-rules as unreachable. AD-3 records the rejected
 alternative (split lines on the exotic breaks) and that L-1 closes only with both gates.
+
+## Amendment 5 (2026-12-01, from the Task 002-08 code review)
+
+The 002-08 review found that S9's "both parsers throw on the same inputs" fails for length: httpx
+0.29 caps URLs at 65,536 characters and WHATWG does not. The Architect added S11: a URL above
+`MAX_DETECTOR_URL_CODE_POINTS = 2048` code points is a static defect, checked first (step 0) so it
+also bounds every later step; code points are counted natively in both runtimes. The review also
+showed TS treating JSON `null` as a construction error where Python treats `None` as absent; the
+Architect decided that TS `null` means absent for `allowInsecureHttp` and `expectedModelSha256`.
+AD-1 records both, with rejected alternatives.

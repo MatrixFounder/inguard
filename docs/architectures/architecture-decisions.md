@@ -60,6 +60,14 @@ Open-question ids below carry the prefix `T2-` to separate them from TASK 001 OQ
     construction error (fail closed). One shared classifier module per runtime owns the whole rule,
     including this check.
   - The class `URL_BAD_CHARS` is named once and reused per call.
+  - Length: S11 caps a URL at 2048 code points, checked first. httpx has a 65,536 cap and WHATWG
+    none, so only a raw cap makes both runtimes agree. Rejected: leave the parsers to decide —
+    verdict by runtime; rejected: cap in UTF-16 units or UTF-8 bytes — a conversion in one runtime.
+    Boundary vectors: 2048 allowed, 2049 rejected, an astral character at the boundary.
+  - JSON `null`: TS `null` means absent for `allowInsecureHttp` and `expectedModelSha256`,
+    mirroring Python `None`, so JSON-loaded configuration builds the same in both runtimes. The
+    strict opt-in check still rejects every other non-boolean. Rejected: `null` as a TypeError in
+    TS only — a config that builds in Python and throws in TS.
   - Corpus: `corpus/detector_urls.json` carries an isolating vector per defect S1, S2, S4, S5,
     S7, S8, S9, S10 (the S4 backslash sits in the path). S3 and S6 are pinned by vectors that
     kill a userinfo-stripping or empty-host-accepting mutant. The full vector list is in rule C-10.

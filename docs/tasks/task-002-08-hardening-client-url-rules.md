@@ -142,11 +142,11 @@ The per-call `endpoint === null` path stays as defence; construction makes it un
 
 ## Acceptance Criteria
 
-- [ ] AC-3.7: static defects are construction errors in both clients of both runtimes; the
+- [x] AC-3.7: static defects are construction errors in both clients of both runtimes; the
   opt-in waives only remote `http:`.
-- [ ] AC-3.8: every vector of `corpus/detector_urls.json` yields `expected` in both runtimes.
-- [ ] AC-3.9: TC-E2E-02 and TC-UNIT-02 pass in both runtimes.
-- [ ] Full regression passes; `.AGENTS.md` files updated.
+- [x] AC-3.8: every vector of `corpus/detector_urls.json` yields `expected` in both runtimes.
+- [x] AC-3.9: TC-E2E-02 and TC-UNIT-02 pass in both runtimes.
+- [x] Full regression passes; `.AGENTS.md` files updated.
 
 ## Notes
 

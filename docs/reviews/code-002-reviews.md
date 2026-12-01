@@ -145,3 +145,25 @@ orchestrator re-computed on return; the orchestrator ran the regression evidence
   with non-default normalize options) carried to 002-32; N-5 (`D` is an unquantified atom) to 002-35.
 - **Evidence (orchestrator):** `npm test` 387/387, `pytest` 591 passed / 5 skipped, `run-parity` 15 files /
   1117 / 0 (pins 1104 / 1117 / 15), both smoke scripts exit 0.
+- **CI:** run `46580668528` on `3b6f179`: gate 6 failed on a new advisory GHSA-ghv9-86vm-4v8m
+  (published 2026-12-01; `cross-spawn` 7.0.0–7.0.6 under promptfoo's `@opencode-ai/sdk`, `eval/`
+  only). Fixed in `78589e7` with an `eval/package.json` override to 7.1.2 (`npm audit` 0, `npm ci`
+  dry-run passes with npm 11 and npm 10); run `46581207709`: all jobs green.
+
+## 002-08 — client URL rules (C-10), `expectedModelSha256`
+
+- **Round 1** (fingerprint `176f75bb8399`, match): CHANGES_REQUESTED, `has_critical_issues: true`. The
+  classifier matches amended C-10 literally (independent oracles: corpus and 160,000-URL fuzz × opt-in,
+  0 mismatches; no construct-then-fail URL). B-1 TS re-read `expectedModelSha256` and `url` from the
+  caller's live options after validating them (reproduced: a post-construction `undefined` silently
+  disabled the digest pin; a two-value `url` getter reached remote `http:` without the opt-in).
+  M-1 httpx caps URLs at 65,536 characters and WHATWG does not — C-10 amendment 5 (S11, 2048 code
+  points, step 0) and the TS `null` = absent decision. MINOR: astral `u` flag, `[0::1]` forms, `#`/`?`
+  after the host, prefix schemes, `windowMeta` clear, step-7 call site, docs.
+- **Round 2** (fingerprint `304a49ed9be9`, match): **APPROVED**, `has_critical_issues: false`. Options read once
+  (a Proxy shows one read each); S11 mutants (removed, `>=`, UTF-16, UTF-8, cap 2049) killed; 90,000-URL
+  fuzz with lengths near 2048 and 65,536, opt-in false / true / null: 0 mismatches of any kind.
+  Follow-ups: TS `expectedModelSha256: null` run test (kills the `?? undefined` mutant); `.AGENTS.md`;
+  C-10 byte count corrected by the orchestrator.
+- **Evidence (orchestrator):** `npm test` 399/399, `pytest` 600 passed / 5 skipped, `run-parity` 15 files /
+  1137 / 0 (pins 1124 / 1137), both smoke scripts exit 0.

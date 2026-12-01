@@ -3,8 +3,8 @@ import fs from 'node:fs';
 import test from 'node:test';
 import { createRequire } from 'node:module';
 
-// Task 002-03 (stub stage): corpus/detector_urls.json through the loopback classifier stubs and
-// both client constructors. Task 002-08 flips the assertions from the stub values to `expected`.
+// Task 002-08: corpus/detector_urls.json through the loopback classifier and both client
+// constructors; every vector must yield `expected` (rule C-10).
 const require = createRequire(import.meta.url);
 const corpus = JSON.parse(fs.readFileSync(new URL('../../corpus/detector_urls.json', import.meta.url), 'utf8'));
 const loopback = await import(new URL('../../dist/esm/_loopback.js', import.meta.url).href);
@@ -48,6 +48,7 @@ const REQUIRED_URLS = [
   ["https://example.com/\u00a0", false, 'rejected'],
   ["https://example.com/\u007f", false, 'rejected'],
   ["https://example.com/\ufeff", false, 'rejected'],
+  ["https://example.com/\ud800", false, 'rejected'],
   ["https://", false, 'rejected'],
   ["https://:8080", false, 'rejected'],
   ["https://exa mple.com", false, 'rejected'],
@@ -99,7 +100,20 @@ const REQUIRED_URLS = [
   ["http://127.0.0.1:65536", false, 'rejected'],
   ["http://127.0.0.1:80a", false, 'rejected'],
   ["https://[1::2::3]", false, 'rejected'],
-  ["http://10.0.0.5", "true", 'rejected']
+  ["http://10.0.0.5", "true", 'rejected'],
+  ["http://127.0.0.1/" + 'a'.repeat(2031), false, 'allowed'],
+  ["http://127.0.0.1/" + 'a'.repeat(2032), false, 'rejected'],
+  ["http://127.0.0.1/" + 'a'.repeat(2030) + '\u{1F600}', false, 'allowed'],
+  ["http://127.0.0.1/" + 'a'.repeat(2031) + '\u{1F600}', false, 'rejected'],
+  ["http://127.0.0.1/" + 'a'.repeat(65520), false, 'rejected'],
+  ["https://example.com/\u{1F4A9}", false, 'allowed'],
+  ["http://[0::1]", false, 'rejected'],
+  ["http://[::0:1]", false, 'rejected'],
+  ["http://[0000::1]", false, 'rejected'],
+  ["https://example.com#x", false, 'allowed'],
+  ["https://example.com?x", false, 'allowed'],
+  ["httpsx://example.com", false, 'rejected'],
+  ["httpx://example.com", false, 'rejected']
 
 ];
 const REQUIRED_HOSTS = [
@@ -155,18 +169,117 @@ test('TC-UNIT-01: detector_urls corpus holds every required form once with the p
   }
 });
 
-test('TC-E2E-01: stub stage - every URL vector constructs both clients; every host is non-loopback', () => {
+const optIn = (v) => (v.allow_insecure_http === null ? undefined : v.allow_insecure_http);
+
+test('TC-E2E-01: every URL vector yields expected through the classifier and both clients (ESM and CJS); every host vector yields expected', () => {
   for (const [name, mods] of [['esm', { httpDetector, sidecarTokenizer }], ['cjs', cjs]]) {
     for (const v of corpus.urls) {
-      const opts = { url: v.url, timeoutMs: 1000, allowInsecureHttp: v.allow_insecure_http === null ? undefined : v.allow_insecure_http };
-      assert.doesNotThrow(() => mods.sidecarTokenizer(opts), `${name} sidecarTokenizer ${v.id}`);
-      assert.doesNotThrow(() => mods.httpDetector({ ...opts, model: 'm' }), `${name} httpDetector ${v.id}`);
+      const opts = { url: v.url, timeoutMs: 1000, allowInsecureHttp: optIn(v) };
+      const verdict = (make) => {
+        try {
+          make();
+          return 'allowed';
+        } catch (e) {
+          assert.ok(e instanceof TypeError, `${name} ${v.id}: ${e}`);
+          return 'rejected';
+        }
+      };
+      assert.equal(verdict(() => mods.sidecarTokenizer(opts)), v.expected, `${name} sidecarTokenizer ${v.id}`);
+      assert.equal(verdict(() => mods.httpDetector({ ...opts, model: 'm' })), v.expected, `${name} httpDetector ${v.id}`);
     }
   }
   for (const v of corpus.urls) {
-    assert.equal(loopback.classifyDetectorUrl(v.url, { allowInsecureHttp: v.allow_insecure_http === null ? undefined : v.allow_insecure_http }), 'allowed', v.id);
+    assert.equal(loopback.classifyDetectorUrl(v.url, { allowInsecureHttp: optIn(v) }), v.expected, v.id);
   }
-  for (const v of corpus.hosts) assert.equal(loopback.isLoopbackBindHost(v.host), false, v.id);
+  for (const v of corpus.hosts) {
+    assert.equal(loopback.isLoopbackBindHost(v.host) ? 'loopback' : 'non-loopback', v.expected, v.id);
+  }
+});
+
+test('TC-UNIT-01: the opt-in waives only remote http; any non-boolean value is rejected; no other defect is waived', () => {
+  const c = (url, o) => loopback.classifyDetectorUrl(url, { allowInsecureHttp: o });
+  assert.equal(c('http://10.0.0.5', true), 'allowed');
+  assert.equal(c('http://10.0.0.5', false), 'rejected');
+  assert.equal(c('http://10.0.0.5', undefined), 'rejected');
+  // JSON null means absent (mirrors Python None): off, so remote http is S10, not a type error
+  assert.equal(c('http://10.0.0.5', null), 'rejected');
+  assert.equal(c('https://example.com', null), 'allowed');
+  assert.equal(c('http://127.0.0.1', null), 'allowed');
+  assert.doesNotThrow(() => sidecarTokenizer({ url: 'https://example.com', timeoutMs: 1000, allowInsecureHttp: null }));
+  assert.throws(() => sidecarTokenizer({ url: 'http://10.0.0.5', timeoutMs: 1000, allowInsecureHttp: null }), TypeError);
+  for (const bad of ['true', 'false', 1, 0, {}, []]) {
+    assert.equal(c('http://10.0.0.5', bad), 'rejected', String(bad));
+    assert.equal(c('https://example.com', bad), 'rejected', String(bad));
+  }
+  for (const url of ['ftp://10.0.0.5', 'http://u@10.0.0.5', 'http://10.0.0.5\\x', 'http://10.0.0.5/\t', 'http://127.0.0.01',
+    'http://10.0.0.5:0', 'http://[1::2::3]', 'http://[::1', 'http://xn--a', 'http://a..b']) {
+    assert.equal(c(url, true), 'rejected', url);
+  }
+  assert.throws(() => sidecarTokenizer({ url: 'http://10.0.0.5', timeoutMs: 1000, allowInsecureHttp: 'true' }), TypeError);
+  assert.throws(() => httpDetector({ url: 'http://10.0.0.5', timeoutMs: 1000, model: 'm', allowInsecureHttp: 1 }), TypeError);
+  assert.doesNotThrow(() => sidecarTokenizer({ url: 'http://10.0.0.5', timeoutMs: 1000, allowInsecureHttp: true }));
+});
+
+test('S7 punycode: a label both parsers accept (IDNA2008-valid) is still a defect; no parser decides it', () => {
+  for (const o of [false, true]) {
+    assert.equal(loopback.classifyDetectorUrl('https://xn--bcher-kva.example', { allowInsecureHttp: o }), 'rejected');
+    assert.equal(loopback.classifyDetectorUrl('https://www.XN--BCHER-KVA.example/x', { allowInsecureHttp: o }), 'rejected');
+  }
+  assert.equal(loopback.classifyDetectorUrl('https://a-xn--b.example', { allowInsecureHttp: false }), 'allowed');
+});
+
+test('S11: the length bound counts code points (lone surrogate = 1) and runs before every other step', () => {
+  const c = (u) => loopback.classifyDetectorUrl(u, { allowInsecureHttp: false });
+  const P = 'http://127.0.0.1/';
+  assert.equal(loopback.MAX_DETECTOR_URL_CODE_POINTS, 2048);
+  assert.equal(c(P + 'a'.repeat(2031)), 'allowed');
+  assert.equal(c(P + 'a'.repeat(2032)), 'rejected');
+  assert.equal(c(P + 'a'.repeat(2030) + '\u{1F600}'), 'allowed');
+  assert.equal(c(P + 'a'.repeat(2031) + '\u{1F600}'), 'rejected');
+  assert.equal(c(P + 'a'.repeat(2029) + '\ud800\ud800'), 'rejected'); // S5 anyway; two lone surrogates count as two
+  assert.equal(c('x'.repeat(100000)), 'rejected');
+  for (const mod of [{ httpDetector, sidecarTokenizer }, cjs]) {
+    assert.throws(() => mod.sidecarTokenizer({ url: P + 'a'.repeat(2032), timeoutMs: 1000 }), TypeError);
+    assert.throws(() => mod.httpDetector({ url: P + 'a'.repeat(65520), timeoutMs: 1000, model: 'm' }), TypeError);
+  }
+});
+
+test('step 7 call site: a parser that disagrees turns a raw-loopback URL into non-loopback (m-6)', () => {
+  const RealURL = globalThis.URL;
+  const c = (u, o) => loopback.classifyDetectorUrl(u, { allowInsecureHttp: o });
+  try {
+    assert.equal(c('http://127.0.0.1:8080', false), 'allowed');
+    // parser reports a non-loopback hostname for the URL
+    globalThis.URL = class extends RealURL {
+      get hostname() {
+        return 'example.com';
+      }
+    };
+    assert.equal(c('http://127.0.0.1:8080', false), 'rejected');
+    assert.equal(c('http://localhost', false), 'rejected');
+    assert.equal(c('http://[::1]', false), 'rejected');
+    assert.equal(c('http://127.0.0.1:8080', true), 'allowed');
+    assert.equal(c('https://example.com', false), 'allowed');
+  } finally {
+    globalThis.URL = RealURL;
+  }
+  assert.equal(c('http://127.0.0.1:8080', false), 'allowed');
+});
+
+test('TC-UNIT-03: https://example.com and http://127.0.0.1:8080 construct unchanged', () => {
+  for (const url of ['https://example.com', 'http://127.0.0.1:8080']) {
+    assert.doesNotThrow(() => sidecarTokenizer({ url, timeoutMs: 1000 }));
+    assert.doesNotThrow(() => httpDetector({ url, timeoutMs: 1000, model: 'm' }));
+  }
+});
+
+test('TC-UNIT-04: step 7 parser agreement as an internal function of the parser host', () => {
+  for (const h of ['127.0.0.1.evil.com', '[::ffff:7f00:1]', 'example.com', '10.0.0.5', '[::2]', '127.0.0.1.', '']) {
+    assert.equal(loopback.parserHostIsLoopback(h), false, h);
+  }
+  for (const h of ['localhost', 'LOCALHOST', '127.0.0.1', '127.255.255.254', '[::1]']) {
+    assert.equal(loopback.parserHostIsLoopback(h), true, h);
+  }
 });
 
 test('TC-UNIT-02: option surface is declared in the built http.d.ts (ESM and CJS) and accepted at runtime', () => {

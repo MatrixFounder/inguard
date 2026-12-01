@@ -1,11 +1,14 @@
 """Option validators of the detector clients and `LlmJudge` (rules C-10 and C-11).
 
-Internal module. STUB (Task 002-03): every function returns without raising. Task 002-08
-implements `check_expected_model_sha256`; Task 002-13 implements `check_revision` and
-`check_max_tokens`.
+Internal module. `check_expected_model_sha256` is implemented (Task 002-08). STUB (Task 002-03):
+`check_revision` and `check_max_tokens` return without raising; Task 002-13 implements them.
 """
 
 from __future__ import annotations
+
+import re
+
+_SHA256_RE = re.compile(r"[0-9a-f]{64}")
 
 
 def check_revision(value: object) -> None:
@@ -31,7 +34,12 @@ def check_max_tokens(value: object) -> None:
 def check_expected_model_sha256(value: object) -> None:
     """`expected_model_sha256` must be a `str` of exactly 64 lowercase hex characters (C-10).
 
+    `None` means the option is absent. `fullmatch` never accepts a trailing line feed.
+
     Raises:
-        ValueError: For a bad value (once implemented). STUB: never raises.
+        ValueError: For a value that is not a 64-lowercase-hex `str`.
     """
-    del value
+    if value is None:
+        return
+    if not isinstance(value, str) or _SHA256_RE.fullmatch(value) is None:
+        raise ValueError("expected_model_sha256 must be 64 lowercase hex characters")

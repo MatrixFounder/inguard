@@ -152,7 +152,7 @@ One item maps one RTM requirement of [TASK.md](TASK.md) §1 to its tasks:
 
 ### Stage 2: Logic and Hardening
 
-- [ ] [R-03] **Task 002-08** — Client URL rules and `expectedModelSha256` (`[HARDENING]`,
+- [x] [R-03] **Task 002-08** — Client URL rules and `expectedModelSha256` (`[HARDENING]`,
   `tdd-strict`)
   - Use Cases: UC-1, UC-2
   - Description File: [002-08](tasks/task-002-08-hardening-client-url-rules.md)
@@ -398,7 +398,7 @@ The `v0.2.0` tag is an operator action after the merge (TASK §3).
     {"id": "002-05", "title": "Stub maxUnits, wi63-v2", "stage": "Stage 1 Stubs", "est": 3, "deps": [], "status": "done"},
     {"id": "002-06", "title": "Stub L1 view, YAML gate", "stage": "Stage 1 Stubs", "est": 3, "deps": ["002-02"], "status": "done"},
     {"id": "002-07", "title": "Stub perf counters, redos", "stage": "Stage 1 Stubs", "est": 3, "deps": [], "status": "done"},
-    {"id": "002-08", "title": "Client URL rules", "stage": "Stage 2 Logic", "est": 4, "deps": ["002-03"], "status": "not-started"},
+    {"id": "002-08", "title": "Client URL rules", "stage": "Stage 2 Logic", "est": 4, "deps": ["002-03"], "status": "done"},
     {"id": "002-09", "title": "Sidecar bind guard, port", "stage": "Stage 2 Logic", "est": 4, "deps": ["002-04", "002-08"], "status": "not-started"},
     {"id": "002-10", "title": "Fail-closed tokenizer pin", "stage": "Stage 2 Logic", "est": 3, "deps": ["002-04"], "status": "not-started"},
     {"id": "002-11", "title": "detector_error mapping", "stage": "Stage 2 Logic", "est": 3, "deps": ["002-01"], "status": "not-started"},
@@ -458,7 +458,7 @@ gantt
     002-06 Stub L1 view, YAML gate:done, t002x06, 8, 3ms
   section Stage 2 Logic
     002-10 Fail-closed tokenizer pin:t002x10, 3, 3ms
-    002-08 Client URL rules:t002x08, 4, 4ms
+    002-08 Client URL rules:done, t002x08, 4, 4ms
     002-11 detector_error mapping:crit, t002x11, 4, 3ms
     002-12 Detect result validation:crit, t002x12, 7, 3ms
     002-09 Sidecar bind guard, port:t002x09, 8, 4ms
@@ -500,7 +500,7 @@ Legend: green fill — done · white fill — not started · red border — crit
 Ready to start — every dependency done:
 
 - **002-11** detector\_error mapping — 3 h, critical path
-- **002-08** Client URL rules — 4 h, slack 1 h
+- **002-09** Sidecar bind guard, port — 4 h, slack 1 h
 - **002-16** L1 gap fold — 4 h, slack 2 h
 - **002-24** Hash locks and bounds — 4 h, slack 4 h
 - **002-19** Rename test fixtures — 2 h, slack 6 h

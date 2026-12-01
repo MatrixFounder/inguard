@@ -437,9 +437,11 @@ async def test_sidecar_count_chunks_order_auth() -> None:
             assert r.json.get("return_offsets") is not True
 
 
-async def test_sidecar_strips_userinfo_and_no_auth_header() -> None:
+async def test_userinfo_is_a_construction_error_and_no_auth_header() -> None:
     with serve(tokenize_handler(word_offsets)) as srv:
-        tok = SidecarTokenizer(url=f"http://user:pw@127.0.0.1:{srv.port}", timeout_ms=5000)
+        with pytest.raises(ValueError):
+            SidecarTokenizer(url=f"http://user:pw@127.0.0.1:{srv.port}", timeout_ms=5000)
+        tok = SidecarTokenizer(url=f"http://127.0.0.1:{srv.port}", timeout_ms=5000)
         await tok.count_tokens_batch(["a b"])
         assert len(srv.requests) == 1
         assert srv.requests[0].headers.get("authorization") is None
@@ -540,10 +542,9 @@ async def test_sidecar_redirect_not_followed() -> None:
 @pytest.mark.parametrize(
     "url", ["file:///etc/passwd", "ftp://127.0.0.1/x", "not a url", "javascript:1", ""]
 )
-async def test_sidecar_bad_scheme(url: str) -> None:
-    tok = SidecarTokenizer(url=url, timeout_ms=1000)
-    await expect_code(tok.count_tokens_batch(["a"]), "tokenizer_error")
-    await expect_code(tok.split_to_token_chunks("a", 1, 0), "tokenizer_error")
+def test_sidecar_bad_scheme(url: str) -> None:
+    with pytest.raises(ValueError):
+        SidecarTokenizer(url=url, timeout_ms=1000)
 
 
 async def test_sidecar_timeout() -> None:
@@ -755,9 +756,9 @@ async def test_detector_redirect_not_followed() -> None:
 @pytest.mark.parametrize(
     "url", ["file:///etc/passwd", "ftp://127.0.0.1/x", "nonsense", "data:text/plain,x", ""]
 )
-async def test_detector_bad_scheme(url: str) -> None:
-    res = await HttpDetector(url=url, model="horizon", timeout_ms=1000).run(mk_windows(1))
-    assert res.errors == only("sidecar_error")
+def test_detector_bad_scheme(url: str) -> None:
+    with pytest.raises(ValueError):
+        HttpDetector(url=url, model="horizon", timeout_ms=1000)
 
 
 async def test_detector_timeout_and_deadline() -> None:
@@ -1190,10 +1191,10 @@ async def test_url_hardening() -> None:
             f"http://127.0.0.1:{srv.port}/a\\b",
         ]
         for url in bad:
-            await expect_code(SidecarTokenizer(url=url, timeout_ms=1000).count_tokens_batch(["a"]), "tokenizer_error")
-            res = await HttpDetector(url=url, model="m", timeout_ms=1000).run(mk_windows(1))
-            assert res.errors == (DetectorError(source="sidecar:m", code="sidecar_error"),), url
-        assert srv.requests == []
+            with pytest.raises(ValueError):
+                SidecarTokenizer(url=url, timeout_ms=1000)
+            with pytest.raises(ValueError):
+                HttpDetector(url=url, model="m", timeout_ms=1000)
 
 
 async def test_empty_token_query_strip_empty_batch_partial_timeout() -> None:
@@ -1319,3 +1320,40 @@ async def test_windows_recount_slices_bounded() -> None:
     assert sizes[0] == 100
     assert all(n <= 32 for n in sizes[1:])
     assert sum(sizes[1:]) == 100
+
+
+async def test_expected_model_sha256_mismatch_yields_error_and_no_findings() -> None:
+    """TC-E2E-02."""
+    a, b = "a" * 64, "b" * 64
+    with serve(score_handler(sha=b)) as srv:
+        det = HttpDetector(url=srv.url, model="m", timeout_ms=5000, expected_model_sha256=a)
+        res = await det.run(mk_windows(4), DetectOptions(threshold=0.5))
+        assert res.errors == (DetectorError(source="sidecar:m", code="sidecar_error"),)
+        assert res.findings == ()
+        assert res.window_meta == ()
+        assert res.model_sha256 is None
+    calls = 0
+
+    def flip(req: Req) -> Resp:
+        nonlocal calls
+        calls += 1
+        return score_handler(sha=a if calls == 1 else b)(req)
+
+    with serve(flip) as srv:
+        det = HttpDetector(url=srv.url, model="m", timeout_ms=5000, max_batch=2, expected_model_sha256=a)
+        res = await det.run(mk_windows(4), DetectOptions(threshold=0.0))
+        assert res.errors == (DetectorError(source="sidecar:m", code="sidecar_error"),)
+        assert res.findings == ()
+        assert res.window_meta == ()
+    with serve(score_handler(sha=a)) as srv:
+        det = HttpDetector(url=srv.url, model="m", timeout_ms=5000, expected_model_sha256=a)
+        res = await det.run(mk_windows(4), DetectOptions(threshold=0.5))
+        assert res.errors == ()
+        assert len(res.findings) == 1
+    with serve(tokenize_handler(word_offsets, sha=b)) as srv:
+        tok = SidecarTokenizer(url=srv.url, timeout_ms=5000, expected_model_sha256=a)
+        await expect_code(tok.count_tokens_batch(["a b"]), "tokenizer_error")
+        await expect_code(tok.split_to_token_chunks("a b", 1, 0), "tokenizer_error")
+    with serve(tokenize_handler(word_offsets, sha=a)) as srv:
+        tok = SidecarTokenizer(url=srv.url, timeout_ms=5000, expected_model_sha256=a)
+        assert (await tok.count_tokens_batch(["a b"])).counts == (4,)

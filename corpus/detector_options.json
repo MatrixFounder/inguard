@@ -335,6 +335,52 @@
       "option": "expected_model_sha256",
       "value": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0",
       "expected": "rejected"
+    },
+    {
+      "id": "http_detector:expected_model_sha256:null",
+      "constructor": "http_detector",
+      "option": "expected_model_sha256",
+      "value": null,
+      "expected": "accepted"
+    },
+    {
+      "id": "sidecar_tokenizer:expected_model_sha256:null",
+      "constructor": "sidecar_tokenizer",
+      "option": "expected_model_sha256",
+      "value": null,
+      "expected": "accepted"
+    },
+    {
+      "id": "http_detector:allow_insecure_http:null-https",
+      "constructor": "http_detector",
+      "option": "allow_insecure_http",
+      "value": null,
+      "url": "https://example.com",
+      "expected": "accepted"
+    },
+    {
+      "id": "http_detector:allow_insecure_http:null-remote-http",
+      "constructor": "http_detector",
+      "option": "allow_insecure_http",
+      "value": null,
+      "url": "http://10.0.0.5",
+      "expected": "rejected"
+    },
+    {
+      "id": "sidecar_tokenizer:allow_insecure_http:null-https",
+      "constructor": "sidecar_tokenizer",
+      "option": "allow_insecure_http",
+      "value": null,
+      "url": "https://example.com",
+      "expected": "accepted"
+    },
+    {
+      "id": "sidecar_tokenizer:allow_insecure_http:null-remote-http",
+      "constructor": "sidecar_tokenizer",
+      "option": "allow_insecure_http",
+      "value": null,
+      "url": "http://10.0.0.5",
+      "expected": "rejected"
     }
   ]
 }

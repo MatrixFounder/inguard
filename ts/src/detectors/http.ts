@@ -4,11 +4,13 @@
  * `windows` packs `"\n"`-joined units up to `maxTokens` with strict forward progress, splits
  * giant units through `Tokenizer.splitToTokenChunks` (reserving `specialTokenOverhead`, cutting
  * only at code-point boundaries) and recounts every assembled window. The HTTP clients allow only
- * `http:`/`https:`, strip URL userinfo, block redirects, and treat every non-`200` as an error.
+ * `http:`/`https:`, reject URLs with userinfo at construction (rule C-10 S3), block redirects, and treat every non-`200` as an error.
  * Imports nothing from `core`.
  */
 
+import { URL_BAD_CHARS, classifyDetectorUrl } from '../_loopback.js';
 import { validateSchema } from '../_schemas.js';
+import { checkExpectedModelSha256 } from './_options.js';
 import { TokenizerError } from './types.js';
 import type {
   DetectOptions,
@@ -39,9 +41,9 @@ export interface SidecarTokenizerOptions {
   readonly authToken?: string;
   readonly maxBatch?: number;
   readonly maxBodyBytes?: number;
-  /** Opt-in for a remote `http:` URL (rule C-10). STUB: accepted, not yet enforced (Task 002-08). */
+  /** Opt-in for a remote `http:` URL (rule C-10); only the boolean `true` waives it, any non-boolean value other than `undefined`/`null` is a `TypeError`. */
   readonly allowInsecureHttp?: boolean;
-  /** Expected 64-lowercase-hex model digest (rule C-10). STUB: accepted, not yet enforced (Task 002-08). */
+  /** Expected 64-lowercase-hex model digest (rule C-10); a response with another `model_sha256` is an error. */
   readonly expectedModelSha256?: string;
 }
 
@@ -274,8 +276,6 @@ export function offlineTokenizer(): Tokenizer {
 // ---------------------------------------------------------------------------
 
 const URL_RE = /^(https?):\/\/(?:[^/?#\\@]*@)?([^/?#\\@]+)(?:[/?#].*)?$/is;
-// eslint-disable-next-line no-control-regex
-const BAD_URL_CHARS = /[\x00-\x20\x7f-\xa0\\\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000\ufeff]/;
 const B64TOKEN_RE = /^[A-Za-z0-9\-._~+/]+=*$/;
 
 /**
@@ -283,7 +283,7 @@ const B64TOKEN_RE = /^[A-Za-z0-9\-._~+/]+=*$/;
  * non-http(s), backslashes, whitespace/control characters, an empty host, or a leftover `@`.
  */
 function resolveEndpoint(base: unknown, path: string): string | null {
-  if (typeof base !== 'string' || BAD_URL_CHARS.test(base) || !URL_RE.test(base)) {
+  if (typeof base !== 'string' || URL_BAD_CHARS.test(base) || base.includes('\\') || !URL_RE.test(base)) {
     return null;
   }
   let u: URL;
@@ -301,6 +301,21 @@ function resolveEndpoint(base: unknown, path: string): string | null {
   u.hash = '';
   u.pathname = u.pathname.replace(/\/+$/, '') + path;
   return u.toString();
+}
+
+/**
+ * Construction-time URL rule (C-10): a static defect, or a remote `http:` URL without the opt-in
+ * `true`, throws `TypeError`. Returns the per-call endpoint, which therefore is never `null`.
+ */
+function checkClientUrl(url: unknown, allowInsecureHttp: unknown, path: string): string {
+  if (typeof url !== 'string' || classifyDetectorUrl(url, { allowInsecureHttp }) === 'rejected') {
+    throw new TypeError('url is not an allowed detector URL (rule C-10)');
+  }
+  const endpoint = resolveEndpoint(url, path);
+  if (endpoint === null) {
+    throw new TypeError('url is not an allowed detector URL (rule C-10)');
+  }
+  return endpoint;
 }
 
 function checkPositiveInt(name: string, value: unknown, fallback: number): number {
@@ -461,14 +476,22 @@ interface TokenizeCall {
  * Creates an HTTP `Tokenizer` calling `POST /v1/tokenize` on `inguard.sidecar`.
  *
  * Failures throw `TokenizerError` (`tokenizer_error`, `tokenizer_timeout`, `sidecar_401`,
- * `sidecar_413`, `sidecar_5xx`, `window_exceeds_max_tokens`). An invalid URL (non-`http(s):`)
- * fails on the first call, not at construction.
+ * `sidecar_413`, `sidecar_5xx`, `window_exceeds_max_tokens`). A static URL defect, or a remote
+ * `http:` URL without `allowInsecureHttp: true`, throws `TypeError` at construction (rule C-10);
+ * a response whose `model_sha256` differs from `expectedModelSha256` raises `tokenizer_error`.
  *
  * @param opts - Sidecar URL, timeout, optional bearer token, and batch cap (`256`).
  * @returns `Tokenizer` backed by the sidecar.
+ * @throws {TypeError} At construction, for a URL rejected by rule C-10, a non-boolean `allowInsecureHttp`
+ *   (other than `undefined`/`null`), an `expectedModelSha256` that is not 64 lowercase hex, an
+ *   invalid `authToken`, or a non-positive-integer `maxBatch` / `maxBodyBytes`.
  */
 export function sidecarTokenizer(opts: SidecarTokenizerOptions): Tokenizer {
-  const endpoint = resolveEndpoint(opts.url, '/v1/tokenize');
+  // Read each validated option once; only these locals are used afterwards (a caller object or getter can change later).
+  const { url, allowInsecureHttp, expectedModelSha256 } = opts;
+  const endpoint: string | null = checkClientUrl(url, allowInsecureHttp, '/v1/tokenize');
+  checkExpectedModelSha256(expectedModelSha256);
+  const expectedSha = expectedModelSha256 ?? undefined;
   const maxBatch = checkPositiveInt('maxBatch', opts.maxBatch, DEFAULT_TOKENIZE_BATCH);
   const maxBodyBytes = checkPositiveInt('maxBodyBytes', opts.maxBodyBytes, DEFAULT_MAX_BODY_BYTES);
   const authToken = checkAuthToken(opts.authToken);
@@ -519,6 +542,9 @@ export function sidecarTokenizer(opts: SidecarTokenizerOptions): Tokenizer {
     };
     if (body.counts.length !== texts.length) {
       throw bad('counts length');
+    }
+    if (expectedSha !== undefined && expectedSha !== body.model_sha256) {
+      throw bad('model_sha256 differs from expectedModelSha256');
     }
     if (pin.sha !== undefined && pin.sha !== body.model_sha256) {
       throw bad('model_sha256 changed');
@@ -912,11 +938,18 @@ function sanitizeId(model: string): string {
  *
  * @param opts - Sidecar URL, model name, timeout, optional bearer token, and batch caps.
  * @returns `Detector` with id `sidecar:<model>`.
- * @throws {TypeError} At construction, for an `authToken` that is not an RFC 6750 `b64token` or a
- *   non-positive-integer `maxBatch` / `maxBodyBytes` / `maxTokens`.
+ * @throws {TypeError} At construction, for a URL rejected by rule C-10 (static defect, or remote
+ *   `http:` without `allowInsecureHttp: true`), a non-boolean `allowInsecureHttp`, an
+ *   `expectedModelSha256` that is not 64 lowercase hex, an `authToken` that is not an RFC 6750
+ *   `b64token`, or a non-positive-integer `maxBatch` / `maxBodyBytes` / `maxTokens`. A response
+ *   whose `model_sha256` differs from `expectedModelSha256` yields `sidecar_error` and no findings.
  */
 export function httpDetector(opts: HttpDetectorOptions): Detector {
-  const endpoint = resolveEndpoint(opts.url, '/v1/score');
+  // Read each validated option once; only these locals are used afterwards (a caller object or getter can change later).
+  const { url, allowInsecureHttp, expectedModelSha256 } = opts;
+  const endpoint: string | null = checkClientUrl(url, allowInsecureHttp, '/v1/score');
+  checkExpectedModelSha256(expectedModelSha256);
+  const expectedSha = expectedModelSha256 ?? undefined;
   const maxBatch = checkPositiveInt('maxBatch', opts.maxBatch, DEFAULT_SCORE_BATCH);
   const maxBodyBytes = checkPositiveInt('maxBodyBytes', opts.maxBodyBytes, DEFAULT_MAX_BODY_BYTES);
   const maxTokens = checkPositiveInt('maxTokens', opts.maxTokens, DEFAULT_MAX_TOKENS);
@@ -995,6 +1028,11 @@ export function httpDetector(opts: HttpDetectorOptions): Detector {
             return result('sidecar_error');
           }
           const body = r.body as { scores: number[]; model_sha256: string; latencies_ms: number[] };
+          if (expectedSha !== undefined && expectedSha !== body.model_sha256) {
+            findings.length = 0;
+            windowMeta.length = 0;
+            return result('sidecar_error');
+          }
           if (
             body.scores.length !== batch.length ||
             body.latencies_ms.length !== batch.length ||

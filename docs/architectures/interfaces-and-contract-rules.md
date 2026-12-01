@@ -598,13 +598,22 @@ state**, and **Neighbour-rule trace**.
   - S8. Port defect. The port is absent, or `:` followed by one or more digits matching
     `[1-9][0-9]{0,4}` with a value of at most `65535`. An empty port (`http://127.0.0.1:`), port
     `0`, a leading zero, a non-digit, and a value above `65535` are defects.
-  - S9. The runtime parser throws on a URL that S1 to S8 accepted. Both parsers throw on the same
-    inputs, so the verdict is identical. Isolating vector: `https://[1::2::3]` (an invalid IPv6
+  - S9. The runtime parser throws on a URL that S1 to S8 and S11 accepted. Both parsers throw on
+    the same malformed IPv6 inputs, so the verdict is identical. S11 runs first, so the one
+    input class where the parsers differ (length) never reaches a parser. Isolating vector: `https://[1::2::3]` (an invalid IPv6
     literal that S7 does not parse). S9 is the only item where a parser decides, and only for
     malformed IPv6 text.
   - S10. `http:` with a non-loopback host (steps 6 and 7). Only this item is waived by
     `allowInsecureHttp` / `allow_insecure_http`.
+  - S11. URL length above 2048 code points (`MAX_DETECTOR_URL_CODE_POINTS = 2048`). TS counts
+    `[...url].length`; Python counts `len(url)`. A lone surrogate counts as one code point.
+    **Why.** httpx 0.29 rejects a URL above `MAX_URL_LENGTH = 65536` and WHATWG has no cap, so a
+    65,537-character loopback URL was rejected in Python and accepted in TS. A raw cap in a unit
+    both runtimes compute identically removes the difference. 2048 is far below the httpx limit
+    because detector endpoints are short internal URLs. Code points are chosen over UTF-16 units
+    and UTF-8 bytes because both runtimes count them without conversion.
 - **Procedure.**
+  0. Apply S11 to the whole string first; it bounds the work of every later step.
   1. Read the scheme and `//`; apply S1, S2.
   2. Authority: the text after `//` up to the first `/`, `?`, or `#`. Apply S3 to it, S4 and S5
      to the whole URL.
@@ -636,11 +645,14 @@ state**, and **Neighbour-rule trace**.
   non-boolean reaches the strict check. The public client option stays typed `boolean`: TS
   callers get a compile-time error, and JS callers still reach the runtime check (002-03 review
   R3-m2).
-- **Construction rule.** Every static defect S1 to S9 throws `TypeError` (TS) / `ValueError`
+- **Construction rule.** Every static defect S1 to S9 and S11 throws `TypeError` (TS) / `ValueError`
   (Python) at construction, as the existing `authToken` check does. S10 throws unless the
-  opt-in is the boolean `true`. A value that is neither a boolean nor absent (for example the
-  string `"false"` read from an environment variable, or `1`) is a construction error; the
-  option never reads as truthy. `undefined` / `None` / `false` mean off.
+  opt-in is the boolean `true`. A value that is neither a boolean nor absent is a construction
+  error (for example the string `"false"` from an environment variable, or `1`). The option never
+  reads as truthy. `undefined`, `null` (TS), `None` (Python), and `false` mean off.
+  JSON-loaded configuration therefore builds the same way in both runtimes: TS `null` means
+  absent for `allowInsecureHttp` and for `expectedModelSha256`, mirroring Python `None`. The
+  strict check still rejects `"false"`, `1`, and `"true"` for the opt-in.
 - **Per-call functions agree.** `resolveEndpoint` / `_resolve_endpoint` keep rejecting the same
   items as defensive code. No URL that construction accepted can fail there. The per-call
   `sidecar_error` path of SEC-16 therefore no longer exists for URL defects.
@@ -670,9 +682,19 @@ state**, and **Neighbour-rule trace**.
   - S8: `http://127.0.0.1:`, `http://127.0.0.1:0`, `http://127.0.0.1:080`,
     `http://127.0.0.1:65536`, `http://127.0.0.1:99999`, `http://127.0.0.1:80a`;
   - S9: `https://[1::2::3]`;
+  - S11 (let `P` = `http://127.0.0.1/`, 17 code points):
+    - `P` + `a` x 2031: 2048 code points, allowed (loopback `http:`);
+    - `P` + `a` x 2032: 2049 code points, rejected;
+    - `P` + `a` x 2030 + U+1F600: 2048 code points but 2049 UTF-16 units and 2051 UTF-8 bytes,
+      allowed (pins the unit as code points);
+    - `P` + `a` x 2031 + U+1F600: 2049 code points, rejected;
+    - `P` + `a` x 65520: 65,537 characters, rejected in both runtimes;
   - S10 (rejected with opt-in off): `http://10.0.0.5`, `HTTP://10.0.0.5`,
     `http://127.0.0.1.evil.com`, `http://0.0.0.0`;
-  - opt-in type (construction error): `http://10.0.0.5` with `"false"`, with `1`, with `"true"`.
+  - opt-in type (construction error): `http://10.0.0.5` with `"false"`, with `1`, with `"true"`;
+  - JSON `null` (option vectors, `corpus/detector_options.json`): `allowInsecureHttp: null` with
+    `https://example.com` -> allowed; with `http://10.0.0.5` -> rejected as S10 (off, not a type
+    error); `expectedModelSha256: null` -> constructs with no digest check; in both runtimes.
 
   Required `--host` vectors: loopback `localhost`, `LOCALHOST`, `127.0.0.1`, `127.255.255.254`,
   `::1`, `0:0:0:0:0:0:0:1`; non-loopback the forms listed in step 5.

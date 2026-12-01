@@ -1,5 +1,5 @@
-"""Task 002-03 (stub stage): corpus/detector_urls.json through the loopback classifier stubs and
-both client constructors. Task 002-08 flips the assertions from the stub values to `expected`."""
+"""Task 002-08: corpus/detector_urls.json through the loopback classifier and both client
+constructors; every vector must yield `expected` (rule C-10)."""
 
 from __future__ import annotations
 
@@ -9,7 +9,7 @@ from pathlib import Path
 
 import pytest
 
-from inguard._loopback import classify_detector_url, is_loopback_bind_host
+from inguard._loopback import classify_detector_url, is_loopback_bind_host, parser_host_is_loopback
 from inguard.detectors import HttpDetector, SidecarTokenizer
 
 CORPUS = json.loads((Path(__file__).resolve().parents[2] / "corpus" / "detector_urls.json").read_text("utf-8"))
@@ -51,6 +51,7 @@ REQUIRED_URLS = [
     ("https://example.com/\u00a0", False, "rejected"),
     ("https://example.com/\u007f", False, "rejected"),
     ("https://example.com/\ufeff", False, "rejected"),
+    ("https://example.com/\ud800", False, "rejected"),
     ("https://", False, "rejected"),
     ("https://:8080", False, "rejected"),
     ("https://exa mple.com", False, "rejected"),
@@ -102,7 +103,20 @@ REQUIRED_URLS = [
     ("http://127.0.0.1:65536", False, "rejected"),
     ("http://127.0.0.1:80a", False, "rejected"),
     ("https://[1::2::3]", False, "rejected"),
-    ("http://10.0.0.5", "true", "rejected")
+    ("http://10.0.0.5", "true", "rejected"),
+    ("http://127.0.0.1/" + "a" * 2031, False, "allowed"),
+    ("http://127.0.0.1/" + "a" * 2032, False, "rejected"),
+    ("http://127.0.0.1/" + "a" * 2030 + "\U0001f600", False, "allowed"),
+    ("http://127.0.0.1/" + "a" * 2031 + "\U0001f600", False, "rejected"),
+    ("http://127.0.0.1/" + "a" * 65520, False, "rejected"),
+    ("https://example.com/\U0001f4a9", False, "allowed"),
+    ("http://[0::1]", False, "rejected"),
+    ("http://[::0:1]", False, "rejected"),
+    ("http://[0000::1]", False, "rejected"),
+    ("https://example.com#x", False, "allowed"),
+    ("https://example.com?x", False, "allowed"),
+    ("httpsx://example.com", False, "rejected"),
+    ("httpx://example.com", False, "rejected")
 
 ]  # fmt: skip
 REQUIRED_HOSTS = [
@@ -158,15 +172,124 @@ def test_corpus_holds_every_required_form_once() -> None:
         assert hits[0]["expected"] == expected, f"expected of {hits[0]['id']}"
 
 
-def test_stub_stage_every_url_constructs_both_clients_and_hosts_are_non_loopback() -> None:
+def _build(make: object) -> str:
+    try:
+        make()  # type: ignore[operator]
+    except ValueError:
+        return "rejected"
+    return "allowed"
+
+
+def test_every_url_vector_yields_expected_through_classifier_and_both_clients() -> None:
     """TC-E2E-01."""
     for v in CORPUS["urls"]:
-        opt = v["allow_insecure_http"]
-        SidecarTokenizer(v["url"], allow_insecure_http=opt)
-        HttpDetector(v["url"], "m", allow_insecure_http=opt)
-        assert classify_detector_url(v["url"], allow_insecure_http=opt) == "allowed", v["id"]
+        opt, url = v["allow_insecure_http"], v["url"]
+        assert classify_detector_url(url, allow_insecure_http=opt) == v["expected"], v["id"]
+        assert _build(lambda: SidecarTokenizer(url, allow_insecure_http=opt)) == v["expected"], v["id"]
+        assert _build(lambda: HttpDetector(url, "m", allow_insecure_http=opt)) == v["expected"], v["id"]
     for v in CORPUS["hosts"]:
-        assert is_loopback_bind_host(v["host"]) is False, v["id"]
+        got = "loopback" if is_loopback_bind_host(v["host"]) else "non-loopback"
+        assert got == v["expected"], v["id"]
+
+
+def test_opt_in_waives_only_remote_http_and_must_be_boolean() -> None:
+    """TC-UNIT-01."""
+
+    def c(url: str, o: object) -> str:
+        return classify_detector_url(url, allow_insecure_http=o)
+
+    assert c("http://10.0.0.5", True) == "allowed"
+    assert c("http://10.0.0.5", False) == "rejected"
+    assert c("http://10.0.0.5", None) == "rejected"
+    for bad in ("true", "false", 1, 0, 1.0, {}, []):
+        assert c("http://10.0.0.5", bad) == "rejected", bad
+        assert c("https://example.com", bad) == "rejected", bad
+    for url in (
+        "ftp://10.0.0.5",
+        "http://u@10.0.0.5",
+        "http://10.0.0.5\\x",
+        "http://10.0.0.5/\t",
+        "http://127.0.0.01",
+        "http://10.0.0.5:0",
+        "http://[1::2::3]",
+        "http://[::1",
+        "http://xn--a",
+        "http://a..b",
+    ):
+        assert c(url, True) == "rejected", url
+    with pytest.raises(ValueError):
+        SidecarTokenizer("http://10.0.0.5", allow_insecure_http="true")  # type: ignore[arg-type]
+    with pytest.raises(ValueError):
+        HttpDetector("http://10.0.0.5", "m", allow_insecure_http=1)  # type: ignore[arg-type]
+    SidecarTokenizer("http://10.0.0.5", allow_insecure_http=True)
+
+
+def test_s7_punycode_label_valid_in_idna2008_is_still_a_defect() -> None:
+    """S7: no parser decides punycode."""
+    for o in (False, True):
+        assert classify_detector_url("https://xn--bcher-kva.example", allow_insecure_http=o) == "rejected"
+        assert classify_detector_url("https://www.XN--BCHER-KVA.example/x", allow_insecure_http=o) == "rejected"
+    assert classify_detector_url("https://a-xn--b.example", allow_insecure_http=False) == "allowed"
+
+
+def test_s11_length_bound_counts_code_points_and_runs_first() -> None:
+    """S11."""
+    from inguard._loopback import MAX_DETECTOR_URL_CODE_POINTS
+
+    def c(u: str) -> str:
+        return classify_detector_url(u, allow_insecure_http=False)
+
+    p = "http://127.0.0.1/"
+    assert MAX_DETECTOR_URL_CODE_POINTS == 2048
+    assert c(p + "a" * 2031) == "allowed"
+    assert c(p + "a" * 2032) == "rejected"
+    assert c(p + "a" * 2030 + "\U0001f600") == "allowed"
+    assert c(p + "a" * 2031 + "\U0001f600") == "rejected"
+    assert c("x" * 100000) == "rejected"
+    with pytest.raises(ValueError):
+        SidecarTokenizer(p + "a" * 2032)
+    with pytest.raises(ValueError):
+        HttpDetector(p + "a" * 65520, "m")
+
+
+def test_step7_call_site_a_disagreeing_parser_makes_raw_loopback_non_loopback(monkeypatch: pytest.MonkeyPatch) -> None:
+    """m-6: the parser result is consulted at the call site."""
+    import httpx
+
+    real = httpx.URL
+
+    def c(u: str, o: object = False) -> str:
+        return classify_detector_url(u, allow_insecure_http=o)
+
+    assert c("http://127.0.0.1:8080") == "allowed"
+
+    class Disagree:
+        def __init__(self, url: str) -> None:
+            self.host = "example.com"
+
+    monkeypatch.setattr(httpx, "URL", Disagree)
+    assert c("http://127.0.0.1:8080") == "rejected"
+    assert c("http://localhost") == "rejected"
+    assert c("http://[::1]") == "rejected"
+    assert c("http://127.0.0.1:8080", True) == "allowed"
+    assert c("https://example.com") == "allowed"
+    monkeypatch.setattr(httpx, "URL", real)
+    assert c("http://127.0.0.1:8080") == "allowed"
+
+
+def test_plain_urls_construct_unchanged() -> None:
+    """TC-UNIT-03."""
+    for url in ("https://example.com", "http://127.0.0.1:8080"):
+        SidecarTokenizer(url)
+        HttpDetector(url, "m")
+
+
+def test_parser_agreement_is_an_internal_function_of_the_parser_host() -> None:
+    """TC-UNIT-04."""
+    for h in ("127.0.0.1.evil.com", "::ffff:7f00:1", "example.com", "10.0.0.5", "::2", "127.0.0.1.", ""):
+        assert parser_host_is_loopback(h) is False, h
+    for h in ("localhost", "LOCALHOST", "127.0.0.1", "127.255.255.254", "::1", "0:0:0:0:0:0:0:1"):
+        assert parser_host_is_loopback(h) is True, h
 
 
 def test_constructors_accept_new_options_keyword_only_and_read_only() -> None:

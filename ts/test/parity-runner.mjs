@@ -674,6 +674,13 @@ async function evalDetectorOptions() {
   for (const v of corpus.vectors) {
     out[v.id] = await attempt(() => {
       try {
+        if (v.option === 'allow_insecure_http') {
+          // constructor-only vector: JSON null = option absent (rule C-10)
+          const o = { url: v.url, timeoutMs: 1000, allowInsecureHttp: v.value };
+          if (v.constructor === 'http_detector') detectors.httpDetector({ ...o, model: 'm' });
+          else detectors.sidecarTokenizer(o);
+          return { verdict: 'accepted' };
+        }
         validators[v.option](v.value);
         return { verdict: 'accepted' };
       } catch (e) {

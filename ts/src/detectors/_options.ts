@@ -2,8 +2,8 @@
  * Option validators of the detector clients and `llmJudge` (rules C-10 and C-11). Internal
  * module: not in the package `exports` map.
  *
- * STUB (Task 002-03): every function returns without throwing. Task 002-08 implements
- * `checkExpectedModelSha256`; Task 002-13 implements `checkRevision` and `checkMaxTokens`.
+ * `checkExpectedModelSha256` is implemented (Task 002-08). STUB (Task 002-03): `checkRevision` and
+ * `checkMaxTokens` return without throwing; Task 002-13 implements them.
  */
 
 /**
@@ -23,10 +23,21 @@ export function checkRevision(_value: unknown): void {}
  */
 export function checkMaxTokens(_value: unknown): void {}
 
+const SHA256_RE = /^[0-9a-f]{64}$/;
+
 /**
  * `expectedModelSha256` must be a string of exactly 64 lowercase hex characters, no trimming (C-10).
+ * `undefined` and `null` (JSON-loaded configuration) mean the option is absent. The anchored pattern has no `m` flag, so `$` never
+ * matches before a trailing line feed.
  *
- * @param _value - Candidate option value.
- * @throws {TypeError} For a bad value (once implemented). STUB: never throws.
+ * @param value - Candidate option value.
+ * @throws {TypeError} For a value that is not a 64-lowercase-hex string.
  */
-export function checkExpectedModelSha256(_value: unknown): void {}
+export function checkExpectedModelSha256(value: unknown): void {
+  if (value === undefined || value === null) {
+    return;
+  }
+  if (typeof value !== 'string' || !SHA256_RE.test(value)) {
+    throw new TypeError('expectedModelSha256 must be 64 lowercase hex characters');
+  }
+}

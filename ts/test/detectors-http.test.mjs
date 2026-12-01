@@ -444,13 +444,14 @@ test('sidecarTokenizer.countTokensBatch chunks at maxBatch, preserves order, sen
   }
 });
 
-test('sidecarTokenizer strips URL userinfo, sends no Authorization without authToken', async () => {
+test('URL userinfo is a construction error (rule C-10 S3); a clean URL sends no Authorization without authToken', async () => {
   const [, mod] = (await loadModules())[0];
   await withServer(tokenizeHandler((t) => wordOffsets(t)), async (srv) => {
-    const tok = mod.sidecarTokenizer({
-      url: `http://user:pw@127.0.0.1:${srv.port}`,
-      timeoutMs: 5000,
-    });
+    assert.throws(
+      () => mod.sidecarTokenizer({ url: `http://user:pw@127.0.0.1:${srv.port}`, timeoutMs: 5000 }),
+      TypeError,
+    );
+    const tok = mod.sidecarTokenizer({ url: `http://127.0.0.1:${srv.port}`, timeoutMs: 5000 });
     await tok.countTokensBatch(['a b']);
     assert.equal(srv.requests.length, 1);
     assert.equal(srv.requests[0].headers.authorization, undefined);
@@ -607,9 +608,7 @@ test('sidecarTokenizer fails closed on 302 without following, bad schemes, timeo
     });
 
     for (const url of ['file:///etc/passwd', 'ftp://127.0.0.1/x', 'not a url', 'javascript:1']) {
-      const tok = mod.sidecarTokenizer({ url, timeoutMs: 1000 });
-      await assert.rejects(tok.countTokensBatch(['a']), expectCode('tokenizer_error'), `${label} ${url}`);
-      await assert.rejects(tok.splitToTokenChunks('a', 1, 0), expectCode('tokenizer_error'), label);
+      assert.throws(() => mod.sidecarTokenizer({ url, timeoutMs: 1000 }), TypeError, `${label} ${url}`);
     }
 
     await withServer(
@@ -828,9 +827,7 @@ test('httpDetector fails closed on 302 (not followed), bad schemes, timeout and 
     });
 
     for (const url of ['file:///etc/passwd', 'ftp://127.0.0.1/x', 'nonsense', 'data:text/plain,x']) {
-      const det = mod.httpDetector({ url, model: 'horizon', timeoutMs: 1000 });
-      const res = await det.run(mkWindows(1));
-      assert.deepEqual(res.errors, only('sidecar_error'), `${label} ${url}`);
+      assert.throws(() => mod.httpDetector({ url, model: 'horizon', timeoutMs: 1000 }), TypeError, `${label} ${url}`);
     }
 
     await withServer(
@@ -1341,7 +1338,7 @@ test('windows: a gappy tokenizer whose chunks still fit is rejected', async () =
   }
 });
 
-test('URL hardening: backslash, leftover @, empty authority and control characters fail closed', async () => {
+test('URL hardening: backslash, leftover @, empty authority and control characters are construction errors', async () => {
   for (const [label, mod] of await loadModules()) {
     await withServer(
       (rec, res) => (rec.url.endsWith('tokenize') ? tokenizeHandler((t) => wordOffsets(t))(rec, res) : scoreHandler()(rec, res)),
@@ -1356,15 +1353,9 @@ test('URL hardening: backslash, leftover @, empty authority and control characte
           `http://127.0.0.1:${srv.port}/a\\b`,
         ];
         for (const url of bad) {
-          await assert.rejects(
-            mod.sidecarTokenizer({ url, timeoutMs: 1000 }).countTokensBatch(['a']),
-            (e) => e.code === 'tokenizer_error',
-            `${label} ${JSON.stringify(url)}`,
-          );
-          const res = await mod.httpDetector({ url, model: 'm', timeoutMs: 1000 }).run(mkWindows(1));
-          assert.deepEqual(res.errors, [{ source: 'sidecar:m', code: 'sidecar_error' }], `${label} ${JSON.stringify(url)}`);
+          assert.throws(() => mod.sidecarTokenizer({ url, timeoutMs: 1000 }), TypeError, `${label} ${JSON.stringify(url)}`);
+          assert.throws(() => mod.httpDetector({ url, model: 'm', timeoutMs: 1000 }), TypeError, `${label} ${JSON.stringify(url)}`);
         }
-        assert.equal(srv.requests.length, 0, label);
       },
     );
   }
@@ -1500,5 +1491,111 @@ test('windows: recounts run in bounded slices of at most 32 windows', async () =
     assert.equal(sizes[0], 100, label);
     assert.ok(sizes.slice(1).every((n) => n <= 32), `${label} ${sizes}`);
     assert.equal(sizes.slice(1).reduce((a, b) => a + b, 0), 100, label);
+  }
+});
+
+test('TC-E2E-02: expectedModelSha256 mismatch yields sidecar_error / tokenizer_error and no findings; a match passes', async () => {
+  const A = 'a'.repeat(64);
+  const B = 'b'.repeat(64);
+  const expectCode = (code) => (e) => e.name === 'TokenizerError' && e.code === code;
+  for (const [label, mod] of await loadModules()) {
+    await withServer(scoreHandler({ sha: B }), async (srv) => {
+      const det = mod.httpDetector({ url: srv.url, model: 'm', timeoutMs: 5000, expectedModelSha256: A });
+      const res = await det.run(mkWindows(4), { threshold: 0.5 });
+      assert.deepEqual(res.errors, [{ source: 'sidecar:m', code: 'sidecar_error' }], label);
+      assert.deepEqual(res.findings, [], label);
+      assert.deepEqual(res.windowMeta, [], label);
+      assert.equal(res.modelSha256, undefined, label);
+    });
+    // a later batch that differs discards the findings of the batches before it
+    let n = 0;
+    await withServer(
+      (rec, res) => scoreHandler({ sha: (n += 1) === 1 ? A : B })(rec, res),
+      async (srv) => {
+        const det = mod.httpDetector({ url: srv.url, model: 'm', timeoutMs: 5000, maxBatch: 2, expectedModelSha256: A });
+        const res = await det.run(mkWindows(4), { threshold: 0.0 });
+        assert.deepEqual(res.errors, [{ source: 'sidecar:m', code: 'sidecar_error' }], label);
+        assert.deepEqual(res.findings, [], label);
+        assert.deepEqual(res.windowMeta, [], label);
+      },
+    );
+    await withServer(scoreHandler({ sha: A }), async (srv) => {
+      const det = mod.httpDetector({ url: srv.url, model: 'm', timeoutMs: 5000, expectedModelSha256: A });
+      const res = await det.run(mkWindows(4), { threshold: 0.5 });
+      assert.deepEqual(res.errors, [], label);
+      assert.equal(res.findings.length, 1, label);
+    });
+    await withServer(tokenizeHandler((t) => wordOffsets(t), { sha: B }), async (srv) => {
+      const tok = mod.sidecarTokenizer({ url: srv.url, timeoutMs: 5000, expectedModelSha256: A });
+      await assert.rejects(tok.countTokensBatch(['a b']), expectCode('tokenizer_error'), label);
+      await assert.rejects(tok.splitToTokenChunks('a b', 1, 0), expectCode('tokenizer_error'), label);
+    });
+    await withServer(tokenizeHandler((t) => wordOffsets(t), { sha: A }), async (srv) => {
+      const tok = mod.sidecarTokenizer({ url: srv.url, timeoutMs: 5000, expectedModelSha256: A });
+      assert.deepEqual((await tok.countTokensBatch(['a b'])).counts, [4], label);
+    });
+  }
+});
+
+test('B-1: options are read once at construction; later mutation of the caller object cannot disable the digest pin', async () => {
+  const A = 'a'.repeat(64);
+  const B = 'b'.repeat(64);
+  const expectCode = (code) => (e) => e.name === 'TokenizerError' && e.code === code;
+  for (const [label, mod] of await loadModules()) {
+    for (const mutate of [(o) => { o.expectedModelSha256 = undefined; }, (o) => { delete o.expectedModelSha256; }, (o) => { o.expectedModelSha256 = B; }]) {
+      await withServer(scoreHandler({ sha: B }), async (srv) => {
+        const opts = { url: srv.url, model: 'm', timeoutMs: 5000, expectedModelSha256: A };
+        const det = mod.httpDetector(opts);
+        mutate(opts);
+        const res = await det.run(mkWindows(4), { threshold: 0.0 });
+        assert.deepEqual(res.errors, [{ source: 'sidecar:m', code: 'sidecar_error' }], label);
+        assert.deepEqual(res.findings, [], label);
+      });
+      await withServer(tokenizeHandler((t) => wordOffsets(t), { sha: B }), async (srv) => {
+        const opts = { url: srv.url, timeoutMs: 5000, expectedModelSha256: A };
+        const tok = mod.sidecarTokenizer(opts);
+        mutate(opts);
+        await assert.rejects(tok.countTokensBatch(['a b']), expectCode('tokenizer_error'), label);
+      });
+    }
+  }
+});
+
+test('B-1: url is read once; a two-value getter cannot pass the classifier with one value and call another', async () => {
+  for (const [label, mod] of await loadModules()) {
+    await withServer(
+      (rec, res) => (rec.url.endsWith('tokenize') ? tokenizeHandler((t) => wordOffsets(t))(rec, res) : scoreHandler()(rec, res)),
+      async (srv) => {
+        const flip = () => {
+          let n = 0;
+          return () => (n++ === 0 ? srv.url : 'http://10.0.0.5:1');
+        };
+        const mk = (extra) => {
+          const g = flip();
+          return { get url() { return g(); }, timeoutMs: 5000, ...extra };
+        };
+        const det = mod.httpDetector(mk({ model: 'm' }));
+        const res = await det.run(mkWindows(1));
+        assert.deepEqual(res.errors, [], label);
+        const tok = mod.sidecarTokenizer(mk({}));
+        assert.deepEqual((await tok.countTokensBatch(['a b'])).counts, [4], label);
+        assert.equal(srv.requests.length, 2, `${label}: the validated first value was used`);
+      },
+    );
+  }
+});
+
+test('n-1: expectedModelSha256 null means no digest check; both clients work against any model_sha256', async () => {
+  for (const [label, mod] of await loadModules()) {
+    await withServer(scoreHandler({ sha: 'c'.repeat(64) }), async (srv) => {
+      const det = mod.httpDetector({ url: srv.url, model: 'm', timeoutMs: 5000, expectedModelSha256: null });
+      const res = await det.run(mkWindows(4), { threshold: 0.5 });
+      assert.deepEqual(res.errors, [], label);
+      assert.equal(res.findings.length, 1, label);
+    });
+    await withServer(tokenizeHandler((t) => wordOffsets(t), { sha: 'c'.repeat(64) }), async (srv) => {
+      const tok = mod.sidecarTokenizer({ url: srv.url, timeoutMs: 5000, expectedModelSha256: null });
+      assert.deepEqual((await tok.countTokensBatch(['a b'])).counts, [4], label);
+    });
   }
 });
