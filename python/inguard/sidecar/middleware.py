@@ -26,6 +26,7 @@ ASGIApp = Callable[[Scope, Receive, Send], Awaitable[None]]
 
 DEFAULT_MAX_BODY_BYTES = 2097152
 OPEN_PATH = "/healthz"
+MIN_AUTH_TOKEN_LENGTH = 32  # shortest accepted non-empty INGUARD_AUTH_TOKEN (rule C-9)
 _B64TOKEN = re.compile(r"[A-Za-z0-9\-._~+/]+=*")  # RFC 6750 b64token
 
 
@@ -66,7 +67,8 @@ def auth_token_from_env() -> str:
 
     Raises:
         ValueError: A non-empty value is not an RFC 6750 `b64token` (e.g. whitespace, newline,
-            non-ASCII), which no `Authorization` header could ever match.
+            non-ASCII), which no `Authorization` header could ever match, or is shorter than
+            `MIN_AUTH_TOKEN_LENGTH` (32) characters.
     """
     return _validated_token(os.environ.get("INGUARD_AUTH_TOKEN", ""))
 
@@ -74,6 +76,8 @@ def auth_token_from_env() -> str:
 def _validated_token(token: str) -> str:
     if token != "" and _B64TOKEN.fullmatch(token) is None:
         raise ValueError("INGUARD_AUTH_TOKEN must match RFC 6750 b64token")
+    if token != "" and len(token) < MIN_AUTH_TOKEN_LENGTH:
+        raise ValueError(f"INGUARD_AUTH_TOKEN must have at least {MIN_AUTH_TOKEN_LENGTH} characters")
     return token
 
 
@@ -163,7 +167,8 @@ class BearerAuthMiddleware:
     """Require `Authorization: Bearer <token>` on every route except exactly `/healthz`.
 
     Active only when the token (`INGUARD_AUTH_TOKEN` by default) is non-empty; the token must be
-    an RFC 6750 `b64token` (`ValueError` otherwise). Deny by default: the route path is the ASGI
+    an RFC 6750 `b64token` of at least `MIN_AUTH_TOKEN_LENGTH` (32) characters (`ValueError`
+    otherwise). Deny by default: the route path is the ASGI
     `path` minus `root_path` (so `Mount`/`--root-path` deployments cannot bypass auth), and only
     `/healthz` stays open. The scheme match is case-insensitive and requires exactly one space
     before the token; more than one `Authorization` header is rejected. Comparison is

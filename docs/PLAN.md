@@ -158,7 +158,7 @@ One item maps one RTM requirement of [TASK.md](TASK.md) §1 to its tasks:
   - Description File: [002-08](tasks/task-002-08-hardening-client-url-rules.md)
   - Priority: Critical
   - Dependencies: Task 002-03
-- [ ] [R-03] **Task 002-09** — Sidecar bind guard, token length, opt-in, `INGUARD_PORT`
+- [x] [R-03] **Task 002-09** — Sidecar bind guard, token length, opt-in, `INGUARD_PORT`
   (`[HARDENING]`, `tdd-strict`)
   - Use Cases: UC-1
   - Description File: [002-09](tasks/task-002-09-hardening-sidecar-bind-guard.md)
@@ -399,7 +399,7 @@ The `v0.2.0` tag is an operator action after the merge (TASK §3).
     {"id": "002-06", "title": "Stub L1 view, YAML gate", "stage": "Stage 1 Stubs", "est": 3, "deps": ["002-02"], "status": "done"},
     {"id": "002-07", "title": "Stub perf counters, redos", "stage": "Stage 1 Stubs", "est": 3, "deps": [], "status": "done"},
     {"id": "002-08", "title": "Client URL rules", "stage": "Stage 2 Logic", "est": 4, "deps": ["002-03"], "status": "done"},
-    {"id": "002-09", "title": "Sidecar bind guard, port", "stage": "Stage 2 Logic", "est": 4, "deps": ["002-04", "002-08"], "status": "not-started"},
+    {"id": "002-09", "title": "Sidecar bind guard, port", "stage": "Stage 2 Logic", "est": 4, "deps": ["002-04", "002-08"], "status": "done"},
     {"id": "002-10", "title": "Fail-closed tokenizer pin", "stage": "Stage 2 Logic", "est": 3, "deps": ["002-04"], "status": "not-started"},
     {"id": "002-11", "title": "detector_error mapping", "stage": "Stage 2 Logic", "est": 3, "deps": ["002-01"], "status": "not-started"},
     {"id": "002-12", "title": "Detect result validation", "stage": "Stage 2 Logic", "est": 3, "deps": ["002-11"], "status": "not-started"},
@@ -461,7 +461,7 @@ gantt
     002-08 Client URL rules:done, t002x08, 4, 4ms
     002-11 detector_error mapping:crit, t002x11, 4, 3ms
     002-12 Detect result validation:crit, t002x12, 7, 3ms
-    002-09 Sidecar bind guard, port:t002x09, 8, 4ms
+    002-09 Sidecar bind guard, port:done, t002x09, 8, 4ms
     002-13 Construction checks:crit, t002x13, 10, 4ms
     002-16 L1 gap fold:t002x16, 11, 4ms
     002-18 YAML directive gate:t002x18, 11, 3ms
@@ -500,7 +500,6 @@ Legend: green fill — done · white fill — not started · red border — crit
 Ready to start — every dependency done:
 
 - **002-11** detector\_error mapping — 3 h, critical path
-- **002-09** Sidecar bind guard, port — 4 h, slack 1 h
 - **002-16** L1 gap fold — 4 h, slack 2 h
 - **002-24** Hash locks and bounds — 4 h, slack 4 h
 - **002-19** Rename test fixtures — 2 h, slack 6 h

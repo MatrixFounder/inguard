@@ -36,7 +36,7 @@ from inguard.sidecar.middleware import (
 )
 
 PY_DIR = Path(__file__).resolve().parents[1]
-TOKEN = "s3cret-token-value"
+TOKEN = "s3cret-token-value-0123456789abcdef"
 LIMIT = 65536
 
 
@@ -653,10 +653,22 @@ def test_unit_auth_token_rejects_non_b64token(bad: str, monkeypatch: pytest.Monk
         BearerAuthMiddleware(_drain_app, token=bad)
 
 
-@pytest.mark.parametrize("good", ["abc", "A-b._~+/9", "abc==", "x" * 300])
+@pytest.mark.parametrize("good", ["abc" * 11, "A-b._~+/9" * 4, "d" * 27 + "abc==", "x" * 300, "y" * 32])
 def test_unit_auth_token_accepts_b64token(good: str, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("INGUARD_AUTH_TOKEN", good)
     assert auth_token_from_env() == good
+
+
+@pytest.mark.parametrize("short", ["a", "abc", "x" * 31])
+def test_unit_auth_token_under_32_chars_rejected_everywhere(
+    short: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """AC-3.2: the minimum lives in the shared validator (env path and ASGI path)."""
+    monkeypatch.setenv("INGUARD_AUTH_TOKEN", short)
+    with pytest.raises(ValueError):
+        auth_token_from_env()
+    with pytest.raises(ValueError):
+        BearerAuthMiddleware(_drain_app, token=short)
 
 
 def test_unit_auth_token_empty_or_unset_disables(monkeypatch: pytest.MonkeyPatch) -> None:

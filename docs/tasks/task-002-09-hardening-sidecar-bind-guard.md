@@ -66,7 +66,7 @@ misconfiguration fails before bind.
 
 #### File: `python/tests/test_stub_sidecar.py`
 
-- `python/tests/test_stub_sidecar.py:146` `assert args.port == DEFAULT_PORT == 8080` changes: the
+- `python/tests/test_stub_sidecar.py:146@741fd84` `assert args.port == DEFAULT_PORT == 8080` changes: the
   parsed `--port` default is `None`, and `resolve_port(args.port, {})` is `DEFAULT_PORT`
   (`8080`).
 
@@ -125,18 +125,18 @@ port from the Dockerfile `CMD`, adds the `INGUARD_PORT=9090` smoke run, and the 
 
 ## Acceptance Criteria
 
-- [ ] AC-3.1: TC-UNIT-01 no-token cases pass; nothing binds.
-- [ ] AC-3.2: TC-UNIT-02 passes; the rule lives in `_validated_token`.
-- [ ] AC-3.3: opt-in `1` waives only step 4 and logs `unauthenticated_bind_allowed`; other values
+- [x] AC-3.1: TC-UNIT-01 no-token cases pass; nothing binds.
+- [x] AC-3.2: TC-UNIT-02 passes; the rule lives in `_validated_token`.
+- [x] AC-3.3: opt-in `1` waives only step 4 and logs `unauthenticated_bind_allowed`; other values
   fail.
 - [ ] AC-3.4: all seven unit cases pass; the container smoke starts once with a 32+ character
   token that the client sends (gate 8 run id in the hand-back).
-- [ ] AC-3.5 (code part): no host check in `create_app`.
-- [ ] AC-3.6 (code part): TC-UNIT-03 passes.
-- [ ] AC-3.8 (host section): the Python guard agrees with every `hosts` vector.
-- [ ] AC-3.12: the container script sends the token; the gate 5 parity sidecar sends one only
+- [x] AC-3.5 (code part): no host check in `create_app`.
+- [x] AC-3.6 (code part): TC-UNIT-03 passes.
+- [x] AC-3.8 (host section): the Python guard agrees with every `hosts` vector.
+- [x] AC-3.12: the container script sends the token; the gate 5 parity sidecar sends one only
   when `INGUARD_AUTH_TOKEN` is set.
-- [ ] Full regression passes; `.AGENTS.md` files updated.
+- [x] Full regression passes; `.AGENTS.md` files updated.
 
 ## Notes
 

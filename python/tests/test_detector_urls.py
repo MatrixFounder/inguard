@@ -192,6 +192,15 @@ def test_every_url_vector_yields_expected_through_classifier_and_both_clients() 
         assert got == v["expected"], v["id"]
 
 
+def test_bind_guard_agrees_with_every_host_vector() -> None:
+    """AC-3.8 (host section): `check_bind_guard` with no token and the opt-in off."""
+    from inguard.sidecar.__main__ import check_bind_guard
+
+    for v in CORPUS["hosts"]:
+        want = None if v["expected"] == "loopback" else "auth_token_required"
+        assert check_bind_guard(v["host"], "", False) == want, v["id"]
+
+
 def test_opt_in_waives_only_remote_http_and_must_be_boolean() -> None:
     """TC-UNIT-01."""
 

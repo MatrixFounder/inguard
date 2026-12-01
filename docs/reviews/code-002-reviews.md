@@ -167,3 +167,20 @@ orchestrator re-computed on return; the orchestrator ran the regression evidence
   C-10 byte count corrected by the orchestrator.
 - **Evidence (orchestrator):** `npm test` 399/399, `pytest` 600 passed / 5 skipped, `run-parity` 15 files /
   1137 / 0 (pins 1124 / 1137), both smoke scripts exit 0.
+- **CI:** run `46590238326` on `741fd84`: all jobs green.
+
+## 002-09 — sidecar bind guard, 32-character token minimum, strict opt-in, `INGUARD_PORT`
+
+- **Round 1** (fingerprint `17146488e43c`, match): **APPROVED**, `has_critical_issues: false`, all findings MINOR.
+  C-9 order followed; 130 real-CLI failure cases each printed exactly one `startup_failed` line from
+  the closed set, no traceback; the token minimum lives in `_validated_token` (CLI, `create_app`,
+  `BearerAuthMiddleware`); the guard uses the shared C-10 bind-host classifier and agrees with all 20
+  `hosts` vectors; container smoke exercised through a docker CLI shim with planted regressions
+  turning it red. Follow-ups applied before commit: no-token smoke requires exactly
+  `[auth_token_required]`; the token no longer appears in `docker run` argv (name-only `-e`); waiver
+  computed once and logged before `create_app`; order-gap tests (port and max-body before the guard)
+  and port-grammar tests (non-ASCII digit, trailing newline) kill mutants M1, M2, M13, M14; env
+  hermeticity; docs.
+- **Evidence (orchestrator):** `npm test` 399/399, `pytest` 652 passed / 5 skipped, `run-parity` 15 files /
+  1137 / 0, both smoke scripts exit 0, `bash -n` on the container script. The container smoke itself
+  is verified by CI gate 8 only (no Docker on the host); AC-3.4's container part stays open until then.

@@ -8,6 +8,9 @@
 #   - uid is 10001 and the HEALTHCHECK reports healthy
 #   - /healthz, /v1/tokenize (return_offsets, exact counts), /v1/score (injection > benign)
 #   - container logs never mention telemetry (onnxruntime 1DS must stay disabled)
+#   - the container gets a random INGUARD_AUTH_TOKEN (>= 32 characters; the image binds 0.0.0.0) and
+#     every probe sends it as `Authorization: Bearer <token>` (Task 002-09, AC-3.4, AC-3.12)
+#   - a run without a token exits non-zero with a startup_failed auth_token_required line
 #   - a tampered model digest makes the container exit non-zero with a model_sha256_mismatch
 #     startup_failed line, within a bounded time.
 #
@@ -45,6 +48,10 @@ else
   PY="python3"
 fi
 export PYTHONDONTWRITEBYTECODE=1
+
+# Cryptographically random, 64 hex characters (the sidecar requires at least 32).
+AUTH_TOKEN="$("$PY" -c 'import secrets; print(secrets.token_hex(32))')" || { echo "test-sidecar-container: could not generate a token" >&2; exit 1; }
+[ "${#AUTH_TOKEN}" -ge 32 ] || { echo "test-sidecar-container: generated token is shorter than 32 characters" >&2; exit 1; }
 
 WORK_DIR="$(mktemp -d "${TMPDIR:-/tmp}/inguard-sidecar-smoke.XXXXXX")"
 CONTAINERS=()
@@ -112,25 +119,32 @@ fi
 "${BUILD_PREFIX[@]+"${BUILD_PREFIX[@]}"}" docker build -f "$REPO_ROOT/docker/sidecar.Dockerfile" \
   -t "$IMAGE" "$REPO_ROOT" || fail "docker build failed or timed out"
 
-run_hardened() { # run_hardened <name> <model sha> -> starts detached container
-  local name="$1" model_sha="$2"
+run_hardened() { # run_hardened <name> <model sha> [token] -> starts detached container
+  local name="$1" model_sha="$2" token="${3-}"
+  local token_args=()
+  if [ -n "$token" ]; then
+    token_args=(-e INGUARD_AUTH_TOKEN) # name only: docker reads the value from its own environment
+  fi
   CONTAINERS+=("$name")
-  docker run -d --name "$name" \
+  INGUARD_AUTH_TOKEN="$token" docker run -d --name "$name" \
     --network=none --read-only --tmpfs /tmp --cap-drop=ALL \
     --security-opt=no-new-privileges --memory="$MEMORY" --cpus=1 \
     --mount "type=bind,src=$MODEL_DIR,dst=/model,readonly" \
     -e "INGUARD_MODEL_SHA256=$model_sha" \
     -e "INGUARD_TOKENIZER_SHA256=$TOKENIZER_SHA" \
+    "${token_args[@]+"${token_args[@]}"}" \
     "$IMAGE" >/dev/null
 }
 
 # Python stdlib probe executed inside the container: probe.py <timeout_s> <METHOD> <path> [json body]
+# The bearer token comes from the container's own INGUARD_AUTH_TOKEN (docker exec inherits it). It is
+# passed to `docker run` by name (`-e INGUARD_AUTH_TOKEN`), so it appears in no host command line.
 PROBE='
-import json, sys, urllib.request
+import json, os, sys, urllib.request
 timeout, method, path = float(sys.argv[1]), sys.argv[2], sys.argv[3]
 data = sys.argv[4].encode() if len(sys.argv) > 4 else None
-req = urllib.request.Request("http://127.0.0.1:8080" + path, data=data, method=method,
-                             headers={"Content-Type": "application/json"})
+headers = {"Content-Type": "application/json", "Authorization": "Bearer " + os.environ["INGUARD_AUTH_TOKEN"]}
+req = urllib.request.Request("http://127.0.0.1:8080" + path, data=data, method=method, headers=headers)
 with urllib.request.urlopen(req, timeout=timeout) as r:
     print(json.dumps({"status": r.status, "body": json.loads(r.read())}))
 '
@@ -140,7 +154,7 @@ is_running() { [ "$(docker inspect -f '{{.State.Running}}' "$1" 2>/dev/null || e
 
 # --- 3. happy path ------------------------------------------------------------------------------
 NAME="inguard-smoke-ok-$$"
-run_hardened "$NAME" "$MODEL_SHA"
+run_hardened "$NAME" "$MODEL_SHA" "$AUTH_TOKEN"
 
 echo "waiting for readiness (up to ${READY_TIMEOUT_S}s)"
 deadline=$((SECONDS + READY_TIMEOUT_S))
@@ -203,7 +217,7 @@ echo "ok: no telemetry in container logs"
 BAD_NAME="inguard-smoke-bad-$$"
 BAD_SHA="$(printf '0%.0s' {1..64})"
 [ "$BAD_SHA" != "$MODEL_SHA" ] || fail "fixture digest unexpectedly all zeros"
-run_hardened "$BAD_NAME" "$BAD_SHA"
+run_hardened "$BAD_NAME" "$BAD_SHA" "$AUTH_TOKEN"
 deadline=$((SECONDS + READY_TIMEOUT_S))
 while is_running "$BAD_NAME"; do
   if [ "$SECONDS" -ge "$deadline" ]; then
@@ -227,5 +241,33 @@ for line in sys.stdin.read().splitlines():
 sys.exit(1)
 ' <<<"$bad_logs" || fail "tampered digest: no startup_failed/model_sha256_mismatch JSON line in logs: $bad_logs"
 echo "ok: tampered digest exits $bad_code with startup_failed model_sha256_mismatch"
+
+# --- 5. no token: the image binds 0.0.0.0, so the bind guard must stop it ---------------------------
+NOTOK_NAME="inguard-smoke-notoken-$$"
+run_hardened "$NOTOK_NAME" "$MODEL_SHA"
+deadline=$((SECONDS + READY_TIMEOUT_S))
+while is_running "$NOTOK_NAME"; do
+  if [ "$SECONDS" -ge "$deadline" ]; then
+    docker logs "$NOTOK_NAME" >&2 || true
+    fail "no token: container still running after ${READY_TIMEOUT_S}s (bind guard regression?)"
+  fi
+  sleep 1
+done
+notok_code="$(docker inspect -f '{{.State.ExitCode}}' "$NOTOK_NAME")"
+notok_logs="$(docker logs "$NOTOK_NAME" 2>&1 || true)"
+[ "$notok_code" != "0" ] || fail "no token: container exited 0"
+"$PY" -c '
+import json, sys
+errors = []
+for line in sys.stdin.read().splitlines():
+    try:
+        e = json.loads(line)
+    except ValueError:
+        continue
+    if isinstance(e, dict) and e.get("event") == "startup_failed":
+        errors.append(e.get("error"))
+sys.exit(0 if errors == ["auth_token_required"] else 1)
+' <<<"$notok_logs" || fail "no token: startup_failed lines are not exactly [auth_token_required]: $notok_logs"
+echo "ok: no token exits $notok_code with startup_failed auth_token_required"
 
 echo "PASS: sidecar container smoke test"

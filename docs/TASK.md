@@ -831,7 +831,7 @@ Q-3 sub-items (live sidecar harnesses, TS and Python):
   remains under `python/tests`. `test_scaffold.py` asserts it. Every reference is updated: imports,
   `.AGENTS.md` files, and `PYTHONPATH` strings
   (`.github/workflows/ci.yml:264` `PYTHONPATH=python/tests/fixtures`,
-  `docker/test-sidecar-container.sh:69` `PYTHONPATH="$REPO_ROOT/python/tests/fixtures"`).
+  `docker/test-sidecar-container.sh:69@a2ba8a7` `PYTHONPATH="$REPO_ROOT/python/tests/fixtures"`).
 - AC-14.7 — every `.AGENTS.md` and ARCHITECTURE section touched by a requirement is updated in
   the same pull request.
 - AC-14.8 — release gate: all CI jobs green on the pull request head. The 14 existing jobs and each

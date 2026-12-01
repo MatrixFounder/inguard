@@ -14,7 +14,7 @@ import { httpDetector, sidecarTokenizer, windows } from 'inguard/detectors';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const PY_DIR = path.join(ROOT, 'python');
-const TOKEN = 's3cret-token-value';
+const TOKEN = 's3cret-token-value-0123456789abcdef';
 const LIMIT = 65536;
 
 function resolvePython() {
