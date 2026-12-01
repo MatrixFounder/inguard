@@ -16,6 +16,7 @@ resolved_by: TASK 002 orchestrator fix on the task branch (eval/package.json ove
 > (already in the lock; published 2026-11-27). `npm audit --prefix eval --audit-level=high` reports 0
 > vulnerabilities, `npm ls --package-lock-only` reports a valid tree, and no other lock entry changed.
 > The override follows the existing nested-override pattern of that file (`mongodb`, `@opencode-ai/sdk`).
+> Verified by CI run 46736856427 on `da3b894`: all jobs green, gate 6 included.
 
 CI run 46735364300 on `6af1734` failed `gate 6 - dependency advisories` at `npm audit --prefix eval --audit-level=high`: advisory GHSA-37g9-w4hg-h9qr (`ws` >= 8.0.0 < 8.23.0, high, "Memory exhaustion DoS via unbounded automatic pong responses") matched `node_modules/engine.io-client/node_modules/ws` 8.21.3, reached through `promptfoo` 0.126.0 → `socket.io-client` → `engine.io-client` (which declares `ws: ~8.21.0`). The run on `3c818ab` a few hours earlier was green, so the advisory is new, not a change of ours.
 

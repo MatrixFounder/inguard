@@ -36,7 +36,7 @@ Use-case coverage PASS (UC-1..UC-6 mapped with alternatives); AC coverage PASS (
 - **m-3** CI Run Matrix omissions: gate 9 for 28–30; gate 1 for 05; gate 4 for 02 and 35; gate 5 for 19.
 - **m-4** 002-29 host shutdown test neither sets `INGUARD_TOKENIZER_SHA256` nor depends on 10.
 - **m-5** cut procedure leaves dead stubs; partial landing, cut owner and decision point undefined; 31, 32, 35 omit `ts/test/stub-perf.test.mjs` and `python/tests/test_stub_perf.py`.
-- **m-6** add `wi63-v2.*` to `REQUIRED_RUBRICS` (`ts/src/fence/index.ts:97`) and `_REQUIRED_RUBRICS` (`python/inguard/fence/__init__.py:104`).
+- **m-6** add `wi63-v2.*` to `REQUIRED_RUBRICS` (`ts/src/fence/index.ts:97`) and `_REQUIRED_RUBRICS` (`python/inguard/fence/__init__.py:104@3c818ab`).
 - **m-7** move the AC-4.8 reproduction from 10 to 04; download to a temp directory outside the repository.
 - **m-8** 02 hardcodes `files=11`; say "recompute per rule 4".
 - **m-9** split 002-27 (installers + digests + structural tests / gate + findings + addendum); TC-UNIT-03 is host-feasible.

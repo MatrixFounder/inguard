@@ -1358,12 +1358,15 @@ state**, and **Neighbour-rule trace**.
 - **Prepared document (WI-2):** `runGuard` builds one prepared document per call
   (`span/_prepared`, internal) and verifies every finding of every attempt against it through the
   internal `verifySpanPrepared`. A unit is normalized and tokenized on its first use and at most
-  once per prepared document. The cache belongs to the prepared-document object: a copy derived
+  once per prepared document. `runGuard` hands each unit's own `normalize` result (same function,
+  same options) to the prepared document, which uses it only when the unit text is identical, so
+  each unit is normalized once per call. The cache belongs to the prepared-document object: a copy derived
   from it (Python `dataclasses.replace`, a JS spread) gets its own empty cache and runs the
   document check again. The public `verifySpan` prepares its own document on each call. Results
   equal the unprepared path. Tests: three unverifiable findings on a one-unit document -> unit
-  preparation counter `1`; a four-unit document -> `4`; a derived copy with another document or
-  other options gives the fresh result.
+  preparation counter `1`; a four-unit document -> `4`; each unit normalized once per call; a
+  derived copy with another document or other options gives the fresh result; a seed whose text
+  differs from the unit text is ignored.
 - **Encode-variant automaton (WI-3):** `checkOutput` builds one Aho-Corasick automaton over all
   encode variants of all fragments (`>= 8` characters each) and scans the text once. Build cost
   is linear in the total variant length (trusted input). A differential test compares findings

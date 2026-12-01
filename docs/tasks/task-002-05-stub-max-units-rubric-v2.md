@@ -77,7 +77,7 @@ judge built on `wi63-v2` constructs and Task 002-14 fills the substitution.
 #### File: `ts/src/fence/index.ts` and `python/inguard/fence/__init__.py`
 
 - `REQUIRED_RUBRICS` (`ts/src/fence/index.ts:97` `const REQUIRED_RUBRICS`) and
-  `_REQUIRED_RUBRICS` (`python/inguard/fence/__init__.py:104` `_REQUIRED_RUBRICS`) add
+  `_REQUIRED_RUBRICS` (`python/inguard/fence/__init__.py:104@3c818ab` `_REQUIRED_RUBRICS`) add
   `wi63-v2.ru.txt` and `wi63-v2.en.txt`. `verifyAssetPins` then fails when a v2 file or its pin
   is missing.
 

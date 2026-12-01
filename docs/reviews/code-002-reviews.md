@@ -621,3 +621,52 @@ orchestrator re-computed on return; the orchestrator ran the regression evidence
   `s3` tree reported `1 failed, 946 passed` while two reviewers and seven orphaned ReDoS probe
   workers (P-4) loaded the host; the log was not kept. The rerun and six later runs (two under 16
   artificial CPU burners) passed 947 / 947. Regressions now run pytest with `-rf` and keep the log.
+- **CI:** run `46735364300` on `6af1734` failed one job, `gate 6 - dependency advisories`, on a new
+  advisory for `ws` < 8.23.0 in the `eval/` harness (GHSA-37g9-w4hg-h9qr), not on this change — filed
+  and fixed as SEC-17 (`da3b894`). Run `46736856427` on `da3b894`: all jobs green, including gate 2
+  (TC-UNIT-04 on Node 22 and 24) and gate 5.
+
+## 002-32 — prepared document for `verifySpan` (stream s1, worktree `injection-guard-s1`)
+
+- **Round 1** (worktree fingerprint `80a8766a0ed6`, match): CHANGES_REQUESTED, not critical.
+  Accepted deviations: `verifySpan` goes through an internal `verifySpanOnDoc` /
+  `_verify_span_on_doc`, not through `verifySpanPrepared` (routing through it would read the
+  options before the finding check and change the first error; a differential of 728 TS and 480
+  Python invalid-input combinations is equal); `prepareDocument` is lazy (a unit is prepared on
+  first use, at most once), where the task text says it normalizes every unit. MAJOR-1:
+  `typing.get_type_hints` failed with `NameError` on the public `inguard.span` classes after the
+  move to `span/_prepared`. MAJOR-2: a copy derived from a prepared document (`dataclasses.replace`,
+  a JS spread) shared the unit cache and the checked flag and served another document's tokens.
+  MINOR: stale docs, public docs pointing at the internal module, unpinned error order, style; a
+  pre-existing unpicklable `SpanInputError`; the observation that `runGuard` normalized each unit
+  twice per call.
+- **Fix round 1:** annotation imports plus a `get_type_hints` sweep over every public package;
+  `init=False` cache fields (Python) and a WeakMap keyed by the frozen prepared object (TS);
+  `__reduce__` on the public exceptions; `runGuard` seeds the prepared document with its own
+  normalized units. The developer's 7-run timings moved (TS 5.8 → 9.6 ms); the orchestrator
+  re-measured with warm-up (TS 10 + 51 runs, Python 5 + 36): TS 3.9–4.2 ms against HEAD 65–70 ms,
+  Python 67–68 ms against HEAD 458–477 ms, so the seeding adds no cost.
+- **Round 2** (`6a861326c477`, match): CHANGES_REQUESTED, not critical. MAJOR-A: no test caught a
+  seed applied to the wrong unit (every corpus and harness document used ids `0..n-1`; with ids
+  `[1,2]` the mutant turned `mark` into `hold`). MAJOR-B: the new `__reduce__` methods dropped
+  `__dict__` (notes, extra attributes), a regression for the five classes that already
+  round-tripped — the orchestrator had widened that item to every public exception. MINOR: null
+  options, a reassigned hand-built TS object, sweep skips, headers.
+- **Fix round 2:** four corpus vectors with ids `[1,2]` and `[0,2,3]` and pinned spans; a seed
+  carries its unit text and is used only when the text is identical; `__reduce__` returns the
+  state; the sweep checks notes and `vars` at protocols 0-5, `copy` and `deepcopy`.
+- **Round 3** (`313a961bb4cf`, match): CHANGES_REQUESTED, not critical; no BLOCKING or MAJOR. The
+  new goldens equal HEAD's unprepared path (HEAD `runGuard`, HEAD `verifySpan`, HEAD Python); all
+  67 corpus vectors and 300 generated vectors are byte-identical to HEAD in both runtimes. MINOR:
+  the exactness of the seed text guard was not pinned (a `trim()` or length-only guard survived);
+  the optional-import list of the sweep. Fixed in a bounded follow-up (whitespace-only and
+  same-length seeds must be ignored; the list comes from `pyproject.toml`); both weaker guards
+  fail in both runtimes. The two stale references to `fence/__init__.py:104` are pinned
+  `@3c818ab`.
+- **AC-12.5** (60 units, 60 unverifiable findings, 4 kept after de-duplication): unit preparations
+  3600 → 60; median `runGuard` TS ~66 → ~4 ms, Python ~467 → ~67 ms.
+- **Integration:** rebased onto `da3b894` (conflicts: the parity pins — 1472 corpus items, 1485
+  compared, AC-1.6 134, plus the 002-20 summary-line pin — and two `.AGENTS.md` paragraphs, both
+  sides kept); regression on the combined tree `npm test` 618 (617 pass, 1 opt-in skip), `pytest`
+  970 passed / 5 skipped, `run-parity` 1485 / 0, `smoke-install-ts` passes; cherry-picked as
+  `0738c54`.
