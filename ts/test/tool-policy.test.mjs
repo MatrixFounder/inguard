@@ -4,6 +4,7 @@ import { createRequire } from 'node:module';
 import path from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
+import { cpuMs, minCpuMsWithin } from './_timing.mjs';
 
 const require = createRequire(import.meta.url);
 const REPO_ROOT = path.resolve(fileURLToPath(new URL('../..', import.meta.url)));
@@ -379,9 +380,11 @@ test('B2: tool name bound (256 code points, no line breaks) and glob DoS', async
     assert.deepEqual(mod.check({ tool: 'a'.repeat(257), args: {} }, ALLOW_ALL, CLEAN), INVALID_ARGS, `${label}: 257 denied`);
     assert.equal(mod.check({ tool: '\u{1F600}'.repeat(256), args: {} }, ALLOW_ALL, CLEAN).verdict, 'allow', `${label}: 256 astral code points ok`);
     assert.deepEqual(mod.check({ tool: '\u{1F600}'.repeat(257), args: {} }, ALLOW_ALL, CLEAN), INVALID_ARGS, `${label}: 257 astral denied`);
-    const started = Date.now();
-    assert.deepEqual(mod.check({ tool: 'a'.repeat(5_000_000), args: {} }, ALLOW_ALL, CLEAN), INVALID_ARGS, `${label}: huge`);
-    assert.ok(Date.now() - started < 2000, `${label}: huge tool name rejected quickly`);
+    const hugeMs = minCpuMsWithin(
+      () => assert.deepEqual(mod.check({ tool: 'a'.repeat(5_000_000), args: {} }, ALLOW_ALL, CLEAN), INVALID_ARGS, `${label}: huge`),
+      2000,
+    );
+    assert.ok(hugeMs < 2000, `${label}: huge tool name rejected quickly (${hugeMs}ms cpu)`);
     for (const brk of ['\n', '\r', '\u2028', '\u2029', '\u0085']) {
       assert.deepEqual(mod.check({ tool: `a${brk}b`, args: {} }, ALLOW_ALL, CLEAN), INVALID_ARGS, `${label}: line break U+${brk.charCodeAt(0).toString(16)}`);
     }
@@ -393,9 +396,11 @@ test('B2: tool name bound (256 code points, no line breaks) and glob DoS', async
       on_policy_missing: 'deny',
       tools: Array.from({ length: 200 }, (_, i) => ({ id: `h${i}`, match: `${'*a'.repeat(20)}**b`, verdict: 'allow', labels: ['B'] })),
     };
-    const t0 = Date.now();
-    assert.equal(mod.check({ tool: 'a'.repeat(256), args: {} }, heavy, CLEAN).ruleId, 'unlisted_tool', label);
-    assert.ok(Date.now() - t0 < 2000, `${label}: heavy glob policy fast`);
+    const heavyMs = minCpuMsWithin(
+      () => assert.equal(mod.check({ tool: 'a'.repeat(256), args: {} }, heavy, CLEAN).ruleId, 'unlisted_tool', label),
+      2000,
+    );
+    assert.ok(heavyMs < 2000, `${label}: heavy glob policy fast (${heavyMs}ms cpu)`);
   }
 });
 
@@ -537,16 +542,19 @@ test('m3: glob DP early exit makes dead rules far cheaper than live ones', async
   const dead = policyFor(`b${'*a'.repeat(127)}`); // dies on the first token
   const live = policyFor(`${'*a'.repeat(127)}b`); // every row stays alive until the last token
   for (const [label, mod] of modules) {
-    const time = (policy) => {
-      const t0 = process.hrtime.bigint();
+    const run = (policy) => () => {
       const res = mod.check({ tool: 'a'.repeat(256), args: {} }, policy, CLEAN);
       assert.equal(res.ruleId, 'unlisted_tool', label);
-      return Number(process.hrtime.bigint() - t0);
     };
-    time(dead);
-    const deadNs = Math.min(time(dead), time(dead));
-    const liveNs = time(live);
-    assert.ok(deadNs * 4 < liveNs, `${label}: dead ${deadNs}ns should be much cheaper than live ${liveNs}ns`);
+    run(dead)();
+    // CPU time, interleaved dead/live minima (load-robust).
+    let deadMs = Infinity;
+    let liveMs = Infinity;
+    for (let i = 0; i < 4 && !(deadMs * 4 < liveMs); i += 1) {
+      deadMs = Math.min(deadMs, cpuMs(run(dead)));
+      liveMs = Math.min(liveMs, cpuMs(run(live)));
+    }
+    assert.ok(deadMs * 4 < liveMs, `${label}: dead ${deadMs}ms should be much cheaper than live ${liveMs}ms`);
   }
 });
 

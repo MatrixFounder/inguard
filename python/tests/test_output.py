@@ -11,6 +11,7 @@ import pytest
 
 from inguard._schemas import validate_schema
 from _resolved_policy import make_resolved_output, make_resolved_policy, make_resolved_secrets
+from _timing import scaling_cpu_ms
 from inguard._types import Finding, ResolvedPolicy
 from inguard.output import (
     CheckOutputOptions,
@@ -347,7 +348,7 @@ def test_unit_url_allowlist_rejects_spoofs_and_dangerous_schemes() -> None:
         elapsed_ms = (time.perf_counter() - t0) * 1000.0
         if expected_count is not None:
             assert len(res) == expected_count, name
-        # Absolute bound is only a hang guard; linearity is asserted by the 1x/2x ratio test below.
+        # Absolute bound is only a hang guard; scaling is asserted by TC-UNIT-06 for the families it covers (not all of these).
         assert elapsed_ms < 20000.0, f"{name} hang guard, took {elapsed_ms:.1f}ms"
 
 
@@ -471,7 +472,7 @@ def test_unit_default_ignorable_table_parity_with_typescript_source() -> None:
 
 
 def test_unit_adversarial_families_scale_linearly() -> None:
-    """TC-UNIT-06: 2x input takes < 3x the time (load-robust: best of 2, 100 ms floor)."""
+    """TC-UNIT-06: 2x input takes < 3x the CPU time (load-robust: process CPU time, interleaved minima, 100 ms floor)."""
     families: dict[str, Any] = {
         "dotted_scheme_run": lambda k: "a." * (50000 * k),
         "nested_brackets": lambda k: "[" * (20000 * k) + "]" * (20000 * k),
@@ -491,17 +492,15 @@ def test_unit_adversarial_families_scale_linearly() -> None:
     }
     opts = CheckOutputOptions(secrets=False)
 
-    def best(payload: str) -> float:
-        times = []
-        for _ in range(2):
-            t0 = time.perf_counter()
-            check_output(payload, opts)
-            times.append((time.perf_counter() - t0) * 1000.0)
-        return min(times)
-
     check_output("warm-up https://a.co/x www.a.co", opts)
     for name, build in families.items():
-        t1 = best(build(1))
-        t2 = best(build(2))
-        assert t2 < 20000.0, f"{name} hang guard, 2x took {t2:.0f}ms"
-        assert t2 < 3 * max(t1, 100.0), f"{name} not linear: 1x={t1:.0f}ms 2x={t2:.0f}ms"
+        p1, p2 = build(1), build(2)
+        # Hang guard (generous absolute wall-clock ceiling), separate from the scaling check.
+        t0 = time.perf_counter()
+        check_output(p2, opts)
+        assert time.perf_counter() - t0 < 20.0, f"{name} hang guard"
+        # Scaling: CPU time, interleaved 1x/2x minima, 100 ms floor so tiny timings form no ratio.
+        t1, t2 = scaling_cpu_ms(
+            lambda: check_output(p1, opts), lambda: check_output(p2, opts), ratio=3.0, floor_ms=100.0
+        )
+        assert t2 < 3 * max(t1, 100.0), f"{name} not linear: 1x={t1:.0f}ms 2x={t2:.0f}ms (cpu)"

@@ -4,6 +4,7 @@ import { createRequire } from 'node:module';
 import path from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
+import { minCpuMsWithin } from './_timing.mjs';
 import YAML from 'yaml';
 
 const require = createRequire(import.meta.url);
@@ -855,9 +856,8 @@ test('B1: anchors/aliases rejected; alias bomb fails fast; node budget enforced'
   const bomb = aliasBomb();
   assert.ok(bomb.length < 500);
   for (const [label, mod] of MODS) {
-    const t0 = performance.now();
-    assert.throws(() => mod.loadPolicy(bomb), isPolicyError, label);
-    assert.ok(performance.now() - t0 < 200, `${label}: bomb rejected quickly`);
+    const bombMs = minCpuMsWithin(() => assert.throws(() => mod.loadPolicy(bomb), isPolicyError, label), 200);
+    assert.ok(bombMs < 200, `${label}: bomb rejected quickly (${bombMs}ms cpu)`);
     assert.throws(() => mod.loadPolicy('a: &x 1\nb: *x\n'), isPolicyError, label);
     assert.throws(() => mod.loadPolicy(DEFAULT_YAML.replace('policy_id: default-v1', 'policy_id: &p default-v1')), isPolicyError, `${label}: bare anchor`);
     // node budget: a schema-valid document with > 100,000 nodes
@@ -1122,9 +1122,8 @@ test('R2-2: 32 KB nested flow sequences/maps are rejected quickly', () => {
   const seq2 = `x: ${'[ '.repeat(N / 2)}${'] '.repeat(N / 2)}`;
   for (const [label, mod] of MODS) {
     for (const [name, text] of [['seq', seq], ['map', map], ['seq-spaced', seq2], ['json', `{"x":${'['.repeat(N)}${']'.repeat(N)}}`]]) {
-      const t0 = performance.now();
-      assert.throws(() => mod.loadPolicy(text), isPolicyError, `${label}:${name}`);
-      assert.ok(performance.now() - t0 < 200, `${label}:${name} took ${performance.now() - t0}ms`);
+      const ms = minCpuMsWithin(() => assert.throws(() => mod.loadPolicy(text), isPolicyError, `${label}:${name}`), 200);
+      assert.ok(ms < 200, `${label}:${name} took ${ms}ms cpu`);
     }
   }
 });

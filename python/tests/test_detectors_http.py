@@ -2,10 +2,10 @@
 
 from __future__ import annotations
 
+import asyncio
 import json
 import re
 import threading
-import time
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -85,9 +85,11 @@ class Stub:
                 if resp.drip:
                     self.send_response(200)
                     self.send_header("content-type", "application/json")
-                    self.send_header("content-length", "400")
+                    # Finite drip: 22 bytes x 40 ms >= 0.88 s. Without the total timeout the body completes
+                    # (invalid JSON, another error code), so the timeout code proves it fired before 0.88 s.
+                    self.send_header("content-length", "22")
                     self.end_headers()
-                    for _ in range(400):
+                    for _ in range(22):
                         if stub.release.wait(0.04):
                             return
                         try:
@@ -1237,14 +1239,17 @@ async def test_deadline_zero_is_deadline_exceeded_without_request() -> None:
 
 async def test_slow_dripped_body_bounded_by_total_timeout() -> None:
     with serve(lambda _r: Resp(drip=True)) as srv:
-        started = time.monotonic()
         det = HttpDetector(url=srv.url, model="horizon", timeout_ms=300)
-        assert (await det.run(mk_windows(1))).errors == only("sidecar_timeout")
-        await expect_code(
-            SidecarTokenizer(url=srv.url, timeout_ms=300).count_tokens_batch(["a"]),
-            "tokenizer_timeout",
+        # asyncio.wait_for is a hang guard: a real hang fails here instead of stalling the suite.
+        res = await asyncio.wait_for(det.run(mk_windows(1)), 60)
+        assert res.errors == only("sidecar_timeout")
+        await asyncio.wait_for(
+            expect_code(
+                SidecarTokenizer(url=srv.url, timeout_ms=300).count_tokens_batch(["a"]),
+                "tokenizer_timeout",
+            ),
+            60,
         )
-        assert time.monotonic() - started < 3
 
 
 async def test_trust_env_false_ignores_proxy_env(monkeypatch: pytest.MonkeyPatch) -> None:

@@ -3,9 +3,11 @@
 from __future__ import annotations
 
 import asyncio
+import contextlib
 import hashlib
 import importlib
 import json
+from collections.abc import Iterator
 from pathlib import Path
 import re
 from typing import Any
@@ -354,18 +356,61 @@ async def test_b1_detect_keeps_partial_results() -> None:
     assert [(e.source, e.code) for e in res.errors] == [(SRC, "judge_timeout")]
 
 
+@contextlib.contextmanager
+def _record_wait_for(module_name: str) -> Iterator[list[Any]]:
+    """Record every `timeout` the module passes to `asyncio.wait_for` (delegates to the real one)."""
+    module = importlib.import_module(module_name)
+    real = module.asyncio
+    seen: list[Any] = []
+
+    class _Asyncio:
+        def __getattr__(self, name: str) -> Any:
+            return getattr(real, name)
+
+        @staticmethod
+        def wait_for(aw: Any, timeout: Any) -> Any:
+            seen.append(timeout)
+            return real.wait_for(aw, timeout)
+
+    module.asyncio = _Asyncio()
+    try:
+        yield seen
+    finally:
+        module.asyncio = real
+
+
 async def test_b1_detect_hard_cutoff_plus_250ms() -> None:
-    """B1: a detector that ignores its deadline is cut off at deadline + 250 ms."""
+    """B1: a detector that ignores its deadline is cut off at deadline + 250 ms (load-independent pins).
 
-    async def stuck() -> Any:
-        await asyncio.sleep(60)
-
+    Upper bound: the cut-off `wait_for` timeout is recorded and must be exactly 0.1 + 0.25. Lower bound:
+    a reference timer created before the call (due 1 ms before the cut-off) must have fired when the
+    detector is cancelled. asyncio moves every due handle to the ready queue before it resumes the awaiting
+    task, so only the lower bound can be ordered with timers; the exact upper bound is the recorded value.
+    """
     loop = asyncio.get_running_loop()
-    t0 = loop.time()
-    r = await detect([win(0)], _Det("judge:x", stuck), DetectOptions(deadline_ms=100))  # type: ignore[arg-type]
-    dt = loop.time() - t0
-    assert 0.33 <= dt < 1.5
+    lo: dict[str, Any] = {"fired": False}
+    lo["h"] = loop.call_later(0.1 + 0.25 - 0.001, lo.__setitem__, "fired", True)
+    at: dict[str, Any] = {}
+
+    class Stuck:
+        id = "judge:x"
+        revision = "r"
+        max_tokens = 1
+
+        async def run(self, ws: Any, opts: Any = None) -> Any:
+            try:
+                await asyncio.Event().wait()
+            except asyncio.CancelledError:
+                at["lo"] = lo["fired"]
+                raise
+
+    with _record_wait_for("inguard.detectors.judge") as seen:
+        r = await asyncio.wait_for(detect([win(0)], Stuck(), DetectOptions(deadline_ms=100)), 60)  # type: ignore[arg-type]
+    lo["h"].cancel()
     assert [e.code for e in r.errors] == ["judge_timeout"]
+    # White-box pin on the recorded wait_for timeout: a refactor of the cut-off mechanism must update it.
+    assert seen == [0.1 + 0.25], seen
+    assert at == {"lo": True}
 
 
 def test_b2_unknown_rubric_id_is_construction_error() -> None:

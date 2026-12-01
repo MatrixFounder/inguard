@@ -4,6 +4,7 @@ import { createRequire } from 'node:module';
 import path from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
+import { scalingCpuMs } from './_timing.mjs';
 
 const require = createRequire(import.meta.url);
 const REPO_ROOT = path.resolve(fileURLToPath(new URL('../..', import.meta.url)));
@@ -381,7 +382,7 @@ test('TC-UNIT-01: URL allowlist rejects spoofed hosts, userinfo, dot segments, /
       if (expectedCount !== null) {
         assert.equal(res.length, expectedCount, `${label}:${name} count`);
       }
-      // Absolute bound is only a hang guard; linearity is asserted by the 1x/2x ratio test below.
+      // Absolute bound is only a hang guard; scaling is asserted by TC-UNIT-06 for the families it covers (not all of these).
       assert.ok(elapsedMs < 20000, `${label}:${name} hang guard, took ${elapsedMs.toFixed(1)}ms`);
     }
   }
@@ -522,7 +523,7 @@ test('TC-UNIT-05: Default_Ignorable table equals the JS Unicode property (parity
   assert.equal(mismatches, 0);
 });
 
-test('TC-UNIT-06: adversarial families scale linearly (2x input takes < 3x the time, load-robust)', async () => {
+test('TC-UNIT-06: adversarial families scale linearly (2x input takes < 3x the CPU time, load-robust)', async () => {
   const { modules } = await loadModules();
   const families = {
     dotted_scheme_run: (k) => 'a.'.repeat(50000 * k),
@@ -541,24 +542,24 @@ test('TC-UNIT-06: adversarial families scale linearly (2x input takes < 3x the t
     entity_runs: (k) => '&#x2F;'.repeat(25000 * k),
     unicode_label_dots: (k) => '\u00e9.'.repeat(30000 * k),
   };
-  const best = (mod, payload) => {
-    let min = Infinity;
-    for (let r = 0; r < 2; r += 1) {
-      const t0 = performance.now();
-      mod.checkOutput(payload, { secrets: false });
-      min = Math.min(min, performance.now() - t0);
-    }
-    return min;
-  };
   for (const [label, mod] of modules) {
     mod.checkOutput('warm-up https://a.co/x', { secrets: false });
     for (const [name, build] of Object.entries(families)) {
-      const t1 = best(mod, build(1));
-      const t2 = best(mod, build(2));
-      assert.ok(t2 < 20000, `${label}:${name} hang guard, 2x took ${t2.toFixed(0)}ms`);
+      const p1 = build(1);
+      const p2 = build(2);
+      // Hang guard (generous absolute wall-clock ceiling), separate from the scaling check.
+      const w0 = performance.now();
+      mod.checkOutput(p2, { secrets: false });
+      assert.ok(performance.now() - w0 < 20000, `${label}:${name} hang guard`);
+      // Scaling: CPU time, interleaved 1x/2x minima, 100 ms floor so tiny timings form no ratio.
+      const [t1, t2] = scalingCpuMs(
+        () => mod.checkOutput(p1, { secrets: false }),
+        () => mod.checkOutput(p2, { secrets: false }),
+        { ratio: 3, floorMs: 100 },
+      );
       assert.ok(
         t2 < 3 * Math.max(t1, 100),
-        `${label}:${name} not linear: 1x=${t1.toFixed(0)}ms 2x=${t2.toFixed(0)}ms`,
+        `${label}:${name} not linear: 1x=${t1.toFixed(0)}ms 2x=${t2.toFixed(0)}ms (cpu)`,
       );
     }
   }

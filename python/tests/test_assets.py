@@ -6,10 +6,10 @@ import hashlib
 import json
 import pathlib
 import re
-import time
 from typing import Any
 
 import yaml
+from _timing import min_cpu_ms_within
 
 from inguard._resources import resolve_resource_path
 from inguard._schemas import get_schema, validate_schema
@@ -260,11 +260,13 @@ def test_unit_rule_packs_portable_and_bounded() -> None:
             assert len(expanded) <= 512, f"{pack_name}/{rid} expanded > 512 ({len(expanded)})"
 
             compiled = re.compile(expanded)
-            t0 = time.perf_counter()
-            for probe in adversarial_inputs:
-                compiled.search(probe)
-            elapsed_ms = (time.perf_counter() - t0) * 1000
-            assert elapsed_ms < 50.0, f"{pack_name}/{rid} slow on probes ({elapsed_ms}ms)"
+            def run_probes(compiled: Any = compiled) -> None:
+                for probe in adversarial_inputs:
+                    compiled.search(probe)
+
+            # CPU time, minimum over up to 4 runs (load-robust); the 50 ms budget is unchanged.
+            elapsed_ms = min_cpu_ms_within(run_probes, 50.0)
+            assert elapsed_ms < 50.0, f"{pack_name}/{rid} slow on probes ({elapsed_ms}ms cpu)"
             compiled_rules.append(compiled)
 
         for sample in expected_positive_samples[pack_name]:

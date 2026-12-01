@@ -3,12 +3,16 @@
 from __future__ import annotations
 
 import base64
+from collections.abc import Callable
+import itertools
 import json
+import os
 from pathlib import Path
-import time
+import subprocess
 from typing import Any
 
 import pytest
+from _timing import min_cpu_ms_within
 
 from inguard._types import ExtraSecretPattern
 from inguard.secrets import SecretCut, SecretOptions, encode_variants, redact_secrets
@@ -274,10 +278,11 @@ def test_unit_encoded_cap_redos_rejection_parity_and_performance() -> None:
     for bad in CORPUS["invalid_placeholders"]:
         with pytest.raises(ValueError):
             redact_secrets("key sk-proj-1234567890abcdef", SecretOptions(placeholder=bad))
-    t3 = time.perf_counter()
-    with pytest.raises(ValueError):
-        redact_secrets("a." * 2000, SecretOptions(placeholder="<kind>.<kind>.<kind>.<kind>!"))
-    assert time.perf_counter() - t3 < 0.5
+    def reject_placeholder() -> None:
+        with pytest.raises(ValueError):
+            redact_secrets("a." * 2000, SecretOptions(placeholder="<kind>.<kind>.<kind>.<kind>!"))
+
+    assert min_cpu_ms_within(reject_placeholder, 500.0) < 500.0
 
     zero_len = redact_secrets(
         "😀abc",
@@ -301,18 +306,16 @@ def test_unit_encoded_cap_redos_rejection_parity_and_performance() -> None:
 
     # Performance guard (M-3): O(P log P) placeholder lookup and O(N) unclosed PEM scan
     many_ph_and_secrets = ("[удалено: sk] " * 2000) + ("sk-proj-1234567890abcdef " * 2000)
-    t0 = time.perf_counter()
-    r_perf1 = redact_secrets(many_ph_and_secrets)
-    dt1 = time.perf_counter() - t0
-    assert len(r_perf1.cuts) == 2000
-    assert dt1 < 1.0, f"expected linear placeholder lookup, took {dt1:.3f}s"
+    perf1: list[Any] = []
+    dt1 = min_cpu_ms_within(lambda: perf1.append(redact_secrets(many_ph_and_secrets)), 1000.0)
+    assert len(perf1[-1].cuts) == 2000
+    assert dt1 < 1000.0, f"expected linear placeholder lookup, took {dt1:.0f}ms cpu"
 
     many_unclosed_pems = "-----BEGIN PRIVATE KEY-----\n" * 2000
-    t1 = time.perf_counter()
-    r_perf2 = redact_secrets(many_unclosed_pems)
-    dt2 = time.perf_counter() - t1
-    assert len(r_perf2.cuts) == 2000
-    assert dt2 < 1.0, f"expected linear unclosed PEM scan, took {dt2:.3f}s"
+    perf2: list[Any] = []
+    dt2 = min_cpu_ms_within(lambda: perf2.append(redact_secrets(many_unclosed_pems)), 1000.0)
+    assert len(perf2[-1].cuts) == 2000
+    assert dt2 < 1000.0, f"expected linear unclosed PEM scan, took {dt2:.0f}ms cpu"
 
 
 CORPUS_RULES = json.loads((REPO_ROOT / "corpus" / "rules.json").read_text(encoding="utf-8"))
@@ -328,18 +331,72 @@ _UNSAFE_PATTERNS = [
 ]
 
 
-def test_unit_unsafe_custom_patterns_rejected_statically() -> None:
-    """TC-UNIT-03: B1 unsafe extra/exclude patterns throw fast (AC-3.3)."""
-    t0 = time.perf_counter()
+_COLD_SEQ = itertools.count()
+
+
+def test_unit_unsafe_custom_patterns_rejected_statically(monkeypatch: pytest.MonkeyPatch) -> None:
+    """TC-UNIT-03: B1 unsafe extra/exclude patterns throw fast (AC-3.3).
+
+    The analysis is memoized (LRU), so every timed attempt uses fresh pattern variants (a unique literal
+    suffix keeps the polynomial_backtracking verdict) and measures a COLD analysis; extra and exclude use
+    different variants. A counted guard forbids subprocesses (contract C-7; CPU time of this process cannot
+    see child work).
+    """
+
+    def rejected(opts: SecretOptions) -> None:
+        with pytest.raises(ValueError, match="polynomial_backtracking"):
+            redact_secrets("a" * 150, opts)
+
     for pattern in _UNSAFE_PATTERNS:
-        with pytest.raises(ValueError):
-            redact_secrets(
-                "a" * 150,
-                SecretOptions(kinds=(), extra_patterns=(ExtraSecretPattern(kind="x", pattern=pattern),)),
+        rejected(SecretOptions(kinds=(), extra_patterns=(ExtraSecretPattern(kind="x", pattern=pattern),)))
+
+    spawned: list[str] = []
+    real_popen = subprocess.Popen
+
+    class CountingPopen(real_popen):  # type: ignore[misc, valid-type]
+        def __init__(self, *args: Any, **kwargs: Any) -> None:
+            spawned.append("Popen")
+            super().__init__(*args, **kwargs)
+
+    def counting(name: str) -> Callable[..., Any]:
+        real = getattr(os, name)
+
+        def wrapper(*args: Any, **kwargs: Any) -> Any:
+            spawned.append(name)
+            return real(*args, **kwargs)
+
+        return wrapper
+
+    monkeypatch.setattr(subprocess, "Popen", CountingPopen)
+    # multiprocessing spawn/forkserver contexts and ProcessPoolExecutor start children through
+    # _posixsubprocess.fork_exec (not subprocess.Popen), so count that too.
+    import _posixsubprocess
+
+    real_fork_exec = _posixsubprocess.fork_exec
+
+    def counting_fork_exec(*args: Any, **kwargs: Any) -> Any:
+        spawned.append("fork_exec")
+        return real_fork_exec(*args, **kwargs)
+
+    monkeypatch.setattr(_posixsubprocess, "fork_exec", counting_fork_exec)
+    for name in ("fork", "posix_spawn", "posix_spawnp", "system"):
+        if hasattr(os, name):
+            monkeypatch.setattr(os, name, counting(name))
+
+    def reject_all() -> None:
+        uid = f"z{next(_COLD_SEQ)}"
+        for i, pattern in enumerate(_UNSAFE_PATTERNS):
+            rejected(
+                SecretOptions(
+                    kinds=(), extra_patterns=(ExtraSecretPattern(kind="x", pattern=f"{pattern}{uid}e{i}"),)
+                )
             )
-        with pytest.raises(ValueError):
-            redact_secrets("a" * 150, SecretOptions(kinds=(), exclude_patterns=(pattern,)))
-    assert time.perf_counter() - t0 < 2.0
+            rejected(SecretOptions(kinds=(), exclude_patterns=(f"{pattern}{uid}x{i}",)))
+
+    elapsed_ms = min_cpu_ms_within(reject_all, 2000.0)
+    monkeypatch.undo()
+    assert spawned == [], "pattern analysis must not spawn a subprocess"
+    assert elapsed_ms < 2000.0, f"rejection is static ({elapsed_ms:.0f}ms cpu)"
 
 
 def test_unit_char_class_non_whitespace_parity() -> None:

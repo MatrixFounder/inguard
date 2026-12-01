@@ -12,10 +12,12 @@ import socket
 import subprocess
 import sys
 import time
+from typing import Any
 
 from synthetic.make_synthetic_onnx import SyntheticModelArtifacts, build_synthetic_model_dir
 import httpx
 import pytest
+from _timing import min_cpu_ms_within
 from starlette.testclient import TestClient
 from tokenizers import Tokenizer
 
@@ -695,8 +697,9 @@ def test_e2e_big_window_does_not_stall_healthz(art: SyntheticModelArtifacts) -> 
 
     Measured: with the reviewer's real-model text, per-text `encode` stalled the main thread
     ~1 s vs ~9 ms for `encode_batch`. The synthetic WordPiece tokenizer does NOT reproduce the
-    stall (measured 2-17 ms for both calls on 2 MB inputs), so the stall bound (0.25 s) is only
-    a smoke check here; the deterministic guard is that single-text `encode` is never called.
+    stall (measured 2-17 ms for both calls on 2 MB inputs), so the stall bound is a relative
+    smoke check (0.2 s plus ten times the median poll-iteration gap of a trivial Starlette control app); the
+    deterministic guard for the known cause is that single-text `encode` is never called.
     Polling starts only once the worker has entered tokenization.
     """
     cfg = _cfg(art)
@@ -707,6 +710,26 @@ def test_e2e_big_window_does_not_stall_healthz(art: SyntheticModelArtifacts) -> 
     done = threading.Event()
     result: list[int] = []
     with TestClient(create_app(cfg, model)) as client:
+        # Control independent of the product: a trivial Starlette app driven through TestClient with the
+        # same poll loop (request + 5 ms sleep), so the bound scales with host load but a stall in the
+        # product's /healthz or middleware cannot raise it.
+        from starlette.applications import Starlette
+        from starlette.responses import JSONResponse
+        from starlette.routing import Route
+
+        async def _ping(_request: Any) -> JSONResponse:
+            return JSONResponse({"status": "ok"})
+
+        with TestClient(Starlette(routes=[Route("/healthz", _ping)])) as ctl:
+            gaps: list[float] = []
+            prev = time.perf_counter()
+            for _ in range(15):
+                assert ctl.get("/healthz").status_code == 200
+                time.sleep(0.005)
+                now = time.perf_counter()
+                gaps.append(now - prev)
+                prev = now
+        control = sorted(gaps)[len(gaps) // 2]  # median poll-iteration gap
 
         def post() -> None:
             result.append(client.post("/v1/score", json={"windows": [big]}).status_code)
@@ -717,27 +740,38 @@ def test_e2e_big_window_does_not_stall_healthz(art: SyntheticModelArtifacts) -> 
         assert spy.entered.wait(30)
         worst = 0.0
         n = 0
+        prev = time.perf_counter()
         while not done.is_set():
-            t0 = time.perf_counter()
             assert client.get("/healthz").status_code == 200
-            worst = max(worst, time.perf_counter() - t0)
-            n += 1
             time.sleep(0.005)
+            # End-to-end gap between iterations, sleep included: a stall inside the sleep is measured too.
+            now = time.perf_counter()
+            worst = max(worst, now - prev)
+            prev = now
+            n += 1
         t.join(30)
     assert result == [400]
     assert spy.encode_calls == 0, "must use encode_batch (GIL-releasing), not encode"
-    assert worst < 0.25, f"/healthz stalled {worst * 1000:.0f} ms"
+    # The counted check above (encode_calls == 0) pins the known cause; this relative bound catches a
+    # GIL/event-loop stall from any other cause without depending on absolute host speed.
+    bound = 0.2 + 10 * control
+    assert worst < bound, f"/healthz stalled {worst * 1000:.0f} ms (bound {bound * 1000:.0f} ms, control gap {control * 1000:.1f} ms)"
 
 
 def test_e2e_huge_batch_rejected_before_schema_validation(client: TestClient) -> None:
     """M1: 500k empty strings -> batch_too_large quickly (limit check precedes validation)."""
     for route, key in (("/v1/score", "windows"), ("/v1/tokenize", "texts")):
         raw = b'{"' + key.encode() + b'": [' + b",".join([b'""'] * 500_000) + b"]}"
-        t0 = time.perf_counter()
-        r = client.post(route, content=raw, headers={"content-type": "application/json"})
-        elapsed = time.perf_counter() - t0
+        responses: list[Any] = []
+
+        def post(route: str = route, raw: bytes = raw) -> None:
+            responses.append(client.post(route, content=raw, headers={"content-type": "application/json"}))
+
+        # CPU time (all threads of the process), minimum over up to 4 requests; 500 ms budget unchanged.
+        elapsed_ms = min_cpu_ms_within(post, 500.0)
+        r = responses[-1]
         assert (r.status_code, r.json()) == (400, {"error": "batch_too_large"})
-        assert elapsed < 0.5, f"{route}: {elapsed:.2f}s"
+        assert elapsed_ms < 500.0, f"{route}: {elapsed_ms:.0f}ms cpu"
 
 
 def test_e2e_nonfinite_logits_return_500_without_traceback(

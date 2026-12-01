@@ -12,6 +12,7 @@ from typing import Any
 
 import pytest
 import yaml
+from _timing import min_cpu_ms_within
 
 from inguard import resolve_resource_path
 from inguard._canonical import sha256_canonical, sha256_utf8
@@ -924,10 +925,11 @@ def alias_bomb(levels: int = 7, fan: int = 10) -> str:
 def test_b1_anchors_aliases_rejected_bomb_fast_and_node_budget() -> None:
     bomb = alias_bomb()
     assert len(bomb) < 500
-    t0 = time.perf_counter()
-    with pytest.raises(PolicyError):
-        load_policy(bomb)
-    assert time.perf_counter() - t0 < 0.2
+    def reject_bomb() -> None:
+        with pytest.raises(PolicyError):
+            load_policy(bomb)
+
+    assert min_cpu_ms_within(reject_bomb, 200.0) < 200.0
     with pytest.raises(PolicyError):
         load_policy("a: &x 1\nb: *x\n")
     with pytest.raises(PolicyError):
@@ -1211,10 +1213,11 @@ def test_r2_2_deep_flow_nesting_rejected_quickly() -> None:
         "json": '{"x":' + "[" * n + "]" * n + "}",
     }
     for name, text in texts.items():
-        t0 = time.perf_counter()
-        with pytest.raises(PolicyError):
-            load_policy(text)
-        assert time.perf_counter() - t0 < 0.2, name
+        def reject(text: str = text) -> None:
+            with pytest.raises(PolicyError):
+                load_policy(text)
+
+        assert min_cpu_ms_within(reject, 200.0) < 200.0, name
 
 
 def _with_policy_id(value: str) -> str:

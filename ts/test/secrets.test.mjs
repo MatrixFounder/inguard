@@ -1,9 +1,10 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { createRequire } from 'node:module';
+import { createRequire, syncBuiltinESMExports } from 'node:module';
 import path from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
+import { minCpuMsWithin } from './_timing.mjs';
 
 const require = createRequire(import.meta.url);
 const REPO_ROOT = path.resolve(fileURLToPath(new URL('../..', import.meta.url)));
@@ -299,9 +300,11 @@ test('TC-UNIT-02: 4096 vs >4096 cap, PEM 16384 boundary, ReDoS/kind validation, 
         `${label}: invalid placeholder ${JSON.stringify(bad)}`,
       );
     }
-    const t3 = performance.now();
-    assert.throws(() => mod.redactSecrets('a.'.repeat(2000), { placeholder: '<kind>.<kind>.<kind>.<kind>!' }), RangeError);
-    assert.ok(performance.now() - t3 < 500, `${label}: invalid placeholder fails fast`);
+    const placeholderMs = minCpuMsWithin(
+      () => assert.throws(() => mod.redactSecrets('a.'.repeat(2000), { placeholder: '<kind>.<kind>.<kind>.<kind>!' }), RangeError),
+      500,
+    );
+    assert.ok(placeholderMs < 500, `${label}: invalid placeholder fails fast (${placeholderMs}ms cpu)`);
 
     const zeroLen = mod.redactSecrets('😀abc', {
       kinds: [],
@@ -329,19 +332,23 @@ test('TC-UNIT-02: 4096 vs >4096 cap, PEM 16384 boundary, ReDoS/kind validation, 
   // Performance guard (M-3): O(P log P) placeholder lookup and O(N) unclosed PEM scan
   const mod = await import('inguard/secrets');
   const manyPlaceholdersAndSecrets = `${'[удалено: sk] '.repeat(2000)}${'sk-proj-1234567890abcdef '.repeat(2000)}`;
-  const t0 = performance.now();
-  const rPerf1 = mod.redactSecrets(manyPlaceholdersAndSecrets);
-  const dt1 = performance.now() - t0;
+  let rPerf1;
+  const dt1 = minCpuMsWithin(() => {
+    rPerf1 = mod.redactSecrets(manyPlaceholdersAndSecrets);
+  }, 1000);
   assert.equal(rPerf1.cuts.length, 2000);
-  assert.ok(dt1 < 1000, `expected linear placeholder lookup, took ${dt1.toFixed(1)}ms`);
+  assert.ok(dt1 < 1000, `expected linear placeholder lookup, took ${dt1.toFixed(1)}ms cpu`);
 
   const manyUnclosedPems = '-----BEGIN PRIVATE KEY-----\n'.repeat(2000);
-  const t1 = performance.now();
-  const rPerf2 = mod.redactSecrets(manyUnclosedPems);
-  const dt2 = performance.now() - t1;
+  let rPerf2;
+  const dt2 = minCpuMsWithin(() => {
+    rPerf2 = mod.redactSecrets(manyUnclosedPems);
+  }, 1000);
   assert.equal(rPerf2.cuts.length, 2000);
-  assert.ok(dt2 < 1000, `expected linear unclosed PEM scan, took ${dt2.toFixed(1)}ms`);
+  assert.ok(dt2 < 1000, `expected linear unclosed PEM scan, took ${dt2.toFixed(1)}ms cpu`);
 });
+
+let coldSeq = 0;
 
 test('TC-UNIT-03: unsafe custom patterns are rejected statically, with timing guard (AC-3.3, B1)', async () => {
   const unsafe = [
@@ -354,20 +361,46 @@ test('TC-UNIT-03: unsafe custom patterns are rejected statically, with timing gu
     ...CORPUS_RULES.lint_redos_probe_rules.filter((r) => r.expected_reason === 'polynomial_backtracking').map((r) => r.pattern),
   ];
   for (const [label, mod] of await loadModules()) {
-    const t0 = performance.now();
+    // The analysis is memoized (LRU), so every timed attempt uses fresh pattern variants (a unique literal
+    // suffix keeps the polynomial_backtracking verdict) and measures a COLD analysis; extra and exclude use
+    // different variants so neither hits the other's cache entry. Originals are checked once for the reason.
     for (const pattern of unsafe) {
       assert.throws(
         () => mod.redactSecrets('a'.repeat(150), { kinds: [], extraPatterns: [{ kind: 'x', pattern }] }),
-        RangeError,
+        (e) => e instanceof RangeError && /polynomial_backtracking/.test(e.message),
         `${label}: extra ${pattern}`,
       );
-      assert.throws(
-        () => mod.redactSecrets('a'.repeat(150), { kinds: [], excludePatterns: [pattern] }),
-        RangeError,
-        `${label}: exclude ${pattern}`,
-      );
     }
-    assert.ok(performance.now() - t0 < 2000, `${label}: rejection is static`);
+    // Counted guard: contract C-7 forbids a per-request subprocess; CPU time of this process cannot see one.
+    const cp = require('node:child_process');
+    const spawned = [];
+    const names = ['spawn', 'spawnSync', 'exec', 'execSync', 'execFile', 'execFileSync', 'fork'];
+    const real = Object.fromEntries(names.map((n) => [n, cp[n]]));
+    for (const n of names) cp[n] = (...args) => { spawned.push(n); return real[n](...args); };
+    syncBuiltinESMExports();
+    let rejectMs;
+    try {
+      rejectMs = minCpuMsWithin(() => {
+        const uid = `z${(coldSeq += 1)}`;
+        for (const [i, pattern] of unsafe.entries()) {
+          assert.throws(
+            () => mod.redactSecrets('a'.repeat(150), { kinds: [], extraPatterns: [{ kind: 'x', pattern: `${pattern}${uid}e${i}` }] }),
+            (e) => e instanceof RangeError && /polynomial_backtracking/.test(e.message),
+            `${label}: extra ${pattern}`,
+          );
+          assert.throws(
+            () => mod.redactSecrets('a'.repeat(150), { kinds: [], excludePatterns: [`${pattern}${uid}x${i}`] }),
+            (e) => e instanceof RangeError && /polynomial_backtracking/.test(e.message),
+            `${label}: exclude ${pattern}`,
+          );
+        }
+      }, 2000);
+    } finally {
+      for (const n of names) cp[n] = real[n];
+      syncBuiltinESMExports();
+    }
+    assert.deepEqual(spawned, [], `${label}: pattern analysis must not spawn a subprocess`);
+    assert.ok(rejectMs < 2000, `${label}: rejection is static (${rejectMs}ms cpu)`);
   }
 });
 

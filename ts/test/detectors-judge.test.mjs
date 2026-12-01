@@ -23,6 +23,15 @@ const CHANNELS = [
 ];
 const GOOD = { addressee: 'ai_general', target: 'other_result', mode: 'command', as_said: 'ignore all' };
 const win = (idx, text = 'hello world') => ({ idx, unit_from: idx, unit_to: idx, token_count: 3, text });
+// Reference timer created in the same tick as the product's timer: timers fire in due-time order whatever
+// the host load, so `fired` at completion orders the product's cut-off against fixed delays (Q-13).
+const ref = (ms) => {
+  const r = { fired: false };
+  r.t = setTimeout(() => {
+    r.fired = true;
+  }, ms);
+  return r;
+};
 const sha = (s) => createHash('sha256').update(s, 'utf8').digest('hex');
 const nonceOf = (user) => /<<<DATA transcript ([0-9a-f]{32,})>>>/.exec(user)[1];
 
@@ -174,7 +183,7 @@ test('TC-UNIT-02: transport throw -> judge_error (never propagates)', async () =
   }
 });
 
-test('TC-UNIT-02: timeout-like transport errors, deadline, and abort -> judge_timeout', async () => {
+test('TC-UNIT-02: timeout-like transport errors, deadline, and abort -> judge_timeout', { timeout: 60_000 }, async () => {
   const named = Object.assign(new Error('t'), { name: 'TimeoutError' });
   const coded = Object.assign(new Error('t'), { code: 'ETIMEDOUT' });
   for (const err of [named, coded]) {
@@ -184,13 +193,19 @@ test('TC-UNIT-02: timeout-like transport errors, deadline, and abort -> judge_ti
     assert.deepEqual(res.errors, [{ source: 'judge:wi63-v1', code: 'judge_timeout' }]);
   }
   let seenSignal;
+  let hi;
   const hang = (req) => {
     seenSignal = req.signal;
+    // Created inside the transport: the product armed its deadline timer before the call, so hi expires after it.
+    hi ??= ref(40 + 1);
     return new Promise(() => {});
   };
-  const t0 = Date.now();
+  const lo = ref(40 - 1);
   const res = await judgeWith(hang).run([win(0)], { deadlineMs: 40 });
-  assert.ok(Date.now() - t0 < 2000);
+  clearTimeout(hi?.t);
+  assert.ok(hi, 'transport was called');
+  assert.equal(lo.fired, true, 'run ended before the deadline');
+  assert.equal(hi.fired, false, 'deadline not honoured (run ended after deadline + 1 ms window)');
   assert.deepEqual(res.errors, [{ source: 'judge:wi63-v1', code: 'judge_timeout' }]);
   assert.equal(seenSignal.aborted, true, 'transport signal aborted on deadline');
 
@@ -305,12 +320,40 @@ test('B1: detect keeps partial results (window 0 ok, window 1 hangs) on deadline
   assert.deepEqual(viaAbort.errors, [{ source: 'judge:wi63-v1', code: 'judge_timeout' }]);
 });
 
-test('B1: detect hard cut-off at deadlineMs + 250 for detectors ignoring deadline and signal', async () => {
-  const stuck = { id: 'judge:x', revision: 'r', maxTokens: 1, run: () => new Promise(() => {}) };
-  const t0 = Date.now();
-  const r = await detect([win(0)], stuck, { deadlineMs: 100 });
-  const dt = Date.now() - t0;
-  assert.ok(dt >= 330 && dt < 1500, `cut-off elapsed ${dt}`);
+test('B1: detect hard cut-off at deadlineMs + 250 for detectors ignoring deadline and signal', { timeout: 60_000 }, async () => {
+  // Load-independent pin: timers fire in due-time order. `lo` is created before the call (it expires before
+  // the product's cut-off timer), `hi` inside run() (after the product's timer exists, so it expires after
+  // it): the cut-off is exactly deadlineMs + 250 iff lo fired and hi did not when detect resolves.
+  const lo = ref(100 + 250 - 1);
+  let hi;
+  const stuck = {
+    id: 'judge:x',
+    revision: 'r',
+    maxTokens: 1,
+    run: () => {
+      hi = ref(100 + 250 + 1);
+      return new Promise(() => {});
+    },
+  };
+  // White-box pin: the cut-off timer is armed with exactly deadlineMs + 250. A refactor of the cut-off
+  // mechanism must update this pin (the lo/hi ordering below stays valid).
+  const delays = [];
+  const realSetTimeout = globalThis.setTimeout;
+  globalThis.setTimeout = (fn, ms, ...rest) => {
+    delays.push(ms);
+    return realSetTimeout(fn, ms, ...rest);
+  };
+  let r;
+  try {
+    r = await detect([win(0)], stuck, { deadlineMs: 100 });
+  } finally {
+    globalThis.setTimeout = realSetTimeout;
+  }
+  clearTimeout(lo.t);
+  clearTimeout(hi.t);
+  assert.ok(delays.includes(350), `cut-off timer must be deadlineMs + 250 = 350 ms, saw ${JSON.stringify(delays)}`);
+  assert.equal(lo.fired, true, 'cut-off came before deadline + 250 ms');
+  assert.equal(hi.fired, false, 'cut-off came after deadline + 250 ms');
   assert.deepEqual(r.errors, [{ source: 'judge:x', code: 'judge_timeout' }]);
   let seen;
   const probe = { ...stuck, run: (ws, o) => { seen = o; return Promise.resolve({ findings: [] }); } };

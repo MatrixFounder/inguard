@@ -6,6 +6,7 @@ import { createRequire } from 'node:module';
 import path from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
+import { minCpuMsWithin } from './_timing.mjs';
 
 const require = createRequire(import.meta.url);
 const REPO_ROOT = path.resolve(fileURLToPath(new URL('../..', import.meta.url)));
@@ -213,10 +214,11 @@ function loadDivergent() {
 test('B1: 100,000-mark mixed-class combining runs normalize in linear time with a 30-mark cap', async () => {
   for (const [label, mod] of await loadModules()) {
     const run = '\u0327\u0301'.repeat(100000);
-    const t0 = performance.now();
-    const res = mod.normalize(`a${run}`);
-    const elapsed = performance.now() - t0;
-    assert.ok(elapsed < 1000, `${label}: mixed run took ${elapsed}ms`);
+    let res;
+    const elapsed = minCpuMsWithin(() => {
+      res = mod.normalize(`a${run}`);
+    }, 1000);
+    assert.ok(elapsed < 1000, `${label}: mixed run took ${elapsed}ms cpu`);
     assert.ok(cpLen(res.text) <= 31, `${label}: cluster bounded`);
     assert.equal(res.toSrc.length, cpLen(res.text) + 1, label);
     assert.equal(res.toSrc[res.toSrc.length - 1], 200001, label);

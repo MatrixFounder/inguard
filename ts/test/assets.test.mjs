@@ -5,6 +5,7 @@ import { createRequire } from 'node:module';
 import path from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
+import { minCpuMsWithin } from './_timing.mjs';
 import YAML from 'yaml';
 
 const require = createRequire(import.meta.url);
@@ -300,15 +301,16 @@ test('TC-UNIT-02: ru-core.yaml and en-core.yaml contain zero forbidden regex con
         );
 
         const compiled = new RegExp(expanded, 'gu');
-        const t0 = performance.now();
-        for (const probe of adversarialInputs) {
-          compiled.lastIndex = 0;
-          compiled.test(probe);
-        }
-        const elapsedMs = performance.now() - t0;
+        // CPU time, minimum over up to 4 runs (load-robust); the 50 ms budget is unchanged.
+        const elapsedMs = minCpuMsWithin(() => {
+          for (const probe of adversarialInputs) {
+            compiled.lastIndex = 0;
+            compiled.test(probe);
+          }
+        }, 50);
         assert.ok(
           elapsedMs < 50,
-          `${label}:${packName}/${rule.id} slow on adversarial probes (${elapsedMs}ms)`,
+          `${label}:${packName}/${rule.id} slow on adversarial probes (${elapsedMs}ms cpu)`,
         );
         compiledRules.push(compiled);
       }

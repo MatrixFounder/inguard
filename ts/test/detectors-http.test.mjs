@@ -1406,16 +1406,25 @@ test('deadlineMs <= 0 yields deadline_exceeded without a request', async () => {
   }
 });
 
-test('a slowly dripped response body is bounded by the total timeout', async () => {
+test('a slowly dripped response body is bounded by the total timeout', { timeout: 60_000 }, async () => {
   for (const [label, mod] of await loadModules()) {
     await withServer(
       (_rec, res) => {
-        res.writeHead(200, { 'content-type': 'application/json', 'content-length': '400' });
-        const t = setInterval(() => res.write(' '), 40);
+        // Finite drip: 22 bytes x 40 ms >= 0.88 s (the server shares this event loop, so timers keep their order under load). If the 300 ms total timeout were not enforced the body would
+        // complete (invalid JSON, another error code), so the timeout code alone proves it fired before 0.88 s.
+        res.writeHead(200, { 'content-type': 'application/json', 'content-length': '22' });
+        let n = 0;
+        const t = setInterval(() => {
+          res.write(' ');
+          n += 1;
+          if (n >= 22) {
+            clearInterval(t);
+            res.end();
+          }
+        }, 40);
         res.on('close', () => clearInterval(t));
       },
       async (srv) => {
-        const started = Date.now();
         const det = mod.httpDetector({ url: srv.url, model: 'm', timeoutMs: 300 });
         assert.deepEqual((await det.run(mkWindows(1))).errors, [{ source: 'sidecar:m', code: 'sidecar_timeout' }], label);
         await assert.rejects(
@@ -1423,7 +1432,6 @@ test('a slowly dripped response body is bounded by the total timeout', async () 
           (e) => e.code === 'tokenizer_timeout',
           label,
         );
-        assert.ok(Date.now() - started < 3000, label);
       },
     );
   }
