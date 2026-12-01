@@ -559,7 +559,7 @@ Design in the ARCHITECTURE delta. Observable contract below.
   - `assets/policies/default-v1.yaml` and `eval/stop-eval-policy.yaml` name `wi63-v2`;
   - README examples (`llmJudge({ ... rubric: 'wi63-v2' ...})` and `LlmJudge(..., "wi63-v2", ...)`);
   - the eval-kit stub judges
-    (`ts/src/eval-kit/index.ts:542` `rubric: 'wi63-v1'` and
+    (`ts/src/eval-kit/index.ts:542@36f1569` `rubric: 'wi63-v1'` and
     `python/inguard/eval_kit/__init__.py:610@c3f7219` `rubric="wi63-v1"`);
   - `corpus/run_guard.json`, the offline eval baseline, and every `policy_sha256` expectation are
     regenerated.

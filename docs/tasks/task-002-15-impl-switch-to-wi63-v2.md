@@ -53,14 +53,14 @@ them, so that every shipped default sends the `span.max_units` limit to the judg
 #### File: tests that read `default-v1.yaml` and pin its content
 
 - `DEFAULT_V1_SHA256` moves to the new digest in:
-  - `ts/test/core-policy-audit.test.mjs:23` `const DEFAULT_V1_SHA256`;
+  - `ts/test/core-policy-audit.test.mjs:23@ee8925a` `const DEFAULT_V1_SHA256`;
   - `ts/test/stub-core-policy-audit.test.mjs:7` `const DEFAULT_V1_SHA256`;
-  - `python/tests/test_core_policy_audit.py:52` `DEFAULT_V1_SHA256 =`;
+  - `python/tests/test_core_policy_audit.py:52@ee8925a` `DEFAULT_V1_SHA256 =`;
   - `python/tests/test_stub_core_policy_audit.py:28` `DEFAULT_V1_SHA256 =`.
 - Version assertions and mutations of the loaded `DEFAULT_YAML` move from `1.0.0` to `1.1.0`:
-  - `ts/test/core-policy-audit.test.mjs` lines 222–255 (`version: "1.0.0"` replacements and
+  - `ts/test/core-policy-audit.test.mjs` lines 222–255 (@ee8925a) (`version: "1.0.0"` replacements and
     `assert.equal(p.version, '1.0.0', label)`);
-  - `python/tests/test_core_policy_audit.py` lines 262–286 and 562 (`POLICY_REF` version).
+  - `python/tests/test_core_policy_audit.py` lines 262–286 and 562 (@ee8925a) (`POLICY_REF` version).
   - Each `.replace(...)` mutation gains an assertion that the mutated text differs from
     `DEFAULT_YAML`, so a pattern that no longer matches fails the test.
 - `ts/test/assets.test.mjs` and `python/tests/test_assets.py`: the default-v1 rubric and version

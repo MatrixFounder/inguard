@@ -83,8 +83,8 @@ judge built on `wi63-v2` constructs and Task 002-14 fills the substitution.
 
 #### File: `ts/test/assets.test.mjs` and `python/tests/test_assets.py`
 
-- The expected rubric lists (`ts/test/assets.test.mjs:202` `const expectedRubrics` and
-  `python/tests/test_assets.py:179` `expected_rubrics`) hold four files.
+- The expected rubric lists (`ts/test/assets.test.mjs:202@ee8925a` `const expectedRubrics` and
+  `python/tests/test_assets.py:179@ee8925a` `expected_rubrics`) hold four files.
 - `verifyAssetPins` / `verify_asset_pins` covers four rubric lines.
 
 #### File: `ts/src/.AGENTS.md` and `python/inguard/.AGENTS.md`

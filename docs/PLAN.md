@@ -229,7 +229,7 @@ One item maps one RTM requirement of [TASK.md](TASK.md) §1 to its tasks:
   - Description File: [002-20](tasks/task-002-20-testing-parity-runner-residuals.md)
   - Priority: High
   - Dependencies: none
-- [ ] [R-10] **Task 002-21** — Full-set Unicode sweeps of WI-9 (`[TESTING]`)
+- [x] [R-10] **Task 002-21** — Full-set Unicode sweeps of WI-9 (`[TESTING]`)
   - Use Cases: UC-3, UC-5
   - Description File: [002-21](tasks/task-002-21-testing-unicode-full-set-sweeps.md)
   - Priority: Medium
@@ -410,8 +410,8 @@ The `v0.2.0` tag is an operator action after the merge (TASK §3).
     {"id": "002-17", "title": "L1 diacritic fold, lint", "stage": "Stage 2 Logic", "est": 4, "deps": ["002-16"], "status": "done"},
     {"id": "002-18", "title": "YAML directive gate", "stage": "Stage 2 Logic", "est": 3, "deps": ["002-06"], "status": "done"},
     {"id": "002-19", "title": "Rename test fixtures", "stage": "Stage 3 Test infra", "est": 2, "deps": [], "status": "done"},
-    {"id": "002-20", "title": "Parity runner residuals", "stage": "Stage 3 Test infra", "est": 3, "deps": [], "status": "not-started"},
-    {"id": "002-21", "title": "Unicode full-set sweeps", "stage": "Stage 3 Test infra", "est": 3, "deps": ["002-17"], "status": "in-progress"},
+    {"id": "002-20", "title": "Parity runner residuals", "stage": "Stage 3 Test infra", "est": 3, "deps": [], "status": "in-progress"},
+    {"id": "002-21", "title": "Unicode full-set sweeps", "stage": "Stage 3 Test infra", "est": 3, "deps": ["002-17"], "status": "done"},
     {"id": "002-22", "title": "BPE fixture live test", "stage": "Stage 3 Test infra", "est": 3, "deps": ["002-10", "002-19"], "status": "not-started"},
     {"id": "002-23", "title": "Deny proxy, harness", "stage": "Stage 3 Test infra", "est": 3, "deps": ["002-10"], "status": "not-started"},
     {"id": "002-24", "title": "Hash locks and bounds", "stage": "Stage 4 CI supply chain", "est": 4, "deps": [], "status": "done"},
@@ -470,10 +470,10 @@ gantt
     002-15 Ship wi63-v2 defaults:active, crit, t002x15, 17, 4ms
   section Stage 3 Test infra
     002-19 Rename test fixtures:done, t002x19, 0, 2ms
-    002-20 Parity runner residuals:t002x20, 0, 3ms
+    002-20 Parity runner residuals:active, t002x20, 0, 3ms
     002-22 BPE fixture live test:t002x22, 6, 3ms
     002-23 Deny proxy, harness:t002x23, 6, 3ms
-    002-21 Unicode full-set sweeps:active, t002x21, 19, 3ms
+    002-21 Unicode full-set sweeps:done, t002x21, 19, 3ms
   section Stage 4 CI supply chain
     002-24 Hash locks and bounds:done, t002x24, 0, 4ms
     002-27a IaC tool installers:done, t002x27a, 0, 3ms
@@ -501,7 +501,6 @@ Ready to start — every dependency done:
 
 - **002-15** Ship wi63-v2 defaults — 4 h, critical path, in progress
 - **002-29** Container port and stop — 3 h, slack 1 h
-- **002-21** Unicode full-set sweeps — 3 h, slack 3 h, in progress
 - **002-26** Gate 7 script, CI tests — 4 h, slack 4 h, in progress
 - **002-34** Parallel probe test — 2 h, slack 4 h
 - **002-23** Deny proxy, harness — 3 h, slack 12 h
@@ -510,7 +509,7 @@ Ready to start — every dependency done:
 - **002-33** Encode-variant automaton — 4 h, slack 18 h
 - **002-31** Tool policy cache — 3 h, slack 19 h
 - **002-35** ReDoS delimiter repeats — 3 h, slack 19 h
-- **002-20** Parity runner residuals — 3 h, slack 22 h
+- **002-20** Parity runner residuals — 3 h, slack 22 h, in progress
 
 Critical path — 29 h by estimates, 5 of 8 tasks done, 17 h remaining: 002-01 → 002-11 → 002-12 → 002-13 → 002-14 → 002-15 → 002-37 → 002-38.
 

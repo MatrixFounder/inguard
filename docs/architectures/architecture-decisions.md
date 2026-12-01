@@ -222,6 +222,18 @@ Open-question ids below carry the prefix `T2-` to separate them from TASK 001 OQ
   pins every count. The Python fixture directory is renamed to `python/tests/synthetic/` and the
   builder emits a byte-level BPE `tokenizer.json` beside the WordPiece one.
 - Rejected: a second divergence list for the new sets — two lists drift.
+- AD-10 amendment, 2026-12-01, orchestrator (Task 002-21 review): the trim and `\s` columns are
+  swept but never listed. Only `normalize` and `matchView` read the divergence list; the trim /
+  blank checks and regex `\s` follow each runtime's own Unicode data or a literal, so listing a
+  trim or `\s` divergence would only silence the gate. `--check` reports such a divergence
+  separately from the listable ones and fails; `--write` writes the listable divergences and fails
+  for the rest. Remedy by class: a new `White_Space` code point → replace `\p{White_Space}` in TS
+  `TRIM_RE` / `BLANK_RE` with the shared literal; a new `Zs` code point (`\s`) or a new `Cf`
+  code point → an architect decision (TS `\s` translation like Python's, or a frozen `Cf`
+  literal in both runtimes). No supported runtime pair (Node 22 / 24, Python 3.12 / 3.14,
+  Unicode 15.0 to 17.0) has such a divergence. Every hand-written copy of the JS `\s` set in
+  either runtime (rules probe set, output, secrets, tool-policy translator) is built from, or
+  tested equal to, `WHITESPACE_EXACT_INTERVALS`.
 - Rejected: Windows process-group handling — CI and supported hosts are POSIX.
 
 ## AD-11. CI supply chain

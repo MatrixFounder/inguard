@@ -536,3 +536,29 @@ orchestrator re-computed on return; the orchestrator ran the regression evidence
   1 opt-in skip), `pytest` 871 passed / 5 skipped, `run-parity` 1470 / 0, `smoke-install-ts` passes,
   `bash -n` and `shellcheck` clean; the opt-in real-network run passed 72 / 72; cherry-picked as
   `2de9d59`. The real `cosign verify-blob` and Trivy extraction run in CI with Task 002-27b.
+- **CI:** run `46709348231` on `b99556d`: all jobs green.
+
+## 002-21 — trim and `\s` columns in the divergence sweep (stream s3, worktree `injection-guard-s3`)
+
+- **Round 1** (worktree fingerprint `f2e72fdbd496`, match): CHANGES_REQUESTED, not critical. The
+  reviewer derived `White_Space`, `Cf` and ECMA-262 `\s` from the UCD for Unicode 15.0, 15.1, 16.0
+  and 17.0: the runtime columns and the static literals match in every version, so no CI pair
+  (Node 22 / 24, Python 3.12 / 3.14) reports a new divergence; moving the literals into
+  `python/inguard/_unicode_sets.py` changes no behaviour over all code points; 24 of 24 carrier
+  mutants killed. M-1: Python matched rule-pack `\s` with a separate, unswept class body. MINOR:
+  binding pins, `divergentFrom` column skips, `noFold`, width fallback and live-table width, a
+  trim / `\s` divergence listed would only silence the gate (m-6), docs.
+- **Round 2** (`771c4aa04e67`, match): CHANGES_REQUESTED, not critical. Round-1 items fixed (63 of 72
+  mutants killed; 15 class patterns match Node over all scalar values through both Python
+  translators). N-1: the tool-policy translator held a second copy of `\s`; N-7: further copies
+  in output, rules and secrets (TS twins too). AD-10 amended by the orchestrator (trim / `\s`
+  columns swept but never listed; remedy by class).
+- **Bounded follow-up round** (past the retry limit): every Python copy of the JS `\s` set is built
+  from the shared set (tool-policy translator now a cached wrapper around `_redos`); every copy in
+  both runtimes is tested against the set over every code point; `--check` / `--write` report the
+  trim / `\s` group separately with the remedy; behaviour over all code points unchanged (hash of
+  the output / rules / secrets predicates identical before and after); 8 of 8 mutants killed.
+  Verified by the orchestrator.
+- **Integration:** rebased onto `b99556d` without conflicts; regression on the combined tree `npm test`
+  594 (593 pass, 1 opt-in skip), `pytest` 946 passed / 5 skipped, `run-parity` 1478 / 0,
+  `unicode-divergence --check` ok (71), `smoke-install-ts` passes; cherry-picked as `9a45299`.
