@@ -126,8 +126,21 @@ Follow-up when the approval arrives after this task is `done` (N-3):
   residual of sub-items #1, #3 and #5: (a) an edit of `ci.yml` together with the fixture is caught
   by code review and by the policy rules only, and the rule gaps the 002-26 review listed are
   known gaps of that layer; (b) the committed scripts that `ci.yml` runs are covered by their own
-  tests; (c) the runner and docker environment outside the repository is not covered. Also record
-  that a SIGKILL of the test runner leaves the sandbox test's temporary directory behind.
+  tests; (c) the runner and docker environment outside the repository is not covered, and the
+  test runs inside the workflow it guards: an edit that stops `ci.yml` triggering on a pull request
+  is closed only by repository settings (required status checks on every gate name in branch
+  protection). Also record that a SIGKILL of the test runner leaves the sandbox test's temporary
+  directory behind.
+
+#### Operator decision of 2026-12-01: branch protection on `main`
+
+- `main` of `MatrixFounder/inguard` has no branch protection and no rulesets (checked
+  2026-12-01). After the final gate set is in `ci.yml` (gates 9 to 11 included) and before the
+  merge of PR #1, list every job name of `ci.yml` as a required status check, show that list to the
+  operator, and apply it to `main` with `gh api` only after the operator confirms the list.
+- Record the applied settings (`gh api repos/MatrixFounder/inguard/branches/main/protection`
+  output) in the Q-9 resolution note: it closes the "workflow stops triggering" residual of Task
+  002-26.
 
 #### Carried from the Task 002-05 code review (m-8)
 

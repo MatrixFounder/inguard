@@ -670,3 +670,52 @@ orchestrator re-computed on return; the orchestrator ran the regression evidence
   sides kept); regression on the combined tree `npm test` 618 (617 pass, 1 opt-in skip), `pytest`
   970 passed / 5 skipped, `run-parity` 1485 / 0, `smoke-install-ts` passes; cherry-picked as
   `0738c54`.
+- **CI:** run `46739552284` on `318d2c9`: all jobs green.
+
+## 002-26 — gate 7 sandbox script and CI structural tests (stream s2, worktree `injection-guard-s2`)
+
+- **Round 1** (worktree fingerprint `75b6c3ecb86d`, match): REJECTED, critical. Every named Q-9
+  mutant failed, but a one- or two-line variation of the same edit kept the suite green. B-1: a
+  condition or `exit $((0))` on the gate 5 latency step. B-2: extra flags inside the gate 7
+  `docker run` (`-e NO_PROXY='*'` bypasses the deny proxy; confirmed on Node 24 with the real
+  proxy). B-3: `eval` and shell indirection (`$'ev\x61l'`, `$(echo eval)`, `bash -ec`, `bash <<<`,
+  `toJSON(github.event)`). M-1: the behaviour run wrote fixed host paths (`/tmp/home`,
+  `/tmp/pf-config` — which holds a real promptfoo database on the developer host — and
+  `/tmp/deny-proxy.out`). M-2: the C-1 interpreter rule was keyed on spelling (`BUILD_VENV`
+  reassignment, `ln` onto `bin/python`). The orchestrator narrowed B-3 rule 1: a command word with
+  `$` is allowed only as `"$RUNNER_TEMP/<literal path>"` (the reviewer's unrestricted rule would
+  have rejected `ci.yml:388-403` and the planned 002-27b / 002-28 tool calls).
+- **Fix round 1** plus an addendum: gate 5 step and docker command pinned, exit / eval / shell /
+  untrusted-input rules, private temp root for the behaviour run, the C-1 build variable pinned,
+  switch-off rules (job `if:`, step `if:` other than `always()`, `continue-on-error`,
+  `timeout-minutes: 0`) — the orchestrator asked to close that residual instead of carrying it.
+- **Round 2** (`21d3de189fac`, match): REJECTED, critical. All round-1 plantings failed, but 23 fresh
+  variants passed: `BASH_ENV` with `exit 0`, `set +o pipefail` / `set +eu`, a neighbour step
+  fabricating the latency telemetry, a docker client `config.json` with `noProxy: "*"`, a `docker`
+  shim on `$GITHUB_PATH`, the PR title written to `./run` and executed, brace / glob shell words,
+  `"$RUNNER_TEMP/../.."`, a reassigned `RUNNER_TEMP`, an overwritten committed script.
+- **Fix round 2** (the reviewer's recommended fix, adopted): the executable surface of `ci.yml` is
+  pinned against `ts/test/ci-surface.json` (regenerated only by `ts/test/_regen-ci-surface.mjs`);
+  the policy rules stay as the gate for lockstep edits and were tightened (no `set` / `shopt`, no
+  command wrappers, protected variables, `GITHUB_ENV` / `GITHUB_PATH` only in two pinned lines,
+  a `$RUNNER_TEMP` tool table); `eval/pf-sandbox.sh` resets `NO_PROXY` / `no_proxy`; the C-1 build
+  block is pinned contiguous and verbatim.
+- **Round 3** (`fece8a14e4d6`, match): **APPROVED**, not critical. All 62 earlier plantings fail the
+  pin (53 also a policy rule); the regen helper is deterministic, writes only the fixture and uses
+  no network; the `NO_PROXY` reset was verified with the real deny proxy; YAML-level tricks
+  (merge keys, directives, tags, CR, comments in continuations) change the surface or break the
+  parse; the planned 002-27b / 002-28 / 002-30 jobs pass after a regen. MINOR, fixed in a bounded
+  follow-up verified by the orchestrator: whitespace after a final `\`, `.nan` / `.inf` and a
+  non-string `run` no longer collapse in the surface; `.github` must hold only
+  `workflows/ci.yml`; each policy mutant is matched against its own rule (deleting the
+  `GITHUB_EVENT_PATH` rule now fails its mutant); a pre-existing build venv path fails and `ln` is
+  banned in the smoke script. The fixture hash (`a88d2822…`) is unchanged by the follow-up.
+- **Carried:** synthetic `iac-scan` / `sbom-npm` positives collide with the real jobs → 002-27b,
+  002-28; the residual (lockstep edits, committed scripts, runner / docker environment, a workflow
+  that stops triggering) → the 002-38 Q-9 note; branch protection with required checks on `main`
+  → a 002-38 step (operator decision of 2026-12-01).
+- **Integration:** rebased onto `318d2c9` without conflicts; the fixture is current after the rebase;
+  regression on the combined tree `npm test` 627 (626 pass, 1 opt-in skip), `pytest` 970 passed / 5
+  skipped, `run-parity` 1485 / 0, `smoke-install-ts` passes, `npm audit --prefix eval` 0
+  vulnerabilities, host `/tmp` paths untouched; cherry-picked as `8887bd3`. TC-E2E-01 (gates 4 and
+  7 in CI) is verified by the next CI run.

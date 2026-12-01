@@ -70,6 +70,12 @@ invalid or empty SBOM.
   `INGUARD_PYTHON` line; no assignment to `RUNNER_*`, `GITHUB_*`, `HOME`, `PATH`, `BASH_ENV`, `ENV`
   or `DOCKER_CONFIG`; no `GITHUB_EVENT_PATH` and no bare `github` context in `${{ }}`.
 
+- The `ci-workflow.test.mjs` tests "AC-1.3 mutants (ci.yml)" and the Task 002-26 planned-jobs test
+  append synthetic jobs named `iac-scan` / `sbom-npm` (`TOOL_JOB`, `SBOM_JOB`) to `ci.yml` as
+  positive examples. Once the real job of this task lands, those appends create duplicate keys and
+  the tests fail with `Map keys must be unique`. Rename the synthetic jobs or replace them with the
+  real ones in the same diff.
+
 ### Component Integration
 
 The developer takes the accepted `--scanners` spelling from `trivy image --help` of `0.76.2` in
