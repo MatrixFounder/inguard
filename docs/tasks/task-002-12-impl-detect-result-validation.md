@@ -91,11 +91,11 @@ schema-valid findings. The corpus confirms it.
 
 ## Acceptance Criteria
 
-- [ ] AC-6.1: TC-UNIT-01 passes in both runtimes; the vector passes in both.
-- [ ] AC-6.2: TC-UNIT-02 passes.
-- [ ] AC-6.3: TC-E2E-01 passes; parity pins match.
-- [ ] AC-6.4 (code part): TC-UNIT-03 passes.
-- [ ] Full regression passes; `.AGENTS.md` files updated.
+- [x] AC-6.1: TC-UNIT-01 passes in both runtimes; the vector passes in both.
+- [x] AC-6.2: TC-UNIT-02 passes.
+- [x] AC-6.3: TC-E2E-01 passes; parity pins match.
+- [x] AC-6.4 (code part): TC-UNIT-03 passes.
+- [x] Full regression passes; `.AGENTS.md` files updated.
 
 ## Notes
 

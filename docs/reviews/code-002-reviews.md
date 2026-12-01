@@ -344,3 +344,44 @@ orchestrator re-computed on return; the orchestrator ran the regression evidence
   (trees identical).
 - **CI:** run `46647777184` on `ce60c6a`: all jobs green, including the three gate 3 Unicode entries
   (Node 22 / Python 3.12, Node 24 / Python 3.12, Node 24 / Python 3.14; AC-8.6).
+
+## 002-12 — detect-result validation (C-11) and Q-11 (stream s1, worktree `injection-guard-s1`)
+
+- **Round 1** (worktree fingerprint `70dca486944e`, match): CHANGES_REQUESTED, `has_critical_issues: false`.
+  110 field-level probes give 0 TS/Python differences; 13 validation mutants and 4 limit moves
+  killed; goldens recomputed independently. M-1: the TC-UNIT-02 rewrite removed the only test of
+  the `core:audit` fail-closed branch. M-2: `runGuard` used the raw `judge.id` as the error source
+  at six sites per runtime, so an off-pattern id produced zero audit rows (pre-existing at
+  `e0226ef`, fixed now under the operator rule). MINOR: Q-11 B2 thin Python margin and no overlap
+  guard; `id` read up to five times; the original object returned instead of a validated
+  snapshot; `asdict` erasing nested types; `CancelledError` escaping; duplicate `try`; the id
+  pattern copied four times; docs; long lines; Python validation cost (about 55 µs per finding).
+  The orchestrator pinned two review references `@e0226ef` (m-9).
+- **Round 2** (`780612d6554c`, match): CHANGES_REQUESTED, `has_critical_issues: true`. All round-1 items
+  fixed. N-1 (BLOCKING, parity): Python rejected integer-valued floats (`window_idx: 0.0`, span
+  `5.0`) that TS and the schema accept — from the round-1 m-4 suggestion; a JSON-built finding gave
+  `mark` in TS and `hold` in Python. N-2: an M-2 timing test flaked at load 155–270. MINOR:
+  overlap mutants outside the counted guard, two surviving mutants, new wall-clock assertions, a
+  tracer not restored, docs, `str` / `float` subclasses kept in the Decision. C-11 clarified by the
+  orchestrator (architecture amendment 7).
+- **Round 3** (`5a2cbfc5dfde`, match): **APPROVED**. 110 probes back to 0 differences; fake budget clocks;
+  B2c isolated overlap check (worst 91.7 / 120 TS, 60.8 / 110 Python under 110 burners); 9 of 9
+  overlap mutants killed. Follow-ups: r3-1 integers of 2^1024 or more rejected like JS
+  (`Infinity`); r3-2 duplicate check removed; r3-3 `model_sha256` test; r3-4 B2c timeout. Then the
+  remaining run-guard wall-clock assertions (8000-findings hardening, tokenizer `M2` / `M2b`,
+  deadline propagation, retry deadlines, audit latency) were converted (Q-13 class).
+- **Round 4** (focused, `d67dd18c586b`): CHANGES_REQUESTED, `has_critical_issues: false`. r3 follow-ups
+  confirmed (parity exact at the 2^1024 boundary, 20 rows). R4-1 MAJOR: after the conversion
+  nothing pinned the tokenizer-stage cut-off at `deadline + 250` in TS (a `+20_000` mutant passed
+  the whole suite); R4-2: N1 and two corpus vectors still depended on real time.
+- **Round 5** (`e95e463b5725`, match): **APPROVED**. R4-1 pinned without real time: TS records the
+  `setTimeout` delays (exactly `[100, 350]`) and fires them by hand; Python records the `wait_for`
+  timeout (exactly `[0.1]`). R4-2: N1 and the corpus vectors `tokenizer_stage_deadline` and
+  `a5_deadline_exhausted_before_retry` advance a fake budget clock (`advance_ms`). 14 timing and
+  no-timer mutants killed; a 400 ms busy wait before L2 no longer changes any outcome. The `detect`
+  cut-off pin (B1) lands with Q-13 in stream s2. The orchestrator removed the unused `sleep`
+  helper (r5-1) before the commit.
+- **Integration:** stream commit rebased onto `c3f7219`; pin conflict resolved and confirmed by the run
+  (1166 corpus items, 1179 compared, AC-1.6 104); stream regression `npm test` 438/438, `pytest`
+  832 passed / 5 skipped, `run-parity` 15 files / 1179 / 0, both smoke scripts pass; cherry-picked
+  into the task branch as `72e57ff` (trees identical). Q-11 → `fixed`.
