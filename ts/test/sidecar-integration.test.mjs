@@ -47,7 +47,7 @@ function buildFixture(dir) {
   const code = [
     'import json, sys',
     'from pathlib import Path',
-    'from fixtures.make_synthetic_onnx import build_synthetic_model_dir',
+    'from synthetic.make_synthetic_onnx import build_synthetic_model_dir',
     'a = build_synthetic_model_dir(Path(sys.argv[1]))',
     'print(json.dumps({"dir": str(a.model_dir), "file": a.model_rel_path,',
     ' "msha": a.model_sha256, "tsha": a.tokenizer_sha256}))',

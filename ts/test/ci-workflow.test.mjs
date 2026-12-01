@@ -305,6 +305,7 @@ test('gate 5: parity on Python 3.12 and 3.14 against a live synthetic sidecar, l
   assertLine(l, /node scripts\/run-parity\.mjs \| tee "\$RUNNER_TEMP\/parity\/parity-output\.txt"/);
   const fixture = stepNamed(job, /^Build the synthetic ONNX fixture/);
   assert.match(fixture.run, /make_synthetic_onnx import build_synthetic_model_dir/);
+  assertLine(linesOfStep(fixture), /PYTHONPATH=python\/tests\/synthetic \.venv\/bin\/python - "\$RUNNER_TEMP\/sidecar-model" "\$GITHUB_ENV" <<'PYEOF'/);
   for (const v of ['INGUARD_MODEL_DIR', 'INGUARD_MODEL_SHA256', 'INGUARD_TOKENIZER_SHA256', 'INGUARD_SIDECAR_URL']) {
     assert.ok(fixture.run.includes(`${v}=`), `fixture step must export ${v}`);
   }
@@ -400,6 +401,12 @@ test('gate 8: sidecar container smoke with base-image digest note', () => {
   assert.match(drift.run, /::warning/);
   const smoke = stepNamed(job, /^Build and run the hardened sidecar container smoke/);
   assert.equal(smoke['continue-on-error'], undefined);
+});
+
+test('gate 8 script: the fixture is built from the synthetic package path (Task 002-19)', () => {
+  const sh = fs.readFileSync(path.join(REPO, 'docker', 'test-sidecar-container.sh'), 'utf8');
+  const lines = sh.split('\n').map((l) => l.trim()).filter((l) => l !== '' && !l.startsWith('#'));
+  assertLine(lines, /PYTHONPATH="\$REPO_ROOT\/python\/tests\/synthetic" "\$PY" - "\$WORK_DIR\/model" <<'PYEOF'/);
 });
 
 test('no invisible / bidi / format characters in files owned by this task', () => {

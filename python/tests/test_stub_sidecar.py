@@ -7,7 +7,7 @@ import hashlib
 from pathlib import Path
 import re
 
-from fixtures.make_synthetic_onnx import build_synthetic_model_dir
+from synthetic.make_synthetic_onnx import build_synthetic_model_dir
 import numpy as np
 import onnxruntime as ort
 import pytest

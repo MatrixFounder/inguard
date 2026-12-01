@@ -9,7 +9,7 @@ import subprocess
 import sys
 from typing import Any, get_args
 
-from fixtures.make_synthetic_onnx import build_synthetic_model_dir
+from synthetic.make_synthetic_onnx import build_synthetic_model_dir
 import pytest
 
 import inguard.sidecar as sidecar

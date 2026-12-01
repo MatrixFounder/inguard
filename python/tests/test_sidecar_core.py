@@ -13,7 +13,7 @@ import subprocess
 import sys
 import time
 
-from fixtures.make_synthetic_onnx import SyntheticModelArtifacts, build_synthetic_model_dir
+from synthetic.make_synthetic_onnx import SyntheticModelArtifacts, build_synthetic_model_dir
 import httpx
 import pytest
 from starlette.testclient import TestClient

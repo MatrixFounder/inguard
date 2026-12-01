@@ -73,7 +73,7 @@ fail() {
 
 # --- 1. synthetic fixture (model dir + digests + expected token counts) --------------------------
 FIXTURE_JSON="$(
-  PYTHONPATH="$REPO_ROOT/python/tests/fixtures" "$PY" - "$WORK_DIR/model" <<'PYEOF'
+  PYTHONPATH="$REPO_ROOT/python/tests/synthetic" "$PY" - "$WORK_DIR/model" <<'PYEOF'
 import json
 import sys
 from pathlib import Path

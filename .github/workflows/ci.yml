@@ -261,7 +261,7 @@ jobs:
           echo "INGUARD_PYTHON=$GITHUB_WORKSPACE/.venv/bin/python" >> "$GITHUB_ENV"
       - name: Build the synthetic ONNX fixture and expose its digests
         run: |
-          PYTHONPATH=python/tests/fixtures .venv/bin/python - "$RUNNER_TEMP/sidecar-model" "$GITHUB_ENV" <<'PYEOF'
+          PYTHONPATH=python/tests/synthetic .venv/bin/python - "$RUNNER_TEMP/sidecar-model" "$GITHUB_ENV" <<'PYEOF'
           import socket
           import sys
           from pathlib import Path
