@@ -601,10 +601,10 @@ Architect records a departure from TASK 001 D-13 (OQ-6). Both runtimes.
     Amended 2026-11-30 (ARCHITECTURE rule C-15, AD-7): `{{GAP}}` and the compiled patterns stay
     unchanged; the gap set is met by mapping the characters to a space in the view, 1:1.
   - U+2800, NEL, and U+0301 join the base probe characters in both places that hold them:
-    `ts/src/rules/index.ts:95` `const BASE_PROBE_CHARS` and
-    `ts/src/rules/index.ts:153` `function buildBaseProbeInputs`, and their Python twins
-    `python/inguard/rules/__init__.py:102` `_BASE_PROBE_CHARS` and
-    `python/inguard/rules/__init__.py:158` `def _build_base_probe_inputs`.
+    `ts/src/rules/index.ts:95@a2ba8a7` `const BASE_PROBE_CHARS` and
+    `ts/src/rules/index.ts:153@a2ba8a7` `function buildBaseProbeInputs`, and their Python twins
+    `python/inguard/rules/__init__.py:102@a2ba8a7` `_BASE_PROBE_CHARS` and
+    `python/inguard/rules/__init__.py:158@a2ba8a7` `def _build_base_probe_inputs`.
   - A test in each runtime asserts that every character of the first set is among the sources of
     the second.
 - AC-8.2 — a combining mark whose base is a separator counts as part of that gap.
@@ -642,7 +642,7 @@ Architect records a departure from TASK 001 D-13 (OQ-6). Both runtimes.
 - AC-9.1 — text with any `%` directive line before the document start is rejected in both
   runtimes. Policies fail as `policy_invalid`. Rule packs fail with the pack loader error
   (`RangeError` in TS, `ValueError` in Python), because both loaders use the same YAML libraries
-  (`ts/src/rules/index.ts:756` `function parseRulePackYaml(rawText: string)`).
+  (`ts/src/rules/index.ts:756@a2ba8a7` `function parseRulePackYaml(rawText: string)`).
   This covers `%FOO`, `%TAG`, and a duplicate `%YAML 1.2`. A single `%YAML 1.2` is also rejected (OQ-3).
 - AC-9.2 — shared vectors for policies and rule packs. Must reject: `%FOO`, `%YAML 1.2`, a
   duplicate `%YAML 1.2`, `%TAG`, a directive after a comment, a directive after a BOM. Must stay

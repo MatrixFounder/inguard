@@ -2,7 +2,7 @@
 """Python half of the cross-runtime parity harness (task 001-24).
 
 NOT a pytest module (no `test_` prefix): `scripts/run-parity.mjs` spawns it next to
-`ts/test/parity-runner.mjs` with `PYTHONPATH=python`. It evaluates every vector of the nine corpus
+`ts/test/parity-runner.mjs` with `PYTHONPATH=python`. It evaluates every vector of the ten corpus
 JSON files plus `corpus/smoke_dataset.jsonl` and prints ONE JSON document on stdout:
 
     {"runtime": "python", "results": {<corpus>: <canonical-JSON string>}, "skipped": {...},
@@ -86,6 +86,7 @@ from inguard.rules import (  # noqa: E402
 from inguard.secrets import SecretOptions, encode_variants, redact_secrets  # noqa: E402
 from inguard.span import VerifySpanOptions, verify_span  # noqa: E402
 from inguard.tool_policy import Approval, SessionLabels, ToolCall, check, verify_approval  # noqa: E402
+from inguard._schemas import SCHEMA_NAMES, get_schema, validate_schema  # noqa: E402
 from inguard._types import Doc, Unit, Window  # noqa: E402
 
 RUNTIME = "python"
@@ -661,6 +662,21 @@ async def eval_run_guard() -> dict[str, Any]:
 
 
 # ---------------------------------------------------------------------------------------------
+# schemas (corpus/schemas.json)
+# ---------------------------------------------------------------------------------------------
+async def eval_schemas() -> dict[str, Any]:
+    """Validity verdict per vector of corpus/schemas.json (Task 002-02, AC-10.9)."""
+    corpus = read_json("corpus/schemas.json")
+    by_id = {get_schema(n)["$id"]: n for n in SCHEMA_NAMES}
+    out: dict[str, Any] = {}
+    for v in corpus["vectors"]:
+        out[v["id"]] = await attempt(
+            lambda v=v: {"valid": validate_schema(by_id[v["schema"]], v["document"]).ok}
+        )
+    return out
+
+
+# ---------------------------------------------------------------------------------------------
 # smoke_dataset.jsonl (deterministic offline eval-kit runner)
 # ---------------------------------------------------------------------------------------------
 async def eval_smoke() -> dict[str, Any]:
@@ -749,6 +765,7 @@ async def main() -> None:
         "output": eval_output,
         "tool_policy": eval_tool_policy,
         "run_guard": eval_run_guard,
+        "schemas": eval_schemas,
         "smoke_dataset": eval_smoke,
     }
     results: dict[str, str] = {}

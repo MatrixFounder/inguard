@@ -36,6 +36,7 @@ from inguard._redos import (
     compile_portable_ecma_regex,
     translate_portable_ecma_pattern,
 )
+from inguard._schemas import validate_schema
 from inguard._types import CHANNELS, Doc, Finding, Lang, Span, Unit
 from inguard.normalize import map_norm_span_to_raw, match_view, normalize
 
@@ -790,6 +791,19 @@ def load_rule_pack(source: str | Path) -> RulePack:
                 description=description,
             )
         )
+
+    # The scalar checks above keep their reasons; the schema is the final structural gate (AC-10.8).
+    # An explicit-null description is treated as absent, as the loader does above.
+    schema_view = {
+        **parsed,
+        "rules": [
+            {k: v for k, v in r.items() if not (k == "description" and v is None)}
+            for r in raw_rules
+        ],
+    }
+    verdict = validate_schema("rules", schema_view)
+    if not verdict.ok:
+        raise ValueError(f"Rule pack does not match inguard.rules/1: {'; '.join(verdict.errors)}")
 
     return RulePack(
         schema="inguard.rules/1",

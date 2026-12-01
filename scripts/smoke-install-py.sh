@@ -86,6 +86,13 @@ if grep -q 'schemas/archive' <<<"$WHEEL_LISTING"; then fail "wheel contains sche
 grep -q '/schemas/' <<<"$SDIST_LISTING" || fail "sdist has no schemas (listing broken?)"
 if grep -q 'schemas/archive' <<<"$SDIST_LISTING"; then fail "sdist contains schemas/archive"; fi
 log "wheel and sdist: schemas/archive absent"
+# The wheel carries exactly the nine runtime schemas (Task 002-02).
+WHEEL_SCHEMA_COUNT="$(grep -c '^inguard/_bundled/schemas/[^/]*\.schema\.json$' <<<"$WHEEL_LISTING" || true)"
+[ "$WHEEL_SCHEMA_COUNT" = "9" ] || fail "wheel holds $WHEEL_SCHEMA_COUNT runtime schemas, expected 9"
+for s in rules doc; do
+  grep -q "^inguard/_bundled/schemas/$s\.schema\.json\$" <<<"$WHEEL_LISTING" || fail "wheel misses schemas/$s.schema.json"
+done
+log "wheel: nine runtime schemas bundled (incl. rules, doc)"
 
 # --- smoke program -------------------------------------------------------------------------------
 cat > "$WORK/smoke.py" <<'PY'

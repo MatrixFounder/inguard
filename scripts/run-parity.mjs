@@ -6,7 +6,7 @@
  *   - `node ts/test/parity-runner.mjs`
  *   - `$INGUARD_PYTHON python/tests/parity_runner.py` (default `.venv/bin/python`, `PYTHONPATH=python`,
  *     no `-I`)
- * over the nine `corpus/*.json` files and `corpus/smoke_dataset.jsonl`. Each runner prints one
+ * over the ten `corpus/*.json` files and `corpus/smoke_dataset.jsonl`. Each runner prints one
  * canonical-JSON document per corpus file (sorted keys, snake_case wire shape); this script
  * deep-diffs them per vector (the golden digests below cover canonical serialization). Then it
  *   - checks the golden digests committed in the corpus (run_guard decision/audit sha256,
@@ -62,6 +62,7 @@ const CORPORA = [
   'output',
   'tool_policy',
   'run_guard',
+  'schemas',
   'smoke_dataset',
 ];
 
@@ -237,6 +238,7 @@ const ID_SCHEMES = {
   },
   tool_policy: { check_vectors: byId('check:'), schema_vectors: byId('schema:'), approval_vectors: byId('approval:') },
   run_guard: { vectors: byId() },
+  schemas: { vectors: byId() },
 };
 const PROBE_NAMES = [...Object.keys(REQUIRED_PROBES), 'zwsp_split'];
 /** Runner-generated entries (not corpus items); counted and pinned separately. */
@@ -431,6 +433,15 @@ function sortKeys(v) {
     }
   }
   console.error('golden: fence/output error codes and tool_policy verdicts/approvals match the corpus in both runtimes');
+}
+
+// --- Schema validity vectors: both runtimes agree with the committed `valid` (Task 002-02) -----------
+{
+  const schC = readJson('corpus/schemas.json');
+  for (const [rt, data] of Object.entries(parsed)) {
+    for (const v of schC.vectors) if (data.schemas?.[v.id]?.valid !== v.valid) fail(`schemas ${v.id}: ${rt} verdict ${show(data.schemas?.[v.id])} != ${v.valid}`);
+  }
+  console.error(`golden: ${schC.vectors.length} schema vectors match the committed validity in both runtimes`);
 }
 
 // --- AC-1.6: no raw input / raw nonce 8-code-point window in any run_guard AuditRecord --------------

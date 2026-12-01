@@ -22,7 +22,9 @@ so that both runtimes load nine runtime schemas and evaluate the same validity v
 - `schemas/rules.schema.json` — Draft 2020-12, `$id` `inguard.rules/1`.
   - Rule pack keys: `schema` (const `inguard.rules/1`), `pack`, `lang`, `version`, `rules`.
   - Each rule: `id`, `family`, `description`, `pattern`, string-typed.
-  - `lang` accepts every form the loader accepts today (`RU`, `ru-RU`); the loader reduces it.
+  - `lang` is `enum: ["ru", "en"]`, exactly the values the loader accepts. Amended 2026-12-01
+    (code review MAJOR-1): the `RU` / `ru-RU` reduction belongs to `checkRegexSafety` `opts.lang`
+    (rule C-2), not to the loader.
   - Both bundled packs `assets/rules/en-core.yaml` and `ru-core.yaml` validate.
 - `schemas/doc.schema.json` — `$id` `inguard.doc/1`.
   - `Doc`: `channel` (closed enum of 7), `units`, optional `lang` (`ru | en`).
@@ -114,15 +116,15 @@ the YAML gate on the same `loadRulePack` path.
 
 ## Acceptance Criteria
 
-- [ ] AC-10.8: both schema files exist; bundled packs validate; `Unit.i` bounds hold.
-- [ ] AC-10.9: `corpus/schemas.json` covers nine schemas; both test files run it; parity pins it.
-- [ ] AC-10.11: `ts/test/parity.test.mjs` pins match the run.
-- [ ] The wheel built by `scripts/smoke-install-py.sh` holds both new schema files under
+- [x] AC-10.8: both schema files exist; bundled packs validate; `Unit.i` bounds hold.
+- [x] AC-10.9: `corpus/schemas.json` covers nine schemas; both test files run it; parity pins it.
+- [x] AC-10.11: `ts/test/parity.test.mjs` pins match the run.
+- [x] The wheel built by `scripts/smoke-install-py.sh` holds both new schema files under
   `inguard/_bundled/schemas`. Evidence: a host run before Task 002-25 has landed, else the gate 3
   run ids (PLAN rule 7).
-- [ ] AC-14.2: TC-UNIT-03 passes in both runtimes.
-- [ ] Every existing `corpus/rules.json` vector keeps its outcome.
-- [ ] Full regression passes; `.AGENTS.md` files updated.
+- [x] AC-14.2: TC-UNIT-03 passes in both runtimes.
+- [x] Every existing `corpus/rules.json` vector keeps its outcome.
+- [x] Full regression passes; `.AGENTS.md` files updated.
 
 ## Notes
 

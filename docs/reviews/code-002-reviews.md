@@ -22,3 +22,22 @@ orchestrator re-computed on return; the orchestrator ran the regression evidence
   the new tests red in both runtimes.
 - **Evidence (orchestrator):** `npm test` 339/339, `pytest` 539 passed / 5 skipped, `run-parity` 907 / 0,
   `smoke-install-ts.sh` and `smoke-install-py.sh` exit 0, `git grep` for `/1` ids in source: none.
+- **CI:** run `46545245731` on `20a08a0`: all jobs green.
+
+## 002-02 — `inguard.rules/1`, `inguard.doc/1`, shared schema corpus
+
+- **Round 1** (fingerprint `56b8e589cf2e`, match): CHANGES_REQUESTED, `has_critical_issues: true`.
+  - B-1 no test killed the new `loadRulePack` / `load_rule_pack` schema gate (deleting it left every
+    suite green; TC-UNIT-02 passed on an older branch).
+  - MAJOR-1 `rules/1` `lang` accepted `RU` / `ru-RU`, which the loader rejects (the reduction belongs
+    to `checkRegexSafety` `opts.lang`, rule C-2) — closed to `enum: ["ru","en"]`; task line amended.
+  - MINOR: a new Python-only rejection of `description: !!null` (reverted; older value divergence
+    filed as L-11); stale counts and docstrings; misplaced banner; stale doc references (pinned
+    `@20a08a0`); `run-parity` golden check crashed instead of failing; `doc/1` null note.
+- **Round 2** (fingerprint `ce45ff8568dd`, match): **APPROVED**, `has_critical_issues: false`. Gate mutants
+  (TS and Python), the `!!null` regression mutant, the round-1 loader file and a `lang` revert are each
+  killed; 17 edge packs behave exactly as at `20a08a0` in both runtimes. Cosmetic leftovers (docstring
+  wording, `.AGENTS.md` entries) applied by the orchestrator; the two schema files keep expanded
+  arrays (content identical).
+- **Evidence (orchestrator):** `npm test` 345/345, `pytest` 545 passed / 5 skipped, `run-parity` 11 files /
+  938 / 0, both smoke scripts exit 0 (wheel holds nine runtime schemas), positional refs 0 errors.

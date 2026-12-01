@@ -10,7 +10,9 @@ export type SchemaName =
   | 'audit'
   | 'tool-policy'
   | 'judge-response'
-  | 'sidecar-score';
+  | 'sidecar-score'
+  | 'rules'
+  | 'doc';
 
 export const SCHEMA_NAMES: readonly SchemaName[] = Object.freeze([
   'policy',
@@ -20,6 +22,8 @@ export const SCHEMA_NAMES: readonly SchemaName[] = Object.freeze([
   'tool-policy',
   'judge-response',
   'sidecar-score',
+  'rules',
+  'doc',
 ]);
 
 const SCHEMA_FILES: Readonly<Record<SchemaName, string>> = Object.freeze({
@@ -30,6 +34,8 @@ const SCHEMA_FILES: Readonly<Record<SchemaName, string>> = Object.freeze({
   'tool-policy': 'tool-policy.schema.json',
   'judge-response': 'judge-response.schema.json',
   'sidecar-score': 'sidecar-score.schema.json',
+  rules: 'rules.schema.json',
+  doc: 'doc.schema.json',
 });
 
 export interface SchemaValidationResult {
@@ -175,7 +181,7 @@ export function getSchema(name: SchemaName): Record<string, unknown> {
 }
 
 /**
- * Validates `payload` against one of the seven Draft 2020-12 `inguard` JSON
+ * Validates `payload` against one of the nine Draft 2020-12 `inguard` JSON
  * Schemas (or an optional `$defs/<defName>` sub-schema).
  *
  * @param name - Canonical schema name.

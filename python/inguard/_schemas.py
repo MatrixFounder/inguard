@@ -1,6 +1,6 @@
 """Compiled Draft 2020-12 JSON Schema loaders and validators for `inguard`.
 
-Loads all seven schemas from `schemas/` once at module import time using
+Loads all nine schemas from `schemas/` once at module import time using
 `jsonschema.Draft202012Validator` extended with ECMA-262 `pattern` matching
 (`$` translated to `\\Z` + `re.ASCII`) and finite-number/strict-bool enforcement
 matching TypeScript `ajv/dist/2020` semantics.
@@ -33,6 +33,8 @@ SchemaName = Literal[
     "tool-policy",
     "judge-response",
     "sidecar-score",
+    "rules",
+    "doc",
 ]
 
 SCHEMA_NAMES: tuple[SchemaName, ...] = (
@@ -43,6 +45,8 @@ SCHEMA_NAMES: tuple[SchemaName, ...] = (
     "tool-policy",
     "judge-response",
     "sidecar-score",
+    "rules",
+    "doc",
 )
 
 _SCHEMA_FILES: dict[SchemaName, str] = {
@@ -53,6 +57,8 @@ _SCHEMA_FILES: dict[SchemaName, str] = {
     "tool-policy": "tool-policy.schema.json",
     "judge-response": "judge-response.schema.json",
     "sidecar-score": "sidecar-score.schema.json",
+    "rules": "rules.schema.json",
+    "doc": "doc.schema.json",
 }
 
 
@@ -235,7 +241,7 @@ def get_schema(name: SchemaName) -> dict[str, Any]:
         Deep-copied JSON Schema dict.
 
     Raises:
-        ValueError: If `name` is not one of the seven registered schemas.
+        ValueError: If `name` is not one of the nine registered schemas.
     """
     if name not in _RAW_SCHEMAS:
         raise ValueError(f"Unknown schema name: {name!r}")

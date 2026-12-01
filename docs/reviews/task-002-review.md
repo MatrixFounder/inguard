@@ -35,7 +35,7 @@ Coverage is complete: all 11 open issues and WI-1..WI-17 map to a requirement; e
 - **M-10** (L-6 row, AC-6.2, AC-6.3; high): Python `Finding` is an unvalidated frozen dataclass and `_is_valid_detect_result` checks only `isinstance`; TS would reject `addressee: "bogus"` / `score: 2` while Python accepts. Python validates each instance's fields against `inguard.finding/1` with the same outcome; one shared vector.
 - **M-11** (AC-12.1; medium-high): content-digest keying vs "mutating the policy after the first call does not change a verdict" contradict each other. Restate: a call after a mutation reflects the new content; a cached entry is an isolated snapshot; name the key (canonical digest of the snapshot) and whether a tool-policy handle API is in scope; AC-12.5 timings include the per-call digest cost.
 - **M-12** (AC-1.6; medium-high): name PYSEC-2026-4320 / GHSA-6q48-6c7w-9gw2 and the copies a runtime loads (consumer env via httpx — reached only on resolving installs; pip-vendored — already fixed by C-1; the sidecar image lock — already above the floor, say whether it is loaded; CI venvs — the new locks; Node — own root store). Name the table: `[project].dependencies`.
-- **M-13** (AC-9.1; medium, not executed): rule packs use the same YAML libraries (`ts/src/rules/index.ts:759`, `python/inguard/rules/__init__.py:708`); apply the directive rule to rule-pack text with vectors, or narrow L-1 and file the rule-pack variant.
+- **M-13** (AC-9.1; medium, not executed): rule packs use the same YAML libraries (`ts/src/rules/index.ts:759@20a08a0`, `python/inguard/rules/__init__.py:708@20a08a0`); apply the directive rule to rule-pack text with vectors, or narrow L-1 and file the rule-pack variant.
 
 ## MINOR
 
@@ -106,7 +106,7 @@ Return TASK.md to the Analyst: fix B-1 and B-2; resolve M-1..M-13 (M-4/M-5/M-6 c
 - **R2-5 (MINOR):** some AC-9.2 must-stay-accepted vectors are likely rejected by both parsers today (`%` line after `---`; `%` at column 0 in a top-level block scalar) — give exact accept texts proven accepted in both runtimes.
 - **R2-6 (MINOR):** no core-only lock — add a `.` lock for CPython 3.12/3.14 or state the trade-off for gate 4 and the sdist base smoke.
 - **R2-7 (MINOR):** `--no-index` project installs need `--no-build-isolation` with the build lock pre-installed — say so in AC-1.2.
-- **R2-8 (MINOR):** AC-8.1 names `BASE_PROBE_CHARS` (`rules/index.ts:95`, the already-covered set); base probe inputs come from `buildBaseProbeInputs` (`:155`) — add to both and test the subset relation in both runtimes.
+- **R2-8 (MINOR):** AC-8.1 names `BASE_PROBE_CHARS` (`rules/index.ts:95@20a08a0`, the already-covered set); base probe inputs come from `buildBaseProbeInputs` (`:155`) — add to both and test the subset relation in both runtimes.
 - **R2-9 (MINOR):** OQ-6 option (b) departs from owner decision TASK 001 D-13 — require owner approval, not just a recorded decision.
 - **R2-10..R2-15 (NIT):** sidecar certifi "carried, not loaded"; align AC-1.1 architectures with AC-2.6; AC-3.12 parity sidecar binds 127.0.0.1; loopback classifier wording + `HTTP://10.0.0.5` vector + parsed-host defence in depth; defaults for OQ-7 (no check, documented) and OQ-8 (digest cache only); README note that `0`/`false` fail startup.
 

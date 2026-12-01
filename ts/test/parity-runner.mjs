@@ -3,7 +3,7 @@
  * TypeScript half of the cross-runtime parity harness (task 001-24).
  *
  * NOT a test file (no `.test.mjs` suffix): `scripts/run-parity.mjs` spawns it next to
- * `python/tests/parity_runner.py`. It evaluates every vector of the nine corpus JSON files plus
+ * `python/tests/parity_runner.py`. It evaluates every vector of the ten corpus JSON files plus
  * `corpus/smoke_dataset.jsonl` with the BUILT package (`npm run build` first) and prints ONE JSON
  * document on stdout:
  *
@@ -53,6 +53,7 @@ const rulesMod = await import('inguard/rules');
 const secretsMod = await import('inguard/secrets');
 const spanMod = await import('inguard/span');
 const toolPolicyMod = await import('inguard/tool_policy');
+const schemasMod = await import(new URL('../../dist/esm/_schemas.js', import.meta.url).href);
 const harness = await import('./_run-guard-harness.mjs');
 
 const readJson = (rel) => JSON.parse(fs.readFileSync(path.join(REPO_ROOT, rel), 'utf8'));
@@ -611,6 +612,18 @@ async function libraryOverheadMs() {
 }
 
 // ---------------------------------------------------------------------------------------------
+// schemas: validity verdict per vector of corpus/schemas.json (Task 002-02, AC-10.9)
+async function evalSchemas() {
+  const corpus = readJson('corpus/schemas.json');
+  const byId = new Map(schemasMod.SCHEMA_NAMES.map((n) => [schemasMod.getSchema(n).$id, n]));
+  const out = {};
+  for (const v of corpus.vectors) {
+    out[v.id] = await attempt(() => ({ valid: schemasMod.validateSchema(byId.get(v.schema), v.document).ok }));
+  }
+  return out;
+}
+
+// ---------------------------------------------------------------------------------------------
 const EVALUATORS = {
   canonical_hash: evalCanonicalHash,
   normalize: evalNormalize,
@@ -621,6 +634,7 @@ const EVALUATORS = {
   output: evalOutput,
   tool_policy: evalToolPolicy,
   run_guard: evalRunGuard,
+  schemas: evalSchemas,
   smoke_dataset: evalSmoke,
 };
 

@@ -26,6 +26,7 @@ import {
 } from '../_redos.js';
 import type { Doc, Finding, Lang } from '../_types.js';
 import { CHANNELS } from '../_types.js';
+import { validateSchema } from '../_schemas.js';
 import { mapNormSpanToRaw, matchView, normalize } from '../normalize/index.js';
 
 export interface CompiledRule {
@@ -891,6 +892,12 @@ export function loadRulePack(source: string): RulePack {
     });
     rules.push(compiledRule);
     compiledEntries.push(Object.freeze({ id: entry.id, expanded, regex }));
+  }
+
+  // The scalar checks above keep their reasons; the schema is the final structural gate (AC-10.8).
+  const verdict = validateSchema('rules', parsed);
+  if (!verdict.ok) {
+    throw new RangeError(`Rule pack does not match inguard.rules/1: ${verdict.errors.join('; ')}`);
   }
 
   const rulePack: RulePack = Object.freeze({

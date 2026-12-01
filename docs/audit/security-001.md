@@ -40,7 +40,7 @@ The TASK.md §6 acceptance gate is "0 CRITICAL/HIGH, zero unmitigated advisories
 
 semgrep findings:
 - `python37-compatibility-importlib2` at `python/inguard/_resources.py:11`: compatibility lint, not security.
-- `detect-non-literal-regexp`, 9 hits (`_redos.ts:1028`, `rules/index.ts:880`, `:953`, `secrets/index.ts:307`, `:414`, `:621`, `:647`, `tool_policy/index.ts:646`): each is a constant, an escaped literal, or a pattern that passes `checkRegexSafety` first (residual risk is the accepted SEC-1).
+- `detect-non-literal-regexp`, 9 hits (`_redos.ts:1028`, `rules/index.ts:880@20a08a0`, `:953`, `secrets/index.ts:307`, `:414`, `:621`, `:647`, `tool_policy/index.ts:646`): each is a constant, an escaped literal, or a pattern that passes `checkRegexSafety` first (residual risk is the accepted SEC-1).
 - `prototype-pollution-loop`, 3 hits (`tool_policy/index.ts:392`, `:395`, `:725`): read-only traversals guarded by `Object.hasOwn` and `isPlainRecord`.
 
 ### 2.1 Triage of every CRITICAL/HIGH scanner record

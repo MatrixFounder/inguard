@@ -108,7 +108,7 @@ One item maps one RTM requirement of [TASK.md](TASK.md) §1 to its tasks:
   - Description File: [002-01](tasks/task-002-01-contract-detector-error-schema-v2.md)
   - Priority: Critical
   - Dependencies: none
-- [ ] [R-10] [R-14] **Task 002-02** — `rules/1`, `doc/1` schemas and `corpus/schemas.json`
+- [x] [R-10] [R-14] **Task 002-02** — `rules/1`, `doc/1` schemas and `corpus/schemas.json`
   (`[SETUP]`, `tdd-strict`)
   - Use Cases: UC-2, UC-3
   - Description File: [002-02](tasks/task-002-02-contract-rules-doc-schemas.md)
@@ -390,7 +390,7 @@ The `v0.2.0` tag is an operator action after the merge (TASK §3).
   "schema": "plan-schedule/v1",
   "tasks": [
     {"id": "002-01", "title": "Error code, schema v2", "stage": "Stage 0 Contracts", "est": 4, "deps": [], "status": "done"},
-    {"id": "002-02", "title": "Rules and doc schemas", "stage": "Stage 0 Contracts", "est": 4, "deps": ["002-01"], "status": "not-started"},
+    {"id": "002-02", "title": "Rules and doc schemas", "stage": "Stage 0 Contracts", "est": 4, "deps": ["002-01"], "status": "done"},
     {"id": "002-03", "title": "Stub URL and options", "stage": "Stage 1 Stubs", "est": 4, "deps": [], "status": "not-started"},
     {"id": "002-04", "title": "Stub sidecar startup", "stage": "Stage 1 Stubs", "est": 3, "deps": [], "status": "not-started"},
     {"id": "002-05", "title": "Stub maxUnits, wi63-v2", "stage": "Stage 1 Stubs", "est": 3, "deps": [], "status": "not-started"},
@@ -447,7 +447,7 @@ gantt
   todayMarker off
   section Stage 0 Contracts
     002-01 Error code, schema v2:done, crit, t002x01, 0, 4ms
-    002-02 Rules and doc schemas:t002x02, 4, 4ms
+    002-02 Rules and doc schemas:done, t002x02, 4, 4ms
   section Stage 1 Stubs
     002-03 Stub URL and options:t002x03, 0, 4ms
     002-04 Stub sidecar startup:t002x04, 0, 3ms
@@ -499,7 +499,7 @@ Ready to start — every dependency done:
 
 - **002-11** detector\_error mapping — 3 h, critical path
 - **002-03** Stub URL and options — 4 h, slack 1 h
-- **002-02** Rules and doc schemas — 4 h, slack 2 h
+- **002-06** Stub L1 view, YAML gate — 3 h, slack 2 h
 - **002-24** Hash locks and bounds — 4 h, slack 4 h
 - **002-04** Stub sidecar startup — 3 h, slack 6 h
 - **002-19** Rename test fixtures — 2 h, slack 6 h
