@@ -150,3 +150,4 @@ frontmatter above (body preserved verbatim — never drop a clause); ③ add one
 - **SEC-14** [Detector clients allow plain http to remote hosts](issues/sec-14-detector-clients-allow-plain-http-to-remote-hosts.md) — severity `LOW`, status `documented`, opened 2026-11-30
 - **SEC-15** [Audit quote digests are unkeyed](issues/sec-15-audit-quote-digests-are-unkeyed.md) — severity `LOW`, status `by-design`, opened 2026-11-30
 - **SEC-16** [Fail-open error overrides turn induced detector errors into bypasses](issues/sec-16-fail-open-error-overrides-turn-induced-detector-errors-into-bypasses.md) — severity `LOW`, status `by-design`, opened 2026-11-30
+- **SEC-17** [ws advisory in the CI-only promptfoo harness](issues/sec-17-ws-advisory-in-the-ci-only-promptfoo-harness.md) — severity `LOW`, status `fixed`, opened 2026-12-01
