@@ -123,11 +123,11 @@ replaces that coverage (AC-1.7).
 
 - [x] AC-1.2: every install line uses a lock or the project form.
 - [x] AC-1.3: TC-UNIT-01 passes.
-- [ ] AC-1.6: no CI install resolves without hashes.
-- [ ] AC-1.7: the metadata check runs in the smoke script and TC-UNIT-02 passes.
-- [ ] AC-11.6: `hatchling` in the sdist smoke comes from `docker/requirements-build.lock`.
-- [ ] All 14 existing CI jobs pass on the PR branch (run ids in the hand-back).
-- [ ] Full regression passes; `.AGENTS.md` files updated.
+- [x] AC-1.6: no CI install resolves without hashes.
+- [x] AC-1.7: the metadata check runs in the smoke script and TC-UNIT-02 passes.
+- [x] AC-11.6: `hatchling` in the sdist smoke comes from `docker/requirements-build.lock`.
+- [x] All 14 existing CI jobs pass on the PR branch (run ids in the hand-back).
+- [x] Full regression passes; `.AGENTS.md` files updated.
 
 ## Notes
 

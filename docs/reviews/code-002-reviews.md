@@ -478,3 +478,8 @@ orchestrator re-computed on return; the orchestrator ran the regression evidence
   `pytest` 871 passed / 5 skipped, `run-parity` 1470 / 0, `smoke-install-ts` passes, `bash -n` py
   smoke ok (the Python smoke is CI-only from this task on); cherry-picked as `c4b15a3`. TC-E2E-01
   (all 14 jobs with real hashed installs) is verified by the next CI run.
+- **CI:** run `46694551848` on `eefc1db`: all 14 jobs green with hashed installs (TC-E2E-01). Both gate 3
+  entries ran the Python smoke: the wheel metadata check passed, and `wheel-base`, `wheel-sidecar` and
+  `sdist` installed from `core-cp312.lock` / `requirements-sidecar.lock` (3.12) and
+  `core-cp314.lock` / `dev-cp314.lock` (3.14), each `OK`, then `all install paths passed`. The same
+  run is the CI evidence for 002-13 and 002-18.

@@ -254,7 +254,7 @@ One item maps one RTM requirement of [TASK.md](TASK.md) §1 to its tasks:
   - Description File: [002-24](tasks/task-002-24-infra-hash-locks.md)
   - Priority: Critical
   - Dependencies: none
-- [ ] [R-01] [R-11] **Task 002-25** — Hashed installs in CI and the smoke script
+- [x] [R-01] [R-11] **Task 002-25** — Hashed installs in CI and the smoke script
   (`[DEPLOYMENT]`)
   - Use Cases: UC-3
   - Description File: [002-25](tasks/task-002-25-deploy-hashed-ci-installs.md)
@@ -404,20 +404,20 @@ The `v0.2.0` tag is an operator action after the merge (TASK §3).
     {"id": "002-11", "title": "detector_error mapping", "stage": "Stage 2 Logic", "est": 3, "deps": ["002-01"], "status": "done"},
     {"id": "002-12", "title": "Detect result validation", "stage": "Stage 2 Logic", "est": 3, "deps": ["002-11"], "status": "done"},
     {"id": "002-13", "title": "Construction checks", "stage": "Stage 2 Logic", "est": 4, "deps": ["002-08", "002-12"], "status": "done"},
-    {"id": "002-14", "title": "MAX_UNITS substitution", "stage": "Stage 2 Logic", "est": 3, "deps": ["002-05", "002-13"], "status": "not-started"},
+    {"id": "002-14", "title": "MAX_UNITS substitution", "stage": "Stage 2 Logic", "est": 3, "deps": ["002-05", "002-13"], "status": "in-progress"},
     {"id": "002-15", "title": "Ship wi63-v2 defaults", "stage": "Stage 2 Logic", "est": 4, "deps": ["002-14"], "status": "not-started"},
     {"id": "002-16", "title": "L1 gap fold", "stage": "Stage 2 Logic", "est": 4, "deps": ["002-06"], "status": "done"},
     {"id": "002-17", "title": "L1 diacritic fold, lint", "stage": "Stage 2 Logic", "est": 4, "deps": ["002-16"], "status": "done"},
     {"id": "002-18", "title": "YAML directive gate", "stage": "Stage 2 Logic", "est": 3, "deps": ["002-06"], "status": "done"},
     {"id": "002-19", "title": "Rename test fixtures", "stage": "Stage 3 Test infra", "est": 2, "deps": [], "status": "done"},
     {"id": "002-20", "title": "Parity runner residuals", "stage": "Stage 3 Test infra", "est": 3, "deps": [], "status": "not-started"},
-    {"id": "002-21", "title": "Unicode full-set sweeps", "stage": "Stage 3 Test infra", "est": 3, "deps": ["002-17"], "status": "not-started"},
+    {"id": "002-21", "title": "Unicode full-set sweeps", "stage": "Stage 3 Test infra", "est": 3, "deps": ["002-17"], "status": "in-progress"},
     {"id": "002-22", "title": "BPE fixture live test", "stage": "Stage 3 Test infra", "est": 3, "deps": ["002-10", "002-19"], "status": "not-started"},
     {"id": "002-23", "title": "Deny proxy, harness", "stage": "Stage 3 Test infra", "est": 3, "deps": ["002-10"], "status": "not-started"},
     {"id": "002-24", "title": "Hash locks and bounds", "stage": "Stage 4 CI supply chain", "est": 4, "deps": [], "status": "done"},
-    {"id": "002-25", "title": "Hashed CI installs", "stage": "Stage 4 CI supply chain", "est": 4, "deps": ["002-01", "002-19", "002-24"], "status": "in-progress"},
+    {"id": "002-25", "title": "Hashed CI installs", "stage": "Stage 4 CI supply chain", "est": 4, "deps": ["002-01", "002-19", "002-24"], "status": "done"},
     {"id": "002-26", "title": "Gate 7 script, CI tests", "stage": "Stage 4 CI supply chain", "est": 4, "deps": ["002-25"], "status": "not-started"},
-    {"id": "002-27a", "title": "IaC tool installers", "stage": "Stage 4 CI supply chain", "est": 3, "deps": [], "status": "not-started"},
+    {"id": "002-27a", "title": "IaC tool installers", "stage": "Stage 4 CI supply chain", "est": 3, "deps": [], "status": "in-progress"},
     {"id": "002-27b", "title": "IaC scan gate", "stage": "Stage 4 CI supply chain", "est": 3, "deps": ["002-24", "002-26", "002-27a", "002-29"], "status": "not-started"},
     {"id": "002-28", "title": "SBOM artifacts", "stage": "Stage 4 CI supply chain", "est": 3, "deps": ["002-27b"], "status": "not-started"},
     {"id": "002-29", "title": "Container port and stop", "stage": "Stage 4 CI supply chain", "est": 3, "deps": ["002-09", "002-10", "002-19", "002-25"], "status": "not-started"},
@@ -465,7 +465,7 @@ gantt
     002-13 Construction checks:done, crit, t002x13, 10, 4ms
     002-16 L1 gap fold:done, t002x16, 11, 4ms
     002-18 YAML directive gate:done, t002x18, 11, 3ms
-    002-14 MAX_UNITS substitution:crit, t002x14, 14, 3ms
+    002-14 MAX_UNITS substitution:active, crit, t002x14, 14, 3ms
     002-17 L1 diacritic fold, lint:done, t002x17, 15, 4ms
     002-15 Ship wi63-v2 defaults:crit, t002x15, 17, 4ms
   section Stage 3 Test infra
@@ -473,11 +473,11 @@ gantt
     002-20 Parity runner residuals:t002x20, 0, 3ms
     002-22 BPE fixture live test:t002x22, 6, 3ms
     002-23 Deny proxy, harness:t002x23, 6, 3ms
-    002-21 Unicode full-set sweeps:t002x21, 19, 3ms
+    002-21 Unicode full-set sweeps:active, t002x21, 19, 3ms
   section Stage 4 CI supply chain
     002-24 Hash locks and bounds:done, t002x24, 0, 4ms
-    002-27a IaC tool installers:t002x27a, 0, 3ms
-    002-25 Hashed CI installs:active, t002x25, 4, 4ms
+    002-27a IaC tool installers:active, t002x27a, 0, 3ms
+    002-25 Hashed CI installs:done, t002x25, 4, 4ms
     002-26 Gate 7 script, CI tests:t002x26, 8, 4ms
     002-29 Container port and stop:t002x29, 12, 3ms
     002-27b IaC scan gate:t002x27b, 15, 3ms
@@ -499,12 +499,13 @@ Legend: green fill — done · amber fill — in progress · white fill — not 
 
 Ready to start — every dependency done:
 
-- **002-14** MAX\_UNITS substitution — 3 h, critical path
-- **002-21** Unicode full-set sweeps — 3 h, slack 3 h
-- **002-25** Hashed CI installs — 4 h, slack 4 h, in progress
+- **002-14** MAX\_UNITS substitution — 3 h, critical path, in progress
+- **002-29** Container port and stop — 3 h, slack 1 h
+- **002-21** Unicode full-set sweeps — 3 h, slack 3 h, in progress
+- **002-26** Gate 7 script, CI tests — 4 h, slack 4 h
 - **002-34** Parallel probe test — 2 h, slack 4 h
 - **002-23** Deny proxy, harness — 3 h, slack 12 h
-- **002-27a** IaC tool installers — 3 h, slack 13 h
+- **002-27a** IaC tool installers — 3 h, slack 13 h, in progress
 - **002-36** Version 0.2.0 — 2 h, slack 15 h
 - **002-22** BPE fixture live test — 3 h, slack 16 h
 - **002-33** Encode-variant automaton — 4 h, slack 18 h
@@ -512,7 +513,7 @@ Ready to start — every dependency done:
 - **002-35** ReDoS delimiter repeats — 3 h, slack 19 h
 - **002-20** Parity runner residuals — 3 h, slack 22 h
 
-Critical path — 29 h by estimates, 4 of 8 tasks done, 21 h remaining: 002-01 → 002-11 → 002-12 → 002-13 → 002-14 → 002-15 → 002-37 → 002-38.
+Critical path — 29 h by estimates, 4 of 8 tasks done, 17 h remaining: 002-01 → 002-11 → 002-12 → 002-13 → 002-14 → 002-15 → 002-37 → 002-38.
 
 <!-- generated:plan-gantt-end -->
 
