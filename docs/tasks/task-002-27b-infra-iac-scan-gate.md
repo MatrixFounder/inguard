@@ -66,6 +66,12 @@ security audit read `RAN`.
 - Decide whether gate 6 also audits the tool locks (`ci/locks/checkov.lock`,
   `ci/locks/pip-audit.lock`) and record the decision.
 
+#### Carried from the Task 002-25 review
+
+- Add `iac-scan: ['ci/locks/checkov.lock']` (or the final job name) to the AC-1.2 per-job lock
+  table test in `ts/test/ci-workflow.test.mjs`; follow the installer guard rules listed in Task
+  002-27a; the guard rejects `| sh` / `| bash`, which also covers "no `curl | sh`".
+
 ### Component Integration
 
 The developer confirms every flag against `--help` of the pinned versions in the CI log and

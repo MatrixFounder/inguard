@@ -111,11 +111,11 @@ The CHANGELOG entry for the `ValueError` move is Task 002-37.
 
 ## Acceptance Criteria
 
-- [ ] AC-6.5: TC-E2E-02 and TC-UNIT-02 pass.
-- [ ] AC-6.6 (code part): TC-UNIT-03 passes.
-- [ ] AC-6.7: TC-E2E-01 and TC-UNIT-01 pass for `llmJudge` and `httpDetector` in both runtimes.
-- [ ] Parity pins match.
-- [ ] Full regression passes; `.AGENTS.md` files updated.
+- [x] AC-6.5: TC-E2E-02 and TC-UNIT-02 pass.
+- [x] AC-6.6 (code part): TC-UNIT-03 passes.
+- [x] AC-6.7: TC-E2E-01 and TC-UNIT-01 pass for `llmJudge` and `httpDetector` in both runtimes.
+- [x] Parity pins match.
+- [x] Full regression passes; `.AGENTS.md` files updated.
 
 ## Notes
 

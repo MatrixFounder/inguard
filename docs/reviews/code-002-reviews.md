@@ -410,3 +410,71 @@ orchestrator re-computed on return; the orchestrator ran the regression evidence
   rebase (load average up to 78) `npm test` 438/438, `pytest` 832 passed / 5 skipped, `run-parity`
   1179 / 0, both smoke scripts pass; cherry-picked into the task branch as `3ea482e` (trees
   identical). Q-13 → `fixed`.
+- **CI:** run `46666162025` on `13860bc`: all jobs green.
+
+## 002-13 — construction checks, transport `ValueError` mapping, one null rule (stream s1, worktree `injection-guard-s1`)
+
+- **Round 1** (worktree fingerprint `1fe84450544c`, match): **APPROVED** with MINOR findings. Every code
+  point U+0000..U+10FFFF gives identical `revision` verdicts in both runtimes (2130 rejected);
+  55 of 58 mutants red. MINOR-1 found a pre-existing parity break (TS `id: null` / `authToken: null`
+  threw while Python treated `None` as absent): the orchestrator added one null rule to C-11 and
+  the developer applied it; then `timeoutMs` was found unchecked at construction (C-11 extended:
+  optional, default 5000).
+- **Round 2** (`10710d3db3e7`, match): **APPROVED**; 172 cases × 2 URLs in ESM, CJS and Python, 0
+  differences. R2-2 (`maxBatch` / `maxBodyBytes` 1e300 and 2^53+1 differed) and R2-3 (`model: null`
+  built `sidecar:null` in TS, `AttributeError` in Python) were parity defects: C-11 extended
+  (`model` follows the `revision` rule; positive safe integers; `timeoutMs` ≤ 2^31 − 1; every option
+  read once).
+- **Round 3** (`939f6b09fd21`, match): **APPROVED**; 217 cases × 2 URLs, 0 differences; 46 of 48
+  plantings red. R3-1 (`auth_token` with a trailing line feed accepted by Python) and R3-2 (`url`
+  not an exact copy) fixed; a focused check (`7c586d80f988`) confirmed 0 differences over 207
+  leading / trailing control-character cases for every string option. The orchestrator anchored
+  `_URL_RE` with `\Z` (reviewer nit).
+- **Integration:** rebased onto `13860bc` without conflicts; stream regression `npm test` 450/450,
+  `pytest` 848 passed / 5 skipped, `run-parity` 1245 / 0 (1232 corpus items, AC-1.6 108), both
+  smoke scripts pass; cherry-picked as `a80d215` (trees identical). CHANGELOG items carried to 002-37.
+
+## 002-18 — C-13 YAML gates A–D, strict portable subset (stream s3, worktree `injection-guard-s3`)
+
+- **Round 1** (`736877e24c63`, match): CHANGES_REQUESTED, critical. B-1 a bare CR in Gate B's line
+  model, B-2 TS `TextDecoder` stripping a BOM, B-3 the empty verbatim tag `!<>` (TS loads, Python
+  rejects; the policy loader too), M-1 a directive after `...`. The orchestrator filed L-12 (TS and
+  Python YAML disagreements outside the gates); the architect wrote C-13 amendment 9 (a strict
+  portable YAML subset, operator-confirmed 2026-12-01) and folded the review findings in.
+- **Round 2** (`9bce31d52cdd`, match): CHANGES_REQUESTED, critical. N-1 Python `read_text` turned a bare
+  CR in pack files into LF (also the eval-kit policy file); N-2 `yaml` limits keys in UTF-16 units,
+  PyYAML in code points (D7 added); N-3 Python Gate C made a full event pass before D6 (77.6 s on a
+  200 KB nested pack).
+- **Round 3** (`815db6685d61`, match): CHANGES_REQUESTED, critical. N-6: spaces before `:` still split
+  the runtimes (`yaml` measures from the key start to `:`); D7 redefined over that span. m-8 D2 early
+  return.
+- **Round 4** (`c006f8082381`, match): **APPROVED**. 340,000+ texts through both real loaders: 0
+  differences, no exception class outside the contract; exact 512 / 513 boundaries in every key
+  form; mutants killed except two equivalents. Follow-ups m-12 (dead condition) and m-13 (an ASCII
+  D7 vector) applied before commit.
+- **Integration:** rebased onto `a80d215`; the pin conflict was resolved from the run (1457 corpus
+  items, 1470 compared, AC-1.6 108; yaml_directives 243). A first resolution attempt committed
+  conflict markers inside the worktree branch only (a chained command ran after a failed script);
+  the commit was amended before integration and no marker reached the task branch. Stream
+  regression `npm test` 461/461, `pytest` 860 passed / 5 skipped, `run-parity` 1470 / 0, both smoke
+  scripts pass; cherry-picked as `86cfe9c` (trees identical). L-11 and L-12 → `fixed`.
+
+## 002-25 — hash-locked installs in CI and the Python smoke (stream s2, worktree `injection-guard-s2`)
+
+- **Round 1** (`59b85d47a19e`, match): CHANGES_REQUESTED, not critical. Every lock and every venv's
+  combined lock set resolves under linux tags (dry-runs); a smoke simulation with darwin-hashed
+  copies of the cp314 locks passed all three venvs and the metadata check; the
+  `dev-mode-dirs = ["python"]` decision verified (full pytest on a `.pth` install). MAJOR: bypasses
+  of the AC-1.3 structural guard (continuations, heredocs, `${{ }}` / env indirection, a neutered
+  CI-only smoke); positional references in `docs/TASK.md` (pinned `@13860bc` by the orchestrator).
+- **Round 2** (`993df3e8095c`, match): CHANGES_REQUESTED, not critical. E1–E21 caught; remaining
+  bypasses (installers spelled `"$X/bin/pip"`, `-mpip`, `--upgrade-deps`; comment-opened fake
+  heredocs; `$'…'`; dead code; `| bash`; smoke function redefinitions and `exec`). Rules for
+  002-27a / 27b / 28 carried into their task files.
+- **Bounded follow-up round** (operator review policy, past the retry limit): installers detected by
+  command word; every N and S mutant fails with its intended reason; future-job positives (checkov
+  job, npm / trivy SBOM steps) pass. Verified by the orchestrator: no test weakened.
+- **Integration:** rebased onto `86cfe9c` without conflicts; stream regression `npm test` 467/467,
+  `pytest` 871 passed / 5 skipped, `run-parity` 1470 / 0, `smoke-install-ts` passes, `bash -n` py
+  smoke ok (the Python smoke is CI-only from this task on); cherry-picked as `c4b15a3`. TC-E2E-01
+  (all 14 jobs with real hashed installs) is verified by the next CI run.

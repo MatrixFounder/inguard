@@ -121,8 +121,8 @@ replaces that coverage (AC-1.7).
 
 ## Acceptance Criteria
 
-- [ ] AC-1.2: every install line uses a lock or the project form.
-- [ ] AC-1.3: TC-UNIT-01 passes.
+- [x] AC-1.2: every install line uses a lock or the project form.
+- [x] AC-1.3: TC-UNIT-01 passes.
 - [ ] AC-1.6: no CI install resolves without hashes.
 - [ ] AC-1.7: the metadata check runs in the smoke script and TC-UNIT-02 passes.
 - [ ] AC-11.6: `hatchling` in the sdist smoke comes from `docker/requirements-build.lock`.

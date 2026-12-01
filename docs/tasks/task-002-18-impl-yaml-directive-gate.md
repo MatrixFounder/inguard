@@ -49,8 +49,8 @@ gate, the `U+0020` / `U+0009` space definition, and the exotic-break and BOM rej
 #### File: `ts/test/core-policy-audit.test.mjs` and `python/tests/test_core_policy_audit.py`
 
 - The "B4" tests assert today that `%YAML 1.2` is accepted:
-  - `ts/test/core-policy-audit.test.mjs:901` `` loadPolicy(`%YAML 1.2\n---\n${DEFAULT_YAML}`) ``;
-  - `python/tests/test_core_policy_audit.py:976` `load_policy(f"%YAML 1.2\n---\n{DEFAULT_YAML}")`.
+  - `ts/test/core-policy-audit.test.mjs:901@0aac15c` `` loadPolicy(`%YAML 1.2\n---\n${DEFAULT_YAML}`) ``;
+  - `python/tests/test_core_policy_audit.py:976@0aac15c` `load_policy(f"%YAML 1.2\n---\n{DEFAULT_YAML}")`.
 - Both change to expect `PolicyError` (`policy_invalid`) for `%YAML 1.1`, `%YAML 1.2`, and
   `%YAML 1.3` (T2-OQ-3). The test titles state that every directive is rejected.
 
@@ -148,10 +148,10 @@ PyYAML and the `yaml` package (AC-9.2, rule C-13 step 6).
 
 ## Acceptance Criteria
 
-- [ ] AC-9.1: directive texts are rejected by both loaders in both runtimes with the stated
+- [x] AC-9.1: directive texts are rejected by both loaders in both runtimes with the stated
   error kinds.
-- [ ] AC-9.2: TC-E2E-01 passes; the developer's re-check of both libraries is in the hand-back.
-- [ ] Full regression passes; `.AGENTS.md` files updated.
+- [x] AC-9.2: TC-E2E-01 passes; the developer's re-check of both libraries is in the hand-back.
+- [x] Full regression passes; `.AGENTS.md` files updated.
 
 ## Notes
 

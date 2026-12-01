@@ -104,8 +104,8 @@ frontmatter above (body preserved verbatim — never drop a clause); ③ add one
 - **L-8** [runGuard check order and unbounded retries](issues/l-8-runguard-check-order-and-unbounded-retries.md) — severity `LOW`, status `documented`, opened 2026-11-30
 - **L-9** [Integral-float Unit.i is rejected in Python only](issues/l-9-integral-float-unit-i-is-rejected-in-python-only.md) — severity `SEV-4`, status `documented`, opened 2026-11-30
 - **L-10** [Node 22 leaves ^ raw in URL paths](issues/l-10-node-22-leaves-caret-raw-in-url-paths.md) — severity `SEV-4`, status `fixed`, opened 2026-11-30
-- **L-11** [Explicit YAML tags on rule-pack scalars diverge between runtimes](issues/l-11-explicit-yaml-tags-on-rule-pack-scalars-diverge-between-runtimes.md) — severity `SEV-4`, status `open`, opened 2026-12-01
-- **L-12** [YAML texts outside the C-13 gates load differently in TS and Python](issues/l-12-yaml-texts-outside-the-c-13-gates-load-differently-in-ts-and-python.md) — severity `SEV-4`, status `open`, opened 2026-12-01
+- **L-11** [Explicit YAML tags on rule-pack scalars diverge between runtimes](issues/l-11-explicit-yaml-tags-on-rule-pack-scalars-diverge-between-runtimes.md) — severity `SEV-4`, status `fixed`, opened 2026-12-01
+- **L-12** [YAML texts outside the C-13 gates load differently in TS and Python](issues/l-12-yaml-texts-outside-the-c-13-gates-load-differently-in-ts-and-python.md) — severity `SEV-4`, status `fixed`, opened 2026-12-01
 
 ## performance
 

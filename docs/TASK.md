@@ -304,8 +304,8 @@ test is executable. `both` means the TS and Python suites and the parity runner.
   locked install and after `docker/requirements-build.lock` is installed. The project is an
   editable checkout, a locally built wheel, or a locally built sdist.
 - AC-1.3 — `ts/test/ci-workflow.test.mjs` asserts AC-1.2 for every `pip install` line, including
-  `.github/workflows/ci.yml:359` `pip install '.[sidecar]'`,
-  `.github/workflows/ci.yml:199` `pip install -e .`, and
+  `.github/workflows/ci.yml:359@13860bc` `pip install '.[sidecar]'`,
+  `.github/workflows/ci.yml:199@13860bc` `pip install -e .`, and
   `scripts/smoke-install-py.sh:130@a2ba8a7` `"$target"`. It fails when a step installs from a bare
   specifier.
 - AC-1.4 — `pyproject.toml` dev extras (`pytest`, `pytest-asyncio`, `build`) carry upper bounds.
@@ -560,7 +560,7 @@ Design in the ARCHITECTURE delta. Observable contract below.
   - README examples (`llmJudge({ ... rubric: 'wi63-v2' ...})` and `LlmJudge(..., "wi63-v2", ...)`);
   - the eval-kit stub judges
     (`ts/src/eval-kit/index.ts:542` `rubric: 'wi63-v1'` and
-    `python/inguard/eval_kit/__init__.py:610` `rubric="wi63-v1"`);
+    `python/inguard/eval_kit/__init__.py:610@c3f7219` `rubric="wi63-v1"`);
   - `corpus/run_guard.json`, the offline eval baseline, and every `policy_sha256` expectation are
     regenerated.
 
@@ -719,7 +719,7 @@ Q-9 sub-items:
 
 - AC-11.1 — for each of the five mutants, `ci-workflow.test.mjs` gains an assertion. A test
   applies the mutant to a copy of `ci.yml` in memory and expects the structural test to fail.
-  - Today gate 7 runs `.github/workflows/ci.yml:469` `bash -c 'eval "$PF_SCRIPT"'`. The
+  - Today gate 7 runs `.github/workflows/ci.yml:469@13860bc` `bash -c 'eval "$PF_SCRIPT"'`. The
     script moves to a committed file (proposal: `eval/pf-sandbox.sh`).
   - Structural tests that inspect `PF_SCRIPT` then inspect that file.
   - After the move, a rule applies: no `eval` in any workflow `run:` step.

@@ -97,6 +97,16 @@ code.
   (stale since Task 002-09, which wires it into the CLI); the `INGUARD_AUTH_TOKEN` row lacks the
   32-character minimum and the non-loopback-bind requirement.
 
+#### Carried from the Task 002-13 code review
+
+- CHANGELOG `0.2.0`, construction options (TS and Python): `maxTokens: null` / `max_tokens=None`
+  now throws `TypeError` / `ValueError` (before: TS used 1024, Python stored `None`);
+  `httpDetector` / `HttpDetector` reject `maxTokens` above `2^53 - 1`; TS `id: null` and
+  `authToken: null` now mean absent, as Python `None` already did (C-11 null rule); TS `timeoutMs`
+  becomes optional with the Python default `5000`, and `timeoutMs` / `timeout_ms` is checked at
+  construction (`null` / `None`, non-integers and values outside `1..2^31 - 1` throw); `maxBatch` /
+  `maxBodyBytes` above `2^53 - 1` and a `model` that is not a valid identifier string throw.
+
 ### Component Integration
 
 Release Gate items that live in the PR description (renderings, oid, advisory, timings) are

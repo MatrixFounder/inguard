@@ -49,6 +49,12 @@ invalid or empty SBOM.
 
 - Name the SBOM assertions.
 
+#### Carried from the Task 002-25 review
+
+- Follow the installer guard rules listed in Task 002-27a. `npm sbom` and `trivy … --format
+  cyclonedx` steps pass the guard as written in the reviewer's scratch check; no Python lock is
+  needed for this task.
+
 ### Component Integration
 
 The developer takes the accepted `--scanners` spelling from `trivy image --help` of `0.76.2` in

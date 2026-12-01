@@ -173,7 +173,7 @@ character offsets across every package use **Unicode code points**.
     Joins `unit.text` with `"\n"` (omitting `speaker`), packs whole units, splits giant units
     reserving `special_token_overhead`, and recounts assembled windows. Output:
     `Promise<Window[]>`. UC-1.
-  - `sidecarTokenizer(opts)` — Input: `{url, timeoutMs, authToken?, maxBatch?, maxBodyBytes?,
+  - `sidecarTokenizer(opts)` — Input: `{url, timeoutMs?, authToken?, maxBatch?, maxBodyBytes?,
     allowInsecureHttp?, expectedModelSha256?}`. Output: `Tokenizer` calling `POST /v1/tokenize`
     with client batch chunking and redirects disabled. Python: `SidecarTokenizer(url,
     timeout_ms, auth_token, max_batch, max_body_bytes, *, allow_insecure_http,
@@ -190,9 +190,9 @@ character offsets across every package use **Unicode code points**.
     Both clients batch by count AND by serialized UTF-8 body size (`maxBodyBytes`, default
     `2,000,000`, below the sidecar's 2 MiB cap); Python serializes with `ensure_ascii=False`. A
     single text over `maxBodyBytes` yields `sidecar_413` locally without a request. Neither
-    client throws: invalid `timeoutMs`/`deadlineMs` (non-finite) yields `sidecar_timeout` /
+    client throws at run time: a non-finite `deadlineMs` yields `sidecar_timeout` /
     `tokenizer_timeout`; `authToken` must match RFC 6750 `b64token` (construction error
-    otherwise); `maxBatch`, `maxBodyBytes`, `maxTokens`, `overlapTokens` must be positive
+    otherwise); `timeoutMs` (default `5000`), `maxBatch`, `maxBodyBytes`, `maxTokens`, `overlapTokens` must be positive
     integers (construction error / typed `TokenizerError`). The Python client ignores proxy environment variables
     (`trust_env=False`); Node `fetch` honours `HTTP(S)_PROXY` only when the host process enables
     `NODE_USE_ENV_PROXY` or installs a global dispatcher — operators must not enable either for
@@ -219,7 +219,7 @@ character offsets across every package use **Unicode code points**.
     space classes come from one static code-point range table shared by both runtimes (no
     Unicode property lookups), so the class of every code point is identical across Unicode
     versions.
-  - `httpDetector(opts)` — Input: `{url, model, timeoutMs, authToken?, maxBatch?, revision?,
+  - `httpDetector(opts)` — Input: `{url, model, timeoutMs?, authToken?, maxBatch?, revision?,
     maxTokens?, maxBodyBytes?, allowInsecureHttp?, expectedModelSha256?}`. Output: `Detector`
     calling `POST /v1/score` with client batch chunking and redirects disabled. Python:
     `HttpDetector(url, model, timeout_ms, auth_token, max_batch, revision, max_tokens,

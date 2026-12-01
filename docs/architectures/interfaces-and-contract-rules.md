@@ -52,7 +52,7 @@ export interface Adapters {
 
 ```ts
 export interface SidecarTokenizerOptions {
-  url: string; timeoutMs: number; authToken?: string; maxBatch?: number; maxBodyBytes?: number;
+  url: string; timeoutMs?: number; authToken?: string; maxBatch?: number; maxBodyBytes?: number; // timeoutMs default 5000
   allowInsecureHttp?: boolean;     // only boolean true waives "http: with a non-loopback host"; other non-booleans: TypeError
   expectedModelSha256?: string;    // 64 lowercase hex, else TypeError
 }
@@ -120,7 +120,7 @@ class DetectOptions:
 | `signal?: AbortSignal` on `Adapters`, `Tokenizer`, `Detector.run` | absent | Python cancels through `asyncio` task cancellation; `deadline_ms` bounds every call |
 | `allowInsecureHttp`, `expectedModelSha256`, `maxUnits` | `allow_insecure_http`, `expected_model_sha256`, `max_units` | same meaning, `snake_case` |
 | finding in a detector result: any plain object that validates against `inguard.finding/1` | `Finding` instance whose fields validate; a dict is malformed | typed dataclass API (README states it) |
-| `timeoutMs` (required) on `httpDetector`/`sidecarTokenizer` | `timeout_ms` (default `5000`) | same unit (milliseconds) on the HTTP clients; Python `Tokenizer` methods take `timeout_s` |
+| `timeoutMs` (optional, default `5000`; C-11 construction check) on `httpDetector`/`sidecarTokenizer` | `timeout_ms` (default `5000`) | same unit (milliseconds) on the HTTP clients; Python `Tokenizer` methods take `timeout_s` |
 | `llmJudge({id?, ...})` | `LlmJudge(detector_id=...)` | same value; reported as `Detector.id` |
 | `maxBatch` (required) | `max_batch` (defaults `256` tokenize / `128` score) | same limits as the sidecar defaults |
 | typed errors matched by `instanceof` | typed exceptions | TS callers match `err.name` / `err.code`, never `instanceof` (ESM and CJS copies are distinct classes) |
@@ -767,6 +767,29 @@ state**, and **Neighbour-rule trace**.
   - TS: `Number.isSafeInteger` and `> 0`.
   - Python: an `int` that is not a `bool`, at most `2^53 - 1`. A Python float, including `1.0`, is
     rejected, and no vector asserts `1.0`.
+  - Absent and `null` (one rule for every optional constructor option of `llmJudge` /
+    `LlmJudge` and `httpDetector` / `HttpDetector`, extending AD-1): TS `undefined` and an omitted
+    Python argument mean absent. Where the Python parameter defaults to `None` (for example
+    `id` / `detector_id`, `revision`, `authToken` / `auth_token`, and the two AD-1 options), TS
+    `null` and Python `None` also mean absent. Where the Python parameter defaults to a value
+    (`maxTokens` / `max_tokens` = 1024; `maxBatch`, `maxBodyBytes`, `timeoutMs` and their
+    Python twins), TS `null` and Python `None` are rejected (`TypeError` / `ValueError`), and an
+    absent option takes the same default in both runtimes (`timeoutMs` / `timeout_ms` = 5000; the
+    TS type marks it optional). `timeoutMs` is a positive integer of at most `2^31 - 1` (the
+    largest delay a Node timer honours; Python applies the same bound), checked at construction;
+    `maxBatch` and `maxBodyBytes` are positive safe integers through the same helper as
+    `maxTokens`. Each option, required ones included (`transport`, `model`, `url`), is read once.
+    The required `model` of `httpDetector` / `HttpDetector` must satisfy the `revision` rule
+    (string, single-line identifier pattern, 1..128 code points), because it is the default
+    `revision` and part of the detector id; otherwise `TypeError` / `ValueError` (Task 002-13
+    review, round 2: TS built `sidecar:null` from `model: null` while Python raised
+    `AttributeError`). A missing required argument is Python's own call `TypeError` (raised before
+    the constructor body runs); TS throws `TypeError` from the same check. String options are
+    stored as exact `str` copies in Python (`url`, `model`, `revision`, `auth_token`,
+    `detector_id`), and pattern checks match the whole string (`fullmatch`; a trailing line feed is
+    rejected in both runtimes). Shared vectors pin `null` / `None` for every such
+    option (Task 002-13 review, MINOR-1; before it, TS threw on `id: null` and `authToken: null`
+    while Python treated `None` as absent).
 
   A test string holds a line break that Python `splitlines()` and JS treat differently and an astral character.
 - **`maxUnits` in `detect`:** `detect` forwards `maxUnits` unchanged and does not validate it. A
@@ -900,10 +923,16 @@ state**, and **Neighbour-rule trace**.
 
     File loaders decode UTF-8 strictly and must not strip a byte-order mark themselves: TS
     `new TextDecoder('utf-8', {fatal: true, ignoreBOM: true})` (the default `ignoreBOM: false`
-    drops one leading `U+FEFF` before Gate A runs), Python `read_text(encoding='utf-8')`
-    (keeps it). Gate A then sees the same text in both runtimes, strips exactly one leading
-    `U+FEFF`, and rejects a second one. A file that starts with two byte-order marks is
-    rejected in both; before, TS loaded it and Python rejected it.
+    drops one leading `U+FEFF` before Gate A runs), Python `path.read_bytes().decode('utf-8')`
+    (keeps the byte-order mark and every `\r`; `read_text` is not used, because its universal
+    newlines turn a bare `\r` into `\n` before Gate A runs — Task 002-18 review, round 2,
+    N-1). Gate A then sees the same text in both runtimes, strips exactly one leading `U+FEFF`,
+    and rejects a second one and a bare `\r`. A file that starts with two byte-order marks is
+    rejected in both; before, TS loaded it and Python rejected it. The same decoding applies to
+    every file that a library code path reads and hands to a policy or rule-pack loader (the
+    rule-pack file loader and the eval-kit policy file). The install smoke scripts read the
+    bundled `default-v1.yaml`, which holds no `\r` and no byte-order mark (the asset tests and
+    the policy character gate already fail on either), and are not loader paths.
 
     For policies A1 is the existing character gate plus the unpaired-surrogate clause; policies
     keep rejecting a leading `U+FEFF`. For rule packs it widens the first version of Gate A
@@ -1038,6 +1067,15 @@ state**, and **Neighbour-rule trace**.
     JSON policy text allows 65 (an empty innermost collection at depth 64). Both runtimes agree
     on both forms; the one-level difference between the two forms is accepted (Task 002-18
     review, orchestrator clarification).
+  - **D7, key length.** The span from a mapping key's first code point to its `:` indicator
+    (the key text plus any spaces between the key and `:`) holds at most 512 code points; a longer
+    span is rejected; 512 is accepted. Both runtimes count code points over that span. Without it
+    `yaml` rejects an implicit key whose `:` comes more than 1,024 UTF-16 units after the key's
+    start, while PyYAML counts 1,024 code points, so a key of 513 to 1,024 astral characters, or a
+    shorter key padded with spaces before `:`, loaded in Python and failed in TS (free-form keys
+    such as `args_schema` property names in policies; Task 002-18 review, rounds 2 and 3, N-2 and
+    N-6; orchestrator amendment). 512 code points are at most 1,024 UTF-16 units, so every
+    accepted span is below both libraries' limits.
   - **Detection.** Python reads the same `yaml.parse` events that Gate C reads: `ScalarEvent.style`
     (`'"'`, `"'"`, `'|'`, `'>'`), `start_mark.line` against `end_mark.line`, `end_mark.index`
     into the text for D1(c) and D2, `flow_style` and a child counter per collection frame for D2,
@@ -1212,7 +1250,8 @@ state**, and **Neighbour-rule trace**.
     `reject-empty-flow-map-as-key` (`{}: x`), `reject-block-literal-pattern` (`pattern: |`),
     `reject-block-folded-strip-description` (`description: >-`), `reject-block-indent-indicator`
     (`|2`), `reject-block-literal-eof-no-newline` (a `|` block as the last lines, no final
-    LF), `reject-anchor-on-scalar`, `reject-alias` (`pack: &a ...`, `description: *a`),
+    LF), `reject-anchor-on-scalar`, `reject-anchor-on-pack-scalar` (the former accept vector
+    with an anchor on a pack scalar, renamed), `reject-alias` (`pack: &a ...`, `description: *a`),
     `reject-anchor-name-with-hash` (`pack: &x# "unit-pack"`).
   - Policies, reject: `reject-tab-in-comment`, `reject-bare-cr` (first `\n` written `\r`),
     `reject-lone-surrogate-raw`, `reject-escaped-surrogate-pair` (`policy_id: "unit-\ud83d\ude00"`),
