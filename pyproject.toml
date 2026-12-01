@@ -33,8 +33,17 @@ dev = [
 packages = ["python/inguard"]
 exclude = ["**/.AGENTS.md"]
 
+# Seven runtime schemas listed one by one: hatch `exclude` does not reach a force-included
+# directory (the wheel smoke saw schemas/archive leak), so the archive is left out by omission.
+# Task 002-02 adds `rules` and `doc`.
 [tool.hatch.build.targets.wheel.force-include]
-"schemas" = "inguard/_bundled/schemas"
+"schemas/policy.schema.json" = "inguard/_bundled/schemas/policy.schema.json"
+"schemas/finding.schema.json" = "inguard/_bundled/schemas/finding.schema.json"
+"schemas/decision.schema.json" = "inguard/_bundled/schemas/decision.schema.json"
+"schemas/audit.schema.json" = "inguard/_bundled/schemas/audit.schema.json"
+"schemas/tool-policy.schema.json" = "inguard/_bundled/schemas/tool-policy.schema.json"
+"schemas/judge-response.schema.json" = "inguard/_bundled/schemas/judge-response.schema.json"
+"schemas/sidecar-score.schema.json" = "inguard/_bundled/schemas/sidecar-score.schema.json"
 "assets" = "inguard/_bundled/assets"
 
 [tool.hatch.build.targets.sdist]
@@ -44,7 +53,7 @@ include = [
     "assets",
     "pyproject.toml",
 ]
-exclude = ["**/.AGENTS.md"]
+exclude = ["**/.AGENTS.md", "schemas/archive"]
 
 [tool.pytest.ini_options]
 testpaths = ["python/tests"]

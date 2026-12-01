@@ -21,7 +21,7 @@ to the tested minor version.
 | Component | Version (checked 2026-11-27) | Justification |
 | --- | --- | --- |
 | Python | `>= 3.12` (D-9) | Modern typing, `asyncio`, `hashlib`, `secrets`, `importlib.resources` |
-| `hatchling` (build) | `>= 1.25.0` | Bundles `python/inguard` plus root `schemas/` and `assets/` via `force-include` |
+| `hatchling` (build) | `>= 1.25.0` | Bundles `python/inguard` plus the runtime `schemas/*.schema.json` files (listed one by one, archive left out) and root `assets/` via `force-include` |
 | `jsonschema` | `4.26.0` | Draft 2020-12 validation matching TS `ajv` against `schemas/` |
 | `PyYAML` | `6.0.4` | Safe YAML loading (`safe_load`) for policies and rule packs |
 | `httpx` | `0.29.0` (tested 2026-11-30) | Async HTTP client with timeouts and `follow_redirects=False` |

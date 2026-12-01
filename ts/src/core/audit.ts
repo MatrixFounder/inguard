@@ -1,5 +1,5 @@
 /**
- * Text-free `inguard.audit/1` record builder (`inguard/core`).
+ * Text-free `inguard.audit/2` record builder (`inguard/core`).
  *
  * Every row is assembled from an explicit field whitelist (unknown params never reach the row),
  * `as_said` / `nonce` are reduced to SHA-256 digests, and the result is validated against
@@ -23,7 +23,7 @@ const BLANK_RE = /^[\p{White_Space}\p{Cf}]*$/u;
 
 /**
  * Typed error thrown by `buildAuditRecord` when the assembled row would violate
- * `inguard.audit/1` (bad identifier, enum, span ordering, or unhashable text).
+ * `inguard.audit/2` (bad identifier, enum, span ordering, or unhashable text).
  * Messages never echo input values.
  */
 export class AuditError extends Error {
@@ -142,7 +142,7 @@ function isNonNegInt(value: unknown): value is number {
 }
 
 /**
- * Builds a schema-valid, text-free `inguard.audit/1` `AuditRecord` for any of
+ * Builds a schema-valid, text-free `inguard.audit/2` `AuditRecord` for any of
  * the four stages (`guard_input`, `output`, `secrets`, `tool_call`).
  *
  * `as_said` -> `quote_sha256 = sha256(utf8(as_said))`, `nonce` -> `nonce_sha256`; neither raw
@@ -153,7 +153,7 @@ function isNonNegInt(value: unknown): value is number {
  *
  * @param params - Stage envelope, positions, hashes, and closed error/action codes.
  * @returns Deep-frozen schema-valid `AuditRecord`.
- * @throws {AuditError} With code `'audit_invalid'` when the row violates `inguard.audit/1`
+ * @throws {AuditError} With code `'audit_invalid'` when the row violates `inguard.audit/2`
  *   (including `unit_from > unit_to`, or `char_from > char_to` inside one unit).
  */
 export function buildAuditRecord(params: BuildAuditRecordParams): AuditRecord {
@@ -181,7 +181,7 @@ export function buildAuditRecord(params: BuildAuditRecordParams): AuditRecord {
   const nonce = digestOf(p.nonce, 'nonce');
 
   const record: Rec = {
-    schema: 'inguard.audit/1',
+    schema: 'inguard.audit/2',
     record_kind: orNull(p.record_kind),
     ts: p.ts === undefined || p.ts === null ? new Date().toISOString() : p.ts,
     stage: orNull(p.stage),
@@ -223,7 +223,7 @@ export function buildAuditRecord(params: BuildAuditRecordParams): AuditRecord {
 
   const verdict = validateSchema('audit', record);
   if (!verdict.ok) {
-    throw new AuditError(`audit record violates inguard.audit/1: ${verdict.errors.join('; ')}`);
+    throw new AuditError(`audit record violates inguard.audit/2: ${verdict.errors.join('; ')}`);
   }
   const span = record.span as Rec | null;
   if (span !== null) {

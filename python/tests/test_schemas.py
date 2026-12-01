@@ -28,6 +28,7 @@ EXPECTED_ERROR_CODES = [
     "judge_timeout",
     "deadline_exceeded",
     "adapter_missing",
+    "detector_error",
 ]
 
 EXPECTED_SECRET_KINDS_AND_ALIASES = [
@@ -144,7 +145,7 @@ VALID_DECISION: dict[str, Any] = {
 }
 
 VALID_AUDIT: dict[str, Any] = {
-    "schema": "inguard.audit/1",
+    "schema": "inguard.audit/2",
     "record_kind": "decision",
     "ts": "2026-11-28T22:00:00Z",
     "stage": "guard_input",
@@ -868,3 +869,19 @@ def test_fix7_sidecar_healthz_unready_and_error_defs() -> None:
     assert v("error_response", {"error": "boom"}) is False
     assert v("error_response", {}) is False
     assert v("error_response", {"error": "internal_error", "detail": "x"}) is False
+
+
+def test_schema_ids_and_audit_const_pin_v2() -> None:
+    """Task 002-01: decision and audit are `/2`; the other five runtime schemas keep `/1`."""
+    expected = {
+        "policy": "inguard.policy/1",
+        "finding": "inguard.finding/1",
+        "decision": "inguard.decision/2",
+        "audit": "inguard.audit/2",
+        "tool-policy": "inguard.tool_policy/1",
+        "judge-response": "inguard.judge_response/1",
+        "sidecar-score": "inguard.sidecar_score/1",
+    }
+    for name, schema_id in expected.items():
+        assert get_schema(name)["$id"] == schema_id, name
+    assert get_schema("audit")["properties"]["schema"]["const"] == "inguard.audit/2"

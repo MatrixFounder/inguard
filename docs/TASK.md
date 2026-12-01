@@ -306,7 +306,7 @@ test is executable. `both` means the TS and Python suites and the parity runner.
 - AC-1.3 — `ts/test/ci-workflow.test.mjs` asserts AC-1.2 for every `pip install` line, including
   `.github/workflows/ci.yml:359` `pip install '.[sidecar]'`,
   `.github/workflows/ci.yml:199` `pip install -e .`, and
-  `scripts/smoke-install-py.sh:130` `"$target"`. It fails when a step installs from a bare
+  `scripts/smoke-install-py.sh:130@a2ba8a7` `"$target"`. It fails when a step installs from a bare
   specifier.
 - AC-1.4 — `pyproject.toml` dev extras (`pytest`, `pytest-asyncio`, `build`) carry upper bounds.
 - AC-1.5 — WI-7 lock test, in the Python suite: every `docker/requirements-*.lock` and CI lock pin

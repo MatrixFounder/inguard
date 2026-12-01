@@ -7,7 +7,8 @@
 #   2. `git+file://<repo>#<HEAD>`   (the git-tag path; `prepare` builds dist inside npm's clone)
 # Smoke per path: all ten `inguard/<pkg>` subpaths + the root import, verifyAssetPins(),
 # loadPolicy(default-v1 from the PACKAGED assets), normalize(), require('inguard/package.json'),
-# no .map files, schemas/ and assets/ inside the installed package, installed copy not a symlink
+# no .map files, schemas/ and assets/ inside the installed package, schemas/archive absent from the
+# pack listing and the installed package (Task 002-01), installed copy not a symlink
 # into the repo.
 #
 # The git+file path installs the COMMITTED HEAD only (uncommitted changes are not included). A
@@ -119,6 +120,7 @@ check_install() {
   [ -d "$pkgdir" ] || fail "$label: $pkgdir missing"
   [ ! -L "$pkgdir" ] || fail "$label: installed package is a symlink (not an isolated copy)"
   [ -d "$pkgdir/schemas" ] || fail "$label: schemas/ missing from installed package"
+  [ ! -e "$pkgdir/schemas/archive" ] || fail "$label: schemas/archive shipped in the installed package"
   [ -d "$pkgdir/assets" ] || fail "$label: assets/ missing from installed package"
   [ -f "$pkgdir/assets/policies/default-v1.yaml" ] || fail "$label: default-v1.yaml missing"
   local maps
@@ -154,6 +156,9 @@ TARBALL="$(find "$PACK_DIR" -maxdepth 1 -name 'inguard-*.tgz' | head -1)"
 # Capture the listing first: `tar | grep -q` can die of SIGPIPE under pipefail.
 TAR_LISTING="$(tar -tzf "$TARBALL")"
 if grep -q '\.map$' <<<"$TAR_LISTING"; then fail "tarball contains .map files"; fi
+# schemas/archive (stored inguard.*/1 schemas, Task 002-01) must never ship.
+if grep -q 'schemas/archive' <<<"$TAR_LISTING"; then fail "tarball contains schemas/archive"; fi
+log "tarball: schemas/archive absent from the npm pack listing"
 
 PROJ_TGZ="$(new_project tarball)"
 (cd "$PROJ_TGZ" && npm install "${NPM_FLAGS[@]}" "$TARBALL")

@@ -128,13 +128,15 @@ injection-guard/
 - **Implemented Functions:** All functions of all 10 packages plus `inguard.sidecar`.
 - **Technologies:** Python `>= 3.12`, `hatchling` build backend, `jsonschema` `4.26.0`, `PyYAML`
   `6.0.4`, `httpx` `0.29.0`, `certifi >= 2026.10.18` (floor, AD-11).
-- **Archive exclusion:** `schemas/archive/` stays out of the wheel and the sdist through
-  `exclude = ["schemas/archive"]` in the hatch wheel and sdist targets (and the sdist
-  `include` entry `schemas` is narrowed accordingly). The npm tarball excludes it through the
-  `files` negation above. The isolated install smoke asserts absence in all three.
+- **Archive exclusion:** `schemas/archive/` stays out of all three artifacts. The wheel lists the
+  runtime schema files one by one in `force-include` (hatch `exclude` does not apply to
+  force-included paths, so the archive is left out by omission). The sdist uses
+  `exclude = ["schemas/archive"]`. The npm tarball uses the `files` negation above. The isolated
+  install smoke asserts absence in the pack listing, the installed package, the wheel and the
+  sdist.
 - **Wheel and sdist bundling:** `pyproject.toml` configures `[tool.hatch.build.targets.wheel]`
-  with `packages = ["python/inguard"]` and `force-include` mapping root `schemas/` and `assets/`
-  into `inguard/_bundled/`, plus `[tool.hatch.build.targets.sdist]` `include = ["python/inguard",
+  with `packages = ["python/inguard"]` and `force-include` mapping each runtime `schemas/*.schema.json` file
+  (not the directory) and root `assets/` into `inguard/_bundled/`, plus `[tool.hatch.build.targets.sdist]` `include = ["python/inguard",
   "schemas", "assets", "pyproject.toml"]`. `inguard._resources` reads via
   `importlib.resources.files("inguard") / "_bundled"` in installed wheels and falls back to repo
   root in editable installs.

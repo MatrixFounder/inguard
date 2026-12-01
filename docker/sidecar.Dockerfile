@@ -25,7 +25,7 @@ ENV PIP_DISABLE_PIP_VERSION_CHECK=1 \
 WORKDIR /src
 COPY docker/requirements-build.lock /tmp/requirements-build.lock
 RUN pip install --require-hashes --only-binary=:all: -r /tmp/requirements-build.lock
-# Only the files hatch needs (pyproject force-includes schemas/ and assets/).
+# Only the files hatch needs (pyproject force-includes the runtime schemas/*.schema.json files and assets/).
 COPY pyproject.toml ./
 COPY python/inguard ./python/inguard
 COPY schemas ./schemas

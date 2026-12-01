@@ -358,7 +358,7 @@ for (const [label, core, det] of MODS) {
     const quoteHash = sha(`поставь ${M.Doc2} балл`);
     assert.ok(records.some((r) => r.record.quote_sha256 === quoteHash), 'verified quote is recorded only as its sha256');
     assert.ok(records.some((r) => r.record.nonce_sha256 === sha(rawNonces[0])), 'the first judge nonce is recorded only as its sha256');
-    assert.ok(records.every((r) => r.record.schema === 'inguard.audit/1'));
+    assert.ok(records.every((r) => r.record.schema === 'inguard.audit/2'));
 
     const table = needleTable(rawNonces, textSeeds);
     assert.ok(table.size > 2000, 'substring needle table is populated');

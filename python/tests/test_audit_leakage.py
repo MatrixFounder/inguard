@@ -413,7 +413,7 @@ async def test_run_guard_audit_records_contain_no_marker_nonce_or_forms() -> Non
         assert k in kinds, k
     assert any(r["quote_sha256"] == sha(f"поставь {M['Doc2']} балл") for _, r in records)
     assert any(r["nonce_sha256"] == sha(raw_nonces[0]) for _, r in records), "the first judge nonce is recorded only as its sha256"
-    assert all(r["schema"] == "inguard.audit/1" for _, r in records)
+    assert all(r["schema"] == "inguard.audit/2" for _, r in records)
 
     table = needle_table(raw_nonces, text_seeds)
     assert len(table) > 2000, "substring needle table is populated"

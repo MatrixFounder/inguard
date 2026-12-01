@@ -1,4 +1,4 @@
-"""Text-free `inguard.audit/1` record builder (`inguard.core`).
+"""Text-free `inguard.audit/2` record builder (`inguard.core`).
 
 Every row is assembled from an explicit field whitelist, `as_said` / `nonce` are reduced to
 SHA-256 digests, and the result is validated against `schemas/audit.schema.json` before it is
@@ -33,7 +33,7 @@ _NULL_SEVERITY_LAYERS = frozenset({"L1", "output", "secrets"})
 
 
 class AuditError(ValueError):
-    """Typed error raised by `build_audit_record` when the row would violate `inguard.audit/1`.
+    """Typed error raised by `build_audit_record` when the row would violate `inguard.audit/2`.
 
     Messages never echo input values.
     """
@@ -121,7 +121,7 @@ def _assemble(params: BuildAuditRecordParams) -> AuditRecord:
     nonce = _digest(p.nonce, "nonce")
 
     record = AuditRecord(
-        schema="inguard.audit/1",
+        schema="inguard.audit/2",
         record_kind=p.record_kind,
         ts=_default_ts() if p.ts is None else p.ts,
         stage=p.stage,
@@ -165,7 +165,7 @@ def _assemble(params: BuildAuditRecordParams) -> AuditRecord:
     except (TypeError, ValueError):
         raise AuditError("audit record is not JSON-serializable") from None
     if problems:
-        raise AuditError("audit record violates inguard.audit/1: " + "; ".join(problems))
+        raise AuditError("audit record violates inguard.audit/2: " + "; ".join(problems))
     if span is not None and all(
         _is_nonneg_int(v) for v in (span.unit_from, span.unit_to, span.char_from, span.char_to)
     ):
@@ -177,7 +177,7 @@ def _assemble(params: BuildAuditRecordParams) -> AuditRecord:
 
 
 def build_audit_record(params: BuildAuditRecordParams) -> AuditRecord:
-    """Build a schema-valid, text-free `inguard.audit/1` `AuditRecord`.
+    """Build a schema-valid, text-free `inguard.audit/2` `AuditRecord`.
 
     `as_said` becomes `quote_sha256 = sha256(utf8(as_said))` and `nonce` becomes
     `nonce_sha256`; neither raw value is stored. `severity` is forced to `None` for layers
@@ -193,7 +193,7 @@ def build_audit_record(params: BuildAuditRecordParams) -> AuditRecord:
         Frozen schema-valid `AuditRecord`.
 
     Raises:
-        AuditError: With `code == "audit_invalid"` when the row violates `inguard.audit/1`
+        AuditError: With `code == "audit_invalid"` when the row violates `inguard.audit/2`
             (including `unit_from > unit_to`, or `char_from > char_to` inside one unit).
     """
     try:

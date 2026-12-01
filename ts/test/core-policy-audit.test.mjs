@@ -21,7 +21,7 @@ const MODS = [
 
 // Pinned cross-runtime values (identical literals live in python/tests/test_core_policy_audit.py).
 const DEFAULT_V1_SHA256 = '959c2f791d55fe4893e48ae1502c514831a30edc4fd47beef6dc735c17ef4af0';
-const E2E_GOLDEN_SHA256 = '81c18c4bb9964f73de449eebd2f1d285532b11efcee6754b0a2662b1da312053';
+const E2E_GOLDEN_SHA256 = '5a003b89fef5e27844e13e2c5c442bd8967f94be60bbfd557cf3d21b914772b7';
 
 const TOKEN = 'zq7Xk9Lm2Pw4';
 const TOKEN2 = 'Hv3Rt8Yu5Bn6';
@@ -638,7 +638,7 @@ test('buildAuditRecord: four stages are schema-valid and text-free (AC-1.6, AC-3
     for (const row of rows) {
       const v = schemas.validateSchema('audit', row);
       assert.equal(v.ok, true, `${label}: ${row.stage}: ${v.errors}`);
-      assert.equal(row.schema, 'inguard.audit/1', label);
+      assert.equal(row.schema, 'inguard.audit/2', label);
       assert.equal(row.ts, TS, label);
       assert.ok(Object.isFrozen(row), label);
     }

@@ -132,7 +132,8 @@ export type ErrorCode =
   | 'judge_error'
   | 'judge_timeout'
   | 'deadline_exceeded'
-  | 'adapter_missing';
+  | 'adapter_missing'
+  | 'detector_error';
 
 export const ERROR_CODES: readonly ErrorCode[] = Object.freeze([
   'policy_missing',
@@ -151,6 +152,7 @@ export const ERROR_CODES: readonly ErrorCode[] = Object.freeze([
   'judge_timeout',
   'deadline_exceeded',
   'adapter_missing',
+  'detector_error',
 ]);
 
 export type SecretKind =
@@ -305,7 +307,7 @@ export type AuditToolVerdict = 'allow' | 'deny' | 'approve';
 export type AuditToolLabel = 'A' | 'B' | 'C';
 
 export interface AuditRecord {
-  readonly schema: 'inguard.audit/1';
+  readonly schema: 'inguard.audit/2';
   readonly record_kind: AuditRecordKind;
   readonly ts: string;
   readonly stage: AuditStage;

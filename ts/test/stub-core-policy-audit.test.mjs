@@ -74,7 +74,7 @@ test('TC-E2E-01 (contract): inguard/core policy, severity, decide, and audit res
       action: 'hold',
       ts: '2026-01-02T03:04:05.678Z',
     });
-    assert.equal(auditRow.schema, 'inguard.audit/1', label);
+    assert.equal(auditRow.schema, 'inguard.audit/2', label);
     assert.equal(auditRow.action, 'hold', label);
     assert.equal(auditRow.ts, '2026-01-02T03:04:05.678Z', label);
     assert.equal(schemasMod.validateSchema('audit', auditRow).ok, true, `${label}:auditSchema`);

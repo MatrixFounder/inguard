@@ -126,6 +126,7 @@
     "dist",
     "!dist/**/*.map",
     "schemas",
+    "!schemas/archive",
     "assets"
   ],
   "scripts": {

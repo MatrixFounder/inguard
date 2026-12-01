@@ -7,7 +7,8 @@
 #   - wheel  + [sidecar] extra : imports every inguard.* package incl. inguard.sidecar
 #   - sdist  (base install)    : imports every inguard.* package except inguard.sidecar
 # Smoke per venv: verify_asset_pins(), load_policy(default-v1 from the BUNDLED assets), normalize(),
-# inguard._bundled/{schemas,assets} exist inside site-packages, the module is not loaded from the repo.
+# inguard._bundled/{schemas,assets} exist inside site-packages, schemas/archive is absent from the
+# wheel, the sdist and the installed _bundled/schemas (Task 002-01), the module is not loaded from the repo.
 #
 # Every venv (build venv and both install venvs) first gets the hash-pinned pip from
 # scripts/requirements-pip.lock (pip's vendored certifi must not trust the revoked emSign root,
@@ -76,6 +77,16 @@ SDIST="$(find "$DIST" -maxdepth 1 -name 'inguard-*.tar.gz' | head -1)"
 [ -n "$WHEEL" ] || fail "no wheel built"
 [ -n "$SDIST" ] || fail "no sdist built"
 
+# schemas/archive (stored inguard.*/1 schemas, Task 002-01) must be absent from both artifacts.
+# Capture listings first: `| grep -q` can die of SIGPIPE under pipefail.
+WHEEL_LISTING="$("$PY" -I -c 'import sys, zipfile; print("\n".join(zipfile.ZipFile(sys.argv[1]).namelist()))' "$WHEEL")"
+SDIST_LISTING="$(tar -tzf "$SDIST")"
+grep -q 'inguard/_bundled/schemas/' <<<"$WHEEL_LISTING" || fail "wheel has no bundled schemas (listing broken?)"
+if grep -q 'schemas/archive' <<<"$WHEEL_LISTING"; then fail "wheel contains schemas/archive"; fi
+grep -q '/schemas/' <<<"$SDIST_LISTING" || fail "sdist has no schemas (listing broken?)"
+if grep -q 'schemas/archive' <<<"$SDIST_LISTING"; then fail "sdist contains schemas/archive"; fi
+log "wheel and sdist: schemas/archive absent"
+
 # --- smoke program -------------------------------------------------------------------------------
 cat > "$WORK/smoke.py" <<'PY'
 import importlib
@@ -105,6 +116,8 @@ if repo_root in pkg_dir.parents:
 if "site-packages" not in pkg_dir.parts:
     raise SystemExit(f"inguard not imported from site-packages: {pkg_dir}")
 for sub in ("schemas", "assets"):
+    if (pkg_dir / "_bundled" / sub / "archive").exists():
+        raise SystemExit(f"_bundled/{sub}/archive shipped in installed package")
     if not (pkg_dir / "_bundled" / sub).is_dir():
         raise SystemExit(f"_bundled/{sub} missing in installed package")
     if (pkg_dir / "_bundled" / sub) != get_resource_dir(sub).resolve():

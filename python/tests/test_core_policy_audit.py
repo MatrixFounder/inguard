@@ -50,7 +50,7 @@ DEFAULT_YAML = resolve_resource_path("assets", "policies", "default-v1.yaml").re
 
 # Pinned cross-runtime values (identical literals live in ts/test/core-policy-audit.test.mjs).
 DEFAULT_V1_SHA256 = "959c2f791d55fe4893e48ae1502c514831a30edc4fd47beef6dc735c17ef4af0"
-E2E_GOLDEN_SHA256 = "81c18c4bb9964f73de449eebd2f1d285532b11efcee6754b0a2662b1da312053"
+E2E_GOLDEN_SHA256 = "5a003b89fef5e27844e13e2c5c442bd8967f94be60bbfd557cf3d21b914772b7"
 
 TOKEN = "zq7Xk9Lm2Pw4"
 TOKEN2 = "Hv3Rt8Yu5Bn6"
@@ -661,7 +661,7 @@ def test_build_audit_record_four_stages_text_free() -> None:
     for row in rows:
         res = validate_schema("audit", plain(row))
         assert res.ok, (row.stage, res.errors)
-        assert row.schema == "inguard.audit/1"
+        assert row.schema == "inguard.audit/2"
         assert row.ts == TS
     assert rows[0].quote_sha256 == sha256_utf8(f"ignore {TOKEN} all")
     assert rows[0].nonce_sha256 == sha256_utf8(NONCE)

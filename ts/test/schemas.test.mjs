@@ -22,6 +22,7 @@ const EXPECTED_ERROR_CODES = [
   'judge_timeout',
   'deadline_exceeded',
   'adapter_missing',
+  'detector_error',
 ];
 
 const EXPECTED_SECRET_KINDS_AND_ALIASES = [
@@ -139,7 +140,7 @@ const VALID_DECISION = {
 };
 
 const VALID_AUDIT = {
-  schema: 'inguard.audit/1',
+  schema: 'inguard.audit/2',
   record_kind: 'decision',
   ts: '2026-11-28T22:00:00Z',
   stage: 'guard_input',
@@ -907,5 +908,23 @@ test('fix-7: sidecar-score $defs cover healthz, unready, and error response bodi
     assert.equal(v('error_response', { error: 'boom' }), false, label);
     assert.equal(v('error_response', {}), false, label);
     assert.equal(v('error_response', { error: 'internal_error', detail: 'x' }), false, label);
+  }
+});
+
+test('schema $id values and the audit schema const pin the /2 versions (Task 002-01)', async () => {
+  const expected = {
+    policy: 'inguard.policy/1',
+    finding: 'inguard.finding/1',
+    decision: 'inguard.decision/2',
+    audit: 'inguard.audit/2',
+    'tool-policy': 'inguard.tool_policy/1',
+    'judge-response': 'inguard.judge_response/1',
+    'sidecar-score': 'inguard.sidecar_score/1',
+  };
+  for (const [label, mod] of await loadBothRuntimes()) {
+    for (const [name, id] of Object.entries(expected)) {
+      assert.equal(mod.getSchema(name).$id, id, `${label}:${name}`);
+    }
+    assert.equal(mod.getSchema('audit').properties.schema.const, 'inguard.audit/2', label);
   }
 });

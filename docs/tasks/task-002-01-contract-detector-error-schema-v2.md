@@ -42,7 +42,7 @@ runtimes, so that four code sets agree and stored `/1` documents keep a validato
 - `ErrorCode` union / `Literal` and `ERROR_CODES` add `detector_error` (17 members).
 - `AuditRecord.schema` becomes `'inguard.audit/2'` / `Literal["inguard.audit/2"]`.
 - The `AuditRecord` docstring names `inguard.audit/2`:
-  `python/inguard/_types.py:327` `Text-free`.
+  `python/inguard/_types.py:327@ee8925a` `Text-free`.
 
 #### File: `ts/src/core/audit.ts` and `python/inguard/core/audit.py`
 
@@ -84,19 +84,19 @@ runtimes, so that four code sets agree and stored `/1` documents keep a validato
 
 - `EXPECTED_ERROR_CODES` adds `detector_error`; the expected ids name `/2`.
 - The `VALID_AUDIT` fixtures carry `schema: 'inguard.audit/2'`:
-  - `ts/test/schemas.test.mjs:142` `schema: 'inguard.audit/1'`;
-  - `python/tests/test_schemas.py:147` `"schema": "inguard.audit/1"`.
+  - `ts/test/schemas.test.mjs:142@ee8925a` `schema: 'inguard.audit/1'`;
+  - `python/tests/test_schemas.py:147@ee8925a` `"schema": "inguard.audit/1"`.
 
 #### File: tests that assert `inguard.audit/1`
 
 Each assertion below changes to `inguard.audit/2`:
 
-- `ts/test/audit-leakage.test.mjs:361` `r.record.schema === 'inguard.audit/1'`
-- `python/tests/test_audit_leakage.py:416` `r["schema"] == "inguard.audit/1"`
-- `ts/test/core-policy-audit.test.mjs:641` `row.schema, 'inguard.audit/1'`
-- `python/tests/test_core_policy_audit.py:664` `assert row.schema == "inguard.audit/1"`
-- `ts/test/stub-core-policy-audit.test.mjs:77` `auditRow.schema, 'inguard.audit/1'`
-- `python/tests/test_stub_core_policy_audit.py:82` `assert audit_row.schema == "inguard.audit/1"`
+- `ts/test/audit-leakage.test.mjs:361@ee8925a` `r.record.schema === 'inguard.audit/1'`
+- `python/tests/test_audit_leakage.py:416@ee8925a` `r["schema"] == "inguard.audit/1"`
+- `ts/test/core-policy-audit.test.mjs:641@ee8925a` `row.schema, 'inguard.audit/1'`
+- `python/tests/test_core_policy_audit.py:664@ee8925a` `assert row.schema == "inguard.audit/1"`
+- `ts/test/stub-core-policy-audit.test.mjs:77@ee8925a` `auditRow.schema, 'inguard.audit/1'`
+- `python/tests/test_stub_core_policy_audit.py:82@ee8925a` `assert audit_row.schema == "inguard.audit/1"`
 
 #### File: `ts/src/.AGENTS.md` and `python/inguard/.AGENTS.md`
 
@@ -153,14 +153,14 @@ Each assertion below changes to `inguard.audit/2`:
 
 ## Acceptance Criteria
 
-- [ ] AC-5.1: both `$id` values and the audit `schema` const read `/2`; the enums add only
+- [x] AC-5.1: both `$id` values and the audit `schema` const read `/2`; the enums add only
   `detector_error`; the other seven schemas keep their ids.
-- [ ] AC-5.2: TC-UNIT-01 passes in both runtimes.
-- [ ] AC-5.5: TC-UNIT-04 passes in both runtimes.
-- [ ] AC-5.7: TC-UNIT-05 passes; the audit-leakage tests pass with their `/2` assertion.
-- [ ] AC-14.2: decision and audit ids are `/2` (the `rules/1` and `doc/1` part is Task 002-02).
-- [ ] AC-14.3: archive bytes, migration validation, and packaging absence pass.
-- [ ] Full regression passes; `.AGENTS.md` files updated.
+- [x] AC-5.2: TC-UNIT-01 passes in both runtimes.
+- [x] AC-5.5: TC-UNIT-04 passes in both runtimes.
+- [x] AC-5.7: TC-UNIT-05 passes; the audit-leakage tests pass with their `/2` assertion.
+- [x] AC-14.2: decision and audit ids are `/2` (the `rules/1` and `doc/1` part is Task 002-02).
+- [x] AC-14.3: archive bytes, migration validation, and packaging absence pass.
+- [x] Full regression passes; `.AGENTS.md` files updated.
 
 ## Notes
 

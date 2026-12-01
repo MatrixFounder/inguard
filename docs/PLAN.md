@@ -102,7 +102,7 @@ One item maps one RTM requirement of [TASK.md](TASK.md) §1 to its tasks:
 
 ### Stage 0: Contracts
 
-- [ ] [R-05] [R-14] **Task 002-01** — `detector_error`, `decision/2`, `audit/2`, archived `/1`
+- [x] [R-05] [R-14] **Task 002-01** — `detector_error`, `decision/2`, `audit/2`, archived `/1`
   schemas (`[SETUP]`, `tdd-strict`)
   - Use Cases: UC-2, UC-4
   - Description File: [002-01](tasks/task-002-01-contract-detector-error-schema-v2.md)
@@ -389,7 +389,7 @@ The `v0.2.0` tag is an operator action after the merge (TASK §3).
 {
   "schema": "plan-schedule/v1",
   "tasks": [
-    {"id": "002-01", "title": "Error code, schema v2", "stage": "Stage 0 Contracts", "est": 4, "deps": [], "status": "not-started"},
+    {"id": "002-01", "title": "Error code, schema v2", "stage": "Stage 0 Contracts", "est": 4, "deps": [], "status": "done"},
     {"id": "002-02", "title": "Rules and doc schemas", "stage": "Stage 0 Contracts", "est": 4, "deps": ["002-01"], "status": "not-started"},
     {"id": "002-03", "title": "Stub URL and options", "stage": "Stage 1 Stubs", "est": 4, "deps": [], "status": "not-started"},
     {"id": "002-04", "title": "Stub sidecar startup", "stage": "Stage 1 Stubs", "est": 3, "deps": [], "status": "not-started"},
@@ -446,7 +446,7 @@ gantt
   tickInterval 5millisecond
   todayMarker off
   section Stage 0 Contracts
-    002-01 Error code, schema v2:crit, t002x01, 0, 4ms
+    002-01 Error code, schema v2:done, crit, t002x01, 0, 4ms
     002-02 Rules and doc schemas:t002x02, 4, 4ms
   section Stage 1 Stubs
     002-03 Stub URL and options:t002x03, 0, 4ms
@@ -493,12 +493,13 @@ gantt
     002-38 Ledger closure, release:crit, t002x38, 25, 4ms
 ```
 
-Legend: white fill — not started · red border — critical path.
+Legend: green fill — done · white fill — not started · red border — critical path.
 
 Ready to start — every dependency done:
 
-- **002-01** Error code, schema v2 — 4 h, critical path
+- **002-11** detector\_error mapping — 3 h, critical path
 - **002-03** Stub URL and options — 4 h, slack 1 h
+- **002-02** Rules and doc schemas — 4 h, slack 2 h
 - **002-24** Hash locks and bounds — 4 h, slack 4 h
 - **002-04** Stub sidecar startup — 3 h, slack 6 h
 - **002-19** Rename test fixtures — 2 h, slack 6 h
@@ -507,7 +508,7 @@ Ready to start — every dependency done:
 - **002-07** Stub perf counters, redos — 3 h, slack 18 h
 - **002-20** Parity runner residuals — 3 h, slack 22 h
 
-Critical path — 29 h by estimates: 002-01 → 002-11 → 002-12 → 002-13 → 002-14 → 002-15 → 002-37 → 002-38.
+Critical path — 29 h by estimates, 1 of 8 tasks done, 28 h remaining: 002-01 → 002-11 → 002-12 → 002-13 → 002-14 → 002-15 → 002-37 → 002-38.
 
 <!-- generated:plan-gantt-end -->
 

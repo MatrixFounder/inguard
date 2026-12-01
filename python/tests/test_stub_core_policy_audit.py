@@ -79,6 +79,6 @@ def test_e2e_core_policy_severity_decide_and_audit() -> None:
     audit_row = build_audit_record(params)
     assert audit_row.ts == "2026-01-02T03:04:05.678Z"
     assert audit_row == build_audit_record(params=params)
-    assert audit_row.schema == "inguard.audit/1"
+    assert audit_row.schema == "inguard.audit/2"
     assert audit_row.action == "hold"
     assert validate_schema("audit", json.loads(json.dumps(asdict(audit_row)))).ok is True
