@@ -244,6 +244,7 @@ orchestrator re-computed on return; the orchestrator ran the regression evidence
   002-25.
 - **Integration:** stream commit `c88e158` cherry-picked into the task branch as `b994a30` (no
   conflicts).
+- **CI:** run `46629985833` on `e99f8a2`: all jobs green, including gates 6 and 8.
 - **Evidence (orchestrator):** `npm test` 401/402 in the first main run under three-stream load (one
   load-sensitive failure; the name was not captured), 402/402 on the re-run; `pytest` 735 passed /
   5 skipped; `run-parity` 15 files / 1142 / 0; both smoke scripts exit 0. Release dates of the
@@ -270,3 +271,36 @@ orchestrator re-computed on return; the orchestrator ran the regression evidence
   run: 1141 corpus items, 1154 compared; AC-1.6 stays 84), stream regression `npm test` 409/409,
   `pytest` 762 passed / 5 skipped, `run-parity` 1154 / 0; cherry-picked into the task branch as
   `ccd80c6` (no conflicts).
+- **CI:** run `46629985833` on `e99f8a2`: all jobs green, including the three gate 3 Unicode entries
+  (AC-8.6).
+
+## 002-19 — rename `python/tests/fixtures` to `python/tests/synthetic` (stream s2, worktree `injection-guard-s2`)
+
+- **Round 1** (worktree fingerprint `3510bc98b702`, match): CHANGES_REQUESTED, `has_critical_issues: true`.
+  The rename is correct (`R100`, `git log --follow` reaches the original commit), every importer,
+  the embedded TS snippet, both `PYTHONPATH` strings and the `.AGENTS.md` files name `synthetic`,
+  and a fresh clone imports along every path the tests and CI use; the gate 5 step extracted from
+  the YAML exits 0 from a fresh clone. B-1: TC-UNIT-01 reported the ignored
+  `python/tests/fixtures/__pycache__/` that a checkout leaves behind, so it would go red in every
+  existing checkout after integration (reproduced). M-1: TC-UNIT-02 scanned six directories, not
+  the whole repository outside `docs/` (missed `pyproject.toml`, `package.json`, `ci/`, root
+  files). MINOR: reference forms the needles missed, absolute-path exclusion that could skip every
+  file, docstring and test labels, a substring CI assertion, a full `eval/node_modules` walk, no
+  static pin of the container-script path, `.AGENTS.md`. The orchestrator pinned
+  `docs/TASK.md:833` to `ci.yml:264@e99f8a2` (m-8). The developer's unidentified first-run TS
+  failures are not attributable to this diff (only static, synchronous assertions).
+- **Round 2** (worktree fingerprint `3c26468d31e3`, match): **APPROVED**, `has_critical_issues: false`. All
+  round-1 findings fixed; every round-1 mutant fails, plus new symlink, `.DS_Store` and `README.md`
+  mutants; the scan works in a fresh clone, a linked worktree, an export without `.git` and with
+  no git on `PATH`. Follow-ups applied before commit: N-1 the failure message names the path and
+  says "rename it to `synthetic`; delete it only if it holds no source"; N-2 `git ls-files` is
+  trusted only when the git top level equals the scan root, and the mutant test covers both the git
+  and the walk branch; N-5 untracked files are scanned (`--cached --others --exclude-standard`);
+  N-9 `os.fsdecode` per entry; N-3 `.AGENTS.md`. Accepted: N-4 (other reference forms; TC-UNIT-01
+  rejects any `fixtures` package), N-6, N-7, N-8.
+- **Integration:** stream commit `c7c996a` cherry-picked into the task branch as `c7c996a` (the
+  branch head equalled the stream base; trees identical).
+- **Evidence (orchestrator):** stream regression (the same tree) `npm test` 410/410, `pytest` 767 passed /
+  5 skipped, `run-parity` 1154 / 0, both smoke scripts pass. The main-checkout run under load average
+  about 48 failed B2 esm/cjs (Q-11, fix in review with 002-12) and
+  `test_output.py::test_unit_adversarial_families_scale_linearly` (filed as Q-13; passes alone).

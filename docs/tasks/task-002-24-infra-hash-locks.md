@@ -124,7 +124,7 @@ in CI (AC-1.6). The lock test checks specifiers and hashes only.
 - [x] AC-1.8: the certifi floor is declared; every lock that holds `certifi` pins a release at
   or above `2026.10.18`.
 - [x] The release dates of every checkov-closure pin are in the hand-back (age rule).
-- [ ] Full regression passes; gates 6 and 8 pass on the PR branch.
+- [x] Full regression passes; gates 6 and 8 pass on the PR branch.
 
 ## Notes
 

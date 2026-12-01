@@ -218,7 +218,7 @@ One item maps one RTM requirement of [TASK.md](TASK.md) §1 to its tasks:
 
 ### Stage 3: Test Infrastructure
 
-- [ ] [R-14] **Task 002-19** — Rename `python/tests/fixtures` to `python/tests/synthetic`
+- [x] [R-14] **Task 002-19** — Rename `python/tests/fixtures` to `python/tests/synthetic`
   (`[TESTING]`)
   - Use Cases: UC-3
   - Description File: [002-19](tasks/task-002-19-testing-rename-synthetic-fixtures.md)
@@ -409,7 +409,7 @@ The `v0.2.0` tag is an operator action after the merge (TASK §3).
     {"id": "002-16", "title": "L1 gap fold", "stage": "Stage 2 Logic", "est": 4, "deps": ["002-06"], "status": "done"},
     {"id": "002-17", "title": "L1 diacritic fold, lint", "stage": "Stage 2 Logic", "est": 4, "deps": ["002-16"], "status": "not-started"},
     {"id": "002-18", "title": "YAML directive gate", "stage": "Stage 2 Logic", "est": 3, "deps": ["002-06"], "status": "not-started"},
-    {"id": "002-19", "title": "Rename test fixtures", "stage": "Stage 3 Test infra", "est": 2, "deps": [], "status": "not-started"},
+    {"id": "002-19", "title": "Rename test fixtures", "stage": "Stage 3 Test infra", "est": 2, "deps": [], "status": "done"},
     {"id": "002-20", "title": "Parity runner residuals", "stage": "Stage 3 Test infra", "est": 3, "deps": [], "status": "not-started"},
     {"id": "002-21", "title": "Unicode full-set sweeps", "stage": "Stage 3 Test infra", "est": 3, "deps": ["002-17"], "status": "not-started"},
     {"id": "002-22", "title": "BPE fixture live test", "stage": "Stage 3 Test infra", "est": 3, "deps": ["002-10", "002-19"], "status": "not-started"},
@@ -469,7 +469,7 @@ gantt
     002-17 L1 diacritic fold, lint:t002x17, 15, 4ms
     002-15 Ship wi63-v2 defaults:crit, t002x15, 17, 4ms
   section Stage 3 Test infra
-    002-19 Rename test fixtures:t002x19, 0, 2ms
+    002-19 Rename test fixtures:done, t002x19, 0, 2ms
     002-20 Parity runner residuals:t002x20, 0, 3ms
     002-22 BPE fixture live test:t002x22, 6, 3ms
     002-23 Deny proxy, harness:t002x23, 6, 3ms
@@ -501,17 +501,18 @@ Ready to start — every dependency done:
 
 - **002-12** Detect result validation — 3 h, critical path, in progress
 - **002-17** L1 diacritic fold, lint — 4 h, slack 2 h
-- **002-19** Rename test fixtures — 2 h, slack 6 h
+- **002-25** Hashed CI installs — 4 h, slack 4 h
 - **002-18** YAML directive gate — 3 h, slack 7 h
 - **002-23** Deny proxy, harness — 3 h, slack 12 h
 - **002-27a** IaC tool installers — 3 h, slack 13 h
 - **002-36** Version 0.2.0 — 2 h, slack 15 h
+- **002-22** BPE fixture live test — 3 h, slack 16 h
 - **002-33** Encode-variant automaton — 4 h, slack 18 h
 - **002-31** Tool policy cache — 3 h, slack 19 h
 - **002-35** ReDoS delimiter repeats — 3 h, slack 19 h
 - **002-20** Parity runner residuals — 3 h, slack 22 h
 
-Critical path — 29 h by estimates, 2 of 8 tasks done, 23 h remaining: 002-01 → 002-11 → 002-12 → 002-13 → 002-14 → 002-15 → 002-37 → 002-38.
+Critical path — 29 h by estimates, 2 of 8 tasks done, 22 h remaining: 002-01 → 002-11 → 002-12 → 002-13 → 002-14 → 002-15 → 002-37 → 002-38.
 
 <!-- generated:plan-gantt-end -->
 

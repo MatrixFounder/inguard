@@ -28,7 +28,7 @@ Every AC-8.4 vector is met: U+2800/U+1680 (step 3), VT/FF/NEL (step 1, before `n
 - **m-1** C-10 step 5: `httpx.URL(url).host` returns IPv6 without brackets; define the parser-agreement comparison per runtime.
 - **m-2** C-15 step 4: say "full canonical decomposition (NFD)" (Python `unicodedata.decomposition()` is single-step); add a multi-mark letter vector (`ế`, `ǘ`).
 - **m-3** C-15 step 3 / TS `scanRules`: an astral `Mn` after a space changes UTF-16 length; build `utf16ToCp` after steps 3 and 4, apply the steps to both EN targets (`view`, `folded`); add an astral-mark-on-separator vector.
-- **m-4** C-11: `windowMeta` is checked only when present (`ts/src/detectors/judge.ts:399`).
+- **m-4** C-11: `windowMeta` is checked only when present (`ts/src/detectors/judge.ts:399@e0226ef`).
 - **m-5** C-14: the compile consumes the snapshot; snapshot/JCS failures return `deny` / `policy_invalid`, never throw, are not cached.
 - **m-6** C-9 step 6: keep the `tokenizer_pin_disabled` event on the `create_app` (embedder) path.
 - **m-7** C-2 / AD-13: define a delimiter-guarded group's leading and trailing sets as `D`'s set at that edge (the union would reject `^[a-z]+(?:-[a-z]+)*$`).

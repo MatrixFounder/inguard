@@ -830,7 +830,7 @@ Q-3 sub-items (live sidecar harnesses, TS and Python):
 - AC-14.6 — WI-5: `python/tests/fixtures` is renamed; no directory or module named `fixtures`
   remains under `python/tests`. `test_scaffold.py` asserts it. Every reference is updated: imports,
   `.AGENTS.md` files, and `PYTHONPATH` strings
-  (`.github/workflows/ci.yml:264` `PYTHONPATH=python/tests/fixtures`,
+  (`.github/workflows/ci.yml:264@e99f8a2` `PYTHONPATH=python/tests/fixtures`,
   `docker/test-sidecar-container.sh:69@a2ba8a7` `PYTHONPATH="$REPO_ROOT/python/tests/fixtures"`).
 - AC-14.7 — every `.AGENTS.md` and ARCHITECTURE section touched by a requirement is updated in
   the same pull request.

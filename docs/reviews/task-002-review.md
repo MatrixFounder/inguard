@@ -47,7 +47,7 @@ Coverage is complete: all 11 open issues and WI-1..WI-17 map to a requirement; e
 - **m-6** AC-11.7 "README lines 9–10" will drift — cite the sentence ("Failures are fail-closed by default…").
 - **m-7** rubric wording must read correctly for any N (EN plural; RU "1–1", genitive plural from 5) — put it in OQ-4's brief.
 - **m-8** AC-7.3/7.4: Python option name; behaviour on invalid `maxUnits` inside `llmJudge.run` (`judge_error` vs fallback to 2).
-- **m-9** WI-11 edges: `runGuard` emits `sidecar_error` for a prefilter leaving windows unscored even for custom ids (`runGuard.ts:540` + Python twin); state that `llmJudge` instances keep judge codes regardless of id.
+- **m-9** WI-11 edges: `runGuard` emits `sidecar_error` for a prefilter leaving windows unscored even for custom ids (`runGuard.ts:540@e0226ef` + Python twin); state that `llmJudge` instances keep judge codes regardless of id.
 - **m-10** AC-8.1: keep the one-line-break limit and name the line-break code points; avoid an overlapping alternation the static ReDoS rule rejects; add U+2800, NEL, U+0301 to the probe base characters (`rules/index.ts:95,155`).
 - **m-11** AC-8.6 covers only the fold; `Mn` membership differs between Unicode 15.x and 16.0 — extend the divergence check or use a static code-point table.
 - **m-12** define "same hits" as the same rule ids (offsets differ when marks add code points).

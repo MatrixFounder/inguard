@@ -105,7 +105,7 @@ Task 002-17 adds step 4 (EN diacritic fold) in the same function.
 - [x] AC-8.2: a combining mark on a separator counts as part of the gap.
 - [x] AC-8.4 (gap part): TC-E2E-01 passes; parity pins match.
 - [x] AC-8.5: lint passes over the bundled packs in both runtimes.
-- [ ] AC-8.6 (gap part): the gap and pre-pass sets are static literals; Unicode CI entries pass.
+- [x] AC-8.6 (gap part): the gap and pre-pass sets are static literals; Unicode CI entries pass.
 - [x] AC-8.8: the RU vector passes.
 - [x] Full regression passes; `.AGENTS.md` files updated.
 
