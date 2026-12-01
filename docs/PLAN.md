@@ -423,7 +423,7 @@ The `v0.2.0` tag is an operator action after the merge (TASK §3).
     {"id": "002-29", "title": "Container port and stop", "stage": "Stage 4 CI supply chain", "est": 3, "deps": ["002-09", "002-10", "002-19", "002-25"], "status": "not-started"},
     {"id": "002-30", "title": "arm64 container gate", "stage": "Stage 4 CI supply chain", "est": 3, "deps": ["002-24", "002-28", "002-29"], "status": "not-started"},
     {"id": "002-31", "title": "Tool policy cache", "stage": "Stage 5 Performance", "est": 3, "deps": ["002-07"], "status": "not-started"},
-    {"id": "002-32", "title": "Prepared document", "stage": "Stage 5 Performance", "est": 3, "deps": ["002-07", "002-15"], "status": "not-started"},
+    {"id": "002-32", "title": "Prepared document", "stage": "Stage 5 Performance", "est": 3, "deps": ["002-07", "002-15"], "status": "in-progress"},
     {"id": "002-33", "title": "Encode-variant automaton", "stage": "Stage 5 Performance", "est": 4, "deps": ["002-07"], "status": "not-started"},
     {"id": "002-34", "title": "Parallel probe test", "stage": "Stage 5 Performance", "est": 2, "deps": ["002-17"], "status": "not-started"},
     {"id": "002-35", "title": "ReDoS delimiter repeats", "stage": "Stage 5 Performance", "est": 3, "deps": ["002-07"], "status": "not-started"},
@@ -488,7 +488,7 @@ gantt
     002-33 Encode-variant automaton:t002x33, 3, 4ms
     002-35 ReDoS delimiter repeats:t002x35, 3, 3ms
     002-34 Parallel probe test:t002x34, 19, 2ms
-    002-32 Prepared document:t002x32, 21, 3ms
+    002-32 Prepared document:active, t002x32, 21, 3ms
   section Stage 6 Docs release
     002-36 Version 0.2.0:t002x36, 4, 2ms
     002-37 README and CHANGELOG:crit, t002x37, 21, 4ms
@@ -500,7 +500,7 @@ Legend: green fill — done · amber fill — in progress · white fill — not 
 Ready to start — every dependency done:
 
 - **002-29** Container port and stop — 3 h, slack 1 h
-- **002-32** Prepared document — 3 h, slack 1 h
+- **002-32** Prepared document — 3 h, slack 1 h, in progress
 - **002-26** Gate 7 script, CI tests — 4 h, slack 4 h, in progress
 - **002-34** Parallel probe test — 2 h, slack 4 h
 - **002-23** Deny proxy, harness — 3 h, slack 12 h

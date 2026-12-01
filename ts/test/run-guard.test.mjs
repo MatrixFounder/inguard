@@ -758,8 +758,10 @@ for (const [label, core, det] of MODS) {
     assert.ok(small.work.chars > 0 && small.work.calls > 0);
     assert.equal(big.work.chars, small.work.chars * 4, 'tokenizer characters scale 4x');
     assert.ok(big.work.calls <= small.work.calls * 4 + 1, `tokenizer calls ${small.work.calls} -> ${big.work.calls}`);
-    // secondary, generous: CPU time (not wall clock) of the best of three interleaved runs
-    assert.ok(big.cpuMs < Math.max(small.cpuMs, 20) * 6.5, `4x input took ${big.cpuMs / small.cpuMs}x CPU`);
+    // secondary, generous: CPU time (not wall clock) of the best of three interleaved runs. Linear is
+    // ~3.5-4x locally but reached 7.07x on a CI runner (GC / JIT noise, Q-15); quadratic would be ~16x,
+    // and the overlap step itself is pinned deterministically by B2b / B2c.
+    assert.ok(big.cpuMs < Math.max(small.cpuMs, 20) * 12, `4x input took ${big.cpuMs / small.cpuMs}x CPU`);
   });
 }
 

@@ -129,6 +129,7 @@ frontmatter above (body preserved verbatim — never drop a clause); ③ add one
 - **Q-12** [Rules ReDoS probe test flakes under heavy load](issues/q-12-rules-redos-probe-test-flakes-under-heavy-load.md) — severity `SEV-4`, status `fixed`, opened 2026-12-01
 - **Q-13** [Wall-clock scaling assertions outside B2 flake under load](issues/q-13-wall-clock-scaling-assertions-outside-b2-flake-under-load.md) — severity `SEV-4`, status `fixed`, opened 2026-12-01
 - **Q-14** [Rule-pack lint fails under heavy load](issues/q-14-rule-pack-lint-fails-under-heavy-load.md) — severity `SEV-4`, status `fixed`, opened 2026-12-01
+- **Q-15** [runGuard B2 CPU-ratio bound too tight on CI runners](issues/q-15-runguard-b2-cpu-ratio-bound-too-tight-on-ci-runners.md) — severity `SEV-4`, status `fixed`, opened 2026-12-01
 
 ## security
 
