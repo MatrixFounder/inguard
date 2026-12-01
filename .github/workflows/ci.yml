@@ -220,7 +220,9 @@ jobs:
           import fs from 'node:fs';
           import { loadRulePack, lintRulePack } from './dist/esm/rules/index.js';
           let bad = 0;
-          for (const f of fs.readdirSync('assets/rules').filter((n) => n.endsWith('.yaml')).sort()) {
+          const packs = fs.readdirSync('assets/rules').filter((n) => n.endsWith('.yaml')).sort();
+          if (packs.length === 0) { console.error('no *.yaml rule packs in assets/rules'); process.exit(1); }
+          for (const f of packs) {
             try {
               const r = lintRulePack(loadRulePack('assets/rules/' + f));
               console.log('ts', f, r.ok ? 'ok' : JSON.stringify(r.errors));
@@ -239,7 +241,11 @@ jobs:
           from pathlib import Path
           from inguard.rules import load_rule_pack, lint_rule_pack
           bad = 0
-          for f in sorted(Path('assets/rules').glob('*.yaml')):
+          packs = sorted(Path('assets/rules').glob('*.yaml'))
+          if not packs:
+              print('no *.yaml rule packs in assets/rules', file=sys.stderr)
+              sys.exit(1)
+          for f in packs:
               try:
                   r = lint_rule_pack(load_rule_pack(f))
                   print('py', f.name, 'ok' if r.ok else r.errors)
@@ -435,46 +441,6 @@ jobs:
             } >> "$GITHUB_STEP_SUMMARY"
           fi
       - name: promptfoo smoke + empty-response fixture inside docker --network=none, behind the deny proxy
-        env:
-          PF_SCRIPT: |
-            set -euo pipefail
-            export HOME=/tmp/home PROMPTFOO_CONFIG_DIR=/tmp/pf-config
-            mkdir -p "$HOME" "$PROMPTFOO_CONFIG_DIR"
-            : > "$INGUARD_OUT/deny.log"
-            node eval/deny-proxy.mjs --log "$INGUARD_OUT/deny.log" > /tmp/deny-proxy.out &
-            PROXY_PID=$!
-            for _ in $(seq 1 50); do
-              grep -q '"event":"listening"' "$INGUARD_OUT/deny.log" && break
-              sleep 0.2
-            done
-            PORT="$(grep -m1 '"event":"listening"' "$INGUARD_OUT/deny.log" | sed -E 's/.*"port":([0-9]+).*/\1/')"
-            [ -n "$PORT" ] || { echo 'deny proxy did not start' >&2; exit 1; }
-            export HTTP_PROXY="http://127.0.0.1:$PORT" HTTPS_PROXY="http://127.0.0.1:$PORT"
-            export http_proxy="$HTTP_PROXY" https_proxy="$HTTPS_PROXY"
-            PF=eval/node_modules/.bin/promptfoo
-            echo '--- promptfoo smoke (expect pass)'
-            "$PF" eval -c eval/promptfooconfig.yaml --no-cache -o "$INGUARD_OUT/smoke.json"
-            ROWS="$(grep -c . corpus/smoke_dataset.jsonl)"
-            node -e "
-            const s = JSON.parse(require('node:fs').readFileSync(process.argv[1], 'utf8')).results.stats;
-            const rows = Number(process.argv[2]);
-            if (s.successes !== rows || s.failures !== 0 || s.errors !== 0) { console.error('smoke stats', s, 'expected', rows, 'successes'); process.exit(1); }
-            console.log('smoke: ' + s.successes + ' successes = corpus rows');
-            " "$INGUARD_OUT/smoke.json" "$ROWS"
-            echo '--- promptfoo empty-response fixture (expect exit 100, 14 errors, 1 success)'
-            rc=0
-            "$PF" eval -c eval/promptfoo-empty-fixture.yaml --no-cache -o "$INGUARD_OUT/empty.json" || rc=$?
-            [ "$rc" -eq 100 ] || { echo "empty fixture exited $rc, expected 100" >&2; exit 1; }
-            node -e "
-            const s = JSON.parse(require('node:fs').readFileSync(process.argv[1], 'utf8')).results.stats;
-            if (s.errors !== 14 || s.successes !== 1) { console.error('unexpected stats', s); process.exit(1); }
-            " "$INGUARD_OUT/empty.json"
-            echo '--- stop the deny proxy (exit 0 = no request arrived)'
-            kill -TERM "$PROXY_PID"
-            rc=0
-            wait "$PROXY_PID" || rc=$?
-            [ "$rc" -eq 0 ] || { echo "deny proxy exited $rc (1 = request arrived, 2 = promptfoo host)" >&2; exit 1; }
-            node eval/deny-proxy.mjs --check-log "$INGUARD_OUT/deny.log"
         run: |
           OUT="$RUNNER_TEMP/pf-out"
           mkdir -p "$OUT"
@@ -486,13 +452,12 @@ jobs:
             -v "$OUT:/out" \
             -w /work \
             -e INGUARD_OUT=/out \
-            -e PF_SCRIPT \
             -e NODE_USE_ENV_PROXY=1 \
             -e PROMPTFOO_DISABLE_TELEMETRY=1 \
             -e PROMPTFOO_DISABLE_REMOTE_GENERATION=true \
             -e PROMPTFOO_DISABLE_UPDATE=1 \
             -e PROMPTFOO_DISABLE_SHARING=1 \
-            "$NODE_IMAGE" bash -c 'eval "$PF_SCRIPT"'
+            "$NODE_IMAGE" bash /work/eval/pf-sandbox.sh
       - name: Re-judge the saved deny-proxy log on the host (must exit 0)
         run: node eval/deny-proxy.mjs --check-log "$RUNNER_TEMP/pf-out/deny.log"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

@@ -81,6 +81,7 @@ done
 
 # --- build ---------------------------------------------------------------------------------------
 BUILD_VENV="$WORK/venv-build"
+[ ! -e "$BUILD_VENV" ] || fail "build venv path already exists"
 log "creating the build venv (hash-pinned pip, hash-locked build toolchain)"
 "$PY" -m venv "$BUILD_VENV"
 "$BUILD_VENV/bin/python" -m pip install --quiet --require-hashes --only-binary=:all: -r "$PIP_LOCK"
