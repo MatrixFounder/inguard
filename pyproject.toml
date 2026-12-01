@@ -32,6 +32,10 @@ dev = [
 
 [tool.hatch.build.targets.wheel]
 packages = ["python/inguard"]
+# Editable installs were already a plain .pth (`_editable_impl_inguard.pth`), generated with the `editables`
+# package. With `dev-mode-dirs` the build no longer imports `editables`, which no hash lock carries
+# (`pip install --no-build-isolation -e .` in CI, Task 002-25); the .pth is named `_inguard.pth`. The wheel is unchanged.
+dev-mode-dirs = ["python"]
 exclude = ["**/.AGENTS.md"]
 
 # Nine runtime schemas listed one by one: hatch `exclude` does not reach a force-included

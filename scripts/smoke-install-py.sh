@@ -1,16 +1,25 @@
 #!/usr/bin/env bash
-# Isolated Python install smoke (Task 001-26, ARCHITECTURE section 10.2 gate 3).
+# Isolated Python install smoke (Task 001-26, ARCHITECTURE section 10.2 gate 3; hashed installs: Task 002-25).
 #
-# Builds the wheel AND sdist with `python -m build` into a temp dir (never ./dist), then installs
-# each into its own fresh venv OUTSIDE the repo tree and runs from a temp cwd with `python -I`
-# (no cwd / PYTHONPATH leakage):
-#   - wheel  + [sidecar] extra : imports every inguard.* package incl. inguard.sidecar
-#   - sdist  (base install)    : imports every inguard.* package except inguard.sidecar
+# CI ONLY (PLAN rule 7). The locks carry linux hashes only, so on a darwin host the install steps
+# fail at `--require-hashes --only-binary=:all:` (no matching wheel). Run it through CI gate 3.
+#
+# Builds the wheel AND sdist with `python -m build` into a temp dir (never ./dist), checks the wheel
+# `Requires-Dist` against pyproject.toml (scripts/check_wheel_metadata.py, AC-1.7), then installs into
+# fresh venvs OUTSIDE the repo tree and runs from a temp cwd with `python -I` (no cwd / PYTHONPATH leakage):
+#   - wheel, base               : core lock of the running interpreter (ci/locks/core-cpXY.lock);
+#                                 imports every inguard.* package except inguard.sidecar
+#   - wheel + [sidecar] extra   : docker/requirements-sidecar.lock on cp312, ci/locks/dev-cp314.lock on cp314
+#                                 (no sidecar-only cp314 lock exists; dev-cp314 is the closure of
+#                                 inguard[sidecar,dev], a superset of the sidecar closure); imports inguard.sidecar too
+#   - sdist (base)              : core lock, then the sdist is built by hatchling from docker/requirements-build.lock
+# Every project install uses the one allowed form `--no-deps --no-index --no-build-isolation` after the
+# venv's locks and after docker/requirements-build.lock; nothing resolves from a bare specifier.
 # Smoke per venv: verify_asset_pins(), load_policy(default-v1 from the BUNDLED assets), normalize(),
 # inguard._bundled/{schemas,assets} exist inside site-packages, schemas/archive is absent from the
 # wheel, the sdist and the installed _bundled/schemas (Task 002-01), the module is not loaded from the repo.
 #
-# Every venv (build venv and both install venvs) first gets the hash-pinned pip from
+# Every venv (build venv and all install venvs) first gets the hash-pinned pip from
 # scripts/requirements-pip.lock (pip's vendored certifi must not trust the revoked emSign root,
 # GHSA-6q48-6c7w-9gw2). The build runs with --no-isolation inside a venv holding
 # docker/requirements-build.lock (hash-locked build + hatchling), so no unpinned bootstrap pip
@@ -18,7 +27,7 @@
 #
 # Env: PYTHON (interpreter used only to create the venvs; else INGUARD_PYTHON; else
 # <repo>/.venv/bin/python; else python3), INGUARD_SMOKE_KEEP=1 keeps the temp dir. Needs network
-# (PyPI) for the install venvs' dependencies.
+# (PyPI) for the hash-locked downloads.
 set -euo pipefail
 
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd -P)"
@@ -59,8 +68,16 @@ unset PYTHONPATH PYTHONHOME
 
 PIP_LOCK="$REPO_ROOT/scripts/requirements-pip.lock"
 BUILD_LOCK="$REPO_ROOT/docker/requirements-build.lock"
-[ -f "$PIP_LOCK" ] || fail "missing $PIP_LOCK"
-[ -f "$BUILD_LOCK" ] || fail "missing $BUILD_LOCK"
+PYTAG="$("$PY" -c 'import sys; print(f"cp{sys.version_info[0]}{sys.version_info[1]}")')"
+CORE_LOCK="$REPO_ROOT/ci/locks/core-$PYTAG.lock"
+case "$PYTAG" in
+  cp312) SIDECAR_LOCK="$REPO_ROOT/docker/requirements-sidecar.lock" ;;
+  cp314) SIDECAR_LOCK="$REPO_ROOT/ci/locks/dev-cp314.lock" ;;
+  *) fail "no [sidecar] lock for $PYTAG (cp312 and cp314 only)" ;;
+esac
+for lock in "$PIP_LOCK" "$BUILD_LOCK" "$CORE_LOCK" "$SIDECAR_LOCK"; do
+  [ -f "$lock" ] || fail "missing $lock"
+done
 
 # --- build ---------------------------------------------------------------------------------------
 BUILD_VENV="$WORK/venv-build"
@@ -76,6 +93,11 @@ WHEEL="$(find "$DIST" -maxdepth 1 -name 'inguard-*.whl' | head -1)"
 SDIST="$(find "$DIST" -maxdepth 1 -name 'inguard-*.tar.gz' | head -1)"
 [ -n "$WHEEL" ] || fail "no wheel built"
 [ -n "$SDIST" ] || fail "no sdist built"
+
+# The smoke installs with --no-deps, so dependency resolution is not exercised: compare the wheel
+# Requires-Dist (base and extras) with pyproject.toml instead (AC-1.7).
+"$PY" -I "$REPO_ROOT/scripts/check_wheel_metadata.py" "$WHEEL" "$REPO_ROOT/pyproject.toml" || fail "wheel Requires-Dist differs from pyproject.toml"
+log "wheel Requires-Dist equals pyproject.toml"
 
 # schemas/archive (stored inguard.*/1 schemas, Task 002-01) must be absent from both artifacts.
 # Capture listings first: `| grep -q` can die of SIGPIPE under pipefail.
@@ -142,19 +164,22 @@ print(f"python ok ({'wheel+sidecar' if with_sidecar else 'base'}, {len(names)} m
 PY
 
 run_venv() {
-  local label="$1" target="$2" mode="$3"
+  local label="$1" target="$2" mode="$3" env_lock="$4"
   local venv="$WORK/venv-$label"
-  log "$label: creating venv and installing $(basename "$target")"
+  log "$label: creating venv and installing $(basename "$target") from $(basename "$env_lock")"
   "$PY" -m venv "$venv"
   "$venv/bin/python" -m pip install --quiet --require-hashes --only-binary=:all: -r "$PIP_LOCK"
-  "$venv/bin/python" -m pip install --quiet --disable-pip-version-check "$target"
+  "$venv/bin/python" -m pip install --quiet --require-hashes --only-binary=:all: -r "$env_lock"
+  "$venv/bin/python" -m pip install --quiet --require-hashes --only-binary=:all: -r "$BUILD_LOCK"
+  "$venv/bin/python" -m pip install --quiet --no-deps --no-index --no-build-isolation "$target"
   local cwd="$WORK/cwd-$label"
   mkdir -p "$cwd"
   (cd "$cwd" && "$venv/bin/python" -I "$WORK/smoke.py" "$mode" "$REPO_ROOT") || fail "$label smoke failed"
   log "$label: OK"
 }
 
-run_venv wheel "${WHEEL}[sidecar]" sidecar
-run_venv sdist "$SDIST" base
+run_venv wheel-base "$WHEEL" base "$CORE_LOCK"
+run_venv wheel-sidecar "${WHEEL}[sidecar]" sidecar "$SIDECAR_LOCK"
+run_venv sdist "$SDIST" base "$CORE_LOCK"
 
 log "all install paths passed"

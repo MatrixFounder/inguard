@@ -11,6 +11,12 @@
 #   7 offline-eval        promptfoo 0.126.0 in `docker run --network=none` + deny proxy
 #   8 container           docker/test-sidecar-container.sh (sidecar image smoke)
 #
+# Python installs (Task 002-25): every `pip install` reads a hash lock (`--require-hashes
+# --only-binary=:all: -r <lock>`; ci/locks, docker/requirements-*.lock, scripts/requirements-pip.lock).
+# The project itself installs only as `--no-deps --no-index --no-build-isolation`, after its locks
+# and after docker/requirements-build.lock. The locks are NOT regenerated here (docker/generate-locks.py
+# is a maintainer step); ts/test/ci-workflow.test.mjs and python/tests/test_locks.py guard them offline.
+#
 # Pinning: third-party actions are pinned by full commit SHA (tag in the trailing comment;
 # resolved 2026-11-30 with `git ls-remote`). Refresh deliberately, never by floating tag.
 # Python tests need a venv: every job that runs them creates ./.venv (gitignored) AND exports
@@ -93,7 +99,9 @@ jobs:
         run: |
           python -m venv .venv
           .venv/bin/python -m pip install --require-hashes --only-binary=:all: -r scripts/requirements-pip.lock
-          .venv/bin/python -m pip install -e '.[sidecar,dev]'
+          .venv/bin/python -m pip install --require-hashes --only-binary=:all: -r ci/locks/dev-cp312.lock
+          .venv/bin/python -m pip install --require-hashes --only-binary=:all: -r docker/requirements-build.lock
+          .venv/bin/python -m pip install --no-deps --no-index --no-build-isolation -e .
           echo "INGUARD_PYTHON=$GITHUB_WORKSPACE/.venv/bin/python" >> "$GITHUB_ENV"
       - run: npm ci --ignore-scripts # `prepare` would build; the explicit build below is the single build
       - run: npm run build
@@ -115,6 +123,11 @@ jobs:
       fail-fast: false
       matrix:
         python: ['3.12', '3.14'] # 3.13 optional; add when desired
+        include: # the lock tag of each interpreter (ci/locks/dev-<tag>.lock)
+          - python: '3.12'
+            lock: cp312
+          - python: '3.14'
+            lock: cp314
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -125,11 +138,13 @@ jobs:
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: '24' # Python tests cross-check against the built TS package
-      - name: Install (bounds come from pyproject.toml) and build the TS package
+      - name: Install the hash-locked environment (ci/locks) and build the TS package
         run: |
           python -m venv .venv
           .venv/bin/python -m pip install --require-hashes --only-binary=:all: -r scripts/requirements-pip.lock
-          .venv/bin/python -m pip install -e '.[sidecar,dev]'
+          .venv/bin/python -m pip install --require-hashes --only-binary=:all: -r ci/locks/dev-${{ matrix.lock }}.lock
+          .venv/bin/python -m pip install --require-hashes --only-binary=:all: -r docker/requirements-build.lock
+          .venv/bin/python -m pip install --no-deps --no-index --no-build-isolation -e .
           echo "INGUARD_PYTHON=$GITHUB_WORKSPACE/.venv/bin/python" >> "$GITHUB_ENV"
           npm ci --ignore-scripts
           npm run build
@@ -196,7 +211,9 @@ jobs:
           npm run build
           python -m venv .venv
           .venv/bin/python -m pip install --require-hashes --only-binary=:all: -r scripts/requirements-pip.lock
-          .venv/bin/python -m pip install -e .
+          .venv/bin/python -m pip install --require-hashes --only-binary=:all: -r ci/locks/core-cp312.lock
+          .venv/bin/python -m pip install --require-hashes --only-binary=:all: -r docker/requirements-build.lock
+          .venv/bin/python -m pip install --no-deps --no-index --no-build-isolation -e .
       - name: lintRulePack over assets/rules (TypeScript)
         run: |
           node --input-type=module -e "
@@ -242,6 +259,11 @@ jobs:
       fail-fast: false
       matrix:
         python: ['3.12', '3.14'] # both ends of the supported interpreter range
+        include: # the lock tag of each interpreter (ci/locks/dev-<tag>.lock)
+          - python: '3.12'
+            lock: cp312
+          - python: '3.14'
+            lock: cp314
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -257,7 +279,9 @@ jobs:
           npm run build
           python -m venv .venv
           .venv/bin/python -m pip install --require-hashes --only-binary=:all: -r scripts/requirements-pip.lock
-          .venv/bin/python -m pip install -e '.[sidecar,dev]'
+          .venv/bin/python -m pip install --require-hashes --only-binary=:all: -r ci/locks/dev-${{ matrix.lock }}.lock
+          .venv/bin/python -m pip install --require-hashes --only-binary=:all: -r docker/requirements-build.lock
+          .venv/bin/python -m pip install --no-deps --no-index --no-build-isolation -e .
           echo "INGUARD_PYTHON=$GITHUB_WORKSPACE/.venv/bin/python" >> "$GITHUB_ENV"
       - name: Build the synthetic ONNX fixture and expose its digests
         run: |
@@ -356,10 +380,12 @@ jobs:
         run: |
           python -m venv "$RUNNER_TEMP/sidecar-env"
           "$RUNNER_TEMP/sidecar-env/bin/python" -m pip install --require-hashes --only-binary=:all: -r scripts/requirements-pip.lock
-          "$RUNNER_TEMP/sidecar-env/bin/python" -m pip install '.[sidecar]'
+          "$RUNNER_TEMP/sidecar-env/bin/python" -m pip install --require-hashes --only-binary=:all: -r docker/requirements-sidecar.lock
+          "$RUNNER_TEMP/sidecar-env/bin/python" -m pip install --require-hashes --only-binary=:all: -r docker/requirements-build.lock
+          "$RUNNER_TEMP/sidecar-env/bin/python" -m pip install --no-deps --no-index --no-build-isolation .
           python -m venv "$RUNNER_TEMP/audit-env"
           "$RUNNER_TEMP/audit-env/bin/python" -m pip install --require-hashes --only-binary=:all: -r scripts/requirements-pip.lock
-          "$RUNNER_TEMP/audit-env/bin/python" -m pip install 'pip-audit==2.10.1'
+          "$RUNNER_TEMP/audit-env/bin/python" -m pip install --require-hashes --only-binary=:all: -r ci/locks/pip-audit.lock
       - name: pip-audit the installed sidecar environment
         run: |
           SITE="$("$RUNNER_TEMP/sidecar-env/bin/python" -c 'import sysconfig; print(sysconfig.get_path("purelib"))')"
@@ -493,7 +519,9 @@ jobs:
         run: |
           python -m venv .venv
           .venv/bin/python -m pip install --require-hashes --only-binary=:all: -r scripts/requirements-pip.lock
-          .venv/bin/python -m pip install -e '.[sidecar,dev]'
+          .venv/bin/python -m pip install --require-hashes --only-binary=:all: -r ci/locks/dev-cp312.lock
+          .venv/bin/python -m pip install --require-hashes --only-binary=:all: -r docker/requirements-build.lock
+          .venv/bin/python -m pip install --no-deps --no-index --no-build-isolation -e .
       - name: Base-image digest freshness (advisory; refresh ARG PYTHON_IMAGE deliberately)
         continue-on-error: true
         run: |
