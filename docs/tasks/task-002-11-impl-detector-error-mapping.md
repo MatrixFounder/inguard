@@ -97,11 +97,11 @@ malformed-result definition.
 
 ## Acceptance Criteria
 
-- [ ] AC-5.3: TC-UNIT-01 and TC-UNIT-02 pass in both runtimes.
-- [ ] AC-5.4: TC-UNIT-03 passes in both runtimes.
-- [ ] AC-5.5: the two override vectors pass (`decide` test of Task 002-01 still passes).
-- [ ] AC-5.6: TC-E2E-01 passes; parity pins match.
-- [ ] Full regression passes; `.AGENTS.md` files updated.
+- [x] AC-5.3: TC-UNIT-01 and TC-UNIT-02 pass in both runtimes.
+- [x] AC-5.4: TC-UNIT-03 passes in both runtimes.
+- [x] AC-5.5: the two override vectors pass (`decide` test of Task 002-01 still passes).
+- [x] AC-5.6: TC-E2E-01 passes; parity pins match.
+- [x] Full regression passes; `.AGENTS.md` files updated.
 
 ## Notes
 

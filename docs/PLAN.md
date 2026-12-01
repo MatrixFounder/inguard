@@ -169,7 +169,7 @@ One item maps one RTM requirement of [TASK.md](TASK.md) §1 to its tasks:
   - Description File: [002-10](tasks/task-002-10-hardening-tokenizer-digest.md)
   - Priority: Critical
   - Dependencies: Task 002-04
-- [ ] [R-05] **Task 002-11** — `detector_error` mapping, prefilter coverage, override vectors
+- [x] [R-05] **Task 002-11** — `detector_error` mapping, prefilter coverage, override vectors
   (`[LOGIC IMPLEMENTATION]`, `tdd-strict`)
   - Use Cases: UC-4
   - Description File: [002-11](tasks/task-002-11-impl-detector-error-mapping.md)
@@ -401,7 +401,7 @@ The `v0.2.0` tag is an operator action after the merge (TASK §3).
     {"id": "002-08", "title": "Client URL rules", "stage": "Stage 2 Logic", "est": 4, "deps": ["002-03"], "status": "done"},
     {"id": "002-09", "title": "Sidecar bind guard, port", "stage": "Stage 2 Logic", "est": 4, "deps": ["002-04", "002-08"], "status": "done"},
     {"id": "002-10", "title": "Fail-closed tokenizer pin", "stage": "Stage 2 Logic", "est": 3, "deps": ["002-04"], "status": "done"},
-    {"id": "002-11", "title": "detector_error mapping", "stage": "Stage 2 Logic", "est": 3, "deps": ["002-01"], "status": "in-progress"},
+    {"id": "002-11", "title": "detector_error mapping", "stage": "Stage 2 Logic", "est": 3, "deps": ["002-01"], "status": "done"},
     {"id": "002-12", "title": "Detect result validation", "stage": "Stage 2 Logic", "est": 3, "deps": ["002-11"], "status": "not-started"},
     {"id": "002-13", "title": "Construction checks", "stage": "Stage 2 Logic", "est": 4, "deps": ["002-08", "002-12"], "status": "not-started"},
     {"id": "002-14", "title": "MAX_UNITS substitution", "stage": "Stage 2 Logic", "est": 3, "deps": ["002-05", "002-13"], "status": "not-started"},
@@ -459,7 +459,7 @@ gantt
   section Stage 2 Logic
     002-10 Fail-closed tokenizer pin:done, t002x10, 3, 3ms
     002-08 Client URL rules:done, t002x08, 4, 4ms
-    002-11 detector_error mapping:active, crit, t002x11, 4, 3ms
+    002-11 detector_error mapping:done, crit, t002x11, 4, 3ms
     002-12 Detect result validation:crit, t002x12, 7, 3ms
     002-09 Sidecar bind guard, port:done, t002x09, 8, 4ms
     002-13 Construction checks:crit, t002x13, 10, 4ms
@@ -499,7 +499,7 @@ Legend: green fill — done · amber fill — in progress · white fill — not 
 
 Ready to start — every dependency done:
 
-- **002-11** detector\_error mapping — 3 h, critical path, in progress
+- **002-12** Detect result validation — 3 h, critical path
 - **002-16** L1 gap fold — 4 h, slack 2 h, in progress
 - **002-24** Hash locks and bounds — 4 h, slack 4 h, in progress
 - **002-19** Rename test fixtures — 2 h, slack 6 h
@@ -511,7 +511,7 @@ Ready to start — every dependency done:
 - **002-35** ReDoS delimiter repeats — 3 h, slack 19 h
 - **002-20** Parity runner residuals — 3 h, slack 22 h
 
-Critical path — 29 h by estimates, 1 of 8 tasks done, 25 h remaining: 002-01 → 002-11 → 002-12 → 002-13 → 002-14 → 002-15 → 002-37 → 002-38.
+Critical path — 29 h by estimates, 2 of 8 tasks done, 25 h remaining: 002-01 → 002-11 → 002-12 → 002-13 → 002-14 → 002-15 → 002-37 → 002-38.
 
 <!-- generated:plan-gantt-end -->
 

@@ -46,8 +46,8 @@ Rule C-12 procedure:
 - The recorded judge transport keeps the `system` text of each call; a vector expectation
   `judge_system_states` names the number the quote-length line must state.
 - A vector field `adapters.judge.rubric` and `adapters.judge.lang` select the judge rubric and
-  language. The harness default stays `wi63-v1` / `ru` (`ts/test/_run-guard-harness.mjs:105`
-  `rubric: 'wi63-v1'`, `python/tests/test_run_guard.py:182` `rubric="wi63-v1"`); Task 002-15
+  language. The harness default stays `wi63-v1` / `ru` (`ts/test/_run-guard-harness.mjs:105@78e11e8`
+  `rubric: 'wi63-v1'`, `python/tests/test_run_guard.py:182@78e11e8` `rubric="wi63-v1"`); Task 002-15
   moves the default.
 
 #### File: `corpus/run_guard.json`

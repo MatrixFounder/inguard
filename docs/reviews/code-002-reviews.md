@@ -204,3 +204,18 @@ orchestrator re-computed on return; the orchestrator ran the regression evidence
   line widths.
 - **Evidence (orchestrator):** `npm test` 399/399, `pytest` 680 passed / 5 skipped, `run-parity` 1137 / 0,
   both smoke scripts exit 0.
+- **CI:** run `46617855073` on `4da978b`: all jobs green.
+
+## 002-11 — `detector_error` mapping (stream s1, worktree `injection-guard-s1`)
+
+- **Round 1** (worktree fingerprint `855f03c434bc`, match): **APPROVED**, `has_critical_issues: false`, all
+  findings MINOR. AC-5.3–5.6 met in both runtimes; old goldens JSON-equal to HEAD; new digests
+  recomputed independently; 18 mutants (T1–T9 / P1–P9), 16 killed. Id edge cases probed in both
+  runtimes with identical results; no fail-open path (all three error codes are A1 in `decide`). The
+  B2 wall-clock failure seen once under parallel load cannot be affected by this diff (filed as
+  Q-11). Follow-ups applied: false comment fixed; brand-before-`sidecar:` test (kills T5/P5);
+  throwing-`id` test; `.AGENTS.md` placement; long lines. Doc references in 002-14 pinned
+  `@78e11e8` by the orchestrator.
+- **Integration:** stream commit `891da5d` cherry-picked into the task branch as `70a32d4` (no
+  conflicts). Main regression after integration: `npm test` 402/402, `pytest` 682 passed / 5 skipped,
+  `run-parity` 15 files / 1142 / 0, both smoke scripts exit 0.

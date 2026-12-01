@@ -57,6 +57,15 @@ security audit read `RAN`.
 
 - Describe the scan and its suppression rules.
 
+#### Carried from the Task 002-24 hand-back
+
+- `pip-audit -r ci/locks/checkov.lock --require-hashes` reports asteval 1.0.6 (PYSEC-2026-3807,
+  GHSA-9w56-46f6-3qhx, fixed in 1.0.9) and ecdsa 0.19.2 (PYSEC-2026-1325, no fixed version). Bump
+  asteval to a fixed release through the lock constraints if checkov's bounds allow it. For ecdsa,
+  file a known issue with the rationale: checkov runs only in gate 9 against repository files.
+- Decide whether gate 6 also audits the tool locks (`ci/locks/checkov.lock`,
+  `ci/locks/pip-audit.lock`) and record the decision.
+
 ### Component Integration
 
 The developer confirms every flag against `--help` of the pinned versions in the CI log and
