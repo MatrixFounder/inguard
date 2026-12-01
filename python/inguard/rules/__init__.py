@@ -7,7 +7,8 @@ Mirrors `ts/src/rules/index.ts` rule-for-rule:
 - Expands `{{WB_L}}` -> `(?<![А-Яа-яЁёA-Za-z0-9_])` and `{{WB_R}}` ->
   `(?![А-Яа-яЁёA-Za-z0-9_])`, enforces `_redos.check_regex_safety`, and compiles
   with portable ECMA-262 `/u` semantics (no `re.IGNORECASE`) into a frozen `RulePack`.
-- Evaluates compiled rules against `match_view(normalize(unit.text).text)`,
+- Evaluates compiled rules against the L1 view of each unit (rule C-15: raw pre-pass, `normalize`,
+  `match_view`, gap fold; built by `_build_l1_targets`),
   maps normalized offsets back to raw unit code points via `map_norm_span_to_raw`,
   and emits L1 `Finding` tuples (`severity=None`).
 - Runs `_redos.check_regex_safety` plus isolated `subprocess` ReDoS probes
@@ -24,6 +25,7 @@ from pathlib import Path
 import re
 import subprocess
 import sys
+import unicodedata
 from typing import Any, Literal
 
 import yaml
@@ -39,6 +41,7 @@ from inguard._redos import (
 from inguard._schemas import validate_schema
 from inguard._types import CHANNELS, Doc, Finding, Lang, Span, Unit
 from inguard.normalize import NormalizedText, map_norm_span_to_raw, match_view, normalize
+from inguard.normalize import _is_divergent
 
 
 @dataclass(frozen=True)
@@ -100,7 +103,7 @@ _TOP_LEVEL_KEYS = frozenset({"schema", "pack", "lang", "version", "rules"})
 _RULE_KEYS = frozenset({"id", "family", "description", "pattern"})
 _LANG_SET = frozenset({"ru", "en"})
 _CHANNEL_SET = frozenset(CHANNELS)
-_BASE_PROBE_CHARS = frozenset({"a", " ", "а", "о", "\t"})
+_BASE_PROBE_CHARS = frozenset({"a", " ", "а", "о", "\t", "\u2800", "\u0085", "\u0301"})
 
 class _UniqueKeySafeLoader(yaml.SafeLoader):
     """YAML SafeLoader: duplicate keys rejected, every plain scalar stays a string (failsafe)."""
@@ -158,7 +161,7 @@ _UniqueKeySafeLoader.add_constructor(
 
 def _build_base_probe_inputs() -> tuple[str, ...]:
     out: list[str] = []
-    for ch in ("a", " ", "а", "о", "\t"):
+    for ch in ("a", " ", "а", "о", "\t", "\u2800", "\u0085", "\u0301"):
         out.append((ch * 2000) + "!")
         out.append(((ch + " ") * 1000) + "!")
     out.append("а" * 34)
@@ -506,8 +509,14 @@ def _build_pattern_probes(expanded_pattern: str) -> list[str]:
 
 
 def _is_unfoldable_cp(cp: int) -> bool:
-    """Code points the lowercased `ё`-folded view can never contain: A-Z, А-Я, Ё, ё."""
-    return 0x41 <= cp <= 0x5A or 0x410 <= cp <= 0x42F or cp in (0x401, 0x451)
+    """Code points the L1 view can never contain: A-Z, А-Я, Ё, ё, the C-15 gap-fold and
+    raw pre-pass sets, and U+2028/U+2029 (`normalize` maps them to a line feed)."""
+    return (
+        0x41 <= cp <= 0x5A
+        or 0x410 <= cp <= 0x42F
+        or cp in (0x401, 0x451, 0x2028, 0x2029)
+        or (cp <= 0x10FFFF and (chr(cp) in L1_GAP_FOLD or chr(cp) in L1_RAW_PREPASS))
+    )
 
 
 def _has_unfoldable_literal(pattern: str) -> bool:
@@ -521,7 +530,11 @@ def _has_unfoldable_literal(pattern: str) -> bool:
             nxt = pattern[i + 1] if i + 1 < n else ""
             cp = -1
             width = 2
-            if nxt == "x" and re.fullmatch(r"[0-9A-Fa-f]{2}", pattern[i + 2 : i + 4]):
+            if nxt == "v":
+                cp = 0x0B
+            elif nxt == "f":
+                cp = 0x0C
+            elif nxt == "x" and re.fullmatch(r"[0-9A-Fa-f]{2}", pattern[i + 2 : i + 4]):
                 cp, width = int(pattern[i + 2 : i + 4], 16), 4
             elif nxt == "u" and pattern[i + 2 : i + 3] == "{":
                 j = pattern.find("}", i + 3)
@@ -855,13 +868,47 @@ def _prepare_scan_rules(pack: RulePack) -> list[tuple[str, re.Pattern[str]]]:
     return prepared
 
 
+# Rule C-15 step 1: raw pre-pass (`normalize` strips these as Cc and would glue the words).
+L1_RAW_PREPASS: frozenset[str] = frozenset({"\u000b", "\u000c", "\u0085"})
+# Rule C-15 step 3: gap fold on the view. U+2028/U+2029 are not here: `normalize` maps them.
+L1_GAP_FOLD: frozenset[str] = frozenset(
+    {
+        "\u00a0", "\u1680", "\u2000", "\u2001", "\u2002", "\u2003", "\u2004", "\u2005",
+        "\u2006", "\u2007", "\u2008", "\u2009", "\u200a", "\u202f", "\u205f", "\u3000",
+        "\u2800",
+    }
+)
+_L1_SEPARATORS = frozenset({" ", "\t", "\n"})
+_L1_RAW_PREPASS_TABLE = {ord(c): " " for c in L1_RAW_PREPASS}
+
+
+def _l1_gap_fold(view: str) -> str:
+    """Rule C-15 step 3: gap characters and marks after a separator become U+0020 (1:1)."""
+    out: list[str] = []
+    prev_sep = False
+    for ch in view:
+        if ch in L1_GAP_FOLD:
+            out.append(" ")
+            prev_sep = True
+        elif ch in _L1_SEPARATORS:
+            out.append(ch)
+            prev_sep = True
+        elif prev_sep and unicodedata.category(ch)[0] == "M" and not _is_divergent(ord(ch)):
+            out.append(" ")
+        else:
+            out.append(ch)
+            prev_sep = False
+    return "".join(out)
+
+
 @dataclass(frozen=True)
 class _L1Targets:
     """The L1 view of one unit: the strings `scan_rules` matches.
 
     Attributes:
-        norm: `normalize(raw_unit_text)`; its `to_src` maps spans back to the raw unit text.
-        view: `match_view(norm.text)`.
+        norm: `normalize(raw_unit_text')` (raw pre-pass applied); its `to_src` maps spans back to
+            the raw unit text.
+        view: `match_view(norm.text)` after the C-15 step 3 gap fold and marks on separators.
         folded: EN packs: `view` with the Cyrillic and digit fold; any other pack: `view`.
         targets: Scan targets in order, `(view, folded)` when they differ, otherwise `(view,)`.
         utf16_to_cp: Always `None`; Python indexes by code point already (TS builds the map).
@@ -878,9 +925,8 @@ def _build_l1_targets(raw_unit_text: str, en_pack: bool) -> _L1Targets:
     """Build the L1 view of one raw unit text (rule C-15; AD-7). Internal, not public API.
 
     Every step maps one code point to one code point, so `norm.to_src` stays valid for the
-    returned strings. Today this is `normalize`, then `match_view`, then the EN fold. Task 002-16
-    adds C-15 steps 1 and 3 (raw pre-pass, gap fold, marks on separators); Task 002-17 adds
-    step 4 (diacritic fold).
+    returned strings. Steps: raw pre-pass (C-15 step 1), `normalize`, `match_view`, gap fold and marks
+    on separators (step 3), then the EN fold. Task 002-17 adds step 4 (diacritic fold).
 
     Args:
         raw_unit_text: Untrusted raw `Unit.text`.
@@ -889,15 +935,15 @@ def _build_l1_targets(raw_unit_text: str, en_pack: bool) -> _L1Targets:
     Returns:
         The normalized unit, `view`, `folded`, and the ordered scan targets.
     """
-    norm = normalize(raw_unit_text)
-    view = match_view(norm.text)
+    norm = normalize(raw_unit_text.translate(_L1_RAW_PREPASS_TABLE))
+    view = _l1_gap_fold(match_view(norm.text))
     folded = _fold_en_view(view) if en_pack else view
     targets = (view, folded) if folded != view else (view,)
     return _L1Targets(norm=norm, view=view, folded=folded, targets=targets)
 
 
 def scan_rules(doc: Doc, pack: RulePack) -> tuple[Finding, ...]:
-    """Scan a document against a compiled L1 `RulePack` via `match_view(normalize(unit.text).text)`.
+    """Scan a document against a compiled L1 `RulePack` via the L1 view of each unit (rule C-15).
 
     Args:
         doc: Untrusted input document.

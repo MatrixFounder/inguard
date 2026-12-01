@@ -181,6 +181,8 @@ for (const [subpath, expected] of Object.entries(SURFACE)) {
 test('internal leaf modules are not importable through the package', async () => {
   for (const spec of [
     'inguard/rules/_l1_view',
+    'inguard/rules/_probes',
+    'inguard/normalize/_divergent',
     'inguard/_yaml_gate',
     'inguard/_loopback',
     'inguard/span/_prepared',

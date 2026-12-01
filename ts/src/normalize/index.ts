@@ -23,9 +23,7 @@
  *   `U+0130 -> 'i'`, `ё -> е`, and guarded Latin-to-Cyrillic folding on mixed tokens.
  */
 
-import fs from 'node:fs';
-
-import { resolvePackagePath } from '../_pkgRoot.js';
+import { isDivergentCodePoint } from './_divergent.js';
 
 export interface NormalizeOptions {
   readonly formatChars?: boolean;
@@ -103,29 +101,7 @@ function inRanges(cp: number, table: readonly Range[]): boolean {
   return false;
 }
 
-let divergent: ReadonlySet<number> | null = null;
-let divergentMin = Number.POSITIVE_INFINITY;
-
-function divergentSet(): ReadonlySet<number> {
-  if (divergent === null) {
-    const file = resolvePackagePath('assets', 'unicode', 'divergent-codepoints.json');
-    const doc = JSON.parse(fs.readFileSync(file, 'utf8')) as { ranges: [string, string][] };
-    const set = new Set<number>();
-    for (const [lo, hi] of doc.ranges) {
-      for (let cp = Number.parseInt(lo, 16); cp <= Number.parseInt(hi, 16); cp += 1) {
-        set.add(cp);
-      }
-    }
-    divergentMin = set.size === 0 ? Number.POSITIVE_INFINITY : Math.min(...set);
-    divergent = set;
-  }
-  return divergent;
-}
-
-function isDivergent(cp: number): boolean {
-  const set = divergentSet();
-  return cp >= divergentMin && set.has(cp);
-}
+const isDivergent = isDivergentCodePoint;
 
 const CONFUSABLE: ReadonlyMap<string, string> = new Map([
   ['a', 'а'],

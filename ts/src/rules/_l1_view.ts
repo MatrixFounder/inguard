@@ -5,8 +5,54 @@
  * behaviour change; Tasks 002-16 and 002-17 change `buildL1Targets`.
  */
 
+import { isDivergentCodePoint } from '../normalize/_divergent.js';
 import { matchView, normalize } from '../normalize/index.js';
 import type { NormalizedText } from '../normalize/index.js';
+
+/** Rule C-15 step 1: raw pre-pass (`normalize` strips these as Cc and would glue the words). */
+export const L1_RAW_PREPASS: ReadonlySet<string> = new Set(['\u000b', '\u000c', '\u0085']);
+
+/** Rule C-15 step 3: gap fold on the view. U+2028/U+2029 are not here: `normalize` maps them. */
+export const L1_GAP_FOLD: ReadonlySet<string> = new Set([
+  '\u00a0', '\u1680', '\u2000', '\u2001', '\u2002', '\u2003', '\u2004', '\u2005',
+  '\u2006', '\u2007', '\u2008', '\u2009', '\u200a', '\u202f', '\u205f', '\u3000',
+  '\u2800',
+]);
+
+const L1_SEPARATORS: ReadonlySet<string> = new Set([' ', '\t', '\n']);
+const RE_MARK = /^\p{M}$/u;
+
+const RE_PREPASS = /[\u000b\u000c\u0085]/u;
+const RE_GAP_OR_MARK = /[\p{M}\u00a0\u1680\u2000-\u200a\u202f\u205f\u3000\u2800]/u;
+
+function rawPrepass(text: string): string {
+  if (!RE_PREPASS.test(text)) return text;
+  let out = '';
+  for (const ch of text) out += L1_RAW_PREPASS.has(ch) ? ' ' : ch;
+  return out;
+}
+
+/** Rule C-15 step 3: gap characters and marks after a separator become U+0020 (1:1 per code point). */
+function gapFoldView(view: string): string {
+  if (!RE_GAP_OR_MARK.test(view)) return view;
+  let out = '';
+  let prevSep = false;
+  for (const ch of view) {
+    if (L1_GAP_FOLD.has(ch)) {
+      out += ' ';
+      prevSep = true;
+    } else if (L1_SEPARATORS.has(ch)) {
+      out += ch;
+      prevSep = true;
+    } else if (prevSep && RE_MARK.test(ch) && !isDivergentCodePoint(ch.codePointAt(0)!)) {
+      out += ' ';
+    } else {
+      out += ch;
+      prevSep = false;
+    }
+  }
+  return out;
+}
 
 const EN_FOLD: ReadonlyMap<string, string> = new Map([
   ['а', 'a'], ['в', 'b'], ['е', 'e'], ['к', 'k'], ['м', 'm'],
@@ -105,9 +151,9 @@ function buildUtf16ToCp(text: string): Int32Array {
  * @internal Not part of the public API: this leaf module is not in the package `exports` map.
  */
 export interface L1Targets {
-  /** `normalize(rawUnitText)`; its `toSrc` maps spans back to the raw unit text. */
+  /** `normalize(rawUnitText')` (raw pre-pass applied); its `toSrc` maps spans back to the raw unit text. */
   readonly norm: NormalizedText;
-  /** `matchView(norm.text)`. */
+  /** `matchView(norm.text)` after the C-15 step 3 gap fold and marks on separators. */
   readonly view: string;
   /**
    * EN packs: `view` with the Cyrillic and digit fold; any other pack: `view`. Invariant: `folded`
@@ -125,17 +171,17 @@ export interface L1Targets {
  * Builds the L1 view of one raw unit text (rule C-15; AD-7). Every step maps one code point to
  * one code point, so `norm.toSrc` stays valid for the returned strings.
  *
- * Today this is `normalize`, then `matchView`, then the EN fold. Task 002-16 adds C-15 steps 1
- * and 3 (raw pre-pass, gap fold, marks on separators); Task 002-17 adds step 4 (diacritic fold).
- * The index map is built last, because step 3 can replace an astral mark by a one-unit space.
+ * Steps: raw pre-pass (C-15 step 1), `normalize`, `matchView`, gap fold and marks on separators
+ * (step 3), then the EN fold; Task 002-17 adds step 4 (diacritic fold). The index map is built
+ * last, because step 3 can replace an astral mark by a one-unit space.
  *
  * @internal Not part of the public API: this leaf module is not in the package `exports` map.
  * @param rawUnitText Untrusted raw `Unit.text`.
  * @param enPack True for an `en` pack (adds the folded target).
  */
 export function buildL1Targets(rawUnitText: string, enPack: boolean): L1Targets {
-  const norm = normalize(rawUnitText);
-  const view = matchView(norm.text);
+  const norm = normalize(rawPrepass(rawUnitText));
+  const view = gapFoldView(matchView(norm.text));
   const folded = enPack ? foldEnView(view) : view;
   const utf16ToCp = buildUtf16ToCp(view);
   const targets = folded !== view ? [view, folded] : [view];

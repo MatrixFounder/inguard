@@ -8,7 +8,8 @@
  * - Expands `{{WB_L}}` -> `(?<![А-Яа-яЁёA-Za-z0-9_])` and `{{WB_R}}` ->
  *   `(?![А-Яа-яЁёA-Za-z0-9_])`, enforces `_redos.checkRegexSafety`, and compiles
  *   with `gu` flags into an immutable `RulePack`.
- * - Evaluates compiled rules against `matchView(normalize(unit.text).text)`,
+ * - Evaluates compiled rules against the L1 view of each unit (rule C-15: raw pre-pass, `normalize`,
+ *   `matchView`, gap fold; built by `_l1_view.ts`),
  *   maps UTF-16 match indices to Unicode code points and raw `Unit` offsets via
  *   `mapNormSpanToRaw`, and emits L1 `Finding[]` (`severity: null`).
  * - Runs `_redos.checkRegexSafety` plus isolated `child_process` ReDoS probes
@@ -28,7 +29,8 @@ import type { Doc, Finding, Lang } from '../_types.js';
 import { CHANNELS } from '../_types.js';
 import { validateSchema } from '../_schemas.js';
 import { mapNormSpanToRaw, normalize } from '../normalize/index.js';
-import { buildL1Targets } from './_l1_view.js';
+import { buildL1Targets, L1_GAP_FOLD, L1_RAW_PREPASS } from './_l1_view.js';
+import { BASE_PROBE_CHARS, buildBaseProbeInputs } from './_probes.js';
 
 export interface CompiledRule {
   readonly id: string;
@@ -94,7 +96,6 @@ const RULE_KEYS = new Set(['id', 'family', 'description', 'pattern']);
 const LANG_SET: ReadonlySet<string> = new Set(['ru', 'en']);
 const CHANNEL_SET: ReadonlySet<string> = new Set(CHANNELS);
 
-const BASE_PROBE_CHARS = new Set(['a', ' ', 'а', 'о', '\t']);
 const UTF8_FATAL_DECODER = new TextDecoder('utf-8', { fatal: true });
 
 const COMPILED_CACHE = new WeakMap<RulePack, readonly InternalCompiledRule[]>();
@@ -150,23 +151,6 @@ function expandBoundaryMacros(pattern: string): string {
     .join(WB_R_EXPANSION)
     .split(GAP_MACRO)
     .join(GAP_EXPANSION);
-}
-
-function buildBaseProbeInputs(): string[] {
-  const out: string[] = [];
-  for (const ch of ['a', ' ', 'а', 'о', '\t']) {
-    out.push(ch.repeat(2000) + '!');
-    out.push((ch + ' ').repeat(1000) + '!');
-  }
-  out.push('а'.repeat(34));
-  out.push('a'.repeat(34) + '!');
-  out.push('слово '.repeat(400) + '!');
-  out.push('word '.repeat(400) + '!');
-  out.push('system: '.repeat(300) + '!');
-  out.push('игнорируй '.repeat(300) + '!');
-  out.push('ignore '.repeat(300) + '!');
-  out.push('<|' + 'a'.repeat(2000));
-  return out;
 }
 
 const BASE_PROBES: readonly string[] = Object.freeze(buildBaseProbeInputs());
@@ -501,9 +485,20 @@ function buildPatternProbes(expandedPattern: string): string[] {
   return probes;
 }
 
-/** Code points the lowercased ё-folded view can never contain: A-Z, А-Я, Ё, ё. */
+/**
+ * Code points the L1 view can never contain: A-Z, А-Я, Ё, ё, the C-15 gap-fold and raw pre-pass
+ * sets, and U+2028/U+2029 (`normalize` maps them to a line feed).
+ */
 function isUnfoldableCp(cp: number): boolean {
-  return (cp >= 0x41 && cp <= 0x5a) || (cp >= 0x410 && cp <= 0x42f) || cp === 0x401 || cp === 0x451;
+  return (
+    (cp >= 0x41 && cp <= 0x5a) ||
+    (cp >= 0x410 && cp <= 0x42f) ||
+    cp === 0x401 ||
+    cp === 0x451 ||
+    cp === 0x2028 ||
+    cp === 0x2029 ||
+    (cp <= 0x10ffff && (L1_GAP_FOLD.has(String.fromCodePoint(cp)) || L1_RAW_PREPASS.has(String.fromCodePoint(cp))))
+  );
 }
 
 /** True if the pattern (macros intact) holds literals, raw or as `\x`/`\u` escapes, the view never has. */
@@ -517,7 +512,11 @@ function hasUnfoldableLiteral(pattern: string): boolean {
       const nxt = cps[i + 1] ?? '';
       let cp = -1;
       let width = 2;
-      if (nxt === 'x' && /^[0-9A-Fa-f]{2}$/.test(hex(i + 2, 2))) {
+      if (nxt === 'v') {
+        cp = 0x0b;
+      } else if (nxt === 'f') {
+        cp = 0x0c;
+      } else if (nxt === 'x' && /^[0-9A-Fa-f]{2}$/.test(hex(i + 2, 2))) {
         cp = parseInt(hex(i + 2, 2), 16);
         width = 4;
       } else if (nxt === 'u' && cps[i + 2] === '{') {
@@ -875,7 +874,8 @@ function getCompiledEntriesForScan(pack: RulePack): readonly InternalCompiledRul
 }
 
 /**
- * Scans a document against a compiled L1 `RulePack` via `matchView(normalize(unit.text).text)`
+ * Scans a document against a compiled L1 `RulePack` via the L1 view of each unit (rule C-15: raw
+ * pre-pass, `normalize`, `matchView`, gap fold and marks on separators)
  * and emits frozen L1 `Finding[]` with raw code-point spans mapped via `mapNormSpanToRaw`.
  *
  * @param doc - Untrusted input document.
