@@ -57,6 +57,10 @@ handles fragmenting long conversations, fallback configs and metering; the guard
 3. Licence: the d1 open weights are under LFM Open License v1.0 with a revenue condition.
 4. The OpenRouter decisions endpoint is an alpha API; pin the model snapshot in `revision`.
 
+**Operator decision (2026-12-01).** The operator agreed with the measurements above and with step
+1: run the decision-model variants (models and thresholds) over the inguard datasets with the
+playground and measure them, at a later time.
+
 **Proposed steps.** (1) A measurement spike with the playground over the inguard corpora; (2) if the
 numbers hold, a `decisionDetector` prefilter adapter in both runtimes, with corpus vectors and a
 policy example; (3) the whip-insight `guard_input` step under WI-63.

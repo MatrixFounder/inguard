@@ -56,7 +56,7 @@ Every lock below is written by `docker/generate-locks.py` (ARCHITECTURE §10.2 l
 #### File: `python/tests/test_scaffold.py`
 
 - `test_pyproject_dependencies_are_bounded_to_tested_versions`
-  (`python/tests/test_scaffold.py:71` `def test_pyproject_dependencies_are_bounded`):
+  (`python/tests/test_scaffold.py:71@78e11e8` `def test_pyproject_dependencies_are_bounded`):
   - the expected `dependencies` list gains `certifi>=2026.10.18`;
   - the loop that requires `==` or `<` in every specifier skips exactly one name, `certifi`,
     through a named constant `LOWER_BOUND_ONLY = {"certifi": "<reason>"}`;
@@ -116,14 +116,14 @@ in CI (AC-1.6). The lock test checks specifiers and hashes only.
 
 ## Acceptance Criteria
 
-- [ ] AC-1.1: every lock of the ARCHITECTURE §10.2 table exists and is emitted by the script.
-- [ ] AC-1.4: dev extras carry upper bounds.
-- [ ] AC-1.5 (amended 2026-12-01): TC-UNIT-01 passes and fails on both mutations.
-- [ ] AC-1.6: the lock test docstring states that closure and platform are enforced at install
+- [x] AC-1.1: every lock of the ARCHITECTURE §10.2 table exists and is emitted by the script.
+- [x] AC-1.4: dev extras carry upper bounds.
+- [x] AC-1.5 (amended 2026-12-01): TC-UNIT-01 passes and fails on both mutations.
+- [x] AC-1.6: the lock test docstring states that closure and platform are enforced at install
   time.
-- [ ] AC-1.8: the certifi floor is declared; every lock that holds `certifi` pins a release at
+- [x] AC-1.8: the certifi floor is declared; every lock that holds `certifi` pins a release at
   or above `2026.10.18`.
-- [ ] The release dates of every checkov-closure pin are in the hand-back (age rule).
+- [x] The release dates of every checkov-closure pin are in the hand-back (age rule).
 - [ ] Full regression passes; gates 6 and 8 pass on the PR branch.
 
 ## Notes

@@ -219,3 +219,54 @@ orchestrator re-computed on return; the orchestrator ran the regression evidence
 - **Integration:** stream commit `891da5d` cherry-picked into the task branch as `70a32d4` (no
   conflicts). Main regression after integration: `npm test` 402/402, `pytest` 682 passed / 5 skipped,
   `run-parity` 15 files / 1142 / 0, both smoke scripts exit 0.
+- **CI:** run `46623240793` on `e0226ef`: all jobs green.
+
+## 002-24 — hash locks, dev bounds, certifi floor (stream s2, worktree `injection-guard-s2`)
+
+- **Round 1** (worktree fingerprint `07e15015b514`, match): CHANGES_REQUESTED, `has_critical_issues: false`.
+  All 8 locks match PyPI hashes; each closure equals its target's Linux dependency set; a generator
+  re-run is a byte-identical no-op; the age rule cannot be bypassed; the certifi floor is correct.
+  Q-1 (MAJOR) `parse_lock` kept comment text, so a commented-out `--hash` counted as a hash (mutants
+  M23–M25 survived). MINOR: `.AGENTS.md` lock count (C-1), stale line references (C-2), age
+  exceptions per release (Q-2), shim self-check (Q-3), unused `Target.constraints` (Q-4), partial
+  writes (Q-5), direct dependencies unchecked (T-1), aarch64 check reads comment text (T-2, accepted),
+  a test that could not fail (T-3).
+- **Round 2** (worktree fingerprint `c5047ba5c7cb`, match): **APPROVED**, `has_critical_issues: false`. Q-1
+  resolved: a differential test against pip 26.3 `parse_requirements` parses all 9 real locks
+  identically; mutants M01–M09, M11–M14, M16–M20, M22–M25 killed (M10 and M15 survive by design,
+  M21 accepted). Simulated expired / newer-than-recorded exceptions, timeouts, 404, truncated JSON
+  and a darwin marker environment: each fails loudly or completes byte-identically, and none writes
+  a partial lock set. Follow-ups applied before commit: N-1 explicit `sys.exit` shim guard that also
+  checks `python_version`; N-2 docs; N-3 backoff and no retry on 4xx; N-5 an unused `AGE_EXCEPTIONS`
+  entry fails the run. N-4 (the test is stricter than pip in 5 synthetic cases) is informational.
+  C-2: the task-file and plan-review references pinned `@78e11e8` by the orchestrator. The two age
+  exceptions expire on 2026-12-03 (httpx) and 2026-12-05 (uvicorn); their removal is carried to
+  002-25.
+- **Integration:** stream commit `c88e158` cherry-picked into the task branch as `b994a30` (no
+  conflicts).
+- **Evidence (orchestrator):** `npm test` 401/402 in the first main run under three-stream load (one
+  load-sensitive failure; the name was not captured), 402/402 on the re-run; `pytest` 735 passed /
+  5 skipped; `run-parity` 15 files / 1142 / 0; both smoke scripts exit 0. Release dates of the
+  checkov closure are in the developer hand-back (newest: regex 2026.11.23, uploaded 2026-11-24).
+
+## 002-16 — L1 raw pre-pass and gap fold, C-15 steps 1 and 3 (stream s3, worktree `injection-guard-s3`)
+
+- **Round 1** (worktree fingerprint `403296368b8b`, match): CHANGES_REQUESTED, `has_critical_issues: false`.
+  Differential over 90,847 inputs (en-core and ru-core, both runtimes, HEAD `78e11e8` and the
+  change): TS and Python agree on every input; the change equals an independent C-15 oracle on all
+  inputs; no input without a step-1 character changes `norm`; findings changed on 18,050 inputs, all
+  gains; 326 step-1 spans end one code point earlier (correct). MAJOR-1: three branches of the mark
+  rule pinned by no test. MINOR: lint missed `\v` / `\f`, a vacuous folded-target assertion, stale
+  doc comments, `.AGENTS.md`, a duplicate divergence loader, TS fast path. MINOR-2 (a step-1
+  character inside a word splits the word) and MINOR-9 routed to the architect: C-15 amended
+  (architecture review, amendment 6), with `U+001C..U+001F` carried to 002-17.
+- **Round 2** (worktree fingerprint `1c8fbb41bc99`, match): **APPROVED**, `has_critical_issues: false`. All
+  seven routed findings resolved; round-2 outputs byte-identical to round 1 on all 90,847 inputs;
+  public `normalize` / `matchView` 0 diffs over 272,541 calls against HEAD; mutants: TS 26 of 27
+  killed (T26 equivalent), Python 18 of 18. Follow-ups applied before commit: the divergent-mark
+  vector `en_gap_divergent_mark_no_hit` (space, U+0897; no hit) in the corpus and in both test
+  suites; a double blank line; the Q-12 probe-test fix (see the Q-12 record). Q-12 → `fixed`.
+- **Integration:** stream commit rebased onto `b994a30` (pin conflict resolved and recomputed from the
+  run: 1141 corpus items, 1154 compared; AC-1.6 stays 84), stream regression `npm test` 409/409,
+  `pytest` 762 passed / 5 skipped, `run-parity` 1154 / 0; cherry-picked into the task branch as
+  `ccd80c6` (no conflicts).

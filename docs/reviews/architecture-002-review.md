@@ -125,3 +125,13 @@ also bounds every later step; code points are counted natively in both runtimes.
 showed TS treating JSON `null` as a construction error where Python treats `None` as absent; the
 Architect decided that TS `null` means absent for `allowInsecureHttp` and `expectedModelSha256`.
 AD-1 records both, with rejected alternatives.
+
+## Amendment 6 (2026-12-01, operator rule "close new issues now")
+
+L-11 (explicit YAML tags load to different values in TS and Python) — the Architect added Gate C to
+C-13: any explicit tag on any node of a policy or rule-pack text is rejected, detected on the parsed
+node tree in both runtimes (checked against PyYAML and `yaml`: tags are reported only when
+explicit; a raw `!` in text never triggers). SEC-11 residual from the 002-16 review — C-15 step 1
+now also maps U+001C..U+001F (Python `isspace`, stripped as `Cc` by `normalize`). A step-1
+character inside a word splitting it is recorded as conforming. Implementation is carried into
+Tasks 002-18 (Gate C, L-11 closes there) and 002-17 (step-1 extension).

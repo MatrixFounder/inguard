@@ -197,7 +197,7 @@ One item maps one RTM requirement of [TASK.md](TASK.md) §1 to its tasks:
   - Description File: [002-15](tasks/task-002-15-impl-switch-to-wi63-v2.md)
   - Priority: High
   - Dependencies: Task 002-14
-- [ ] [R-08] **Task 002-16** — L1 gap fold and raw pre-pass (`[LOGIC IMPLEMENTATION]`,
+- [x] [R-08] **Task 002-16** — L1 gap fold and raw pre-pass (`[LOGIC IMPLEMENTATION]`,
   `tdd-strict`)
   - Use Cases: UC-5
   - Description File: [002-16](tasks/task-002-16-impl-l1-gap-fold.md)
@@ -248,7 +248,7 @@ One item maps one RTM requirement of [TASK.md](TASK.md) §1 to its tasks:
 
 ### Stage 4: CI Supply Chain and Infrastructure
 
-- [ ] [R-01] **Task 002-24** — Hash locks, dev bounds, certifi floor, lock test
+- [x] [R-01] **Task 002-24** — Hash locks, dev bounds, certifi floor, lock test
   (`[INFRASTRUCTURE]`)
   - Use Cases: UC-3
   - Description File: [002-24](tasks/task-002-24-infra-hash-locks.md)
@@ -402,11 +402,11 @@ The `v0.2.0` tag is an operator action after the merge (TASK §3).
     {"id": "002-09", "title": "Sidecar bind guard, port", "stage": "Stage 2 Logic", "est": 4, "deps": ["002-04", "002-08"], "status": "done"},
     {"id": "002-10", "title": "Fail-closed tokenizer pin", "stage": "Stage 2 Logic", "est": 3, "deps": ["002-04"], "status": "done"},
     {"id": "002-11", "title": "detector_error mapping", "stage": "Stage 2 Logic", "est": 3, "deps": ["002-01"], "status": "done"},
-    {"id": "002-12", "title": "Detect result validation", "stage": "Stage 2 Logic", "est": 3, "deps": ["002-11"], "status": "not-started"},
+    {"id": "002-12", "title": "Detect result validation", "stage": "Stage 2 Logic", "est": 3, "deps": ["002-11"], "status": "in-progress"},
     {"id": "002-13", "title": "Construction checks", "stage": "Stage 2 Logic", "est": 4, "deps": ["002-08", "002-12"], "status": "not-started"},
     {"id": "002-14", "title": "MAX_UNITS substitution", "stage": "Stage 2 Logic", "est": 3, "deps": ["002-05", "002-13"], "status": "not-started"},
     {"id": "002-15", "title": "Ship wi63-v2 defaults", "stage": "Stage 2 Logic", "est": 4, "deps": ["002-14"], "status": "not-started"},
-    {"id": "002-16", "title": "L1 gap fold", "stage": "Stage 2 Logic", "est": 4, "deps": ["002-06"], "status": "in-progress"},
+    {"id": "002-16", "title": "L1 gap fold", "stage": "Stage 2 Logic", "est": 4, "deps": ["002-06"], "status": "done"},
     {"id": "002-17", "title": "L1 diacritic fold, lint", "stage": "Stage 2 Logic", "est": 4, "deps": ["002-16"], "status": "not-started"},
     {"id": "002-18", "title": "YAML directive gate", "stage": "Stage 2 Logic", "est": 3, "deps": ["002-06"], "status": "not-started"},
     {"id": "002-19", "title": "Rename test fixtures", "stage": "Stage 3 Test infra", "est": 2, "deps": [], "status": "not-started"},
@@ -414,7 +414,7 @@ The `v0.2.0` tag is an operator action after the merge (TASK §3).
     {"id": "002-21", "title": "Unicode full-set sweeps", "stage": "Stage 3 Test infra", "est": 3, "deps": ["002-17"], "status": "not-started"},
     {"id": "002-22", "title": "BPE fixture live test", "stage": "Stage 3 Test infra", "est": 3, "deps": ["002-10", "002-19"], "status": "not-started"},
     {"id": "002-23", "title": "Deny proxy, harness", "stage": "Stage 3 Test infra", "est": 3, "deps": ["002-10"], "status": "not-started"},
-    {"id": "002-24", "title": "Hash locks and bounds", "stage": "Stage 4 CI supply chain", "est": 4, "deps": [], "status": "in-progress"},
+    {"id": "002-24", "title": "Hash locks and bounds", "stage": "Stage 4 CI supply chain", "est": 4, "deps": [], "status": "done"},
     {"id": "002-25", "title": "Hashed CI installs", "stage": "Stage 4 CI supply chain", "est": 4, "deps": ["002-01", "002-19", "002-24"], "status": "not-started"},
     {"id": "002-26", "title": "Gate 7 script, CI tests", "stage": "Stage 4 CI supply chain", "est": 4, "deps": ["002-25"], "status": "not-started"},
     {"id": "002-27a", "title": "IaC tool installers", "stage": "Stage 4 CI supply chain", "est": 3, "deps": [], "status": "not-started"},
@@ -460,10 +460,10 @@ gantt
     002-10 Fail-closed tokenizer pin:done, t002x10, 3, 3ms
     002-08 Client URL rules:done, t002x08, 4, 4ms
     002-11 detector_error mapping:done, crit, t002x11, 4, 3ms
-    002-12 Detect result validation:crit, t002x12, 7, 3ms
+    002-12 Detect result validation:active, crit, t002x12, 7, 3ms
     002-09 Sidecar bind guard, port:done, t002x09, 8, 4ms
     002-13 Construction checks:crit, t002x13, 10, 4ms
-    002-16 L1 gap fold:active, t002x16, 11, 4ms
+    002-16 L1 gap fold:done, t002x16, 11, 4ms
     002-18 YAML directive gate:t002x18, 11, 3ms
     002-14 MAX_UNITS substitution:crit, t002x14, 14, 3ms
     002-17 L1 diacritic fold, lint:t002x17, 15, 4ms
@@ -475,7 +475,7 @@ gantt
     002-23 Deny proxy, harness:t002x23, 6, 3ms
     002-21 Unicode full-set sweeps:t002x21, 19, 3ms
   section Stage 4 CI supply chain
-    002-24 Hash locks and bounds:active, t002x24, 0, 4ms
+    002-24 Hash locks and bounds:done, t002x24, 0, 4ms
     002-27a IaC tool installers:t002x27a, 0, 3ms
     002-25 Hashed CI installs:t002x25, 4, 4ms
     002-26 Gate 7 script, CI tests:t002x26, 8, 4ms
@@ -499,19 +499,19 @@ Legend: green fill — done · amber fill — in progress · white fill — not 
 
 Ready to start — every dependency done:
 
-- **002-12** Detect result validation — 3 h, critical path
-- **002-16** L1 gap fold — 4 h, slack 2 h, in progress
-- **002-24** Hash locks and bounds — 4 h, slack 4 h, in progress
+- **002-12** Detect result validation — 3 h, critical path, in progress
+- **002-17** L1 diacritic fold, lint — 4 h, slack 2 h
 - **002-19** Rename test fixtures — 2 h, slack 6 h
 - **002-18** YAML directive gate — 3 h, slack 7 h
 - **002-23** Deny proxy, harness — 3 h, slack 12 h
 - **002-27a** IaC tool installers — 3 h, slack 13 h
+- **002-36** Version 0.2.0 — 2 h, slack 15 h
 - **002-33** Encode-variant automaton — 4 h, slack 18 h
 - **002-31** Tool policy cache — 3 h, slack 19 h
 - **002-35** ReDoS delimiter repeats — 3 h, slack 19 h
 - **002-20** Parity runner residuals — 3 h, slack 22 h
 
-Critical path — 29 h by estimates, 2 of 8 tasks done, 25 h remaining: 002-01 → 002-11 → 002-12 → 002-13 → 002-14 → 002-15 → 002-37 → 002-38.
+Critical path — 29 h by estimates, 2 of 8 tasks done, 23 h remaining: 002-01 → 002-11 → 002-12 → 002-13 → 002-14 → 002-15 → 002-37 → 002-38.
 
 <!-- generated:plan-gantt-end -->
 

@@ -96,6 +96,21 @@ commit. `<pack>` is a minimal valid rule pack, `<policy>` a minimal valid policy
 - Extend the test reference gates (`ts/test/yaml-directives.test.mjs`,
   `python/tests/test_yaml_directives.py`) to both gates.
 
+#### Carried: Gate C, explicit YAML tags (L-11, operator rule: close new issues now)
+
+- Rule C-13 now has Gate C (amended 2026-12-01): a policy or rule-pack text is rejected when any
+  node carries an explicit tag (`!`, `!!`, `!<...>`, local `!foo`) on a scalar, mapping or sequence.
+  Detect on the parsed node tree: Python `yaml.parse` events with a non-`None` `tag`; TS
+  `parseDocument(text, {schema: 'failsafe'})` nodes with a defined `tag`. Same errors as Gate B.
+- Vectors for `corpus/yaml_directives.json`:
+  - rule-pack rejects: `description: !!null ""`, `!!int "1"`, `!!bool "true"`, `!!str x`, `!foo x`,
+    `! x`, `!<tag:yaml.org,2002:str> x`, a rule entry `- !!map {...}`, `rules: !!seq []`;
+  - policy rejects: `policy_id: !!str x`, `version: !foo "1"`, a `defaults:` mapping tagged
+    `!!map`;
+  - accepts, identical in both runtimes: `"wow!"`, `wow!`, `'a !!int b'`, `x !!int`, a block scalar
+    line `!!int 1`, a comment `# !!null`, the bundled packs and `default-v1`.
+- On landing, L-11 flips to `fixed` (record and index line) in the same commit.
+
 ### Component Integration
 
 Before committing, the developer re-checks both accept texts and the `a: 1\n%x: 2` text in

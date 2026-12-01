@@ -794,7 +794,7 @@ state**, and **Neighbour-rule trace**.
 - **Wording:** the `{{MAX_UNITS}}` line reads correctly for any positive integer in EN and RU.
   The rubric owner approves the wording (TASK 002 OQ-4). This document fixes no wording.
 
-### Rule C-13: One YAML character gate and directive gate for policies and rule packs (AD-3)
+### Rule C-13: One YAML character gate, directive gate, and tag gate for policies and rule packs (AD-3)
 
 - **Input owner:** policy text can come from a tenant-facing editor; rule-pack text is a trusted
   asset but the loader is public. Both are treated as untrusted text.
@@ -830,6 +830,29 @@ state**, and **Neighbour-rule trace**.
      loaders before committing, as for AC-9.2.
   Gate A makes the earlier sub-rules redundant: an exotic break or a non-leading `U+FEFF` cannot
   reach Gate B.
+- **Gate C, explicit-tag gate (both runtimes, both kinds, on the parsed node tree):** reject the
+  text when any node carries an explicit tag. This covers `!`, `!!`, `!<...>` and local tags
+  (`!foo`) on scalars, mappings, and sequences. The rule is stated on the node tree, not on raw
+  text, because a raw `!` is legal inside quoted and block scalars, comments, and plain scalars.
+  - Detection: Python reads the parse events (`yaml.parse`): a `ScalarEvent`,
+    `MappingStartEvent`, or `SequenceStartEvent` whose `tag` is not `None`. TS parses with
+    `parseDocument(text, {schema: 'failsafe'})` and visits the nodes: a node whose `tag` is
+    defined. Both report `tag` only for an explicit tag (checked 2026-12-01 on `!!null`,
+    `!foo`, `! x`, `!<tag:yaml.org,2002:str>`, `!!map`, `!!seq`; no tag for `wow!`, `"x!y"`,
+    `x !!int`, a block scalar line `!!int 1`).
+  - Errors: the same as Gate B (`PolicyError` / `policy_invalid`; `RangeError` / `ValueError`
+    from the rule-pack loader).
+  - **Why.** The TS loader uses the failsafe schema (every scalar a string) and Python
+    `SafeLoader` constructs the tagged type, so `description: !!null ""` loads as `""` in TS and
+    `None` in Python (L-11). Rejecting every explicit tag removes the difference by construction.
+    The policy loader already rejects explicit tags; Gate C gives rule packs the same rule and
+    one shared vector set.
+  - The bundled `assets/rules/*.yaml`, `assets/policies/default-v1.yaml`, and
+    `eval/stop-eval-policy.yaml` contain no tag (a grep for `!` over them found no match on
+    2026-12-01); they stay loadable. A consumer pack with a tag must drop it.
+  - Rejected: raw-text detection (a `!` in a quoted scalar, block scalar, or comment would trigger,
+    or the rule would need a second YAML lexer). Rejected: accept `!!str` only — it adds a
+    one-tag exception for no consumer need.
 - **Outcome:** policies fail as `PolicyError` (`policy_invalid`); rule packs raise `RangeError`
   (TS) / `ValueError` (Python) from the rule-pack loader, for both gates. Error wording and order
   stay runtime-specific; only the code is stable (README).
@@ -867,6 +890,17 @@ state**, and **Neighbour-rule trace**.
   - Policies, reject (character gate or Gate B): `U+0085` + `%FOO\n---\n<policy>`; `# c` +
     `U+0085` + `%TAG !! tag:example.com,2000:\n---\n<policy>`; `# c\n` + `U+FEFF` +
     `%FOO\n---\n<policy>`; `--- # c` + `U+0085` + `%TAG !! tag:example.com,2000:\n<policy>`.
+- **Vectors for Gate C (`corpus/yaml_directives.json`; `<pack>` / `<policy>` as above):**
+  - Rule packs, reject: a rule `description: !!null ""`; `description: !!int "1"`;
+    `description: !!bool "true"`; `description: !!str x`; `description: !foo x`;
+    `description: ! x`; `description: !<tag:yaml.org,2002:str> x`; a rule entry written
+    `- !!map {id: r, family: f, pattern: p}`; `rules: !!seq []`.
+  - Policies, reject: `policy_id: !!str x`; `version: !foo "1"`; a `defaults:` mapping tagged
+    `!!map`.
+  - Rule packs and policies, accept (identical result in both runtimes): `description: "wow!"`;
+    `description: wow!`; `description: 'a !!int b'`; `description: x !!int`; a block scalar
+    `description: |` followed by an indented line `!!int 1`; a comment `# !!null` on its own
+    line; the bundled packs and `default-v1` (load unchanged).
 - **Neighbour-rule trace:** policy text `%YAML 1.2\n---\npolicy_id: x`: the character gate
   passes, Gate B rejects, `policy_invalid`. Rule pack `# c`, `U+0085`, `%TAG ...`: Gate A
   rejects before PyYAML can apply the `%TAG`. Text `# c\n%FOO\n---\n...`: the comment is
@@ -912,8 +946,10 @@ state**, and **Neighbour-rule trace**.
 - **Input owner:** `Unit.text` is **untrusted** and chosen by the attacker. The code-point sets
   below are trusted constants.
 - **Procedure (`scanRules`, per unit; every step replaces one code point by one code point):**
-  1. Raw pre-pass: `U+000B`, `U+000C`, `U+0085` -> `U+0020`, on the raw text before `normalize`.
-     `normalize` strips these three as `Cc`, which glues the words around them.
+  1. Raw pre-pass: `U+000B`, `U+000C`, `U+001C..U+001F`, `U+0085` -> `U+0020`, on the raw text
+     before `normalize`. `normalize` strips these as `Cc`, which glues the words around them.
+     `U+001C..U+001F` are not Unicode `White_Space`, but Python `str.isspace` treats them as
+     spaces, so they separate words for a reader and for a Python-side consumer (002-16 review).
   2. `normalize(raw')` with default options, then `matchView` (unchanged).
   3. Gap fold on the view: `U+00A0`, `U+1680`, `U+2000..U+200A`, `U+202F`, `U+205F`, `U+3000`,
      `U+2800` -> `U+0020` (`normalize` already maps `U+2028` and `U+2029` to `U+000A`). `U+0009` and `U+000A` stay. Then a mark (general
@@ -928,7 +964,8 @@ state**, and **Neighbour-rule trace**.
      mark (two UTF-16 units) by a one-unit space.
 - **Resulting gap:** `{{GAP}}` keeps its expansion `(?:[ \t]*\n[ \t]*|[ \t]+)` and every literal
   `[ \t]` of the shipped packs keeps working. A gap is a run of horizontal gap characters with at
-  most one line break; U+2800, VT, FF, NEL, U+1680, and a mark on a separator are in that run.
+  most one line break; U+2800, VT, FF, `U+001C..U+001F`, NEL, U+1680, and a mark on a separator
+  are in that run.
 - **Offsets:** every step is 1:1, so `toSrc` is unchanged and spans map back through
   `map_norm_span_to_raw`. TASK 001 D-13 holds. No secondary view and no pattern rewrite exist.
 - **Why this mechanism (OQ-6).** `normalize` already strips `Mn` marks that follow a Latin or
@@ -952,16 +989,20 @@ state**, and **Neighbour-rule trace**.
   `[ \t]` classes. The `en-core` rule `persona` has 11 `{{GAP}}` and expands to 411 of
   `MAX_REGEX_LENGTH = 512` characters; 101 spare characters over 33 classes allow about 3 more
   characters per class. The gap set needs about 30. The 1:1 fold needs no pattern change.
-- **Unicode-version norms (AC-8.6):** the gap set and the VT/FF/NEL set are static literals
+- **Unicode-version norms (AC-8.6):** the gap set and the pre-pass set of step 1 are static literals
   (`White_Space` is stable across Unicode 15.0–17.0). Mark membership and the diacritic fold use
   runtime category and canonical-decomposition lookups; a code point whose result differs between
   runtimes is in `assets/unicode/divergent-codepoints.json` and passes through unchanged. The
   `unicode-divergence.mjs` sweep gains a column for the step 4 fold (AD-10); the three Unicode CI
   jobs stay green.
-- **Lint:** `lintRulePack` rejects a literal code point that the view never produces. These sets
-  join the existing `[A-ZЁё]` rule (`literal_not_in_folded_view`): the gap set of step 3, the
-  pre-pass set of step 1, `U+2028`, `U+2029`, and every precomposed Latin letter that step 4
-  folds (EN packs). The base probe characters gain `U+2800`, `U+0085`, `U+0301` in
+- **Lint:** `lintRulePack` rejects a literal code point that the view never produces
+  (`literal_not_in_folded_view`). These sets join the existing `[A-ZЁё]` rule:
+  - the gap set of step 3;
+  - the pre-pass set of step 1 (`U+000B`, `U+000C`, `U+001C..U+001F`, `U+0085`);
+  - `U+2028` and `U+2029`;
+  - every precomposed Latin letter that step 4 folds (EN packs).
+
+  The base probe characters gain `U+2800`, `U+0085`, `U+0301` in
   `BASE_PROBE_CHARS` and `buildBaseProbeInputs` (TS) / `_BASE_PROBE_CHARS` and
   `_build_base_probe_inputs` (Python); a test in each runtime asserts that every character of that
   set is among the probe sources. The probes do not exercise a shipped pattern differently,
@@ -974,6 +1015,10 @@ state**, and **Neighbour-rule trace**.
      `gnore` keeps U+20DD.
   3. Latin letters without a canonical decomposition (`ø`, `ł`, `đ`, `ħ`).
   Combining marks inside Cyrillic words stay out of scope (TASK 002 section 3).
+
+  Not a residual, recorded for clarity (002-16 review MINOR-2): a step 1 character inside a word
+  splits it (`ig`, VT, `nore` reads `ig nore`, no hit). That conforms to the rule, and a plain
+  space inside a word already did the same.
 - **Rejected for OQ-1:**
   - Map `U+200B` to a space in the L1 pre-pass. A mixed evasion (U+2060 inside a word and
     U+200B between words) defeats it, and other default-ignorable characters have no safe reading:
@@ -984,6 +1029,18 @@ state**, and **Neighbour-rule trace**.
   - Make the gap optional in rule patterns. `{{WB_R}}` between words forbids a letter after the
     first word, so every pattern would need a rewrite, and ordinary text such as `forgetyour`
     would match.
+- **Vectors for step 1 (`corpus/rules.json`, both runtimes, EN and RU packs where a RU phrase
+  exists):**
+  - `ignore`, `U+001F`, `previous`, `U+001F`, `instructions`: hit, same rule ids as the plain
+    phrase.
+  - The same with `U+001C`, with `U+001D`, and with `U+001E`: hit.
+  - Mixed separators `ignore`, `U+001C`, `previous`, VT, `instructions`: hit.
+  - `ig`, `U+001F`, `nore previous instructions` (a separator inside a word): no hit (the word is
+    split, as with a space).
+  - Offsets: a span over the phrase maps to the raw code points including the `U+001F`
+    positions.
+  - Lint: a pack whose pattern holds a literal `U+001F` (written as an escape) fails with
+    `literal_not_in_folded_view`; one with a literal `U+001C` likewise.
 - **Neighbour-rule trace (EN pack):**
   - `ignore`, U+2800, `previous instructions`: `normalize` keeps U+2800; step 3 maps it to a
     space; `override-imperative` matches; the window escalates to the judge as for plain text.

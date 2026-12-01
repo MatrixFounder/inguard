@@ -94,7 +94,9 @@ Open-question ids below carry the prefix `T2-` to separate them from TASK 001 OQ
   policy or rule-pack text (Gate B of rule C-13), before the YAML library. A single `%YAML 1.2` is
   rejected too. Rule packs also pass a raw-character gate (Gate A): `U+0085`, `U+2028`, `U+2029`
   anywhere, and `U+FEFF` anywhere but the first position, are rejected, the set the policy
-  character gate already rejects. L-1's closure for rule packs depends on Gate A.
+  character gate already rejects. L-1's closure for rule packs depends on Gate A. Gate C rejects
+  every explicit YAML tag on any node of a policy or rule pack, detected on the parsed node tree
+  (closes L-11). Rejected: raw-text tag detection.
 - Rejected: split lines on the exotic breaks in the gate — a third line model that matches
   neither library.
 - Rejected: accept exactly one `%YAML 1.2` — it needs duplicate-count vectors in two libraries and
@@ -155,8 +157,8 @@ Open-question ids below carry the prefix `T2-` to separate them from TASK 001 OQ
 
 ## AD-7. L1 match view: 1:1 folds only (T2-OQ-1, T2-OQ-6)
 
-- AD-7, 2026-11-30, architect: the L1 view is built by four 1:1 steps (rule C-15): raw VT, FF, NEL
-  to space; gap fold and marks-on-separators to space; EN diacritic fold. `{{GAP}}` is unchanged.
+- AD-7, 2026-11-30, architect: the L1 view is built by four 1:1 steps (rule C-15): raw VT, FF,
+  `U+001C..U+001F`, NEL to space; gap fold and marks-on-separators to space; EN diacritic fold. `{{GAP}}` is unchanged.
   Offsets stay 1:1 code points; TASK 001 D-13 holds.
 - Decision T2-OQ-6: neither (a) nor (b) is needed. `normalize` already strips `Mn` marks after a
   Latin base letter, so only precomposed letters reach the view. (a) is feasible under `_redos`

@@ -101,13 +101,13 @@ Task 002-17 adds step 4 (EN diacritic fold) in the same function.
 
 ## Acceptance Criteria
 
-- [ ] AC-8.1: gap characters fold 1:1; the probe-source test passes in both runtimes.
-- [ ] AC-8.2: a combining mark on a separator counts as part of the gap.
-- [ ] AC-8.4 (gap part): TC-E2E-01 passes; parity pins match.
-- [ ] AC-8.5: lint passes over the bundled packs in both runtimes.
+- [x] AC-8.1: gap characters fold 1:1; the probe-source test passes in both runtimes.
+- [x] AC-8.2: a combining mark on a separator counts as part of the gap.
+- [x] AC-8.4 (gap part): TC-E2E-01 passes; parity pins match.
+- [x] AC-8.5: lint passes over the bundled packs in both runtimes.
 - [ ] AC-8.6 (gap part): the gap and pre-pass sets are static literals; Unicode CI entries pass.
-- [ ] AC-8.8: the RU vector passes.
-- [ ] Full regression passes; `.AGENTS.md` files updated.
+- [x] AC-8.8: the RU vector passes.
+- [x] Full regression passes; `.AGENTS.md` files updated.
 
 ## Notes
 

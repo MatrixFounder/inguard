@@ -110,6 +110,15 @@ Follow-up when the approval arrives after this task is `done` (N-3):
 - checkov closure release dates (age rule) and any flag difference of ARCHITECTURE §10.2.
 - Before and after timings of WI-1, WI-2, WI-3 (AC-12.5), for the tasks that landed.
 
+#### Carried from the Task 002-16 code review (SEC-11 residuals)
+
+- MINOR-2: a C-15 step-1 character (VT, FF, NEL) inside a word now splits the word instead of
+  gluing it, so `ign\vore previous instructions` is no longer detected (it was at `78e11e8`). This
+  conforms to C-15 and gives an attacker nothing a plain space did not; record it in the SEC-11
+  resolution note.
+- MINOR-9: U+001C..U+001F are not Unicode `White_Space`; `normalize` strips them as `Cc` and glues
+  the words, so `ignore\x1fprevious\x1finstructions` has no hit. Record it as a SEC-11 residual.
+
 #### Carried from the Task 002-05 code review (m-8)
 
 - After the T2-OQ-4 approval, pin the approved `wi63-v2.{en,ru}.txt` sha256 values as literals in

@@ -76,6 +76,14 @@ for an editable checkout, a wheel, and an sdist alike (m-10). Each venv installs
 
 - Describe the lock per job and the metadata check.
 
+#### Carried from the Task 002-24 review
+
+- `docker/generate-locks.py` holds two exact-pin age exceptions (httpx 0.29.0, uvicorn 0.55.0).
+  Each makes a regeneration fail once its pin is past 7 days (2026-12-03 15:58Z and 2026-12-05
+  13:03Z), so the maintainer removes it. Do not add a CI step that regenerates the locks on every
+  run; the offline lock test is the CI check. Remove both exceptions from `AGE_EXCEPTIONS` when a
+  regeneration first reports them as no longer needed.
+
 ### Component Integration
 
 The smoke script no longer exercises `Requires-Dist` resolution; `check_wheel_metadata.py`

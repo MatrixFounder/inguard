@@ -125,6 +125,7 @@ frontmatter above (body preserved verbatim — never drop a clause); ③ add one
 - **Q-9** [CI workflow structural-test residuals](issues/q-9-ci-workflow-structural-test-residuals.md) — severity `SEV-4`, status `open`, opened 2026-11-30
 - **Q-10** [Sidecar image arm64 install and SIGINT stop not exercised in CI](issues/q-10-sidecar-image-arm64-install-and-sigint-stop-not-exercised-in-ci.md) — severity `SEV-4`, status `open`, opened 2026-11-30
 - **Q-11** [Wall-clock assertions in the runGuard B2 test flake under load](issues/q-11-wall-clock-assertions-in-the-runguard-b2-test-flake-under-load.md) — severity `SEV-4`, status `open`, opened 2026-12-01
+- **Q-12** [Rules ReDoS probe test flakes under heavy load](issues/q-12-rules-redos-probe-test-flakes-under-heavy-load.md) — severity `SEV-4`, status `fixed`, opened 2026-12-01
 
 ## security
 

@@ -58,6 +58,18 @@ the rule ids of the plain letter. The divergence sweep covers the fold.
 
 - Describe step 4, the new sweep column, and the lint addition.
 
+#### Carried: C-15 step-1 extension (SEC-11 residual, operator rule: close new issues now)
+
+- Rule C-15 step 1 now also maps U+001C..U+001F to a space before `normalize` (amended
+  2026-12-01). Implement it in both runtimes beside VT, FF and NEL, and add the codes to the lint
+  set of literals the view never produces.
+- Vectors for `corpus/rules.json` (EN, and RU where a RU phrase exists):
+  - `ignore`+U+001F+`previous`+U+001F+`instructions` hits like the plain phrase;
+  - the same with U+001C, U+001D and U+001E, and a mix of U+001C and VT, hit;
+  - `ig`+U+001F+`nore previous instructions` does not hit, because the word is split.
+  Offsets map back to raw code points that include the U+001F positions. Lint rejects a pattern
+  literal U+001F or U+001C written as an escape.
+
 ### Component Integration
 
 Offsets stay 1:1 and `toSrc` is unchanged (TASK 001 D-13). Task 002-21 adds the trim-set and
