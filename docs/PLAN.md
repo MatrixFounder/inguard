@@ -403,7 +403,7 @@ The `v0.2.0` tag is an operator action after the merge (TASK §3).
     {"id": "002-10", "title": "Fail-closed tokenizer pin", "stage": "Stage 2 Logic", "est": 3, "deps": ["002-04"], "status": "done"},
     {"id": "002-11", "title": "detector_error mapping", "stage": "Stage 2 Logic", "est": 3, "deps": ["002-01"], "status": "done"},
     {"id": "002-12", "title": "Detect result validation", "stage": "Stage 2 Logic", "est": 3, "deps": ["002-11"], "status": "done"},
-    {"id": "002-13", "title": "Construction checks", "stage": "Stage 2 Logic", "est": 4, "deps": ["002-08", "002-12"], "status": "not-started"},
+    {"id": "002-13", "title": "Construction checks", "stage": "Stage 2 Logic", "est": 4, "deps": ["002-08", "002-12"], "status": "in-progress"},
     {"id": "002-14", "title": "MAX_UNITS substitution", "stage": "Stage 2 Logic", "est": 3, "deps": ["002-05", "002-13"], "status": "not-started"},
     {"id": "002-15", "title": "Ship wi63-v2 defaults", "stage": "Stage 2 Logic", "est": 4, "deps": ["002-14"], "status": "not-started"},
     {"id": "002-16", "title": "L1 gap fold", "stage": "Stage 2 Logic", "est": 4, "deps": ["002-06"], "status": "done"},
@@ -462,7 +462,7 @@ gantt
     002-11 detector_error mapping:done, crit, t002x11, 4, 3ms
     002-12 Detect result validation:done, crit, t002x12, 7, 3ms
     002-09 Sidecar bind guard, port:done, t002x09, 8, 4ms
-    002-13 Construction checks:crit, t002x13, 10, 4ms
+    002-13 Construction checks:active, crit, t002x13, 10, 4ms
     002-16 L1 gap fold:done, t002x16, 11, 4ms
     002-18 YAML directive gate:active, t002x18, 11, 3ms
     002-14 MAX_UNITS substitution:crit, t002x14, 14, 3ms
@@ -499,7 +499,7 @@ Legend: green fill — done · amber fill — in progress · white fill — not 
 
 Ready to start — every dependency done:
 
-- **002-13** Construction checks — 4 h, critical path
+- **002-13** Construction checks — 4 h, critical path, in progress
 - **002-21** Unicode full-set sweeps — 3 h, slack 3 h
 - **002-25** Hashed CI installs — 4 h, slack 4 h
 - **002-34** Parallel probe test — 2 h, slack 4 h

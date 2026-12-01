@@ -1034,7 +1034,10 @@ state**, and **Neighbour-rule trace**.
     visiting. Without it PyYAML's composer raises `RecursionError` where `yaml` raises
     `RESOURCE_EXHAUSTION` at another depth (`- ` repeated 1,000 times loads in TS and not in
     Python). The policy loader keeps its own depth caps (`MAX_JSON_DEPTH = 64`); D6 uses the
-    same number.
+    same number but counts the root, so YAML policy text allows 64 nested collections where
+    JSON policy text allows 65 (an empty innermost collection at depth 64). Both runtimes agree
+    on both forms; the one-level difference between the two forms is accepted (Task 002-18
+    review, orchestrator clarification).
   - **Detection.** Python reads the same `yaml.parse` events that Gate C reads: `ScalarEvent.style`
     (`'"'`, `"'"`, `'|'`, `'>'`), `start_mark.line` against `end_mark.line`, `end_mark.index`
     into the text for D1(c) and D2, `flow_style` and a child counter per collection frame for D2,

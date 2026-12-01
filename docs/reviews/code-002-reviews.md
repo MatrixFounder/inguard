@@ -385,3 +385,28 @@ orchestrator re-computed on return; the orchestrator ran the regression evidence
   (1166 corpus items, 1179 compared, AC-1.6 104); stream regression `npm test` 438/438, `pytest`
   832 passed / 5 skipped, `run-parity` 15 files / 1179 / 0, both smoke scripts pass; cherry-picked
   into the task branch as `72e57ff` (trees identical). Q-11 → `fixed`.
+- **CI:** run `46659745990` on `4481aff`: all jobs green.
+
+## Q-13 — load-robust timing assertions outside the runGuard and rules tests (stream s2, worktree `injection-guard-s2`)
+
+- **Round 1** (worktree fingerprint `6a63cbe54d23`, match): CHANGES_REQUESTED, `has_critical_issues: true`.
+  The helpers (`python/tests/_timing.py`, `ts/test/_timing.mjs`) and the TC-UNIT-06 fix were
+  correct and every family still caught a deterministic CPU regression, but: M-1 TC-UNIT-03 measured
+  a memoized path after the first run (LRU) and could not see child-process work (contract C-7);
+  M-2 the 30 s ceilings no longer pinned product timeouts (judge cut-off grace ×10 and HTTP total
+  timeout ×10 passed); M-3 the Python twin of the judge cut-off test was missed; M-4 run-guard
+  assertions (resolved by stream s1 in 002-12). MINOR: healthz ceiling, loosened hang guards, hang
+  guards that cannot fire, failure cost, nits. The reviewer prototyped load-independent pins
+  (reference timers, finite drip).
+- **Round 2** (`2984c113503a`, match): **APPROVED**, `has_critical_issues: false`. Cold analyses on every
+  attempt (4 of 4 cold per attempt in both runtimes); counted spawn guard; recorded-delay and
+  reference-timer pins for the judge cut-off and hang; a recorded `wait_for` timeout in Python; a
+  finite drip; every round-1 mutant killed; 3 of 3 stress rounds at load about 72. Follow-ups
+  applied before commit: m-1 `_posixsubprocess.fork_exec` counted (multiprocessing); m-2 healthz
+  bound against an independent Starlette control; m-3 end-to-end poll gaps (S2 caught 10 of 10);
+  m-4 `hi` timer inside the hanging transport; m-5 a 22-byte drip (total timeout ×5 caught);
+  m-6 docs. Developer stress after the follow-ups: 24 of 24.
+- **Integration:** stream commit rebased onto `4481aff` without conflicts; stream regression after the
+  rebase (load average up to 78) `npm test` 438/438, `pytest` 832 passed / 5 skipped, `run-parity`
+  1179 / 0, both smoke scripts pass; cherry-picked into the task branch as `3ea482e` (trees
+  identical). Q-13 → `fixed`.
