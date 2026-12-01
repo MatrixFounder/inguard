@@ -304,3 +304,41 @@ orchestrator re-computed on return; the orchestrator ran the regression evidence
   5 skipped, `run-parity` 1154 / 0, both smoke scripts pass. The main-checkout run under load average
   about 48 failed B2 esm/cjs (Q-11, fix in review with 002-12) and
   `test_output.py::test_unit_adversarial_families_scale_linearly` (filed as Q-13; passes alone).
+- **CI:** run `46637974795` on `c0e2084`: all jobs green, including gates 5 and 8.
+
+## 002-17 — EN diacritic fold (C-15 step 4), U+001C..U+001F pre-pass; Q-14 (stream s3, worktree `injection-guard-s3`)
+
+- **Round 1** (worktree fingerprint `d1b754501d02`, match): CHANGES_REQUESTED, `has_critical_issues: false`.
+  Independent oracle over all of Unicode (full NFD, base `a..z`, all marks `Mn`, divergence-list
+  pass-through): 0 mismatches in both runtimes, 246 folding code points, none outside the TS fast
+  path. Differential over 103,108 inputs against HEAD `e99f8a2` (en-core and ru-core, both
+  runtimes): TS equals Python on every field; the change equals the oracle; RU views change only on
+  U+001C..U+001F. Lint parity over 1,566 patterns. MAJOR-1: the order "step 4, then the
+  Cyrillic/digit fold" was untested (swapping it passed every suite; `1gnóre previous instructions`
+  stops hitting). MINOR: a loose fold-count floor, the old-dump branch of the sweep untested,
+  `.AGENTS.md`, a JSDoc, raw U+0301 in a test, the list description, RU step-1 vectors, an optional
+  `enPack` flag. Informational: `test_lint_rejects_gap_literal` failed under parallel load (filed
+  as Q-14 by the orchestrator and routed to this fix round).
+- **Fix round** (Q-14 added): the probe worker measured each rule on a wall clock, so under load clean
+  bundled rules were rejected with `redos_probe_exceeded` (CI gate 4 runs the lint: a product
+  defect). The per-rule time is now child CPU time (Node `process.cpuUsage`, Python
+  `time.process_time`); constants unchanged; the outer kill stays wall-clock. Recorded as
+  architecture amendment 8.
+- **Round 2** (worktree fingerprint `fdbe2d6ba178`, match): **APPROVED**, `has_critical_issues: false`. All
+  round-1 findings resolved; mutants T10, P8, T14, P12, S4, S5 and the Q-14 clock mutants Q1–Q4
+  killed. Q-14: all 35 lint fixtures rejected identically in both runtimes with default budgets; a
+  planted non-CPU hang (`Atomics.wait` / `time.sleep`) is rejected as `redos_probe_timeout` in
+  2.05 s (one rule) to 5.4 s (en-core plus the sleeper); the clock brackets compile, probe
+  building and matching in single and batch mode, and process-wide CPU time can only over-count;
+  under 112 CPU burners (load about 205) HEAD rejected clean bundled rules in 5 of 60 TS and 39 of
+  60 Python lints, the change in 0 of 60 in both. The fold table holds 246 entries on Unicode 15.0,
+  15.1 and 16.0 (derived from `UnicodeData.txt`), so the Python 3.12 and Node 22 CI entries hold
+  the pin. Residual (informational): the outer kill is wall-clock, with about 4x margin at load
+  205. Follow-ups applied before commit: N-1 the Python fold-table test skips divergence-listed
+  code points like its TS twin (checked with a planted entry in a scratch copy); N-2 and N-3 docs
+  and a worker comment.
+- **Integration:** stream commit rebased onto `c0e2084` without conflicts; stream regression after the
+  rebase `npm test` 418/418, `pytest` 811 passed / 5 skipped, `run-parity` 15 files / 1169 / 0
+  (1156 corpus items), both smoke scripts pass (the 002-19 leftover-cache guard held with
+  `python/tests/fixtures/__pycache__` present); cherry-picked into the task branch as `c0baddb`
+  (trees identical).

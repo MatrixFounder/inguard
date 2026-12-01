@@ -314,7 +314,10 @@ state**, and **Neighbour-rule trace**.
   primary subtag (`'RU'`, `'ru-RU'` equal `'ru'`). Static analysis is a heuristic; the
   subprocess probe in `lintRulePack` remains the gate for shipped rule packs.
 - **Windowed norms:** `lintRulePack` runs in BOTH TS and Python (`MAX_REGEX_LENGTH = 512`,
-  `REDOS_PROBE_MS = 50`, `START_ALLOWANCE_MS = 2000` outer kill). It bans `\b`/`\B` on RU,
+  `REDOS_PROBE_MS = 50`, `START_ALLOWANCE_MS = 2000` outer kill). The 50 ms per-rule budget is
+  measured as CPU time of the probe child (Node `process.cpuUsage`, Python `time.process_time`),
+  so host load cannot reject a clean rule; a catastrophic pattern is CPU-bound and still exceeds
+  it. The outer kill stays wall-clock (Q-14, Task 002-17). It bans `\b`/`\B` on RU,
   `\p{...}`/`\P{...}`, bare `\w`/`\W`/`\d`/`\D`, inline flags, backreferences, and variable-width
   lookbehinds; `{{WB_L}}`/`{{WB_R}}` expand to portable Unicode character-class lookarounds.
 - **Data-model state:** L1 `Finding` records `{layer: 'L1', source, span, severity: null}`;
@@ -733,8 +736,24 @@ state**, and **Neighbour-rule trace**.
   - `errors[].source` is outside `^[a-z0-9:._/@-]{1,128}$`.
   - `windowMeta`, when present, is not a list of plain objects (an absent `windowMeta` is
     valid).
+  - TS only: a sparse `findings` or `windowMeta` array, or one whose indices are not all own
+    enumerable data properties (Task 002-12 review).
 
   Shared vector: `addressee: "bogus"` with `score: 2` gives the same result in both runtimes.
+- **Integer fields (`window_idx`, `span` offsets):** the schema's integer semantics apply: an
+  integer-valued number is an integer. A JSON `0.0` and `0` are one JS value, so TS accepts both.
+  Python accepts an `int` that is not a `bool`, or a finite integer-valued `float`, and converts
+  the float to `int` (`-0.0` becomes `0`). Shared vector: a finding built from JSON with
+  `"window_idx": 0.0` and float span offsets gives the same Decision in both runtimes (Task
+  002-12 review, round 2, N-1). The construction checks below are separate: `maxTokens` stays an
+  integer-only option.
+- **Returned value:** `detect` validates a fresh snapshot of the result (plain arrays and objects
+  in TS, plain dataclass values in Python) and returns that snapshot, never the consumer's object,
+  so a getter, Proxy, or iterator override cannot change a value after validation.
+- **Error sources in `runGuard`:** every judge-side and prefilter-side error that `runGuard`
+  emits uses the same sanitized source as `detect`: the detector `id` when it matches the source
+  pattern, otherwise `detector` (an unreadable `id` also gives `detector`). An off-pattern `id`
+  therefore never removes the audit rows (Task 002-12 review, M-2).
 - **Prefilter coverage:** when a prefilter leaves windows unscored, `runGuard` emits
   `sidecar_error` for an id that starts with `sidecar:` and `detector_error` for any other id.
 - **`decide`:** `detector_error` resolves through `channel_error_overrides[channel] ??

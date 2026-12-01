@@ -91,7 +91,7 @@ Tasks 002-22 (BPE fixture) and 002-25 (hashed installs) build on the renamed pac
 
 - [x] AC-14.6: the package is renamed; `test_scaffold.py` asserts it; every reference, including
   both `PYTHONPATH` strings and the `.AGENTS.md` files, names `synthetic`.
-- [ ] Gates 5 and 8 pass on the PR branch (run ids in the hand-back).
+- [x] Gates 5 and 8 pass on the PR branch (run ids in the hand-back).
 - [x] Full regression passes.
 
 ## Notes

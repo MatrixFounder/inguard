@@ -203,7 +203,7 @@ One item maps one RTM requirement of [TASK.md](TASK.md) §1 to its tasks:
   - Description File: [002-16](tasks/task-002-16-impl-l1-gap-fold.md)
   - Priority: High
   - Dependencies: Task 002-06
-- [ ] [R-08] **Task 002-17** — EN diacritic fold, divergence column, lint additions
+- [x] [R-08] **Task 002-17** — EN diacritic fold, divergence column, lint additions
   (`[LOGIC IMPLEMENTATION]`, `tdd-strict`)
   - Use Cases: UC-5
   - Description File: [002-17](tasks/task-002-17-impl-l1-diacritic-fold.md)
@@ -407,8 +407,8 @@ The `v0.2.0` tag is an operator action after the merge (TASK §3).
     {"id": "002-14", "title": "MAX_UNITS substitution", "stage": "Stage 2 Logic", "est": 3, "deps": ["002-05", "002-13"], "status": "not-started"},
     {"id": "002-15", "title": "Ship wi63-v2 defaults", "stage": "Stage 2 Logic", "est": 4, "deps": ["002-14"], "status": "not-started"},
     {"id": "002-16", "title": "L1 gap fold", "stage": "Stage 2 Logic", "est": 4, "deps": ["002-06"], "status": "done"},
-    {"id": "002-17", "title": "L1 diacritic fold, lint", "stage": "Stage 2 Logic", "est": 4, "deps": ["002-16"], "status": "not-started"},
-    {"id": "002-18", "title": "YAML directive gate", "stage": "Stage 2 Logic", "est": 3, "deps": ["002-06"], "status": "not-started"},
+    {"id": "002-17", "title": "L1 diacritic fold, lint", "stage": "Stage 2 Logic", "est": 4, "deps": ["002-16"], "status": "done"},
+    {"id": "002-18", "title": "YAML directive gate", "stage": "Stage 2 Logic", "est": 3, "deps": ["002-06"], "status": "in-progress"},
     {"id": "002-19", "title": "Rename test fixtures", "stage": "Stage 3 Test infra", "est": 2, "deps": [], "status": "done"},
     {"id": "002-20", "title": "Parity runner residuals", "stage": "Stage 3 Test infra", "est": 3, "deps": [], "status": "not-started"},
     {"id": "002-21", "title": "Unicode full-set sweeps", "stage": "Stage 3 Test infra", "est": 3, "deps": ["002-17"], "status": "not-started"},
@@ -464,9 +464,9 @@ gantt
     002-09 Sidecar bind guard, port:done, t002x09, 8, 4ms
     002-13 Construction checks:crit, t002x13, 10, 4ms
     002-16 L1 gap fold:done, t002x16, 11, 4ms
-    002-18 YAML directive gate:t002x18, 11, 3ms
+    002-18 YAML directive gate:active, t002x18, 11, 3ms
     002-14 MAX_UNITS substitution:crit, t002x14, 14, 3ms
-    002-17 L1 diacritic fold, lint:t002x17, 15, 4ms
+    002-17 L1 diacritic fold, lint:done, t002x17, 15, 4ms
     002-15 Ship wi63-v2 defaults:crit, t002x15, 17, 4ms
   section Stage 3 Test infra
     002-19 Rename test fixtures:done, t002x19, 0, 2ms
@@ -500,9 +500,10 @@ Legend: green fill — done · amber fill — in progress · white fill — not 
 Ready to start — every dependency done:
 
 - **002-12** Detect result validation — 3 h, critical path, in progress
-- **002-17** L1 diacritic fold, lint — 4 h, slack 2 h
+- **002-21** Unicode full-set sweeps — 3 h, slack 3 h
 - **002-25** Hashed CI installs — 4 h, slack 4 h
-- **002-18** YAML directive gate — 3 h, slack 7 h
+- **002-34** Parallel probe test — 2 h, slack 4 h
+- **002-18** YAML directive gate — 3 h, slack 7 h, in progress
 - **002-23** Deny proxy, harness — 3 h, slack 12 h
 - **002-27a** IaC tool installers — 3 h, slack 13 h
 - **002-36** Version 0.2.0 — 2 h, slack 15 h

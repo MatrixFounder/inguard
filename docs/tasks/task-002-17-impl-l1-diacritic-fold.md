@@ -108,12 +108,12 @@ Offsets stay 1:1 and `toSrc` is unchanged (TASK 001 D-13). Task 002-21 adds the 
 
 ## Acceptance Criteria
 
-- [ ] AC-8.3: TC-UNIT-01 and TC-UNIT-02 pass in both runtimes.
-- [ ] AC-8.4 (diacritic part): TC-E2E-01 passes; parity pins match.
-- [ ] AC-8.5: lint passes; the precomposed-letter lint rule rejects the planted literal.
+- [x] AC-8.3: TC-UNIT-01 and TC-UNIT-02 pass in both runtimes.
+- [x] AC-8.4 (diacritic part): TC-E2E-01 passes; parity pins match.
+- [x] AC-8.5: lint passes; the precomposed-letter lint rule rejects the planted literal.
 - [ ] AC-8.6: the sweep column exists; all three Unicode CI entries pass (run ids in the
   hand-back).
-- [ ] Full regression passes; `.AGENTS.md` files updated.
+- [x] Full regression passes; `.AGENTS.md` files updated.
 
 ## Notes
 

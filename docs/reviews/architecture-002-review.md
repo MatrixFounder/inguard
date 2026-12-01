@@ -135,3 +135,24 @@ explicit; a raw `!` in text never triggers). SEC-11 residual from the 002-16 rev
 now also maps U+001C..U+001F (Python `isspace`, stripped as `Cc` by `normalize`). A step-1
 character inside a word splitting it is recorded as conforming. Implementation is carried into
 Tasks 002-18 (Gate C, L-11 closes there) and 002-17 (step-1 extension).
+
+## Amendment 7 (2026-12-01, orchestrator clarification from the Task 002-12 review)
+
+C-11 gains four clarifications, each pinned by tests and vectors in Task 002-12: (1) TS treats a
+sparse `findings` / `windowMeta` array as malformed; (2) integer fields of a finding follow the
+schema's integer semantics, so Python accepts a finite integer-valued `float` and converts it to
+`int` (a JSON `0.0` is `0` in TS; the round-2 review found Python rejecting it, N-1); (3) `detect`
+returns the validated snapshot, not the consumer's object (m-3); (4) every judge-side and
+prefilter-side error source in `runGuard` is the sanitized `detect` source, so an off-pattern id
+keeps the audit rows (M-2). No contract value changes.
+
+## Amendment 8 (2026-12-01, orchestrator clarification from Q-14)
+
+The ReDoS lint norm states how the per-rule probe budget is measured: `REDOS_PROBE_MS = 50` is CPU
+time of the probe child (Node `process.cpuUsage`, Python `time.process_time`); the
+`START_ALLOWANCE_MS = 2000` outer kill stays wall-clock. Before, the worker timed each rule on a
+wall clock, and under load (56 CPU burners plus parallel lint loops) clean bundled rules were
+rejected with `redos_probe_exceeded` (TS 6 of 96 runs, Python 8 of 8). CI gate 4 runs the lint,
+so this was a product defect. No constant changes; catastrophic fixtures stay rejected (R-13
+"same safety"). Implemented in Task 002-17's fix round.
+
