@@ -22,11 +22,11 @@ character offsets across every package use **Unicode code points**.
     and `handle.policyDoc` inputs hash identically. Text whose first non-whitespace character is
     `{` is parsed by one strict RFC 8259 JSON parser implemented identically in both runtimes
     (surrogate-pair escapes combine; lone surrogates, duplicate keys, NaN, leading zeros, trailing
-    garbage rejected); other text is YAML. YAML text first passes one character gate in both
-    runtimes: reject raw `U+0085`, `U+2028`, `U+2029`, raw TAB, bare CR (CRLF is allowed), C0/C1
-    controls other than LF/CR, DEL, `U+FEFF`, `U+FFFE`, `U+FFFF`. A raw directive gate follows
-    (rule C-13): the text is rejected when a line of its leading run of blank, comment, and `%`
-    lines starts with `%`. Before any parse, a raw bracket-depth pre-check rejects more than `65`
+    garbage rejected); other text is YAML. YAML text passes the gates of rule C-13 in both
+    runtimes, in this order: Gate A (raw characters, surrogate escapes, key-indicator lines,
+    `...` lines), Gate B (leading `%` directive), the parse, Gate C (any explicit tag), Gate D
+    (strict portable subset: one-line quoted scalars, only empty flow collections, no block
+    scalars, anchors or aliases, depth at most 64). Policy JSON text skips Gates A and D. Before any parse, a raw bracket-depth pre-check rejects more than `65`
     unmatched `[`/`{` (quoted text included).
     Exactly one YAML document is allowed (TS parses with `logLevel: 'error'` so
     `MULTIPLE_DOCS` is reported). Depth is enforced while scanning parse events, before any full

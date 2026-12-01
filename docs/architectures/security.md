@@ -77,7 +77,7 @@
 | ReDoS (CWE-1333) | `_redos.checkRegexSafety` (rule C-2) + subprocess probes in `lintRulePack` |
 | Unauthenticated network exposure | Bind guard and 32-character token (rule C-9) |
 | Unverified model artifacts | Model and tokenizer digests checked before bind (rule C-9) |
-| YAML parser differential (L-1) | One directive gate in both runtimes (rule C-13) |
+| YAML parser differential (L-1, L-11, L-12) | One character, directive, tag, and structure gate set in both runtimes: a strict portable YAML subset (rule C-13, AD-3) |
 | CI supply chain (SEC-9, Q-7) | Hash-locked installs, verified scanners, SBOMs (AD-11) |
 | Log / Verdict Injection (CWE-117) | Closed `ErrorCode`, regex `source`, 128-char single-line IDs; canaries emit family names only |
 | Telemetry / Data Exfiltration in CI | `promptfoo` runs with `PROMPTFOO_DISABLE_*` + `docker run --network=none` + logging deny proxy |

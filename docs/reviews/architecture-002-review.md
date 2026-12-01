@@ -156,3 +156,176 @@ rejected with `redos_probe_exceeded` (TS 6 of 96 runs, Python 8 of 8). CI gate 4
 so this was a product defect. No constant changes; catastrophic fixtures stay rejected (R-13
 "same safety"). Implemented in Task 002-17's fix round.
 
+
+## Amendment 9 (2026-12-01, operator rule "close new issues now"; L-12)
+
+L-12 (YAML texts outside the C-13 gates load differently in TS and Python) — the Architect
+amended rule C-13 and AD-3 so that the two loaders accept and reject the same texts by
+construction. The method follows amendments 3, 4 and 6: decide on raw text or on the parsed
+tree, reject rather than normalise, one shared vector set. The amendment is a rule change (a
+widened Gate A, a new Gate D), not a redesign; Gates B and C are unchanged.
+
+**Evidence.** A differential compared `yaml` 2.9.1 with PyYAML 6.0.4, each behind Gates A, B, C
+as built in the Task 002-18 worktree (read-only).
+
+- Packs: `parseDocument` with the failsafe schema against `SafeLoader` without implicit
+  resolvers. Policies: the core schema against the policy loader's YAML 1.2 loader.
+- Compared: accept or reject and, when both accept, the value (strings as code point lists, so
+  a surrogate pair is not hidden).
+- Generators (91,473 texts): 5,726 templates, made of 83 inserted strings in 50 placements
+  (every C0 control, DEL, C1, `U+2028`, `U+2029`, `U+FEFF`, `U+FFFE`, `U+FFFF`, lone
+  surrogates, Unicode spaces, CR / CRLF / `\n\r` combinations), 47 column-0 tokens in 33
+  quoted, flow, block and plain contexts, 21 line-break variants and the four bundled assets;
+  147 hand-picked structure cases and 15,600 mutations of six seeds (four hand-written, two
+  bundled packs); 40,000 random nested documents; 30,000 block-scalar documents.
+- Held-out runs with fresh seeds: 42,947 and 48,547 texts.
+- The reference implementations of the new rules for both runtimes were written in the
+  architect's scratch space (not in the repository).
+
+| Set | Texts | Raw libraries differ | Gates A, B, C as built, rule packs | same, policies | New rules, rule packs | new rules, policies |
+| --- | --- | --- | --- | --- | --- | --- |
+| first four generators | 91,473 | 6,627 | 5,283 | 1,696 | 0 | 0 |
+| fresh seed 99 | 42,947 | 2,468 | 1,110 | 410 | 0 (3 before D1(c)) | 0 |
+| fresh seed 4242 | 48,547 | not run | 1,311 | 601 | 0 | 0 |
+
+The fresh-seed run of seed 99 found one class the first rule set missed (a `#` directly after a
+closing quote or an empty flow collection: `yaml` raises, PyYAML starts a comment); it became
+D1(c) and D2's last clause, and the seed-4242 run was generated after that and is a true
+held-out result. The 78 existing vectors keep their outcome in both runtimes except five
+(below); the 148 new vectors agree with the reference in both runtimes, and every new accept
+vector loads in both current loaders (55 of the 148 vectors already load differently today).
+
+**Classes** (count = texts that differ again over the 91,473 set when only that rule is switched
+off; counts overlap):
+
+| Class | Divergence | Rule | Count |
+| --- | --- | --- | --- |
+| controls, DEL, C1, `U+FFFE`, `U+FFFF`, NUL | PyYAML's reader rejects, `yaml` accepts | A1 | 1,392 |
+| TAB | accepted by `yaml` in places PyYAML raises, and the reverse (25 of 50 placements) | A1 | 143 |
+| bare CR | different line model | A1 | 79 |
+| lone surrogate, raw | PyYAML rejects, `yaml` accepts | A1 | 40 |
+| `\uD800..DFFF` and `\U0000D800..DFFF` escapes | `\ud83d\ude00` is 1 code point in TS and 2 lone surrogates in Python | A2 | value-level; pinned by vectors |
+| a line starting `?` or `:` | `? x` is `null` in TS and `""` in Python; `: x` and `h\n  : v` load in TS only; collection keys | A3 | 153 |
+| multi-line quoted scalar | `yaml` needs deeper indentation; the folding of `\` + blank line differs; `---`, `...`, `%x`, `#` at column 0 inside | D1(a) | 859 |
+| escaped or doubled closing quote at a lexer cut | `yaml` loads `"1.0.0\"` as a closed scalar, PyYAML reads on to the next quote | D1(b) | vector `reject-dq-escaped-closing-quote` |
+| `#` right after a quoted scalar or `[]` / `{}` | `yaml` raises, PyYAML opens a comment | D1(c), D2 | 3 (fresh seed) |
+| non-empty or multi-line flow collection | PyYAML reads every `?` and a leading `:` as indicators; `{x}` is `null` vs `""`; indentation | D2 | 57 |
+| collection as a key (`[]: x`) | `yaml` stringifies, PyYAML raises `TypeError` (not a `YAMLError`) | D3 | vector |
+| block scalar | indentation indicator, whitespace-only and `#` lines, `...` lines, a missing final LF at the end of the text | D4 | 287 |
+| anchor, alias | anchor-name alphabet; `yaml` stops at 100 aliases, PyYAML does not | D5 | 10 |
+
+**Document markers.** `---` and `...` at column 0 inside a quoted scalar were the L-12 report's
+example; D1 (no multi-line quoted scalar) removes them. A `...` line is rejected outright (A4):
+it was needed for the review finding M-1 (see Review additions). A single leading `---` stays;
+a later `---` is a second document, which both libraries reject (`MULTIPLE_DOCS`,
+`ComposerError`).
+
+**Review additions (Task 002-18 code review, same day).** Six classes the generators had not
+reached, each closed and each with vectors; the differential was re-run with them (88 review-class
+texts: 0 differences after, 34 for packs and 17 for policies before, excluding harness-only depth
+caps) and the three full sets again (182,967 texts, both kinds: 0).
+
+| Finding | Divergence | Rule |
+| --- | --- | --- |
+| B-1 | `# c\rX\n%FOO\n---\n<pack>` (and `%YAML`, `%TAG`, `# c\r---`, `# c\rkey: v` forms): Gate B split on a bare CR, `yaml` does not; TS loads, Python rejects | A1 rejects a bare CR (confirmed); Gate B's line model is now LF and CRLF only |
+| M-1 | a directive after `...` with no document (`<pack>...\n%FOO\n`, `%YAML 1.1`, `%YAML 1.2`, `%TAG`, `# c\n%FOO`, `%FOO\n...`, `%FOO\n# c`; same for policies): TS loads, Python rejects; `...\n...\n` raises in TS only | new A4: reject every `...` line (a `%`-anywhere rule closes M-1 but not `...\n...`) |
+| B-3 | empty verbatim tag `!<>`: `yaml` composes it with no tag and no error; PyYAML raises | Gate C in TS uses lexer tokens (`CST.tokenType(s) === 'tag'`), packs and policies; verified identical to the node-tag test on every other tagged and untagged form of the differential |
+| alias cap | `yaml` stops at 100 aliases, PyYAML does not | D5 (no anchors, no aliases) confirmed; vector with 101 aliases |
+| deep nesting | 1,000 nested `[`: Python `RecursionError`, TS `RangeError`; 1,000 nested `- ` loads in TS, not in Python | D2 on events rejects `[[` at the first child; new D6 caps collection depth at 64 (64 accepted, 65 rejected, both runtimes); Python evaluates Gate D on `yaml.parse` events before composing and maps `RecursionError`, `TypeError` and every other non-`YAMLError` to `ValueError` / `policy_invalid` |
+| B-2 | a file with two byte-order marks: TS `TextDecoder` (`ignoreBOM: false`) strips one before Gate A, Python keeps both | file loaders decode without stripping (`ignoreBOM: true`); Gate A strips exactly one; two path-based runner tests |
+
+Vector additions (43, ids in C-13): `reject-bare-cr-directive-*` (6), `reject-after-doc-end-*`,
+`reject-doc-end-marker-only`, `reject-doc-end-marker-twice` (pack 10, policy 4),
+`reject-tag-empty-verbatim-*` (pack 9, policy 5), `accept-empty-verbatim-text-in-quoted`,
+`accept-empty-verbatim-text-in-comment`, `reject-alias-over-cap`, `reject-flow-depth-*`,
+`reject-block-depth-*` (pack 4, policy 2). The corpus goes from 78 to 226 vectors (148 new:
+116 rule-pack, 32 policy; 26 accept, 122 reject).
+
+**Decisions.**
+
+1. Gate A is widened, not a new gate: A1 is the policy character gate (every C0 control including
+   TAB, DEL, C1, `U+2028`, `U+2029`, `U+FFFE`, `U+FFFF`, bare CR, non-leading `U+FEFF`) plus
+   unpaired surrogates, and is now also the rule-pack gate; A2 and A3 are raw-text rules. TAB is
+   rejected everywhere: allowing it inside scalars needs scalar extents and still diverged on 25
+   of 50 placements. A CRLF stays valid (the line model both libraries share).
+2. A new Gate D on the parsed tree for the rules that need extents: D1 one-line, closed quoted
+   scalars not followed by `#`; D2 only empty one-line flow collections; D3 keys are scalars;
+   D4 no block scalars; D5 no anchors or aliases (the policy loader already had D5).
+3. Order: A, B, parse, C, D. Error kinds do not change: `PolicyError` / `policy_invalid`;
+   `RangeError` (TS) / `ValueError` (Python). Policy JSON text (first non-space code point `{`)
+   skips Gate A and Gate D as before.
+4. Rejected, each recorded in C-13 and AD-3: reject only the L-12 characters; emulate either
+   parser's indentation rule; reject flow collections that hold `?` or a leading `:` only; map
+   `null` to `""` or append a final line break (normalising); keep anchors in rule packs.
+
+**Bundled assets.** `assets/rules/en-core.yaml`, `ru-core.yaml`, `assets/policies/default-v1.yaml`
+and `eval/stop-eval-policy.yaml` (in the Task 002-18 worktree) hold no TAB and no CR (grep), no
+multi-line quoted scalar, no block scalar, no anchor or alias, no tag, no empty plain scalar
+(PyYAML events); the policy assets hold two empty flow collections each (`protected: []`,
+`allow_prefixes: []`). All four load unchanged under the reference gates in both runtimes and
+both kinds. JSON policy text is unaffected.
+
+**Corpus.** `corpus/yaml_directives.json` goes from 78 to 226 vectors (148 new: 116 rule-pack, 32
+policy; 26 accept, 122 reject). The vector the Task 002-18 developer dropped
+(`\t\n# c\n---\n<pack>`) is now a reject (`rule_pack:reject-tab-lead-comment-doc`). Five existing
+accept vectors become reject and are renamed: `rule_pack:accept-block-scalar-percent`,
+`rule_pack:accept-block-scalar-tag-line`, `rule_pack:accept-anchor-on-scalar`,
+`policy:accept-block-scalar-percent`, `policy:accept-block-scalar-tag-line`. The other 73
+existing vectors keep their outcome. The parity runner's pinned count changes to 226.
+
+**Consequences.**
+
+- Behaviour change for consumers (in both runtimes, same error kinds): a rule pack or YAML
+  policy with a TAB, a multi-line quoted scalar, a non-empty flow collection (`[a, b]`,
+  `{k: v}`), a block scalar, an anchor, an explicit key, or a `\ud83d\ude00` escape is
+  rejected. A rule pack written as one JSON object is rejected (rule packs are YAML only). The
+  policy JSON form keeps all of that syntax. This is a v1.1 behaviour change on tightly
+  scoped, rare inputs; the README (Task 002-37) lists the rewrites: block list, one-line quoted
+  string, `\t` or `\U0001F600` in a double-quoted scalar.
+- SEC-11 (normalisation residual, C-15) is not affected. The YAML differential row L-1 in
+  `docs/architectures/security.md` ("One directive gate in both runtimes") should read
+  "character, directive, tag and structure gates (rule C-13)"; the policy-loader paragraph of
+  `docs/architectures/functional-architecture.md` (character gate list, anchors and aliases) is
+  a subset of the new Gate A / Gate D and should point at C-13. The orchestrator carries both.
+- README (Task 002-37): error wording stays runtime-specific; add the accepted-syntax subset
+  (one-line scalars, block mappings and sequences, empty `[]` / `{}`, comments) and the
+  rewrites above.
+- Implementation (Task 002-18 fix round): A1 to A3 in `_yaml_gate`, a Gate D function in each
+  runtime that reuses the Gate C parse (TS: the visited document; Python: the `yaml.parse`
+  events, one pass for C and D), the vector list in C-13, and a re-run of the differential. The
+  developer's re-run must show 0 over the generated sets; a new difference becomes a D rule or
+  a vector, not a normalisation.
+
+**Residual.** After the amendment the reference implementation shows 0 differences over
+182,967 generated texts (rule packs and policies), 88 review-class texts and all 226 vectors. Limit: the set
+is generated, not exhaustive; a text outside its reach (very long documents, keys near 1,024
+characters, deep nesting) can still expose a new difference. A2 and A3 are raw rules and
+over-reject by design (a `\ud800` text inside a single-quoted scalar; a plain continuation
+line that starts with `? `).
+
+**Consumer-visible YAML forms that become rejected (operator-confirmed 2026-12-01).** The
+operator accepted the strict portable YAML subset as proposed: D1 to D5, including D2 (every
+non-empty flow collection is rejected in YAML policies and rule packs). In both runtimes, with
+the same error kinds, a YAML policy or rule pack is rejected when it holds:
+
+1. a TAB, any other C0 control, DEL, a C1 control, `U+FFFE`, `U+FFFF`, an unpaired surrogate, a
+   bare CR, or a second `U+FEFF` (A1);
+2. a `\uD800..DFFF` or `\U0000D800..DFFF` escape (A2);
+3. a line that starts with `?` or `:` (explicit or empty key, A3);
+4. a `...` line (A4);
+5. a quoted scalar that spans lines, ends in an escaped or doubled quote, or is followed by `#`
+   (D1);
+6. a non-empty flow collection (`[a, b]`, `{k: v}`), a multi-line `[]` / `{}`, or an empty
+   one followed by `#` (D2);
+7. a collection used as a key (D3);
+8. a block scalar, `|` or `>` (D4);
+9. an anchor or an alias (D5);
+10. more than 64 nested collections (D6);
+11. an explicit tag, including `!<>` (Gate C, unchanged in scope).
+
+A rule pack written as one JSON object is rejected (item 6). JSON policy text (first non-space
+code point `{`) is unaffected. The README (Task 002-37) cites this list and the rewrites: block
+list, one-line quoted string, `\t` or `\U0001F600` in a double-quoted scalar, a leading `---`
+only.
+
+**Open questions for the operator.** None.

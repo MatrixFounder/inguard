@@ -97,6 +97,27 @@ Open-question ids below carry the prefix `T2-` to separate them from TASK 001 OQ
   character gate already rejects. L-1's closure for rule packs depends on Gate A. Gate C rejects
   every explicit YAML tag on any node of a policy or rule pack, detected on the parsed node tree
   (closes L-11). Rejected: raw-text tag detection.
+- AD-3 amendment, 2026-12-01, architect (closes L-12): the two YAML libraries are two parsers,
+  so rule C-13 fixes the accepted syntax instead of emulating either one.
+  - Gate A is widened to every C0 control including TAB, DEL, the C1 range, `U+FFFE`, `U+FFFF`,
+    unpaired surrogates, a bare CR, `\uD800..DFFF` and `\U0000D800..DFFF` escapes, and lines
+    that start with `?` or `:`.
+  - A new Gate D rejects, on the parsed tree, multi-line or unclosed quoted scalars, non-empty
+    or multi-line flow collections, collection keys, block scalars, anchors and aliases.
+  - A text outside that subset is rejected in both runtimes (`PolicyError` / `RangeError` /
+    `ValueError`), never normalised. Policies in JSON form are unaffected.
+  - Over 182,967 generated texts the differential falls from 7,704 (rule packs, Gates A to C as
+    built) and 2,707 (policies) to 0.
+  - Cost: consumer packs and YAML policies that use those forms are rewritten (block list,
+    one-line quoted string, `\t` escape); JSON policy text is not.
+- Rejected: reject only the controls L-12 names. PyYAML's reader also rejects DEL, C1 and
+  non-characters, and `yaml` accepts them.
+- Rejected: allow TAB inside scalars. It needs scalar extents and still differs.
+- Rejected: emulate PyYAML's or `yaml`'s indentation rule for multi-line scalars. It is a third
+  scanner.
+- Rejected: map TS `null` to `""`, or append a final line break. Each normalisation covers one
+  case.
+- Rejected: keep anchors in rule packs. `yaml` caps aliases at 100, PyYAML does not.
 - Rejected: split lines on the exotic breaks in the gate — a third line model that matches
   neither library.
 - Rejected: accept exactly one `%YAML 1.2` — it needs duplicate-count vectors in two libraries and

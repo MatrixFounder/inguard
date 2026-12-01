@@ -342,3 +342,5 @@ orchestrator re-computed on return; the orchestrator ran the regression evidence
   (1156 corpus items), both smoke scripts pass (the 002-19 leftover-cache guard held with
   `python/tests/fixtures/__pycache__` present); cherry-picked into the task branch as `c0baddb`
   (trees identical).
+- **CI:** run `46647777184` on `ce60c6a`: all jobs green, including the three gate 3 Unicode entries
+  (Node 22 / Python 3.12, Node 24 / Python 3.12, Node 24 / Python 3.14; AC-8.6).
