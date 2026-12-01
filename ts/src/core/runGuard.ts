@@ -103,7 +103,8 @@ function isRecord(v: unknown): v is Record<string, unknown> {
  */
 function unitsValid(units: unknown): boolean {
   if (!Array.isArray(units)) return false;
-  let prevI = -1;
+  // -Infinity (not -1): the `< 0` test below is then the only check that rejects a negative first `i`.
+  let prevI = Number.NEGATIVE_INFINITY;
   for (const unit of units) {
     if (
       !isRecord(unit) ||
@@ -120,6 +121,9 @@ function unitsValid(units: unknown): boolean {
   }
   return true;
 }
+
+/** Internal (not re-exported from `inguard/core`): lets tests reach the doc-shape check (Task 002-20). */
+export { unitsValid as _unitsValid };
 
 /** Copies a detector finding into the canonical 10-key shape. */
 function shape(f: Finding, over: Partial<Finding> = {}): Finding {

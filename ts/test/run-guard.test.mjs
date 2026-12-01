@@ -1241,3 +1241,19 @@ for (const [label, core, det] of MODS) {
     }
   });
 }
+
+// Task 002-20 (AC-10.2): the doc-shape check itself, so the `Unit.i < 0` branch is isolated from
+// the later stages that reject the same input.
+{
+  const guardPaths = { esm: '../../dist/esm/core/runGuard.js', cjs: '../../dist/cjs/core/runGuard.js' };
+  for (const [label, rel] of Object.entries(guardPaths)) {
+    test(`TC-UNIT-02 (AC-10.2) ${label}: the doc-shape check rejects Unit.i < 0 on its own`, async () => {
+      const mod = label === 'esm' ? await import(new URL(rel, import.meta.url)) : createRequire(import.meta.url)(fileURLToPath(new URL(rel, import.meta.url)));
+      assert.equal(typeof mod._unitsValid, 'function');
+      assert.equal(mod._unitsValid([{ i: -1, text: 'x' }]), false);
+      assert.equal(mod._unitsValid([{ i: -5, text: 'x' }]), false);
+      assert.equal(mod._unitsValid([{ i: 0, text: 'x' }, { i: 2, text: 'y' }]), true);
+      assert.equal(mod._unitsValid([{ i: 1, text: 'x' }, { i: 1, text: 'y' }]), false);
+    });
+  }
+}

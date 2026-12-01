@@ -234,7 +234,8 @@ def _units_valid(units: Any) -> bool:
     """
     if not isinstance(units, (list, tuple)):
         return False
-    prev_i = -1
+    # -inf (not -1): the `< 0` test below is then the only check that rejects a negative first `i`.
+    prev_i: float = float("-inf")
     for unit in units:
         if (
             not isinstance(unit, Unit)
@@ -248,6 +249,11 @@ def _units_valid(units: Any) -> bool:
             return False
         prev_i = unit.i
     return True
+
+
+def _check_doc_shape(units: Any) -> bool:
+    """Internal test hook (Task 002-20): the doc-shape check; True when the units are valid."""
+    return _units_valid(units)
 
 
 def _resolve_input(doc: Doc, policy_input: Any) -> Any:

@@ -1755,3 +1755,13 @@ async def test_invalid_max_units_stops_before_any_prefilter_or_tokenizer_call(ba
     r = await run_guard(DOC(SAY), _with_max_units(resolved, bad), adapters)
     assert [(e.source, e.code) for e in r.decision.errors] == [("core:runguard", "policy_invalid")]
     assert counters["prefilter"] == 0 and counters["tokenizer"] == 0 and judge.runs == []
+
+
+def test_doc_shape_rejects_negative_unit_i_on_its_own() -> None:
+    """Task 002-20 (AC-10.2): the `Unit.i < 0` branch, isolated from the later stages."""
+    from inguard.core.run_guard import _check_doc_shape
+
+    assert _check_doc_shape((Unit(i=-1, text="x"),)) is False
+    assert _check_doc_shape((Unit(i=-5, text="x"),)) is False
+    assert _check_doc_shape((Unit(i=0, text="x"), Unit(i=2, text="y"))) is True
+    assert _check_doc_shape((Unit(i=1, text="x"), Unit(i=1, text="y"))) is False
