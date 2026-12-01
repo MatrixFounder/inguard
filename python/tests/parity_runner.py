@@ -31,8 +31,9 @@ transport) is imported from `test_run_guard` instead of being copied. Vectors re
     7. detector_urls / detector_options (Task 002-03): a thrown contract error (TS `TypeError`,
     Python `ValueError`) becomes the verdict `rejected`; any other error class falls through to
     `{"$error": ...}` so it shows as a diff. JSON `null` for the opt-in is "option absent".
-    8. yaml_directives (Task 002-06): per vector `{"gate": <bool>}` from `has_yaml_directive`. Task
-    002-18 adds the loader outcome.
+    8. yaml_directives (Task 002-06): per vector `{"gate": <bool>, "loader": {...}}`: `gate` from
+    `has_yaml_directive`; `loader` is `{rejected}` for a rule pack (`ValueError`) and
+    `{rejected, code}` for a policy (`PolicyError`, code `policy_invalid`) (Task 002-18).
     9. redos (Task 002-07): per vector `{"safe": <bool>}` from `check_regex_safety(...).ok`.
 
 Entries named `generated:*` are runner-local extras (not corpus items).
@@ -59,6 +60,7 @@ from inguard._canonical import canonical_json, sha256_canonical, sha256_utf8  # 
 from inguard._types import ExtraSecretPattern, Finding  # noqa: E402
 from inguard.core import (  # noqa: E402
     DecideOptions,
+    PolicyError,
     PolicyKey,
     decide,
     load_policy,
@@ -755,8 +757,29 @@ async def eval_yaml_directives() -> dict[str, Any]:
     corpus = read_json("corpus/yaml_directives.json")
     out: dict[str, Any] = {}
     for v in corpus["vectors"]:
-        out[v["id"]] = await attempt(lambda v=v: {"gate": has_yaml_directive(v["text"])})
+        out[v["id"]] = await attempt(
+            lambda v=v: {"gate": has_yaml_directive(v["text"]), "loader": _yaml_loader_verdict(v)}
+        )
     return out
+
+
+def _yaml_loader_verdict(v: dict[str, Any]) -> dict[str, Any]:
+    """Loader verdict of one yaml_directives vector: a contract error (policy: `PolicyError` with
+    its `code`; rule pack: `ValueError`) is `rejected`; any other error class is a diff."""
+    try:
+        if v["kind"] == "policy":
+            load_policy(v["text"])
+            return {"rejected": False, "code": None}
+        load_rule_pack(v["text"])
+        return {"rejected": False}
+    except PolicyError as e:
+        if v["kind"] != "policy":
+            raise
+        return {"rejected": True, "code": e.code}
+    except ValueError:
+        if v["kind"] == "policy":
+            raise
+        return {"rejected": True}
 
 
 # ---------------------------------------------------------------------------------------------

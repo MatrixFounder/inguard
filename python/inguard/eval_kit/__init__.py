@@ -33,6 +33,7 @@ from inguard.core import (
     AuditActor,
     AuditContext,
     AuditSubject,
+    PolicyError,
     PolicyKey,
     PolicyLookupInput,
     load_policy,
@@ -649,7 +650,11 @@ def create_offline_runner(policy_file: str | Path | None = None) -> CorpusRunner
         Async callable mapping an `EvalCase` to its `Decision`.
     """
     path = Path(policy_file) if policy_file is not None else _repo() / "eval" / "stop-eval-policy.yaml"
-    handle = load_policy(path.read_text(encoding="utf-8"))
+    try:
+        policy_text = path.read_bytes().decode("utf-8")  # strict; keeps the BOM and every CR (Gate A)
+    except UnicodeDecodeError:
+        raise PolicyError("policy file is not valid UTF-8") from None
+    handle = load_policy(policy_text)
 
     async def runner(case: EvalCase) -> Decision:
         state = {"n": 0}

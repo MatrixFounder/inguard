@@ -965,12 +965,15 @@ def test_load_rule_pack_applies_schema_gate(monkeypatch: pytest.MonkeyPatch) -> 
         rules_mod.load_rule_pack(REPO_ROOT / "assets" / "rules" / "en-core.yaml")
 
 
-def test_load_rule_pack_explicit_null_description_loads() -> None:
-    """MINOR-1: twin of the TS test; an explicit-null description is treated as absent."""
+def test_load_rule_pack_explicit_null_description_is_rejected_as_a_tag() -> None:
+    """MINOR-1 / L-11: twin of the TS test; `description: !!null ""` is an explicit tag (rule C-13
+    Gate C) and is rejected; the same pack without the tag loads."""
     from inguard.rules import load_rule_pack
 
     text = (
         'schema: "inguard.rules/1"\npack: "x"\nlang: "en"\nversion: "1"\nrules:\n'
         '  - id: "r1"\n    family: "f"\n    description: !!null ""\n    pattern: "abc"\n'
     )
-    assert len(load_rule_pack(text).rules) == 1
+    with pytest.raises(ValueError, match="explicit YAML tag"):
+        load_rule_pack(text)
+    assert len(load_rule_pack(text.replace("!!null ", "")).rules) == 1

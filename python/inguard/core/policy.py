@@ -9,7 +9,7 @@ Hash point: the digest covers the document AFTER parsing into plain JSON and AFT
 secret-alias normalization (idempotent), so text, mapping, handle, and `handle.policy_doc`
 inputs all hash identically. TypeScript computes the same value.
 
-Hardening (identical in both runtimes): `%YAML` directives other than `1.2`, explicit tags,
+Hardening (identical in both runtimes): every `%` directive (`%YAML 1.2` included, rule C-13), explicit tags,
 anchors/aliases, duplicate and non-string keys, non-finite numbers, integers beyond 2**53, lone
 surrogates, depth > 64, and more than 100,000 nodes are rejected; finite integral floats become
 integers. Errors never echo policy text.
@@ -30,6 +30,7 @@ import weakref
 import yaml
 
 from inguard._canonical import sha256_canonical
+from inguard._yaml_gate import has_yaml_directive, has_yaml_raw_hazard, violates_yaml_structure
 from inguard.core._schema_errors import schema_problems
 from inguard.core.types import (
     CANONICAL_SECRET_KINDS,
@@ -232,7 +233,7 @@ def _freeze(value: Any) -> Any:
 
 
 def _scan_yaml_events(text: str) -> None:
-    """Reject directives, tags, anchors, aliases, extra documents, and oversize streams."""
+    """Reject tags, anchors, aliases, extra documents, and oversize streams (Gate B ran before)."""
     documents = 0
     nodes = 0
     depth = 0
@@ -241,8 +242,6 @@ def _scan_yaml_events(text: str) -> None:
             documents += 1
             if documents > 1:
                 raise PolicyError("policy text contains more than one YAML document")
-            if event.version is not None and tuple(event.version) != (1, 2):
-                raise PolicyError("policy text declares a %YAML version other than 1.2")
         elif isinstance(event, yaml.AliasEvent):
             raise PolicyError("policy text uses YAML aliases")
         elif isinstance(event, (yaml.SequenceEndEvent, yaml.MappingEndEvent)):
@@ -422,7 +421,15 @@ def _parse_text(text: str) -> Any:
             raise
         except (RecursionError, ValueError):
             raise PolicyError("policy text is not valid JSON") from None
+    # Rule C-13 order: Gate A (character gate, then A2 to A4), Gate B, the parse events, Gate C,
+    # Gate D, then the composition.
     _gate_yaml_chars(text)
+    if has_yaml_raw_hazard(text):
+        raise PolicyError(
+            "policy text holds a forbidden character, surrogate escape, key-indicator line, or document-end line"
+        )
+    if has_yaml_directive(text):
+        raise PolicyError("policy text contains a YAML % directive")
     _precheck_bracket_depth(text)
     return _parse_yaml_text(text)
 
@@ -430,10 +437,12 @@ def _parse_text(text: str) -> Any:
 def _parse_yaml_text(text: str) -> Any:
     try:
         _scan_yaml_events(text)
+        if violates_yaml_structure(text, _Yaml12Loader):
+            raise PolicyError("policy text is outside the portable YAML subset")
         return yaml.load(text, Loader=_Yaml12Loader)  # noqa: S506 - SafeLoader subclass
     except PolicyError:
         raise
-    except (yaml.YAMLError, ValueError, TypeError, RecursionError):
+    except Exception:  # noqa: BLE001 - YAMLError, RecursionError, TypeError, ...: contract kind
         raise PolicyError("policy text is not valid YAML/JSON") from None
 
 

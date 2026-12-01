@@ -893,12 +893,17 @@ test('B2: forged handle-shaped objects never keep a self-supplied hash', () => {
   }
 });
 
-test('B4: %YAML directives other than 1.2 are rejected; %YAML 1.2 accepted', () => {
+test('B4: every % directive is rejected, %YAML 1.1, 1.2 and 1.3 included (T2-OQ-3)', () => {
   const base = mods0();
   for (const [label, mod] of MODS) {
     assert.throws(() => mod.loadPolicy(`%YAML 1.1\n---\n${DEFAULT_YAML}`), isPolicyError, label);
     assert.throws(() => mod.loadPolicy(`%YAML 1.3\n---\n${DEFAULT_YAML}`), isPolicyError, label);
-    assert.equal(mod.loadPolicy(`%YAML 1.2\n---\n${DEFAULT_YAML}`).policySha256, base, label);
+    assert.throws(
+      () => mod.loadPolicy(`%YAML 1.2\n---\n${DEFAULT_YAML}`),
+      (e) => isPolicyError(e) && e.code === 'policy_invalid',
+      label,
+    );
+    assert.equal(mod.loadPolicy(DEFAULT_YAML).policySha256, base, label);
     assert.throws(
       () => mod.loadPolicy(`%YAML 1.1\n---\n${DEFAULT_YAML.replace('policy_id: default-v1', 'policy_id: yes')}`),
       isPolicyError,
@@ -1111,7 +1116,8 @@ test('R2-1: multi-document YAML is rejected (later documents are never ignored)'
       assert.throws(() => mod.loadPolicy(`${DEFAULT_YAML}${tail}`), isPolicyError, `${label}: ${JSON.stringify(tail)}`);
     }
     assert.equal(mod.loadPolicy(`---\n${DEFAULT_YAML}`).policySha256, DEFAULT_SHA, label);
-    assert.equal(mod.loadPolicy(`${DEFAULT_YAML}...\n`).policySha256, DEFAULT_SHA, label);
+    // Amendment 9 (A4): a `...` document-end line is rejected
+    assert.throws(() => mod.loadPolicy(`${DEFAULT_YAML}...\n`), isPolicyError, label);
   }
 });
 
@@ -1226,6 +1232,10 @@ test('R2-MINOR: node budget (100,000) and depth (64) pinned for object, JSON tex
   assert.equal(nodeCount(over), 100001);
   const depthOk = copilotDoc(nested(60));
   const depthBad = copilotDoc(nested(61));
+  // Amendment 9 (D6): YAML text allows 64 nested collections, the root counted; the JSON reader
+  // keeps its own depth rule (one level more)
+  const yamlDepthOk = copilotDoc(nested(59));
+  const yamlDepthBad = copilotDoc(nested(60));
   for (const [label, mod] of MODS) {
     const sha = (x) => mod.loadPolicy(x).policySha256;
     const expectedExact = sha(exact);
@@ -1236,8 +1246,8 @@ test('R2-MINOR: node budget (100,000) and depth (64) pinned for object, JSON tex
     }
     const expectedDepth = sha(depthOk);
     assert.equal(sha(JSON.stringify(depthOk)), expectedDepth, `${label}: json depth 64`);
-    assert.equal(sha(YAML.stringify(depthOk)), expectedDepth, `${label}: yaml depth 64`);
-    for (const x of [depthBad, JSON.stringify(depthBad), YAML.stringify(depthBad)]) {
+    assert.equal(sha(YAML.stringify(yamlDepthOk)), sha(yamlDepthOk), `${label}: yaml 64 collections`);
+    for (const x of [depthBad, JSON.stringify(depthBad), YAML.stringify(yamlDepthBad)]) {
       assert.throws(() => mod.loadPolicy(x), isPolicyError, `${label}: depth 65`);
     }
   }
@@ -1277,14 +1287,17 @@ test('R3-1: escaped surrogate pairs in YAML scalars combine; lone surrogates rej
   for (const [label, mod] of MODS) {
     const text = DEFAULT_YAML.replace('placeholder: "[удалено: <kind>]"', 'placeholder: "[\\ud83d\\ude00 <kind>]"');
     assert.notEqual(text, DEFAULT_YAML);
-    const h = mod.loadPolicy(text);
+    // Amendment 9 (A2): a surrogate-pair escape is rejected in YAML text; `\U0001F600` loads
+    assert.throws(() => mod.loadPolicy(text), isPolicyError, label);
+    const h = mod.loadPolicy(text.replace('\\ud83d\\ude00', '\\U0001F600'));
     assert.equal(h.policyDoc.defaults.secrets.placeholder, '[\u{1F600} <kind>]', label);
     const viaObj = defaultObj();
     viaObj.defaults.secrets.placeholder = '[\u{1F600} <kind>]';
     assert.equal(h.policySha256, mod.loadPolicy(viaObj).policySha256, label);
     assert.equal(h.policySha256, YAML_PAIR_SHA, label);
     const commented = `# c\n${JSON.stringify(viaObj).replace('\u{1F600}', '\\ud83d\\ude00')}`;
-    assert.equal(mod.loadPolicy(commented).policySha256, h.policySha256, `${label}: commented JSON`);
+    assert.throws(() => mod.loadPolicy(commented), isPolicyError, `${label}: commented JSON is YAML text, rejected by A2 and D2`);
+    assert.equal(mod.loadPolicy(JSON.stringify(viaObj).replace('\u{1F600}', '\\ud83d\\ude00')).policySha256, h.policySha256, `${label}: JSON text keeps its escapes`);
     for (const lone of ['\\ud800', '\\udc00', '\\ud83dx']) {
       const bad = DEFAULT_YAML.replace('placeholder: "[удалено: <kind>]"', `placeholder: "[${lone} <kind>]"`);
       assert.throws(() => mod.loadPolicy(bad), isPolicyError, `${label}: ${lone}`);

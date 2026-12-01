@@ -32,8 +32,9 @@
  *   7. detector_urls / detector_options (Task 002-03): a thrown contract error (TS `TypeError`,
  *      Python `ValueError`) becomes the verdict `rejected`; any other error class falls through to
  *      `{"$error": ...}` so it shows as a diff. JSON `null` for the opt-in is "option absent".
- *   8. yaml_directives (Task 002-06): per vector `{"gate": <bool>}` from `hasYamlDirective`. Task
- *      002-18 adds the loader outcome.
+ *   8. yaml_directives (Task 002-06): per vector `{"gate": <bool>, "loader": {...}}`: `gate` from
+ *      `hasYamlDirective`; `loader` is `{rejected}` for a rule pack (`RangeError`) and
+ *      `{rejected, code}` for a policy (`PolicyError`, code `policy_invalid`) (Task 002-18).
  *   9. redos (Task 002-07): per vector `{"safe": <bool>}` from `checkRegexSafety(...).ok`.
  *
  * Entries named `generated:*` are runner-local extras (not corpus items).
@@ -702,9 +703,26 @@ async function evalYamlDirectives() {
   const corpus = readJson('corpus/yaml_directives.json');
   const out = {};
   for (const v of corpus.vectors) {
-    out[v.id] = await attempt(() => ({ gate: yamlGateMod.hasYamlDirective(v.text) }));
+    out[v.id] = await attempt(() => ({
+      gate: yamlGateMod.hasYamlDirective(v.text),
+      loader: yamlLoaderVerdict(v),
+    }));
   }
   return out;
+}
+
+// Loader verdict of one yaml_directives vector: a contract error (policy: PolicyError with its
+// `code`; rule pack: RangeError) is `rejected`; any other error class is a diff via `$error`.
+function yamlLoaderVerdict(v) {
+  try {
+    if (v.kind === 'policy') core.loadPolicy(v.text);
+    else rulesMod.loadRulePack(v.text);
+    return v.kind === 'policy' ? { rejected: false, code: null } : { rejected: false };
+  } catch (e) {
+    if (v.kind === 'policy' && e instanceof core.PolicyError) return { rejected: true, code: e.code };
+    if (v.kind !== 'policy' && e instanceof RangeError) return { rejected: true };
+    throw e;
+  }
 }
 
 // redos: portable-dialect safety verdict per vector of corpus/redos.json (Task 002-07)

@@ -29,6 +29,7 @@ import type { Doc, Finding, Lang } from '../_types.js';
 import { CHANNELS } from '../_types.js';
 import { validateSchema } from '../_schemas.js';
 import { mapNormSpanToRaw, normalize } from '../normalize/index.js';
+import { hasExplicitYamlTag, hasYamlDirective, hasYamlRawHazard, violatesYamlStructure } from '../_yaml_gate.js';
 import { buildL1Targets, diacriticFold, L1_GAP_FOLD, L1_RAW_PREPASS } from './_l1_view.js';
 import { BASE_PROBE_CHARS, buildBaseProbeInputs } from './_probes.js';
 
@@ -96,7 +97,7 @@ const RULE_KEYS = new Set(['id', 'family', 'description', 'pattern']);
 const LANG_SET: ReadonlySet<string> = new Set(['ru', 'en']);
 const CHANNEL_SET: ReadonlySet<string> = new Set(CHANNELS);
 
-const UTF8_FATAL_DECODER = new TextDecoder('utf-8', { fatal: true });
+const UTF8_FATAL_DECODER = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true });
 
 const COMPILED_CACHE = new WeakMap<RulePack, readonly InternalCompiledRule[]>();
 
@@ -672,6 +673,14 @@ const NON_STRING_PLAIN_RE =
  * scalars for id/family/version/lang/pack/schema that YAML 1.1 or 1.2 would not read as strings.
  */
 function parseRulePackYaml(rawText: string): unknown {
+  // Rule C-13, in this order: Gate A (raw text), Gate B (directives), the parse, Gate C (tags),
+  // Gate D (structure). Any other error class becomes a RangeError.
+  if (hasYamlRawHazard(rawText)) {
+    throw new RangeError('Rule pack text holds a forbidden character, surrogate escape, key-indicator line, or document-end line');
+  }
+  if (hasYamlDirective(rawText)) {
+    throw new RangeError('Rule pack text starts with a YAML % directive');
+  }
   let doc: ReturnType<typeof parseDocument>;
   try {
     doc = parseDocument(rawText, { schema: 'failsafe', uniqueKeys: true });
@@ -681,6 +690,20 @@ function parseRulePackYaml(rawText: string): unknown {
   }
   if (doc.errors.length > 0) {
     throw new RangeError(`Failed to parse rule pack YAML: ${doc.errors[0]!.message}`);
+  }
+  try {
+    if (hasExplicitYamlTag(rawText)) {
+      throw new RangeError('Rule pack text uses an explicit YAML tag');
+    }
+    if (violatesYamlStructure(doc, rawText)) {
+      throw new RangeError('Rule pack text is outside the portable YAML subset (Gate D)');
+    }
+  } catch (err) {
+    if (err instanceof RangeError) {
+      throw err;
+    }
+    const msg = err instanceof Error ? err.message : String(err);
+    throw new RangeError(`Failed to parse rule pack YAML: ${msg}`);
   }
   let bad: string | null = null;
   visit(doc, {
@@ -700,7 +723,13 @@ function parseRulePackYaml(rawText: string): unknown {
   if (bad !== null) {
     throw new RangeError(`Rule pack scalar must be a quoted string: ${bad}`);
   }
-  return doc.toJS();
+  try {
+    return doc.toJS();
+  } catch (err) {
+    // Gate D rejects aliases first, so this is a safety net: keep the documented error kind
+    const msg = err instanceof Error ? err.message : String(err);
+    throw new RangeError(`Failed to parse rule pack YAML: ${msg}`);
+  }
 }
 
 function isPlainRecord(val: unknown): val is Record<string, unknown> {

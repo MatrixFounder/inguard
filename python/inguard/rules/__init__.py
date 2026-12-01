@@ -39,6 +39,11 @@ from inguard._redos import (
     translate_portable_ecma_pattern,
 )
 from inguard._schemas import validate_schema
+from inguard._yaml_gate import (
+    has_yaml_directive,
+    has_yaml_raw_hazard,
+    scan_yaml_events,
+)
 from inguard._types import CHANNELS, Doc, Finding, Lang, Span, Unit
 from inguard.normalize import NormalizedText, map_norm_span_to_raw, match_view, normalize
 from inguard.normalize import _is_divergent
@@ -683,7 +688,7 @@ def _read_yaml_source(source: str | Path) -> str:
         if not source.is_file():
             raise IsADirectoryError(f"Rule pack path is not a regular file: {source}")
         try:
-            return source.read_text(encoding="utf-8")
+            return source.read_bytes().decode("utf-8")  # strict; keeps the BOM and every CR (Gate A)
         except UnicodeDecodeError as exc:
             raise ValueError(f"Rule pack file is not valid UTF-8: {source}") from exc
 
@@ -699,7 +704,7 @@ def _read_yaml_source(source: str | Path) -> str:
         if not candidate.is_file():
             raise IsADirectoryError(f"Rule pack path is not a regular file: {source}")
         try:
-            return candidate.read_text(encoding="utf-8")
+            return candidate.read_bytes().decode("utf-8")  # strict; keeps the BOM and every CR (Gate A)
         except UnicodeDecodeError as exc:
             raise ValueError(f"Rule pack file is not valid UTF-8: {source}") from exc
 
@@ -726,10 +731,28 @@ def load_rule_pack(source: str | Path) -> RulePack:
         Frozen compiled `RulePack`.
     """
     raw_text = _read_yaml_source(source)
+    # Rule C-13, in this order: Gate A (raw text), Gate B (directives), the parse events, Gate C
+    # (tags), Gate D (structure), then the composition. Any non-YAMLError error is a ValueError.
+    if has_yaml_raw_hazard(raw_text):
+        raise ValueError(
+            "Rule pack text holds a forbidden character, surrogate escape, key-indicator line, or document-end line"
+        )
+    if has_yaml_directive(raw_text):
+        raise ValueError("Rule pack text starts with a YAML % directive")
     try:
-        parsed = yaml.load(raw_text, Loader=_UniqueKeySafeLoader)
+        # Gates C and D in one pass over the parse events, leaving at the first violation.
+        verdict = scan_yaml_events(raw_text, _UniqueKeySafeLoader)
+        if verdict == "tag":
+            raise ValueError("Rule pack text uses an explicit YAML tag")
+        if verdict is not None:
+            raise ValueError("Rule pack text is outside the portable YAML subset (Gate D)")
+        parsed = yaml.load(raw_text, Loader=_UniqueKeySafeLoader)  # noqa: S506 - SafeLoader subclass
+    except ValueError:
+        raise
     except yaml.YAMLError as exc:
         raise ValueError(f"Failed to parse rule pack YAML: {exc}") from exc
+    except Exception as exc:  # noqa: BLE001 - RecursionError, TypeError, ...: keep the contract kind
+        raise ValueError(f"Failed to parse rule pack YAML: {type(exc).__name__}") from exc
 
     if not isinstance(parsed, dict):
         raise ValueError("Rule pack YAML root must be a mapping")
@@ -814,14 +837,8 @@ def load_rule_pack(source: str | Path) -> RulePack:
         )
 
     # The scalar checks above keep their reasons; the schema is the final structural gate (AC-10.8).
-    # An explicit-null description is treated as absent, as the loader does above.
-    schema_view = {
-        **parsed,
-        "rules": [
-            {k: v for k, v in r.items() if not (k == "description" and v is None)}
-            for r in raw_rules
-        ],
-    }
+    # Gate C rejects `!!null`, so no value is None here and the parsed mapping is validated as is.
+    schema_view = parsed
     verdict = validate_schema("rules", schema_view)
     if not verdict.ok:
         raise ValueError(f"Rule pack does not match inguard.rules/1: {'; '.join(verdict.errors)}")

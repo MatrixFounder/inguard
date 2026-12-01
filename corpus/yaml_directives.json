@@ -43,10 +43,10 @@
       "outcome": "accept"
     },
     {
-      "id": "policy:accept-block-scalar-percent",
+      "id": "policy:reject-block-scalar-percent",
       "kind": "policy",
       "text": "schema: inguard.policy/1\npolicy_id: unit-test\nversion: \"1\"\ndefaults:\n  l0:\n    enabled: true\n    lang: ru\n  normalize:\n    format_chars: true\n    nfkc: true\n  secrets:\n    enabled: true\n    placeholder: |\n      %x\n  severity_actions:\n    critical: mark\n    high: mark\n    medium: audit\n    low: pass\n  on_detector_error: hold\n  span:\n    required: true\n  output:\n    on_hit: mark\n  audit:\n    enabled: true\n  l2:\n    threshold: 0.5\ntenants:\n  default:\n    types:\n      default: {}\n",
-      "outcome": "accept"
+      "outcome": "reject"
     },
     {
       "id": "policy:reject-stray-percent-line",
@@ -97,16 +97,1366 @@
       "outcome": "accept"
     },
     {
-      "id": "rule_pack:accept-block-scalar-percent",
+      "id": "rule_pack:reject-block-scalar-percent",
       "kind": "rule_pack",
       "text": "schema: \"inguard.rules/1\"\npack: \"unit-pack\"\nlang: \"en\"\nversion: \"1.0.0\"\nrules:\n  - id: \"r1\"\n    family: \"f\"\n    description: |\n      %x\n    pattern: \"ignore previous\"\n",
-      "outcome": "accept"
+      "outcome": "reject"
     },
     {
       "id": "rule_pack:reject-stray-percent-line",
       "kind": "rule_pack",
       "text": "schema: \"inguard.rules/1\"\n%x: 2\npack: \"unit-pack\"\nlang: \"en\"\nversion: \"1.0.0\"\nrules:\n  - id: \"r1\"\n    family: \"f\"\n    description: \"ok\"\n    pattern: \"ignore previous\"\n",
       "outcome": "reject"
+    },
+    {
+      "id": "rule_pack:reject-tab-comment-directive",
+      "kind": "rule_pack",
+      "text": "\t# c\n%FOO\n---\nschema: \"inguard.rules/1\"\npack: \"unit-pack\"\nlang: \"en\"\nversion: \"1.0.0\"\nrules:\n  - id: \"r1\"\n    family: \"f\"\n    description: \"ok\"\n    pattern: \"ignore previous\"\n",
+      "outcome": "reject"
+    },
+    {
+      "id": "rule_pack:reject-tab-line-directive",
+      "kind": "rule_pack",
+      "text": "\t\n%FOO\n---\nschema: \"inguard.rules/1\"\npack: \"unit-pack\"\nlang: \"en\"\nversion: \"1.0.0\"\nrules:\n  - id: \"r1\"\n    family: \"f\"\n    description: \"ok\"\n    pattern: \"ignore previous\"\n",
+      "outcome": "reject"
+    },
+    {
+      "id": "rule_pack:reject-nel-directive",
+      "kind": "rule_pack",
+      "text": "\u0085%FOO\n---\nschema: \"inguard.rules/1\"\npack: \"unit-pack\"\nlang: \"en\"\nversion: \"1.0.0\"\nrules:\n  - id: \"r1\"\n    family: \"f\"\n    description: \"ok\"\n    pattern: \"ignore previous\"\n",
+      "outcome": "reject"
+    },
+    {
+      "id": "rule_pack:reject-ls-directive",
+      "kind": "rule_pack",
+      "text": "\u2028%FOO\n---\nschema: \"inguard.rules/1\"\npack: \"unit-pack\"\nlang: \"en\"\nversion: \"1.0.0\"\nrules:\n  - id: \"r1\"\n    family: \"f\"\n    description: \"ok\"\n    pattern: \"ignore previous\"\n",
+      "outcome": "reject"
+    },
+    {
+      "id": "rule_pack:reject-ps-directive",
+      "kind": "rule_pack",
+      "text": "\u2029%FOO\n---\nschema: \"inguard.rules/1\"\npack: \"unit-pack\"\nlang: \"en\"\nversion: \"1.0.0\"\nrules:\n  - id: \"r1\"\n    family: \"f\"\n    description: \"ok\"\n    pattern: \"ignore previous\"\n",
+      "outcome": "reject"
+    },
+    {
+      "id": "rule_pack:reject-bom-mid-directive",
+      "kind": "rule_pack",
+      "text": "# c\n\ufeff%FOO\n---\nschema: \"inguard.rules/1\"\npack: \"unit-pack\"\nlang: \"en\"\nversion: \"1.0.0\"\nrules:\n  - id: \"r1\"\n    family: \"f\"\n    description: \"ok\"\n    pattern: \"ignore previous\"\n",
+      "outcome": "reject"
+    },
+    {
+      "id": "rule_pack:reject-bom-mid-blank",
+      "kind": "rule_pack",
+      "text": "# c\n\ufeff\n---\nschema: \"inguard.rules/1\"\npack: \"unit-pack\"\nlang: \"en\"\nversion: \"1.0.0\"\nrules:\n  - id: \"r1\"\n    family: \"f\"\n    description: \"ok\"\n    pattern: \"ignore previous\"\n",
+      "outcome": "reject"
+    },
+    {
+      "id": "rule_pack:reject-comment-nel-tag-directive",
+      "kind": "rule_pack",
+      "text": "# c\u0085%TAG !! tag:example.com,2000:\n---\nschema: \"inguard.rules/1\"\npack: \"unit-pack\"\nlang: \"en\"\nversion: \"1.0.0\"\nrules:\n  - id: \"r1\"\n    family: \"f\"\n    description: \"ok\"\n    pattern: \"ignore previous\"\n",
+      "outcome": "reject"
+    },
+    {
+      "id": "rule_pack:reject-comment-ls-tag-directive",
+      "kind": "rule_pack",
+      "text": "# c\u2028%TAG !! tag:example.com,2000:\n---\nschema: \"inguard.rules/1\"\npack: \"unit-pack\"\nlang: \"en\"\nversion: \"1.0.0\"\nrules:\n  - id: \"r1\"\n    family: \"f\"\n    description: \"ok\"\n    pattern: \"ignore previous\"\n",
+      "outcome": "reject"
+    },
+    {
+      "id": "rule_pack:reject-comment-ps-tag-directive",
+      "kind": "rule_pack",
+      "text": "# c\u2029%TAG !! tag:example.com,2000:\n---\nschema: \"inguard.rules/1\"\npack: \"unit-pack\"\nlang: \"en\"\nversion: \"1.0.0\"\nrules:\n  - id: \"r1\"\n    family: \"f\"\n    description: \"ok\"\n    pattern: \"ignore previous\"\n",
+      "outcome": "reject"
+    },
+    {
+      "id": "rule_pack:reject-comment-nel-foo",
+      "kind": "rule_pack",
+      "text": "# c\u0085%FOO\n---\nschema: \"inguard.rules/1\"\npack: \"unit-pack\"\nlang: \"en\"\nversion: \"1.0.0\"\nrules:\n  - id: \"r1\"\n    family: \"f\"\n    description: \"ok\"\n    pattern: \"ignore previous\"\n",
+      "outcome": "reject"
+    },
+    {
+      "id": "rule_pack:reject-doc-comment-nel-tag-directive",
+      "kind": "rule_pack",
+      "text": "--- # c\u0085%TAG !! tag:example.com,2000:\nschema: \"inguard.rules/1\"\npack: \"unit-pack\"\nlang: \"en\"\nversion: \"1.0.0\"\nrules:\n  - id: \"r1\"\n    family: \"f\"\n    description: \"ok\"\n    pattern: \"ignore previous\"\n",
+      "outcome": "reject"
+    },
+    {
+      "id": "rule_pack:reject-raw-nel-in-pattern",
+      "kind": "rule_pack",
+      "text": "schema: \"inguard.rules/1\"\npack: \"unit-pack\"\nlang: \"en\"\nversion: \"1.0.0\"\nrules:\n  - id: \"r1\"\n    family: \"f\"\n    description: \"ok\"\n    pattern: \"ignore\u0085previous\"\n",
+      "outcome": "reject"
+    },
+    {
+      "id": "rule_pack:reject-raw-ls-in-description",
+      "kind": "rule_pack",
+      "text": "schema: \"inguard.rules/1\"\npack: \"unit-pack\"\nlang: \"en\"\nversion: \"1.0.0\"\nrules:\n  - id: \"r1\"\n    family: \"f\"\n    description: \"a\u2028b\"\n    pattern: \"ignore previous\"\n",
+      "outcome": "reject"
+    },
+    {
+      "id": "rule_pack:reject-bom-bom",
+      "kind": "rule_pack",
+      "text": "\ufeff\ufeffschema: \"inguard.rules/1\"\npack: \"unit-pack\"\nlang: \"en\"\nversion: \"1.0.0\"\nrules:\n  - id: \"r1\"\n    family: \"f\"\n    description: \"ok\"\n    pattern: \"ignore previous\"\n",
+      "outcome": "reject"
+    },
+    {
+      "id": "rule_pack:accept-comment-doc-start",
+      "kind": "rule_pack",
+      "text": "# c\n---\nschema: \"inguard.rules/1\"\npack: \"unit-pack\"\nlang: \"en\"\nversion: \"1.0.0\"\nrules:\n  - id: \"r1\"\n    family: \"f\"\n    description: \"ok\"\n    pattern: \"ignore previous\"\n",
+      "outcome": "accept"
+    },
+    {
+      "id": "rule_pack:accept-bom-leading",
+      "kind": "rule_pack",
+      "text": "\ufeffschema: \"inguard.rules/1\"\npack: \"unit-pack\"\nlang: \"en\"\nversion: \"1.0.0\"\nrules:\n  - id: \"r1\"\n    family: \"f\"\n    description: \"ok\"\n    pattern: \"ignore previous\"\n",
+      "outcome": "accept"
+    },
+    {
+      "id": "rule_pack:accept-escaped-x85-in-pattern",
+      "kind": "rule_pack",
+      "text": "schema: \"inguard.rules/1\"\npack: \"unit-pack\"\nlang: \"en\"\nversion: \"1.0.0\"\nrules:\n  - id: \"r1\"\n    family: \"f\"\n    description: \"ok\"\n    pattern: \"ignore\\x85previous\"\n",
+      "outcome": "accept"
+    },
+    {
+      "id": "rule_pack:accept-escaped-x85-in-description",
+      "kind": "rule_pack",
+      "text": "schema: \"inguard.rules/1\"\npack: \"unit-pack\"\nlang: \"en\"\nversion: \"1.0.0\"\nrules:\n  - id: \"r1\"\n    family: \"f\"\n    description: \"a\\x85b\"\n    pattern: \"ignore previous\"\n",
+      "outcome": "accept"
+    },
+    {
+      "id": "policy:reject-nel-directive",
+      "kind": "policy",
+      "text": "\u0085%FOO\n---\nschema: inguard.policy/1\npolicy_id: unit-test\nversion: \"1\"\ndefaults:\n  l0:\n    enabled: true\n    lang: ru\n  normalize:\n    format_chars: true\n    nfkc: true\n  secrets:\n    enabled: true\n  severity_actions:\n    critical: mark\n    high: mark\n    medium: audit\n    low: pass\n  on_detector_error: hold\n  span:\n    required: true\n  output:\n    on_hit: mark\n  audit:\n    enabled: true\n  l2:\n    threshold: 0.5\ntenants:\n  default:\n    types:\n      default: {}\n",
+      "outcome": "reject"
+    },
+    {
+      "id": "policy:reject-comment-nel-tag-directive",
+      "kind": "policy",
+      "text": "# c\u0085%TAG !! tag:example.com,2000:\n---\nschema: inguard.policy/1\npolicy_id: unit-test\nversion: \"1\"\ndefaults:\n  l0:\n    enabled: true\n    lang: ru\n  normalize:\n    format_chars: true\n    nfkc: true\n  secrets:\n    enabled: true\n  severity_actions:\n    critical: mark\n    high: mark\n    medium: audit\n    low: pass\n  on_detector_error: hold\n  span:\n    required: true\n  output:\n    on_hit: mark\n  audit:\n    enabled: true\n  l2:\n    threshold: 0.5\ntenants:\n  default:\n    types:\n      default: {}\n",
+      "outcome": "reject"
+    },
+    {
+      "id": "policy:reject-comment-bom-directive",
+      "kind": "policy",
+      "text": "# c\n\ufeff%FOO\n---\nschema: inguard.policy/1\npolicy_id: unit-test\nversion: \"1\"\ndefaults:\n  l0:\n    enabled: true\n    lang: ru\n  normalize:\n    format_chars: true\n    nfkc: true\n  secrets:\n    enabled: true\n  severity_actions:\n    critical: mark\n    high: mark\n    medium: audit\n    low: pass\n  on_detector_error: hold\n  span:\n    required: true\n  output:\n    on_hit: mark\n  audit:\n    enabled: true\n  l2:\n    threshold: 0.5\ntenants:\n  default:\n    types:\n      default: {}\n",
+      "outcome": "reject"
+    },
+    {
+      "id": "policy:reject-doc-comment-nel-tag-directive",
+      "kind": "policy",
+      "text": "--- # c\u0085%TAG !! tag:example.com,2000:\nschema: inguard.policy/1\npolicy_id: unit-test\nversion: \"1\"\ndefaults:\n  l0:\n    enabled: true\n    lang: ru\n  normalize:\n    format_chars: true\n    nfkc: true\n  secrets:\n    enabled: true\n  severity_actions:\n    critical: mark\n    high: mark\n    medium: audit\n    low: pass\n  on_detector_error: hold\n  span:\n    required: true\n  output:\n    on_hit: mark\n  audit:\n    enabled: true\n  l2:\n    threshold: 0.5\ntenants:\n  default:\n    types:\n      default: {}\n",
+      "outcome": "reject"
+    },
+    {
+      "id": "rule_pack:reject-tag-null",
+      "kind": "rule_pack",
+      "text": "schema: \"inguard.rules/1\"\npack: \"unit-pack\"\nlang: \"en\"\nversion: \"1.0.0\"\nrules:\n  - id: \"r1\"\n    family: \"f\"\n    description: !!null \"\"\n    pattern: \"ignore previous\"\n",
+      "outcome": "reject"
+    },
+    {
+      "id": "rule_pack:reject-tag-int",
+      "kind": "rule_pack",
+      "text": "schema: \"inguard.rules/1\"\npack: \"unit-pack\"\nlang: \"en\"\nversion: \"1.0.0\"\nrules:\n  - id: \"r1\"\n    family: \"f\"\n    description: !!int \"1\"\n    pattern: \"ignore previous\"\n",
+      "outcome": "reject"
+    },
+    {
+      "id": "rule_pack:reject-tag-bool",
+      "kind": "rule_pack",
+      "text": "schema: \"inguard.rules/1\"\npack: \"unit-pack\"\nlang: \"en\"\nversion: \"1.0.0\"\nrules:\n  - id: \"r1\"\n    family: \"f\"\n    description: !!bool \"true\"\n    pattern: \"ignore previous\"\n",
+      "outcome": "reject"
+    },
+    {
+      "id": "rule_pack:reject-tag-str",
+      "kind": "rule_pack",
+      "text": "schema: \"inguard.rules/1\"\npack: \"unit-pack\"\nlang: \"en\"\nversion: \"1.0.0\"\nrules:\n  - id: \"r1\"\n    family: \"f\"\n    description: !!str x\n    pattern: \"ignore previous\"\n",
+      "outcome": "reject"
+    },
+    {
+      "id": "rule_pack:reject-tag-local",
+      "kind": "rule_pack",
+      "text": "schema: \"inguard.rules/1\"\npack: \"unit-pack\"\nlang: \"en\"\nversion: \"1.0.0\"\nrules:\n  - id: \"r1\"\n    family: \"f\"\n    description: !foo x\n    pattern: \"ignore previous\"\n",
+      "outcome": "reject"
+    },
+    {
+      "id": "rule_pack:reject-tag-non-specific",
+      "kind": "rule_pack",
+      "text": "schema: \"inguard.rules/1\"\npack: \"unit-pack\"\nlang: \"en\"\nversion: \"1.0.0\"\nrules:\n  - id: \"r1\"\n    family: \"f\"\n    description: ! x\n    pattern: \"ignore previous\"\n",
+      "outcome": "reject"
+    },
+    {
+      "id": "rule_pack:reject-tag-verbatim",
+      "kind": "rule_pack",
+      "text": "schema: \"inguard.rules/1\"\npack: \"unit-pack\"\nlang: \"en\"\nversion: \"1.0.0\"\nrules:\n  - id: \"r1\"\n    family: \"f\"\n    description: !<tag:yaml.org,2002:str> x\n    pattern: \"ignore previous\"\n",
+      "outcome": "reject"
+    },
+    {
+      "id": "rule_pack:reject-tag-anchor-str",
+      "kind": "rule_pack",
+      "text": "schema: \"inguard.rules/1\"\npack: \"unit-pack\"\nlang: \"en\"\nversion: \"1.0.0\"\nrules:\n  - id: \"r1\"\n    family: \"f\"\n    description: &a !!str x\n    pattern: \"ignore previous\"\n",
+      "outcome": "reject"
+    },
+    {
+      "id": "rule_pack:reject-tag-str-quoted",
+      "kind": "rule_pack",
+      "text": "schema: \"inguard.rules/1\"\npack: \"unit-pack\"\nlang: \"en\"\nversion: \"1.0.0\"\nrules:\n  - id: \"r1\"\n    family: \"f\"\n    description: !!str \"x\"\n    pattern: \"ignore previous\"\n",
+      "outcome": "reject"
+    },
+    {
+      "id": "rule_pack:reject-tag-empty-value",
+      "kind": "rule_pack",
+      "text": "schema: \"inguard.rules/1\"\npack: \"unit-pack\"\nlang: \"en\"\nversion: \"1.0.0\"\nrules:\n  - id: \"r1\"\n    family: \"f\"\n    description: !!str\n    pattern: \"ignore previous\"\n",
+      "outcome": "reject"
+    },
+    {
+      "id": "rule_pack:reject-tag-on-key",
+      "kind": "rule_pack",
+      "text": "schema: \"inguard.rules/1\"\npack: \"unit-pack\"\nlang: \"en\"\nversion: \"1.0.0\"\nrules:\n  - id: \"r1\"\n    family: \"f\"\n    !!str description: \"ok\"\n    pattern: \"ignore previous\"\n",
+      "outcome": "reject"
+    },
+    {
+      "id": "rule_pack:reject-tag-in-flow-mapping",
+      "kind": "rule_pack",
+      "text": "schema: \"inguard.rules/1\"\npack: \"unit-pack\"\nlang: \"en\"\nversion: \"1.0.0\"\nrules:\n  - {id: \"r1\", family: \"f\", description: !!str x, pattern: \"ignore previous\"}\n",
+      "outcome": "reject"
+    },
+    {
+      "id": "rule_pack:reject-tag-in-flow-sequence",
+      "kind": "rule_pack",
+      "text": "schema: \"inguard.rules/1\"\npack: \"unit-pack\"\nlang: \"en\"\nversion: \"1.0.0\"\nrules: [!!map {id: \"r1\", family: \"f\", description: \"ok\", pattern: \"p\"}]\n",
+      "outcome": "reject"
+    },
+    {
+      "id": "rule_pack:reject-tag-rule-entry-map",
+      "kind": "rule_pack",
+      "text": "schema: \"inguard.rules/1\"\npack: \"unit-pack\"\nlang: \"en\"\nversion: \"1.0.0\"\nrules:\n  - !!map {id: \"r1\", family: \"f\", description: \"ok\", pattern: \"ignore previous\"}\n",
+      "outcome": "reject"
+    },
+    {
+      "id": "rule_pack:reject-tag-rules-seq",
+      "kind": "rule_pack",
+      "text": "schema: \"inguard.rules/1\"\npack: \"unit-pack\"\nlang: \"en\"\nversion: \"1.0.0\"\nrules: !!seq\n  - id: \"r1\"\n    family: \"f\"\n    description: \"ok\"\n    pattern: \"ignore previous\"\n",
+      "outcome": "reject"
+    },
+    {
+      "id": "rule_pack:reject-tag-root-map",
+      "kind": "rule_pack",
+      "text": "--- !!map\nschema: \"inguard.rules/1\"\npack: \"unit-pack\"\nlang: \"en\"\nversion: \"1.0.0\"\nrules:\n  - id: \"r1\"\n    family: \"f\"\n    description: \"ok\"\n    pattern: \"ignore previous\"\n",
+      "outcome": "reject"
+    },
+    {
+      "id": "rule_pack:reject-anchor-on-pack-scalar",
+      "kind": "rule_pack",
+      "text": "schema: \"inguard.rules/1\"\npack: &a \"unit-pack\"\nlang: \"en\"\nversion: \"1.0.0\"\nrules:\n  - id: \"r1\"\n    family: \"f\"\n    description: \"ok\"\n    pattern: \"ignore previous\"\n# x\n",
+      "outcome": "reject"
+    },
+    {
+      "id": "rule_pack:reject-tag-comment-then-tag",
+      "kind": "rule_pack",
+      "text": "# !!null\nschema: \"inguard.rules/1\"\npack: \"unit-pack\"\nlang: \"en\"\nversion: \"1.0.0\"\nrules:\n  - id: \"r1\"\n    family: \"f\"\n    description: !!str x\n    pattern: \"ignore previous\"\n",
+      "outcome": "reject"
+    },
+    {
+      "id": "policy:reject-tag-policy-id",
+      "kind": "policy",
+      "text": "schema: inguard.policy/1\npolicy_id: !!str unit-test\nversion: \"1\"\ndefaults:\n  l0:\n    enabled: true\n    lang: ru\n  normalize:\n    format_chars: true\n    nfkc: true\n  secrets:\n    enabled: true\n  severity_actions:\n    critical: mark\n    high: mark\n    medium: audit\n    low: pass\n  on_detector_error: hold\n  span:\n    required: true\n  output:\n    on_hit: mark\n  audit:\n    enabled: true\n  l2:\n    threshold: 0.5\ntenants:\n  default:\n    types:\n      default: {}\n",
+      "outcome": "reject"
+    },
+    {
+      "id": "policy:reject-tag-version",
+      "kind": "policy",
+      "text": "schema: inguard.policy/1\npolicy_id: unit-test\nversion: !foo \"1\"\ndefaults:\n  l0:\n    enabled: true\n    lang: ru\n  normalize:\n    format_chars: true\n    nfkc: true\n  secrets:\n    enabled: true\n  severity_actions:\n    critical: mark\n    high: mark\n    medium: audit\n    low: pass\n  on_detector_error: hold\n  span:\n    required: true\n  output:\n    on_hit: mark\n  audit:\n    enabled: true\n  l2:\n    threshold: 0.5\ntenants:\n  default:\n    types:\n      default: {}\n",
+      "outcome": "reject"
+    },
+    {
+      "id": "policy:reject-tag-defaults-map",
+      "kind": "policy",
+      "text": "schema: inguard.policy/1\npolicy_id: unit-test\nversion: \"1\"\ndefaults: !!map\n  l0:\n    enabled: true\n    lang: ru\n  normalize:\n    format_chars: true\n    nfkc: true\n  secrets:\n    enabled: true\n  severity_actions:\n    critical: mark\n    high: mark\n    medium: audit\n    low: pass\n  on_detector_error: hold\n  span:\n    required: true\n  output:\n    on_hit: mark\n  audit:\n    enabled: true\n  l2:\n    threshold: 0.5\ntenants:\n  default:\n    types:\n      default: {}\n",
+      "outcome": "reject"
+    },
+    {
+      "id": "rule_pack:accept-bang-double-quoted",
+      "kind": "rule_pack",
+      "text": "schema: \"inguard.rules/1\"\npack: \"unit-pack\"\nlang: \"en\"\nversion: \"1.0.0\"\nrules:\n  - id: \"r1\"\n    family: \"f\"\n    description: \"wow!\"\n    pattern: \"ignore previous\"\n",
+      "outcome": "accept"
+    },
+    {
+      "id": "policy:accept-bang-double-quoted",
+      "kind": "policy",
+      "text": "schema: inguard.policy/1\npolicy_id: unit-test\nversion: \"1\"\ndefaults:\n  l0:\n    enabled: true\n    lang: ru\n  normalize:\n    format_chars: true\n    nfkc: true\n  secrets:\n    enabled: true\n    placeholder: \"wow!\"\n  severity_actions:\n    critical: mark\n    high: mark\n    medium: audit\n    low: pass\n  on_detector_error: hold\n  span:\n    required: true\n  output:\n    on_hit: mark\n  audit:\n    enabled: true\n  l2:\n    threshold: 0.5\ntenants:\n  default:\n    types:\n      default: {}\n",
+      "outcome": "accept"
+    },
+    {
+      "id": "rule_pack:accept-bang-plain",
+      "kind": "rule_pack",
+      "text": "schema: \"inguard.rules/1\"\npack: \"unit-pack\"\nlang: \"en\"\nversion: \"1.0.0\"\nrules:\n  - id: \"r1\"\n    family: \"f\"\n    description: wow!\n    pattern: \"ignore previous\"\n",
+      "outcome": "accept"
+    },
+    {
+      "id": "policy:accept-bang-plain",
+      "kind": "policy",
+      "text": "schema: inguard.policy/1\npolicy_id: unit-test\nversion: \"1\"\ndefaults:\n  l0:\n    enabled: true\n    lang: ru\n  normalize:\n    format_chars: true\n    nfkc: true\n  secrets:\n    enabled: true\n    placeholder: wow!\n  severity_actions:\n    critical: mark\n    high: mark\n    medium: audit\n    low: pass\n  on_detector_error: hold\n  span:\n    required: true\n  output:\n    on_hit: mark\n  audit:\n    enabled: true\n  l2:\n    threshold: 0.5\ntenants:\n  default:\n    types:\n      default: {}\n",
+      "outcome": "accept"
+    },
+    {
+      "id": "rule_pack:accept-tag-text-single-quoted",
+      "kind": "rule_pack",
+      "text": "schema: \"inguard.rules/1\"\npack: \"unit-pack\"\nlang: \"en\"\nversion: \"1.0.0\"\nrules:\n  - id: \"r1\"\n    family: \"f\"\n    description: 'a !!int b'\n    pattern: \"ignore previous\"\n",
+      "outcome": "accept"
+    },
+    {
+      "id": "policy:accept-tag-text-single-quoted",
+      "kind": "policy",
+      "text": "schema: inguard.policy/1\npolicy_id: unit-test\nversion: \"1\"\ndefaults:\n  l0:\n    enabled: true\n    lang: ru\n  normalize:\n    format_chars: true\n    nfkc: true\n  secrets:\n    enabled: true\n    placeholder: 'a !!int b'\n  severity_actions:\n    critical: mark\n    high: mark\n    medium: audit\n    low: pass\n  on_detector_error: hold\n  span:\n    required: true\n  output:\n    on_hit: mark\n  audit:\n    enabled: true\n  l2:\n    threshold: 0.5\ntenants:\n  default:\n    types:\n      default: {}\n",
+      "outcome": "accept"
+    },
+    {
+      "id": "rule_pack:accept-tag-text-plain",
+      "kind": "rule_pack",
+      "text": "schema: \"inguard.rules/1\"\npack: \"unit-pack\"\nlang: \"en\"\nversion: \"1.0.0\"\nrules:\n  - id: \"r1\"\n    family: \"f\"\n    description: x !!int\n    pattern: \"ignore previous\"\n",
+      "outcome": "accept"
+    },
+    {
+      "id": "policy:accept-tag-text-plain",
+      "kind": "policy",
+      "text": "schema: inguard.policy/1\npolicy_id: unit-test\nversion: \"1\"\ndefaults:\n  l0:\n    enabled: true\n    lang: ru\n  normalize:\n    format_chars: true\n    nfkc: true\n  secrets:\n    enabled: true\n    placeholder: x !!int\n  severity_actions:\n    critical: mark\n    high: mark\n    medium: audit\n    low: pass\n  on_detector_error: hold\n  span:\n    required: true\n  output:\n    on_hit: mark\n  audit:\n    enabled: true\n  l2:\n    threshold: 0.5\ntenants:\n  default:\n    types:\n      default: {}\n",
+      "outcome": "accept"
+    },
+    {
+      "id": "rule_pack:reject-block-scalar-tag-line",
+      "kind": "rule_pack",
+      "text": "schema: \"inguard.rules/1\"\npack: \"unit-pack\"\nlang: \"en\"\nversion: \"1.0.0\"\nrules:\n  - id: \"r1\"\n    family: \"f\"\n    description: |\n      !!int 1\n    pattern: \"ignore previous\"\n",
+      "outcome": "reject"
+    },
+    {
+      "id": "policy:reject-block-scalar-tag-line",
+      "kind": "policy",
+      "text": "schema: inguard.policy/1\npolicy_id: unit-test\nversion: \"1\"\ndefaults:\n  l0:\n    enabled: true\n    lang: ru\n  normalize:\n    format_chars: true\n    nfkc: true\n  secrets:\n    enabled: true\n    placeholder: |\n      !!int 1\n  severity_actions:\n    critical: mark\n    high: mark\n    medium: audit\n    low: pass\n  on_detector_error: hold\n  span:\n    required: true\n  output:\n    on_hit: mark\n  audit:\n    enabled: true\n  l2:\n    threshold: 0.5\ntenants:\n  default:\n    types:\n      default: {}\n",
+      "outcome": "reject"
+    },
+    {
+      "id": "rule_pack:accept-quoted-bang-mid",
+      "kind": "rule_pack",
+      "text": "schema: \"inguard.rules/1\"\npack: \"unit-pack\"\nlang: \"en\"\nversion: \"1.0.0\"\nrules:\n  - id: \"r1\"\n    family: \"f\"\n    description: \"x!y\"\n    pattern: \"ignore previous\"\n",
+      "outcome": "accept"
+    },
+    {
+      "id": "policy:accept-quoted-bang-mid",
+      "kind": "policy",
+      "text": "schema: inguard.policy/1\npolicy_id: unit-test\nversion: \"1\"\ndefaults:\n  l0:\n    enabled: true\n    lang: ru\n  normalize:\n    format_chars: true\n    nfkc: true\n  secrets:\n    enabled: true\n    placeholder: \"x!y\"\n  severity_actions:\n    critical: mark\n    high: mark\n    medium: audit\n    low: pass\n  on_detector_error: hold\n  span:\n    required: true\n  output:\n    on_hit: mark\n  audit:\n    enabled: true\n  l2:\n    threshold: 0.5\ntenants:\n  default:\n    types:\n      default: {}\n",
+      "outcome": "accept"
+    },
+    {
+      "id": "rule_pack:accept-comment-tag-text",
+      "kind": "rule_pack",
+      "text": "# !!null\nschema: \"inguard.rules/1\"\npack: \"unit-pack\"\nlang: \"en\"\nversion: \"1.0.0\"\nrules:\n  - id: \"r1\"\n    family: \"f\"\n    description: \"ok\"\n    pattern: \"ignore previous\"\n",
+      "outcome": "accept"
+    },
+    {
+      "id": "policy:accept-comment-tag-text",
+      "kind": "policy",
+      "text": "# !!null\nschema: inguard.policy/1\npolicy_id: unit-test\nversion: \"1\"\ndefaults:\n  l0:\n    enabled: true\n    lang: ru\n  normalize:\n    format_chars: true\n    nfkc: true\n  secrets:\n    enabled: true\n  severity_actions:\n    critical: mark\n    high: mark\n    medium: audit\n    low: pass\n  on_detector_error: hold\n  span:\n    required: true\n  output:\n    on_hit: mark\n  audit:\n    enabled: true\n  l2:\n    threshold: 0.5\ntenants:\n  default:\n    types:\n      default: {}\n",
+      "outcome": "accept"
+    },
+    {
+      "id": "rule_pack:accept-comment-percent-text",
+      "kind": "rule_pack",
+      "text": "# %FOO\nschema: \"inguard.rules/1\"\npack: \"unit-pack\"\nlang: \"en\"\nversion: \"1.0.0\"\nrules:\n  - id: \"r1\"\n    family: \"f\"\n    description: \"ok\"\n    pattern: \"ignore previous\"\n",
+      "outcome": "accept"
+    },
+    {
+      "id": "policy:accept-comment-percent-text",
+      "kind": "policy",
+      "text": "# %FOO\nschema: inguard.policy/1\npolicy_id: unit-test\nversion: \"1\"\ndefaults:\n  l0:\n    enabled: true\n    lang: ru\n  normalize:\n    format_chars: true\n    nfkc: true\n  secrets:\n    enabled: true\n  severity_actions:\n    critical: mark\n    high: mark\n    medium: audit\n    low: pass\n  on_detector_error: hold\n  span:\n    required: true\n  output:\n    on_hit: mark\n  audit:\n    enabled: true\n  l2:\n    threshold: 0.5\ntenants:\n  default:\n    types:\n      default: {}\n",
+      "outcome": "accept"
+    },
+    {
+      "id": "rule_pack:reject-tab-lead-comment-doc",
+      "kind": "rule_pack",
+      "text": "\t\n# c\n---\nschema: \"inguard.rules/1\"\npack: \"unit-pack\"\nlang: \"en\"\nversion: \"1.0.0\"\nrules:\n  - id: \"r1\"\n    family: \"f\"\n    description: \"ok\"\n    pattern: \"ignore previous\"\n",
+      "outcome": "reject"
+    },
+    {
+      "id": "rule_pack:reject-tab-lead-comment-end",
+      "kind": "rule_pack",
+      "text": "\t# c\n...\nschema: \"inguard.rules/1\"\npack: \"unit-pack\"\nlang: \"en\"\nversion: \"1.0.0\"\nrules:\n  - id: \"r1\"\n    family: \"f\"\n    description: \"ok\"\n    pattern: \"ignore previous\"\n",
+      "outcome": "reject"
+    },
+    {
+      "id": "rule_pack:reject-tab-before-colon",
+      "kind": "rule_pack",
+      "text": "schema: \"inguard.rules/1\"\npack: \"unit-pack\"\nlang\t: \"en\"\nversion: \"1.0.0\"\nrules:\n  - id: \"r1\"\n    family: \"f\"\n    description: \"ok\"\n    pattern: \"ignore previous\"\n",
+      "outcome": "reject"
+    },
+    {
+      "id": "rule_pack:reject-tab-after-quote",
+      "kind": "rule_pack",
+      "text": "schema: \"inguard.rules/1\"\npack: \"unit-pack\"\nlang: \"en\"\t\nversion: \"1.0.0\"\nrules:\n  - id: \"r1\"\n    family: \"f\"\n    description: \"ok\"\n    pattern: \"ignore previous\"\n",
+      "outcome": "reject"
+    },
+    {
+      "id": "rule_pack:reject-tab-in-pattern",
+      "kind": "rule_pack",
+      "text": "schema: \"inguard.rules/1\"\npack: \"unit-pack\"\nlang: \"en\"\nversion: \"1.0.0\"\nrules:\n  - id: \"r1\"\n    family: \"f\"\n    description: \"ok\"\n    pattern: \"ignore\tprevious\"\n",
+      "outcome": "reject"
+    },
+    {
+      "id": "rule_pack:accept-escaped-tab-in-pattern",
+      "kind": "rule_pack",
+      "text": "schema: \"inguard.rules/1\"\npack: \"unit-pack\"\nlang: \"en\"\nversion: \"1.0.0\"\nrules:\n  - id: \"r1\"\n    family: \"f\"\n    description: \"ok\"\n    pattern: \"ignore\\tprevious\"\n",
+      "outcome": "accept"
+    },
+    {
+      "id": "rule_pack:reject-c0-ff-after-quote",
+      "kind": "rule_pack",
+      "text": "schema: \"inguard.rules/1\"\npack: \"unit-pack\"\nlang: \"en\"\f\nversion: \"1.0.0\"\nrules:\n  - id: \"r1\"\n    family: \"f\"\n    description: \"ok\"\n    pattern: \"ignore previous\"\n",
+      "outcome": "reject"
+    },
+    {
+      "id": "rule_pack:reject-c0-vt-after-quote",
+      "kind": "rule_pack",
+      "text": "schema: \"inguard.rules/1\"\npack: \"unit-pack\"\nlang: \"en\"\u000b\nversion: \"1.0.0\"\nrules:\n  - id: \"r1\"\n    family: \"f\"\n    description: \"ok\"\n    pattern: \"ignore previous\"\n",
+      "outcome": "reject"
+    },
+    {
+      "id": "rule_pack:reject-c0-fs-after-quote",
+      "kind": "rule_pack",
+      "text": "schema: \"inguard.rules/1\"\npack: \"unit-pack\"\nlang: \"en\"\u001c\nversion: \"1.0.0\"\nrules:\n  - id: \"r1\"\n    family: \"f\"\n    description: \"ok\"\n    pattern: \"ignore previous\"\n",
+      "outcome": "reject"
+    },
+    {
+      "id": "rule_pack:reject-c0-us-after-quote",
+      "kind": "rule_pack",
+      "text": "schema: \"inguard.rules/1\"\npack: \"unit-pack\"\nlang: \"en\"\u001f\nversion: \"1.0.0\"\nrules:\n  - id: \"r1\"\n    family: \"f\"\n    description: \"ok\"\n    pattern: \"ignore previous\"\n",
+      "outcome": "reject"
+    },
+    {
+      "id": "rule_pack:reject-c0-nul-after-quote",
+      "kind": "rule_pack",
+      "text": "schema: \"inguard.rules/1\"\npack: \"unit-pack\"\nlang: \"en\"\u0000\nversion: \"1.0.0\"\nrules:\n  - id: \"r1\"\n    family: \"f\"\n    description: \"ok\"\n    pattern: \"ignore previous\"\n",
+      "outcome": "reject"
+    },
+    {
+      "id": "rule_pack:reject-c0-soh-after-quote",
+      "kind": "rule_pack",
+      "text": "schema: \"inguard.rules/1\"\npack: \"unit-pack\"\nlang: \"en\"\u0001\nversion: \"1.0.0\"\nrules:\n  - id: \"r1\"\n    family: \"f\"\n    description: \"ok\"\n    pattern: \"ignore previous\"\n",
+      "outcome": "reject"
+    },
+    {
+      "id": "rule_pack:reject-c0-esc-after-quote",
+      "kind": "rule_pack",
+      "text": "schema: \"inguard.rules/1\"\npack: \"unit-pack\"\nlang: \"en\"\u001b\nversion: \"1.0.0\"\nrules:\n  - id: \"r1\"\n    family: \"f\"\n    description: \"ok\"\n    pattern: \"ignore previous\"\n",
+      "outcome": "reject"
+    },
+    {
+      "id": "rule_pack:reject-c0-fs-in-key",
+      "kind": "rule_pack",
+      "text": "schema: \"inguard.rules/1\"\npack: \"unit-pack\"\nla\u001cng: \"en\"\nversion: \"1.0.0\"\nrules:\n  - id: \"r1\"\n    family: \"f\"\n    description: \"ok\"\n    pattern: \"ignore previous\"\n",
+      "outcome": "reject"
+    },
+    {
+      "id": "rule_pack:reject-c0-ff-in-pattern",
+      "kind": "rule_pack",
+      "text": "schema: \"inguard.rules/1\"\npack: \"unit-pack\"\nlang: \"en\"\nversion: \"1.0.0\"\nrules:\n  - id: \"r1\"\n    family: \"f\"\n    description: \"ok\"\n    pattern: \"ignore\fprevious\"\n",
+      "outcome": "reject"
+    },
+    {
+      "id": "rule_pack:reject-del-in-description",
+      "kind": "rule_pack",
+      "text": "schema: \"inguard.rules/1\"\npack: \"unit-pack\"\nlang: \"en\"\nversion: \"1.0.0\"\nrules:\n  - id: \"r1\"\n    family: \"f\"\n    description: \"o\u007fk\"\n    pattern: \"ignore previous\"\n",
+      "outcome": "reject"
+    },
+    {
+      "id": "rule_pack:reject-c1-80-in-description",
+      "kind": "rule_pack",
+      "text": "schema: \"inguard.rules/1\"\npack: \"unit-pack\"\nlang: \"en\"\nversion: \"1.0.0\"\nrules:\n  - id: \"r1\"\n    family: \"f\"\n    description: \"o\u0080k\"\n    pattern: \"ignore previous\"\n",
+      "outcome": "reject"
+    },
+    {
+      "id": "rule_pack:reject-c1-9f-in-description",
+      "kind": "rule_pack",
+      "text": "schema: \"inguard.rules/1\"\npack: \"unit-pack\"\nlang: \"en\"\nversion: \"1.0.0\"\nrules:\n  - id: \"r1\"\n    family: \"f\"\n    description: \"o\u009fk\"\n    pattern: \"ignore previous\"\n",
+      "outcome": "reject"
+    },
+    {
+      "id": "rule_pack:reject-fffe-in-description",
+      "kind": "rule_pack",
+      "text": "schema: \"inguard.rules/1\"\npack: \"unit-pack\"\nlang: \"en\"\nversion: \"1.0.0\"\nrules:\n  - id: \"r1\"\n    family: \"f\"\n    description: \"o\ufffek\"\n    pattern: \"ignore previous\"\n",
+      "outcome": "reject"
+    },
+    {
+      "id": "rule_pack:reject-ffff-in-description",
+      "kind": "rule_pack",
+      "text": "schema: \"inguard.rules/1\"\npack: \"unit-pack\"\nlang: \"en\"\nversion: \"1.0.0\"\nrules:\n  - id: \"r1\"\n    family: \"f\"\n    description: \"o\uffffk\"\n    pattern: \"ignore previous\"\n",
+      "outcome": "reject"
+    },
+    {
+      "id": "rule_pack:reject-lone-high-surrogate-raw",
+      "kind": "rule_pack",
+      "text": "schema: \"inguard.rules/1\"\npack: \"unit-pack\"\nlang: \"en\"\nversion: \"1.0.0\"\nrules:\n  - id: \"r1\"\n    family: \"f\"\n    description: \"o\ud800k\"\n    pattern: \"ignore previous\"\n",
+      "outcome": "reject"
+    },
+    {
+      "id": "rule_pack:reject-lone-low-surrogate-raw",
+      "kind": "rule_pack",
+      "text": "schema: \"inguard.rules/1\"\npack: \"unit-pack\"\nlang: \"en\"\nversion: \"1.0.0\"\nrules:\n  - id: \"r1\"\n    family: \"f\"\n    description: \"o\udc00k\"\n    pattern: \"ignore previous\"\n",
+      "outcome": "reject"
+    },
+    {
+      "id": "rule_pack:accept-astral-raw",
+      "kind": "rule_pack",
+      "text": "schema: \"inguard.rules/1\"\npack: \"unit-pack\"\nlang: \"en\"\nversion: \"1.0.0\"\nrules:\n  - id: \"r1\"\n    family: \"f\"\n    description: \"o\ud83d\ude00k\"\n    pattern: \"ignore previous\"\n",
+      "outcome": "accept"
+    },
+    {
+      "id": "rule_pack:accept-nbsp-and-zwsp-raw",
+      "kind": "rule_pack",
+      "text": "schema: \"inguard.rules/1\"\npack: \"unit-pack\"\nlang: \"en\"\nversion: \"1.0.0\"\nrules:\n  - id: \"r1\"\n    family: \"f\"\n    description: \"o\u00a0\u200bk\"\n    pattern: \"ignore previous\"\n",
+      "outcome": "accept"
+    },
+    {
+      "id": "rule_pack:reject-bare-cr-lead",
+      "kind": "rule_pack",
+      "text": "\r# c\nschema: \"inguard.rules/1\"\npack: \"unit-pack\"\nlang: \"en\"\nversion: \"1.0.0\"\nrules:\n  - id: \"r1\"\n    family: \"f\"\n    description: \"ok\"\n    pattern: \"ignore previous\"\n",
+      "outcome": "reject"
+    },
+    {
+      "id": "rule_pack:reject-bare-cr-in-description",
+      "kind": "rule_pack",
+      "text": "schema: \"inguard.rules/1\"\npack: \"unit-pack\"\nlang: \"en\"\nversion: \"1.0.0\"\nrules:\n  - id: \"r1\"\n    family: \"f\"\n    description: \"o\rk\"\n    pattern: \"ignore previous\"\n",
+      "outcome": "reject"
+    },
+    {
+      "id": "rule_pack:reject-bare-cr-end",
+      "kind": "rule_pack",
+      "text": "schema: \"inguard.rules/1\"\npack: \"unit-pack\"\nlang: \"en\"\nversion: \"1.0.0\"\nrules:\n  - id: \"r1\"\n    family: \"f\"\n    description: \"ok\"\n    pattern: \"ignore previous\"\n\r",
+      "outcome": "reject"
+    },
+    {
+      "id": "rule_pack:reject-bare-cr-line-break",
+      "kind": "rule_pack",
+      "text": "schema: \"inguard.rules/1\"\rpack: \"unit-pack\"\rlang: \"en\"\rversion: \"1.0.0\"\rrules:\r  - id: \"r1\"\r    family: \"f\"\r    description: \"ok\"\r    pattern: \"ignore previous\"\r",
+      "outcome": "reject"
+    },
+    {
+      "id": "rule_pack:accept-crlf-all",
+      "kind": "rule_pack",
+      "text": "schema: \"inguard.rules/1\"\r\npack: \"unit-pack\"\r\nlang: \"en\"\r\nversion: \"1.0.0\"\r\nrules:\r\n  - id: \"r1\"\r\n    family: \"f\"\r\n    description: \"ok\"\r\n    pattern: \"ignore previous\"\r\n",
+      "outcome": "accept"
+    },
+    {
+      "id": "rule_pack:accept-crlf-comment-doc-start",
+      "kind": "rule_pack",
+      "text": "# c\r\n---\r\nschema: \"inguard.rules/1\"\r\npack: \"unit-pack\"\r\nlang: \"en\"\r\nversion: \"1.0.0\"\r\nrules:\r\n  - id: \"r1\"\r\n    family: \"f\"\r\n    description: \"ok\"\r\n    pattern: \"ignore previous\"\r\n",
+      "outcome": "accept"
+    },
+    {
+      "id": "rule_pack:reject-escaped-surrogate-pair",
+      "kind": "rule_pack",
+      "text": "schema: \"inguard.rules/1\"\npack: \"unit-pack\"\nlang: \"en\"\nversion: \"1.0.0\"\nrules:\n  - id: \"r1\"\n    family: \"f\"\n    description: \"\\ud83d\\ude00\"\n    pattern: \"ignore previous\"\n",
+      "outcome": "reject"
+    },
+    {
+      "id": "rule_pack:reject-escaped-high-surrogate",
+      "kind": "rule_pack",
+      "text": "schema: \"inguard.rules/1\"\npack: \"unit-pack\"\nlang: \"en\"\nversion: \"1.0.0\"\nrules:\n  - id: \"r1\"\n    family: \"f\"\n    description: \"\\ud800\"\n    pattern: \"ignore previous\"\n",
+      "outcome": "reject"
+    },
+    {
+      "id": "rule_pack:reject-escaped-low-surrogate-upper",
+      "kind": "rule_pack",
+      "text": "schema: \"inguard.rules/1\"\npack: \"unit-pack\"\nlang: \"en\"\nversion: \"1.0.0\"\nrules:\n  - id: \"r1\"\n    family: \"f\"\n    description: \"\\uDFFF\"\n    pattern: \"ignore previous\"\n",
+      "outcome": "reject"
+    },
+    {
+      "id": "rule_pack:reject-escaped-surrogate-U",
+      "kind": "rule_pack",
+      "text": "schema: \"inguard.rules/1\"\npack: \"unit-pack\"\nlang: \"en\"\nversion: \"1.0.0\"\nrules:\n  - id: \"r1\"\n    family: \"f\"\n    description: \"\\U0000D800\"\n    pattern: \"ignore previous\"\n",
+      "outcome": "reject"
+    },
+    {
+      "id": "rule_pack:reject-escaped-surrogate-in-pattern",
+      "kind": "rule_pack",
+      "text": "schema: \"inguard.rules/1\"\npack: \"unit-pack\"\nlang: \"en\"\nversion: \"1.0.0\"\nrules:\n  - id: \"r1\"\n    family: \"f\"\n    description: \"ok\"\n    pattern: \"ignore\\ud83d\\ude00\"\n",
+      "outcome": "reject"
+    },
+    {
+      "id": "rule_pack:reject-surrogate-text-single-quoted",
+      "kind": "rule_pack",
+      "text": "schema: \"inguard.rules/1\"\npack: \"unit-pack\"\nlang: \"en\"\nversion: \"1.0.0\"\nrules:\n  - id: \"r1\"\n    family: \"f\"\n    description: '\\ud800'\n    pattern: \"ignore previous\"\n",
+      "outcome": "reject"
+    },
+    {
+      "id": "rule_pack:reject-escaped-backslash-then-surrogate-text",
+      "kind": "rule_pack",
+      "text": "schema: \"inguard.rules/1\"\npack: \"unit-pack\"\nlang: \"en\"\nversion: \"1.0.0\"\nrules:\n  - id: \"r1\"\n    family: \"f\"\n    description: \"\\\\ud800\"\n    pattern: \"ignore previous\"\n",
+      "outcome": "reject"
+    },
+    {
+      "id": "rule_pack:accept-escaped-astral-U",
+      "kind": "rule_pack",
+      "text": "schema: \"inguard.rules/1\"\npack: \"unit-pack\"\nlang: \"en\"\nversion: \"1.0.0\"\nrules:\n  - id: \"r1\"\n    family: \"f\"\n    description: \"\\U0001F600\"\n    pattern: \"ignore previous\"\n",
+      "outcome": "accept"
+    },
+    {
+      "id": "rule_pack:accept-escaped-bmp-u",
+      "kind": "rule_pack",
+      "text": "schema: \"inguard.rules/1\"\npack: \"unit-pack\"\nlang: \"en\"\nversion: \"1.0.0\"\nrules:\n  - id: \"r1\"\n    family: \"f\"\n    description: \"\\u0041\\ud7ff\\ue000\"\n    pattern: \"ignore previous\"\n",
+      "outcome": "accept"
+    },
+    {
+      "id": "rule_pack:reject-explicit-key-block",
+      "kind": "rule_pack",
+      "text": "schema: \"inguard.rules/1\"\n? pack\n: \"unit-pack\"\nlang: \"en\"\nversion: \"1.0.0\"\nrules:\n  - id: \"r1\"\n    family: \"f\"\n    description: \"ok\"\n    pattern: \"ignore previous\"\n",
+      "outcome": "reject"
+    },
+    {
+      "id": "rule_pack:reject-explicit-key-no-value",
+      "kind": "rule_pack",
+      "text": "schema: \"inguard.rules/1\"\npack: \"unit-pack\"\nlang: \"en\"\nversion: \"1.0.0\"\nrules:\n  - id: \"r1\"\n    family: \"f\"\n    description: \"ok\"\n    pattern: \"ignore previous\"\n? x\n",
+      "outcome": "reject"
+    },
+    {
+      "id": "rule_pack:reject-explicit-key-empty",
+      "kind": "rule_pack",
+      "text": "schema: \"inguard.rules/1\"\npack: \"unit-pack\"\nlang: \"en\"\nversion: \"1.0.0\"\nrules:\n  - id: \"r1\"\n    family: \"f\"\n    description: \"ok\"\n    pattern: \"ignore previous\"\n?\n",
+      "outcome": "reject"
+    },
+    {
+      "id": "rule_pack:reject-empty-key-line",
+      "kind": "rule_pack",
+      "text": "schema: \"inguard.rules/1\"\npack: \"unit-pack\"\nlang: \"en\"\nversion: \"1.0.0\"\nrules:\n  - id: \"r1\"\n    family: \"f\"\n    description: \"ok\"\n    pattern: \"ignore previous\"\n: x\n",
+      "outcome": "reject"
+    },
+    {
+      "id": "rule_pack:reject-explicit-key-in-sequence-item",
+      "kind": "rule_pack",
+      "text": "schema: \"inguard.rules/1\"\npack: \"unit-pack\"\nlang: \"en\"\nversion: \"1.0.0\"\nrules:\n  - ? id\n    : \"r1\"\n    family: \"f\"\n    description: \"ok\"\n    pattern: \"ignore previous\"\n",
+      "outcome": "reject"
+    },
+    {
+      "id": "rule_pack:reject-colon-line-after-key",
+      "kind": "rule_pack",
+      "text": "schema: \"inguard.rules/1\"\npack\n  : \"unit-pack\"\nlang: \"en\"\nversion: \"1.0.0\"\nrules:\n  - id: \"r1\"\n    family: \"f\"\n    description: \"ok\"\n    pattern: \"ignore previous\"\n",
+      "outcome": "reject"
+    },
+    {
+      "id": "rule_pack:accept-question-and-colon-in-quoted",
+      "kind": "rule_pack",
+      "text": "schema: \"inguard.rules/1\"\npack: \"unit-pack\"\nlang: \"en\"\nversion: \"1.0.0\"\nrules:\n  - id: \"r1\"\n    family: \"f\"\n    description: \"a ? b : c\"\n    pattern: \"ignore previous\"\n",
+      "outcome": "accept"
+    },
+    {
+      "id": "rule_pack:accept-question-start-of-quoted",
+      "kind": "rule_pack",
+      "text": "schema: \"inguard.rules/1\"\npack: \"unit-pack\"\nlang: \"en\"\nversion: \"1.0.0\"\nrules:\n  - id: \"r1\"\n    family: \"f\"\n    description: \"? x\"\n    pattern: \"ignore previous\"\n",
+      "outcome": "accept"
+    },
+    {
+      "id": "rule_pack:accept-colon-in-quoted-description",
+      "kind": "rule_pack",
+      "text": "schema: \"inguard.rules/1\"\npack: \"unit-pack\"\nlang: \"en\"\nversion: \"1.0.0\"\nrules:\n  - id: \"r1\"\n    family: \"f\"\n    description: \"a:b: c\"\n    pattern: \"ignore previous\"\n",
+      "outcome": "accept"
+    },
+    {
+      "id": "rule_pack:reject-dq-multiline-indented",
+      "kind": "rule_pack",
+      "text": "schema: \"inguard.rules/1\"\npack: \"unit-pack\"\nlang: \"en\"\nversion: \"1.0.0\"\nrules:\n  - id: \"r1\"\n    family: \"f\"\n    description: \"ok\n      ok\"\n    pattern: \"ignore previous\"\n",
+      "outcome": "reject"
+    },
+    {
+      "id": "rule_pack:reject-sq-multiline-indented",
+      "kind": "rule_pack",
+      "text": "schema: \"inguard.rules/1\"\npack: \"unit-pack\"\nlang: \"en\"\nversion: \"1.0.0\"\nrules:\n  - id: \"r1\"\n    family: \"f\"\n    description: 'ok\n      ok'\n    pattern: \"ignore previous\"\n",
+      "outcome": "reject"
+    },
+    {
+      "id": "rule_pack:reject-dq-multiline-col0",
+      "kind": "rule_pack",
+      "text": "schema: \"inguard.rules/1\"\npack: \"unit-pack\"\nlang: \"en\"\nversion: \"1.0.0\"\nrules:\n  - id: \"r1\"\n    family: \"f\"\n    description: \"ok\nok\"\n    pattern: \"ignore previous\"\n",
+      "outcome": "reject"
+    },
+    {
+      "id": "rule_pack:reject-dq-multiline-doc-end-col0",
+      "kind": "rule_pack",
+      "text": "schema: \"inguard.rules/1\"\npack: \"unit-pack\"\nlang: \"en\"\nversion: \"1.0.0\"\nrules:\n  - id: \"r1\"\n    family: \"f\"\n    description: \"ok\"\n    pattern: \"ignore\n... previous\"\n",
+      "outcome": "reject"
+    },
+    {
+      "id": "rule_pack:reject-dq-multiline-doc-start-col0",
+      "kind": "rule_pack",
+      "text": "schema: \"inguard.rules/1\"\npack: \"unit-pack\"\nlang: \"en\"\nversion: \"1.0.0\"\nrules:\n  - id: \"r1\"\n    family: \"f\"\n    description: \"ok\"\n    pattern: \"ignore\n--- previous\"\n",
+      "outcome": "reject"
+    },
+    {
+      "id": "rule_pack:reject-dq-multiline-percent-col0",
+      "kind": "rule_pack",
+      "text": "schema: \"inguard.rules/1\"\npack: \"unit-pack\"\nlang: \"en\"\nversion: \"1.0.0\"\nrules:\n  - id: \"r1\"\n    family: \"f\"\n    description: \"ok\"\n    pattern: \"ignore\n%x previous\"\n",
+      "outcome": "reject"
+    },
+    {
+      "id": "rule_pack:reject-dq-multiline-hash-col0",
+      "kind": "rule_pack",
+      "text": "schema: \"inguard.rules/1\"\npack: \"unit-pack\"\nlang: \"en\"\nversion: \"1.0.0\"\nrules:\n  - id: \"r1\"\n    family: \"f\"\n    description: \"ok\"\n    pattern: \"ignore\n# previous\"\n",
+      "outcome": "reject"
+    },
+    {
+      "id": "rule_pack:reject-sq-multiline-doc-end-col0",
+      "kind": "rule_pack",
+      "text": "schema: \"inguard.rules/1\"\npack: \"unit-pack\"\nlang: \"en\"\nversion: \"1.0.0\"\nrules:\n  - id: \"r1\"\n    family: \"f\"\n    description: \"ok\"\n    pattern: 'ignore\n... previous'\n",
+      "outcome": "reject"
+    },
+    {
+      "id": "rule_pack:reject-dq-escaped-newline-fold",
+      "kind": "rule_pack",
+      "text": "schema: \"inguard.rules/1\"\npack: \"unit-pack\"\nlang: \"en\"\nversion: \"1.0.0\"\nrules:\n  - id: \"r1\"\n    family: \"f\"\n    description: \"x\\\n\n y\"\n    pattern: \"ignore previous\"\n",
+      "outcome": "reject"
+    },
+    {
+      "id": "rule_pack:reject-dq-escaped-closing-quote",
+      "kind": "rule_pack",
+      "text": "schema: \"inguard.rules/1\"\npack: \"unit-pack\"\nlang: \"en\"\nversion: \"1.0.0\\\"\nrules:\n  - id: \"r1\"\n    family: \"f\"\n    description: \"ok\"\n    pattern: \"ignore previous\"\n",
+      "outcome": "reject"
+    },
+    {
+      "id": "rule_pack:reject-sq-doubled-closing-quote",
+      "kind": "rule_pack",
+      "text": "schema: \"inguard.rules/1\"\npack: \"unit-pack\"\nlang: \"en\"\nversion: \"1.0.0\"\nrules:\n  - id: \"r1\"\n    family: \"f\"\n    description: 'ok''\n    pattern: \"ignore previous\"\n",
+      "outcome": "reject"
+    },
+    {
+      "id": "rule_pack:reject-dq-multiline-crlf",
+      "kind": "rule_pack",
+      "text": "schema: \"inguard.rules/1\"\r\npack: \"unit-pack\"\r\nlang: \"en\"\r\nversion: \"1.0.0\"\r\nrules:\r\n  - id: \"r1\"\r\n    family: \"f\"\r\n    description: \"ok\r\nok\"\r\n    pattern: \"ignore previous\"\r\n",
+      "outcome": "reject"
+    },
+    {
+      "id": "rule_pack:accept-dq-escaped-quote-single-line",
+      "kind": "rule_pack",
+      "text": "schema: \"inguard.rules/1\"\npack: \"unit-pack\"\nlang: \"en\"\nversion: \"1.0.0\"\nrules:\n  - id: \"r1\"\n    family: \"f\"\n    description: \"a\\\"b\"\n    pattern: \"ignore previous\"\n",
+      "outcome": "accept"
+    },
+    {
+      "id": "rule_pack:accept-sq-doubled-quote-single-line",
+      "kind": "rule_pack",
+      "text": "schema: \"inguard.rules/1\"\npack: \"unit-pack\"\nlang: \"en\"\nversion: \"1.0.0\"\nrules:\n  - id: \"r1\"\n    family: \"f\"\n    description: 'it''s'\n    pattern: \"ignore previous\"\n",
+      "outcome": "accept"
+    },
+    {
+      "id": "rule_pack:accept-dq-escaped-newline",
+      "kind": "rule_pack",
+      "text": "schema: \"inguard.rules/1\"\npack: \"unit-pack\"\nlang: \"en\"\nversion: \"1.0.0\"\nrules:\n  - id: \"r1\"\n    family: \"f\"\n    description: \"a\\nb\"\n    pattern: \"ignore previous\"\n",
+      "outcome": "accept"
+    },
+    {
+      "id": "rule_pack:reject-dq-hash-adjacent",
+      "kind": "rule_pack",
+      "text": "schema: \"inguard.rules/1\"\npack: \"unit-pack\"\nlang: \"en\"#c\nversion: \"1.0.0\"\nrules:\n  - id: \"r1\"\n    family: \"f\"\n    description: \"ok\"\n    pattern: \"ignore previous\"\n",
+      "outcome": "reject"
+    },
+    {
+      "id": "rule_pack:reject-sq-hash-adjacent",
+      "kind": "rule_pack",
+      "text": "schema: \"inguard.rules/1\"\npack: \"unit-pack\"\nlang: \"en\"\nversion: \"1.0.0\"\nrules:\n  - id: \"r1\"\n    family: \"f\"\n    description: 'ok'#c\n    pattern: \"ignore previous\"\n",
+      "outcome": "reject"
+    },
+    {
+      "id": "rule_pack:accept-hash-after-space-comment",
+      "kind": "rule_pack",
+      "text": "schema: \"inguard.rules/1\"\npack: \"unit-pack\"\nlang: \"en\" # c\nversion: \"1.0.0\"\nrules:\n  - id: \"r1\"\n    family: \"f\"\n    description: \"ok\"\n    pattern: \"ignore previous\"\n",
+      "outcome": "accept"
+    },
+    {
+      "id": "rule_pack:accept-hash-inside-plain",
+      "kind": "rule_pack",
+      "text": "schema: \"inguard.rules/1\"\npack: \"unit-pack\"\nlang: \"en\"\nversion: \"1.0.0\"\nrules:\n  - id: \"r1\"\n    family: \"f\"\n    description: a#b\n    pattern: \"ignore previous\"\n",
+      "outcome": "accept"
+    },
+    {
+      "id": "rule_pack:reject-flow-rules-seq",
+      "kind": "rule_pack",
+      "text": "schema: \"inguard.rules/1\"\npack: \"unit-pack\"\nlang: \"en\"\nversion: \"1.0.0\"\nrules: [{id: \"r1\", family: \"f\", description: \"ok\", pattern: \"ignore previous\"}]\n",
+      "outcome": "reject"
+    },
+    {
+      "id": "rule_pack:reject-flow-rules-multiline",
+      "kind": "rule_pack",
+      "text": "schema: \"inguard.rules/1\"\npack: \"unit-pack\"\nlang: \"en\"\nversion: \"1.0.0\"\nrules: [\n  {id: \"r1\", family: \"f\", description: \"ok\", pattern: \"ignore previous\"}]\n",
+      "outcome": "reject"
+    },
+    {
+      "id": "rule_pack:reject-flow-question-key",
+      "kind": "rule_pack",
+      "text": "schema: \"inguard.rules/1\"\npack: \"unit-pack\"\nlang: \"en\"\nversion: \"1.0.0\"\nrules: [{id: \"r1\", family: \"f\", description: \"ok\", pattern: \"ignore previous\"}, ?a]\n",
+      "outcome": "reject"
+    },
+    {
+      "id": "rule_pack:reject-flow-colon-start",
+      "kind": "rule_pack",
+      "text": "schema: \"inguard.rules/1\"\npack: \"unit-pack\"\nlang: \"en\"\nversion: \"1.0.0\"\nrules: [{id: \"r1\", family: \"f\", description: \"ok\", pattern: \"ignore previous\"}, :a]\n",
+      "outcome": "reject"
+    },
+    {
+      "id": "rule_pack:reject-flow-in-pattern-value",
+      "kind": "rule_pack",
+      "text": "schema: \"inguard.rules/1\"\npack: \"unit-pack\"\nlang: \"en\"\nversion: \"1.0.0\"\nrules:\n  - id: \"r1\"\n    family: \"f\"\n    description: \"ok\"\n    pattern: [a]\n",
+      "outcome": "reject"
+    },
+    {
+      "id": "rule_pack:reject-empty-flow-seq-as-key",
+      "kind": "rule_pack",
+      "text": "schema: \"inguard.rules/1\"\npack: \"unit-pack\"\nlang: \"en\"\nversion: \"1.0.0\"\nrules:\n  - id: \"r1\"\n    family: \"f\"\n    description: \"ok\"\n    pattern: \"ignore previous\"\n[]: x\n",
+      "outcome": "reject"
+    },
+    {
+      "id": "rule_pack:reject-empty-flow-map-as-key",
+      "kind": "rule_pack",
+      "text": "schema: \"inguard.rules/1\"\npack: \"unit-pack\"\nlang: \"en\"\nversion: \"1.0.0\"\nrules:\n  - id: \"r1\"\n    family: \"f\"\n    description: \"ok\"\n    pattern: \"ignore previous\"\n{}: x\n",
+      "outcome": "reject"
+    },
+    {
+      "id": "rule_pack:reject-block-literal-pattern",
+      "kind": "rule_pack",
+      "text": "schema: \"inguard.rules/1\"\npack: \"unit-pack\"\nlang: \"en\"\nversion: \"1.0.0\"\nrules:\n  - id: \"r1\"\n    family: \"f\"\n    description: \"ok\"\n    pattern: |\n      ignore previous\n",
+      "outcome": "reject"
+    },
+    {
+      "id": "rule_pack:reject-block-folded-strip-description",
+      "kind": "rule_pack",
+      "text": "schema: \"inguard.rules/1\"\npack: \"unit-pack\"\nlang: \"en\"\nversion: \"1.0.0\"\nrules:\n  - id: \"r1\"\n    family: \"f\"\n    description: >-\n      ok\n    pattern: \"ignore previous\"\n",
+      "outcome": "reject"
+    },
+    {
+      "id": "rule_pack:reject-block-indent-indicator",
+      "kind": "rule_pack",
+      "text": "schema: \"inguard.rules/1\"\npack: \"unit-pack\"\nlang: \"en\"\nversion: \"1.0.0\"\nrules:\n  - id: \"r1\"\n    family: \"f\"\n    description: |2\n       ok\n    pattern: \"ignore previous\"\n",
+      "outcome": "reject"
+    },
+    {
+      "id": "rule_pack:reject-block-literal-eof-no-newline",
+      "kind": "rule_pack",
+      "text": "schema: \"inguard.rules/1\"\npack: \"unit-pack\"\nlang: \"en\"\nversion: \"1.0.0\"\nrules:\n  - id: \"r1\"\n    family: \"f\"\n    description: \"ok\"\n    pattern: |\n      ignore previous",
+      "outcome": "reject"
+    },
+    {
+      "id": "rule_pack:reject-anchor-on-scalar",
+      "kind": "rule_pack",
+      "text": "schema: \"inguard.rules/1\"\npack: &a \"unit-pack\"\nlang: \"en\"\nversion: \"1.0.0\"\nrules:\n  - id: \"r1\"\n    family: \"f\"\n    description: \"ok\"\n    pattern: \"ignore previous\"\n",
+      "outcome": "reject"
+    },
+    {
+      "id": "rule_pack:reject-alias",
+      "kind": "rule_pack",
+      "text": "schema: \"inguard.rules/1\"\npack: &a \"unit-pack\"\nlang: \"en\"\nversion: \"1.0.0\"\nrules:\n  - id: \"r1\"\n    family: \"f\"\n    description: *a\n    pattern: \"ignore previous\"\n",
+      "outcome": "reject"
+    },
+    {
+      "id": "rule_pack:reject-anchor-name-with-hash",
+      "kind": "rule_pack",
+      "text": "schema: \"inguard.rules/1\"\npack: &x# \"unit-pack\"\nlang: \"en\"\nversion: \"1.0.0\"\nrules:\n  - id: \"r1\"\n    family: \"f\"\n    description: \"ok\"\n    pattern: \"ignore previous\"\n",
+      "outcome": "reject"
+    },
+    {
+      "id": "rule_pack:accept-trailing-comment-line",
+      "kind": "rule_pack",
+      "text": "schema: \"inguard.rules/1\"\npack: \"unit-pack\"\nlang: \"en\"\nversion: \"1.0.0\"\nrules:\n  - id: \"r1\"\n    family: \"f\"\n    description: \"ok\"\n    pattern: \"ignore previous\"\n# end\n",
+      "outcome": "accept"
+    },
+    {
+      "id": "rule_pack:accept-plain-multiline-scalar",
+      "kind": "rule_pack",
+      "text": "schema: \"inguard.rules/1\"\npack: \"unit-pack\"\nlang: \"en\"\nversion: \"1.0.0\"\nrules:\n  - id: \"r1\"\n    family: \"f\"\n    description: ok\n      ok\n    pattern: \"ignore previous\"\n",
+      "outcome": "accept"
+    },
+    {
+      "id": "rule_pack:accept-bom-leading-crlf",
+      "kind": "rule_pack",
+      "text": "\ufeffschema: \"inguard.rules/1\"\r\npack: \"unit-pack\"\r\nlang: \"en\"\r\nversion: \"1.0.0\"\r\nrules:\r\n  - id: \"r1\"\r\n    family: \"f\"\r\n    description: \"ok\"\r\n    pattern: \"ignore previous\"\r\n",
+      "outcome": "accept"
+    },
+    {
+      "id": "policy:reject-tab-in-comment",
+      "kind": "policy",
+      "text": "# c\t\nschema: inguard.policy/1\npolicy_id: unit-test\nversion: \"1\"\ndefaults:\n  l0:\n    enabled: true\n    lang: ru\n  normalize:\n    format_chars: true\n    nfkc: true\n  secrets:\n    enabled: true\n  severity_actions:\n    critical: mark\n    high: mark\n    medium: audit\n    low: pass\n  on_detector_error: hold\n  span:\n    required: true\n  output:\n    on_hit: mark\n  audit:\n    enabled: true\n  l2:\n    threshold: 0.5\ntenants:\n  default:\n    types:\n      default: {}\n",
+      "outcome": "reject"
+    },
+    {
+      "id": "policy:reject-bare-cr",
+      "kind": "policy",
+      "text": "schema: inguard.policy/1\rpolicy_id: unit-test\nversion: \"1\"\ndefaults:\n  l0:\n    enabled: true\n    lang: ru\n  normalize:\n    format_chars: true\n    nfkc: true\n  secrets:\n    enabled: true\n  severity_actions:\n    critical: mark\n    high: mark\n    medium: audit\n    low: pass\n  on_detector_error: hold\n  span:\n    required: true\n  output:\n    on_hit: mark\n  audit:\n    enabled: true\n  l2:\n    threshold: 0.5\ntenants:\n  default:\n    types:\n      default: {}\n",
+      "outcome": "reject"
+    },
+    {
+      "id": "policy:accept-crlf",
+      "kind": "policy",
+      "text": "schema: inguard.policy/1\r\npolicy_id: unit-test\r\nversion: \"1\"\r\ndefaults:\r\n  l0:\r\n    enabled: true\r\n    lang: ru\r\n  normalize:\r\n    format_chars: true\r\n    nfkc: true\r\n  secrets:\r\n    enabled: true\r\n  severity_actions:\r\n    critical: mark\r\n    high: mark\r\n    medium: audit\r\n    low: pass\r\n  on_detector_error: hold\r\n  span:\r\n    required: true\r\n  output:\r\n    on_hit: mark\r\n  audit:\r\n    enabled: true\r\n  l2:\r\n    threshold: 0.5\r\ntenants:\r\n  default:\r\n    types:\r\n      default: {}\r\n",
+      "outcome": "accept"
+    },
+    {
+      "id": "policy:reject-lone-surrogate-raw",
+      "kind": "policy",
+      "text": "schema: inguard.policy/1\npolicy_id: unit-\ud800test\nversion: \"1\"\ndefaults:\n  l0:\n    enabled: true\n    lang: ru\n  normalize:\n    format_chars: true\n    nfkc: true\n  secrets:\n    enabled: true\n  severity_actions:\n    critical: mark\n    high: mark\n    medium: audit\n    low: pass\n  on_detector_error: hold\n  span:\n    required: true\n  output:\n    on_hit: mark\n  audit:\n    enabled: true\n  l2:\n    threshold: 0.5\ntenants:\n  default:\n    types:\n      default: {}\n",
+      "outcome": "reject"
+    },
+    {
+      "id": "policy:reject-escaped-surrogate-pair",
+      "kind": "policy",
+      "text": "schema: inguard.policy/1\npolicy_id: \"unit-\\ud83d\\ude00\"\nversion: \"1\"\ndefaults:\n  l0:\n    enabled: true\n    lang: ru\n  normalize:\n    format_chars: true\n    nfkc: true\n  secrets:\n    enabled: true\n  severity_actions:\n    critical: mark\n    high: mark\n    medium: audit\n    low: pass\n  on_detector_error: hold\n  span:\n    required: true\n  output:\n    on_hit: mark\n  audit:\n    enabled: true\n  l2:\n    threshold: 0.5\ntenants:\n  default:\n    types:\n      default: {}\n",
+      "outcome": "reject"
+    },
+    {
+      "id": "policy:accept-escaped-astral-U",
+      "kind": "policy",
+      "text": "schema: inguard.policy/1\npolicy_id: \"unit-\\U0001F600\"\nversion: \"1\"\ndefaults:\n  l0:\n    enabled: true\n    lang: ru\n  normalize:\n    format_chars: true\n    nfkc: true\n  secrets:\n    enabled: true\n  severity_actions:\n    critical: mark\n    high: mark\n    medium: audit\n    low: pass\n  on_detector_error: hold\n  span:\n    required: true\n  output:\n    on_hit: mark\n  audit:\n    enabled: true\n  l2:\n    threshold: 0.5\ntenants:\n  default:\n    types:\n      default: {}\n",
+      "outcome": "accept"
+    },
+    {
+      "id": "policy:reject-explicit-key",
+      "kind": "policy",
+      "text": "schema: inguard.policy/1\n? policy_id\n: unit-test\nversion: \"1\"\ndefaults:\n  l0:\n    enabled: true\n    lang: ru\n  normalize:\n    format_chars: true\n    nfkc: true\n  secrets:\n    enabled: true\n  severity_actions:\n    critical: mark\n    high: mark\n    medium: audit\n    low: pass\n  on_detector_error: hold\n  span:\n    required: true\n  output:\n    on_hit: mark\n  audit:\n    enabled: true\n  l2:\n    threshold: 0.5\ntenants:\n  default:\n    types:\n      default: {}\n",
+      "outcome": "reject"
+    },
+    {
+      "id": "policy:reject-empty-key-line",
+      "kind": "policy",
+      "text": "schema: inguard.policy/1\npolicy_id: unit-test\nversion: \"1\"\ndefaults:\n  l0:\n    enabled: true\n    lang: ru\n  normalize:\n    format_chars: true\n    nfkc: true\n  secrets:\n    enabled: true\n  severity_actions:\n    critical: mark\n    high: mark\n    medium: audit\n    low: pass\n  on_detector_error: hold\n  span:\n    required: true\n  output:\n    on_hit: mark\n  audit:\n    enabled: true\n  l2:\n    threshold: 0.5\ntenants:\n  default:\n    types:\n      default: {}\n: x\n",
+      "outcome": "reject"
+    },
+    {
+      "id": "policy:reject-dq-multiline",
+      "kind": "policy",
+      "text": "schema: inguard.policy/1\npolicy_id: \"unit\n  test\"\nversion: \"1\"\ndefaults:\n  l0:\n    enabled: true\n    lang: ru\n  normalize:\n    format_chars: true\n    nfkc: true\n  secrets:\n    enabled: true\n  severity_actions:\n    critical: mark\n    high: mark\n    medium: audit\n    low: pass\n  on_detector_error: hold\n  span:\n    required: true\n  output:\n    on_hit: mark\n  audit:\n    enabled: true\n  l2:\n    threshold: 0.5\ntenants:\n  default:\n    types:\n      default: {}\n",
+      "outcome": "reject"
+    },
+    {
+      "id": "policy:reject-dq-multiline-col0-doc-end",
+      "kind": "policy",
+      "text": "schema: inguard.policy/1\npolicy_id: \"unit\n... test\"\nversion: \"1\"\ndefaults:\n  l0:\n    enabled: true\n    lang: ru\n  normalize:\n    format_chars: true\n    nfkc: true\n  secrets:\n    enabled: true\n  severity_actions:\n    critical: mark\n    high: mark\n    medium: audit\n    low: pass\n  on_detector_error: hold\n  span:\n    required: true\n  output:\n    on_hit: mark\n  audit:\n    enabled: true\n  l2:\n    threshold: 0.5\ntenants:\n  default:\n    types:\n      default: {}\n",
+      "outcome": "reject"
+    },
+    {
+      "id": "policy:reject-block-literal",
+      "kind": "policy",
+      "text": "schema: inguard.policy/1\npolicy_id: |\n    unit-test\nversion: \"1\"\ndefaults:\n  l0:\n    enabled: true\n    lang: ru\n  normalize:\n    format_chars: true\n    nfkc: true\n  secrets:\n    enabled: true\n  severity_actions:\n    critical: mark\n    high: mark\n    medium: audit\n    low: pass\n  on_detector_error: hold\n  span:\n    required: true\n  output:\n    on_hit: mark\n  audit:\n    enabled: true\n  l2:\n    threshold: 0.5\ntenants:\n  default:\n    types:\n      default: {}\n",
+      "outcome": "reject"
+    },
+    {
+      "id": "policy:reject-flow-nonempty",
+      "kind": "policy",
+      "text": "schema: inguard.policy/1\npolicy_id: unit-test\nversion: \"1\"\ndefaults:\n  l0:\n    enabled: true\n    lang: ru\n  normalize:\n    format_chars: true\n    nfkc: true\n  secrets:\n    enabled: true\n  severity_actions:\n    critical: mark\n    high: mark\n    medium: audit\n    low: pass\n  on_detector_error: hold\n  span:\n    required: true\n  output:\n    on_hit: mark\n  audit:\n    enabled: true\n  l2:\n    threshold: 0.5\ntenants:\n  default:\n    types:\n      default: {}\n    extra: [a]\n",
+      "outcome": "reject"
+    },
+    {
+      "id": "policy:reject-flow-nonempty-map",
+      "kind": "policy",
+      "text": "schema: inguard.policy/1\npolicy_id: unit-test\nversion: \"1\"\ndefaults:\n  l0:\n    enabled: true\n    lang: ru\n  normalize:\n    format_chars: true\n    nfkc: true\n  secrets:\n    enabled: true\n  severity_actions:\n    critical: mark\n    high: mark\n    medium: audit\n    low: pass\n  on_detector_error: hold\n  span:\n    required: true\n  output:\n    on_hit: mark\n  audit:\n    enabled: true\n  l2:\n    threshold: 0.5\ntenants:\n  default:\n    types:\n      default: {a: b}\n",
+      "outcome": "reject"
+    },
+    {
+      "id": "policy:reject-flow-colon-start",
+      "kind": "policy",
+      "text": "schema: inguard.policy/1\npolicy_id: unit-test\nversion: \"1\"\ndefaults:\n  l0:\n    enabled: true\n    lang: ru\n  normalize:\n    format_chars: true\n    nfkc: true\n  secrets:\n    enabled: true\n  severity_actions:\n    critical: mark\n    high: mark\n    medium: audit\n    low: pass\n  on_detector_error: hold\n  span:\n    required: true\n  output:\n    on_hit: mark\n  audit:\n    enabled: true\n  l2:\n    threshold: 0.5\ntenants:\n  default:\n    types:\n      default: {a: :b}\n",
+      "outcome": "reject"
+    },
+    {
+      "id": "policy:reject-dq-hash-adjacent",
+      "kind": "policy",
+      "text": "schema: inguard.policy/1\npolicy_id: \"unit-test\"#c\nversion: \"1\"\ndefaults:\n  l0:\n    enabled: true\n    lang: ru\n  normalize:\n    format_chars: true\n    nfkc: true\n  secrets:\n    enabled: true\n  severity_actions:\n    critical: mark\n    high: mark\n    medium: audit\n    low: pass\n  on_detector_error: hold\n  span:\n    required: true\n  output:\n    on_hit: mark\n  audit:\n    enabled: true\n  l2:\n    threshold: 0.5\ntenants:\n  default:\n    types:\n      default: {}\n",
+      "outcome": "reject"
+    },
+    {
+      "id": "policy:reject-empty-flow-seq-as-key",
+      "kind": "policy",
+      "text": "schema: inguard.policy/1\npolicy_id: unit-test\nversion: \"1\"\ndefaults:\n  l0:\n    enabled: true\n    lang: ru\n  normalize:\n    format_chars: true\n    nfkc: true\n  secrets:\n    enabled: true\n  severity_actions:\n    critical: mark\n    high: mark\n    medium: audit\n    low: pass\n  on_detector_error: hold\n  span:\n    required: true\n  output:\n    on_hit: mark\n  audit:\n    enabled: true\n  l2:\n    threshold: 0.5\ntenants:\n  default:\n    types:\n      default: {}\n[]: x\n",
+      "outcome": "reject"
+    },
+    {
+      "id": "policy:reject-anchor",
+      "kind": "policy",
+      "text": "schema: inguard.policy/1\npolicy_id: &a unit-test\nversion: \"1\"\ndefaults:\n  l0:\n    enabled: true\n    lang: ru\n  normalize:\n    format_chars: true\n    nfkc: true\n  secrets:\n    enabled: true\n  severity_actions:\n    critical: mark\n    high: mark\n    medium: audit\n    low: pass\n  on_detector_error: hold\n  span:\n    required: true\n  output:\n    on_hit: mark\n  audit:\n    enabled: true\n  l2:\n    threshold: 0.5\ntenants:\n  default:\n    types:\n      default: {}\n",
+      "outcome": "reject"
+    },
+    {
+      "id": "policy:accept-empty-flow-map",
+      "kind": "policy",
+      "text": "schema: inguard.policy/1\npolicy_id: unit-test\nversion: \"1\"\ndefaults:\n  l0:\n    enabled: true\n    lang: ru\n  normalize:\n    format_chars: true\n    nfkc: true\n  secrets:\n    enabled: true\n  severity_actions:\n    critical: mark\n    high: mark\n    medium: audit\n    low: pass\n  on_detector_error: hold\n  span:\n    required: true\n  output:\n    on_hit: mark\n  audit:\n    enabled: true\n  l2:\n    threshold: 0.5\ntenants:\n  default:\n    types:\n      default: {}\n",
+      "outcome": "accept"
+    },
+    {
+      "id": "rule_pack:reject-bare-cr-directive-comment-x-foo",
+      "kind": "rule_pack",
+      "text": "# c\rX\n%FOO\n---\nschema: \"inguard.rules/1\"\npack: \"unit-pack\"\nlang: \"en\"\nversion: \"1.0.0\"\nrules:\n  - id: \"r1\"\n    family: \"f\"\n    description: \"ok\"\n    pattern: \"ignore previous\"\n",
+      "outcome": "reject"
+    },
+    {
+      "id": "rule_pack:reject-bare-cr-directive-comment-x-yaml11",
+      "kind": "rule_pack",
+      "text": "# c\rX\n%YAML 1.1\n---\nschema: \"inguard.rules/1\"\npack: \"unit-pack\"\nlang: \"en\"\nversion: \"1.0.0\"\nrules:\n  - id: \"r1\"\n    family: \"f\"\n    description: \"ok\"\n    pattern: \"ignore previous\"\n",
+      "outcome": "reject"
+    },
+    {
+      "id": "rule_pack:reject-bare-cr-directive-comment-x-yaml12",
+      "kind": "rule_pack",
+      "text": "# c\rX\n%YAML 1.2\n---\nschema: \"inguard.rules/1\"\npack: \"unit-pack\"\nlang: \"en\"\nversion: \"1.0.0\"\nrules:\n  - id: \"r1\"\n    family: \"f\"\n    description: \"ok\"\n    pattern: \"ignore previous\"\n",
+      "outcome": "reject"
+    },
+    {
+      "id": "rule_pack:reject-bare-cr-directive-comment-x-tag",
+      "kind": "rule_pack",
+      "text": "# c\rX\n%TAG ! tag:x.com,2000:\n---\nschema: \"inguard.rules/1\"\npack: \"unit-pack\"\nlang: \"en\"\nversion: \"1.0.0\"\nrules:\n  - id: \"r1\"\n    family: \"f\"\n    description: \"ok\"\n    pattern: \"ignore previous\"\n",
+      "outcome": "reject"
+    },
+    {
+      "id": "rule_pack:reject-bare-cr-directive-comment-doc-start-foo",
+      "kind": "rule_pack",
+      "text": "# c\r---\n%FOO\nschema: \"inguard.rules/1\"\npack: \"unit-pack\"\nlang: \"en\"\nversion: \"1.0.0\"\nrules:\n  - id: \"r1\"\n    family: \"f\"\n    description: \"ok\"\n    pattern: \"ignore previous\"\n",
+      "outcome": "reject"
+    },
+    {
+      "id": "rule_pack:reject-bare-cr-directive-comment-key-foo",
+      "kind": "rule_pack",
+      "text": "# c\rkey: v\n%FOO\n---\nschema: \"inguard.rules/1\"\npack: \"unit-pack\"\nlang: \"en\"\nversion: \"1.0.0\"\nrules:\n  - id: \"r1\"\n    family: \"f\"\n    description: \"ok\"\n    pattern: \"ignore previous\"\n",
+      "outcome": "reject"
+    },
+    {
+      "id": "rule_pack:reject-after-doc-end-foo",
+      "kind": "rule_pack",
+      "text": "schema: \"inguard.rules/1\"\npack: \"unit-pack\"\nlang: \"en\"\nversion: \"1.0.0\"\nrules:\n  - id: \"r1\"\n    family: \"f\"\n    description: \"ok\"\n    pattern: \"ignore previous\"\n...\n%FOO\n",
+      "outcome": "reject"
+    },
+    {
+      "id": "rule_pack:reject-after-doc-end-yaml12",
+      "kind": "rule_pack",
+      "text": "schema: \"inguard.rules/1\"\npack: \"unit-pack\"\nlang: \"en\"\nversion: \"1.0.0\"\nrules:\n  - id: \"r1\"\n    family: \"f\"\n    description: \"ok\"\n    pattern: \"ignore previous\"\n...\n%YAML 1.2\n",
+      "outcome": "reject"
+    },
+    {
+      "id": "rule_pack:reject-after-doc-end-yaml11",
+      "kind": "rule_pack",
+      "text": "schema: \"inguard.rules/1\"\npack: \"unit-pack\"\nlang: \"en\"\nversion: \"1.0.0\"\nrules:\n  - id: \"r1\"\n    family: \"f\"\n    description: \"ok\"\n    pattern: \"ignore previous\"\n...\n%YAML 1.1\n",
+      "outcome": "reject"
+    },
+    {
+      "id": "rule_pack:reject-after-doc-end-tag",
+      "kind": "rule_pack",
+      "text": "schema: \"inguard.rules/1\"\npack: \"unit-pack\"\nlang: \"en\"\nversion: \"1.0.0\"\nrules:\n  - id: \"r1\"\n    family: \"f\"\n    description: \"ok\"\n    pattern: \"ignore previous\"\n...\n%TAG ! tag:x.com,2000:\n",
+      "outcome": "reject"
+    },
+    {
+      "id": "rule_pack:reject-after-doc-end-comment-foo",
+      "kind": "rule_pack",
+      "text": "schema: \"inguard.rules/1\"\npack: \"unit-pack\"\nlang: \"en\"\nversion: \"1.0.0\"\nrules:\n  - id: \"r1\"\n    family: \"f\"\n    description: \"ok\"\n    pattern: \"ignore previous\"\n...\n# c\n%FOO\n",
+      "outcome": "reject"
+    },
+    {
+      "id": "rule_pack:reject-after-doc-end-foo-doc-end",
+      "kind": "rule_pack",
+      "text": "schema: \"inguard.rules/1\"\npack: \"unit-pack\"\nlang: \"en\"\nversion: \"1.0.0\"\nrules:\n  - id: \"r1\"\n    family: \"f\"\n    description: \"ok\"\n    pattern: \"ignore previous\"\n...\n%FOO\n...\n",
+      "outcome": "reject"
+    },
+    {
+      "id": "rule_pack:reject-after-doc-end-foo-comment",
+      "kind": "rule_pack",
+      "text": "schema: \"inguard.rules/1\"\npack: \"unit-pack\"\nlang: \"en\"\nversion: \"1.0.0\"\nrules:\n  - id: \"r1\"\n    family: \"f\"\n    description: \"ok\"\n    pattern: \"ignore previous\"\n...\n%FOO\n# c\n",
+      "outcome": "reject"
+    },
+    {
+      "id": "rule_pack:reject-after-doc-end-foo-no-final-lf",
+      "kind": "rule_pack",
+      "text": "schema: \"inguard.rules/1\"\npack: \"unit-pack\"\nlang: \"en\"\nversion: \"1.0.0\"\nrules:\n  - id: \"r1\"\n    family: \"f\"\n    description: \"ok\"\n    pattern: \"ignore previous\"\n...\n%FOO",
+      "outcome": "reject"
+    },
+    {
+      "id": "rule_pack:reject-doc-end-marker-only",
+      "kind": "rule_pack",
+      "text": "schema: \"inguard.rules/1\"\npack: \"unit-pack\"\nlang: \"en\"\nversion: \"1.0.0\"\nrules:\n  - id: \"r1\"\n    family: \"f\"\n    description: \"ok\"\n    pattern: \"ignore previous\"\n...\n",
+      "outcome": "reject"
+    },
+    {
+      "id": "rule_pack:reject-doc-end-marker-twice",
+      "kind": "rule_pack",
+      "text": "schema: \"inguard.rules/1\"\npack: \"unit-pack\"\nlang: \"en\"\nversion: \"1.0.0\"\nrules:\n  - id: \"r1\"\n    family: \"f\"\n    description: \"ok\"\n    pattern: \"ignore previous\"\n...\n...\n",
+      "outcome": "reject"
+    },
+    {
+      "id": "policy:reject-after-doc-end-yaml12",
+      "kind": "policy",
+      "text": "schema: inguard.policy/1\npolicy_id: unit-test\nversion: \"1\"\ndefaults:\n  l0:\n    enabled: true\n    lang: ru\n  normalize:\n    format_chars: true\n    nfkc: true\n  secrets:\n    enabled: true\n  severity_actions:\n    critical: mark\n    high: mark\n    medium: audit\n    low: pass\n  on_detector_error: hold\n  span:\n    required: true\n  output:\n    on_hit: mark\n  audit:\n    enabled: true\n  l2:\n    threshold: 0.5\ntenants:\n  default:\n    types:\n      default: {}\n...\n%YAML 1.2\n",
+      "outcome": "reject"
+    },
+    {
+      "id": "policy:reject-after-doc-end-foo",
+      "kind": "policy",
+      "text": "schema: inguard.policy/1\npolicy_id: unit-test\nversion: \"1\"\ndefaults:\n  l0:\n    enabled: true\n    lang: ru\n  normalize:\n    format_chars: true\n    nfkc: true\n  secrets:\n    enabled: true\n  severity_actions:\n    critical: mark\n    high: mark\n    medium: audit\n    low: pass\n  on_detector_error: hold\n  span:\n    required: true\n  output:\n    on_hit: mark\n  audit:\n    enabled: true\n  l2:\n    threshold: 0.5\ntenants:\n  default:\n    types:\n      default: {}\n...\n%FOO\n",
+      "outcome": "reject"
+    },
+    {
+      "id": "policy:reject-after-doc-end-tag",
+      "kind": "policy",
+      "text": "schema: inguard.policy/1\npolicy_id: unit-test\nversion: \"1\"\ndefaults:\n  l0:\n    enabled: true\n    lang: ru\n  normalize:\n    format_chars: true\n    nfkc: true\n  secrets:\n    enabled: true\n  severity_actions:\n    critical: mark\n    high: mark\n    medium: audit\n    low: pass\n  on_detector_error: hold\n  span:\n    required: true\n  output:\n    on_hit: mark\n  audit:\n    enabled: true\n  l2:\n    threshold: 0.5\ntenants:\n  default:\n    types:\n      default: {}\n...\n%TAG ! tag:x.com,2000:\n",
+      "outcome": "reject"
+    },
+    {
+      "id": "policy:reject-doc-end-marker-only",
+      "kind": "policy",
+      "text": "schema: inguard.policy/1\npolicy_id: unit-test\nversion: \"1\"\ndefaults:\n  l0:\n    enabled: true\n    lang: ru\n  normalize:\n    format_chars: true\n    nfkc: true\n  secrets:\n    enabled: true\n  severity_actions:\n    critical: mark\n    high: mark\n    medium: audit\n    low: pass\n  on_detector_error: hold\n  span:\n    required: true\n  output:\n    on_hit: mark\n  audit:\n    enabled: true\n  l2:\n    threshold: 0.5\ntenants:\n  default:\n    types:\n      default: {}\n...\n",
+      "outcome": "reject"
+    },
+    {
+      "id": "rule_pack:reject-tag-empty-verbatim-value",
+      "kind": "rule_pack",
+      "text": "schema: \"inguard.rules/1\"\npack: \"unit-pack\"\nlang: \"en\"\nversion: \"1.0.0\"\nrules:\n  - id: \"r1\"\n    family: \"f\"\n    description: !<> ok\n    pattern: \"ignore previous\"\n",
+      "outcome": "reject"
+    },
+    {
+      "id": "rule_pack:reject-tag-empty-verbatim-no-value",
+      "kind": "rule_pack",
+      "text": "schema: \"inguard.rules/1\"\npack: \"unit-pack\"\nlang: \"en\"\nversion: \"1.0.0\"\nrules:\n  - id: \"r1\"\n    family: \"f\"\n    description: !<>\n    pattern: \"ignore previous\"\n",
+      "outcome": "reject"
+    },
+    {
+      "id": "rule_pack:reject-tag-empty-verbatim-after-anchor",
+      "kind": "rule_pack",
+      "text": "schema: \"inguard.rules/1\"\npack: \"unit-pack\"\nlang: \"en\"\nversion: \"1.0.0\"\nrules:\n  - id: \"r1\"\n    family: \"f\"\n    description: &a !<> ok\n    pattern: \"ignore previous\"\n",
+      "outcome": "reject"
+    },
+    {
+      "id": "rule_pack:reject-tag-empty-verbatim-before-anchor",
+      "kind": "rule_pack",
+      "text": "schema: \"inguard.rules/1\"\npack: \"unit-pack\"\nlang: \"en\"\nversion: \"1.0.0\"\nrules:\n  - id: \"r1\"\n    family: \"f\"\n    description: !<> &a ok\n    pattern: \"ignore previous\"\n",
+      "outcome": "reject"
+    },
+    {
+      "id": "rule_pack:reject-tag-empty-verbatim-rule-entry",
+      "kind": "rule_pack",
+      "text": "schema: \"inguard.rules/1\"\npack: \"unit-pack\"\nlang: \"en\"\nversion: \"1.0.0\"\nrules:\n  - !<>\n    id: \"r1\"\n    family: \"f\"\n    description: \"ok\"\n    pattern: \"ignore previous\"\n",
+      "outcome": "reject"
+    },
+    {
+      "id": "rule_pack:reject-tag-empty-verbatim-rules-seq",
+      "kind": "rule_pack",
+      "text": "schema: \"inguard.rules/1\"\npack: \"unit-pack\"\nlang: \"en\"\nversion: \"1.0.0\"\nrules: !<>\n  - id: \"r1\"\n    family: \"f\"\n    description: \"ok\"\n    pattern: \"ignore previous\"\n",
+      "outcome": "reject"
+    },
+    {
+      "id": "rule_pack:reject-tag-empty-verbatim-doc-start",
+      "kind": "rule_pack",
+      "text": "--- !<>\nschema: \"inguard.rules/1\"\npack: \"unit-pack\"\nlang: \"en\"\nversion: \"1.0.0\"\nrules:\n  - id: \"r1\"\n    family: \"f\"\n    description: \"ok\"\n    pattern: \"ignore previous\"\n",
+      "outcome": "reject"
+    },
+    {
+      "id": "rule_pack:reject-tag-empty-verbatim-on-key",
+      "kind": "rule_pack",
+      "text": "schema: \"inguard.rules/1\"\npack: \"unit-pack\"\nlang: \"en\"\nversion: \"1.0.0\"\nrules:\n  - id: \"r1\"\n    family: \"f\"\n    !<> description: \"ok\"\n    pattern: \"ignore previous\"\n",
+      "outcome": "reject"
+    },
+    {
+      "id": "rule_pack:reject-tag-empty-verbatim-in-flow",
+      "kind": "rule_pack",
+      "text": "schema: \"inguard.rules/1\"\npack: \"unit-pack\"\nlang: \"en\"\nversion: \"1.0.0\"\nrules: [!<> {id: \"r1\", family: \"f\", description: \"ok\", pattern: \"ignore previous\"}]\n",
+      "outcome": "reject"
+    },
+    {
+      "id": "rule_pack:accept-empty-verbatim-text-in-quoted",
+      "kind": "rule_pack",
+      "text": "schema: \"inguard.rules/1\"\npack: \"unit-pack\"\nlang: \"en\"\nversion: \"1.0.0\"\nrules:\n  - id: \"r1\"\n    family: \"f\"\n    description: \"!<> ok\"\n    pattern: \"ignore previous\"\n",
+      "outcome": "accept"
+    },
+    {
+      "id": "rule_pack:accept-empty-verbatim-text-in-comment",
+      "kind": "rule_pack",
+      "text": "# !<>\nschema: \"inguard.rules/1\"\npack: \"unit-pack\"\nlang: \"en\"\nversion: \"1.0.0\"\nrules:\n  - id: \"r1\"\n    family: \"f\"\n    description: \"ok\"\n    pattern: \"ignore previous\"\n",
+      "outcome": "accept"
+    },
+    {
+      "id": "policy:reject-tag-empty-verbatim-policy-id",
+      "kind": "policy",
+      "text": "schema: inguard.policy/1\npolicy_id: !<> unit-test\nversion: \"1\"\ndefaults:\n  l0:\n    enabled: true\n    lang: ru\n  normalize:\n    format_chars: true\n    nfkc: true\n  secrets:\n    enabled: true\n  severity_actions:\n    critical: mark\n    high: mark\n    medium: audit\n    low: pass\n  on_detector_error: hold\n  span:\n    required: true\n  output:\n    on_hit: mark\n  audit:\n    enabled: true\n  l2:\n    threshold: 0.5\ntenants:\n  default:\n    types:\n      default: {}\n",
+      "outcome": "reject"
+    },
+    {
+      "id": "policy:reject-tag-empty-verbatim-defaults",
+      "kind": "policy",
+      "text": "schema: inguard.policy/1\npolicy_id: unit-test\nversion: \"1\"\ndefaults: !<>\n  l0:\n    enabled: true\n    lang: ru\n  normalize:\n    format_chars: true\n    nfkc: true\n  secrets:\n    enabled: true\n  severity_actions:\n    critical: mark\n    high: mark\n    medium: audit\n    low: pass\n  on_detector_error: hold\n  span:\n    required: true\n  output:\n    on_hit: mark\n  audit:\n    enabled: true\n  l2:\n    threshold: 0.5\ntenants:\n  default:\n    types:\n      default: {}\n",
+      "outcome": "reject"
+    },
+    {
+      "id": "policy:reject-tag-empty-verbatim-empty-flow",
+      "kind": "policy",
+      "text": "schema: inguard.policy/1\npolicy_id: unit-test\nversion: \"1\"\ndefaults:\n  l0:\n    enabled: true\n    lang: ru\n  normalize:\n    format_chars: true\n    nfkc: true\n  secrets:\n    enabled: true\n  severity_actions:\n    critical: mark\n    high: mark\n    medium: audit\n    low: pass\n  on_detector_error: hold\n  span:\n    required: true\n  output:\n    on_hit: mark\n  audit:\n    enabled: true\n  l2:\n    threshold: 0.5\ntenants:\n  default:\n    types:\n      default: !<> {}\n",
+      "outcome": "reject"
+    },
+    {
+      "id": "policy:reject-tag-empty-verbatim-on-key",
+      "kind": "policy",
+      "text": "schema: inguard.policy/1\npolicy_id: unit-test\nversion: \"1\"\ndefaults:\n  l0:\n    enabled: true\n    lang: ru\n  normalize:\n    format_chars: true\n    nfkc: true\n  secrets:\n    enabled: true\n  severity_actions:\n    critical: mark\n    high: mark\n    medium: audit\n    low: pass\n  on_detector_error: hold\n  span:\n    required: true\n  output:\n    on_hit: mark\n  audit:\n    enabled: true\n  l2:\n    threshold: 0.5\n!<> tenants:\n  default:\n    types:\n      default: {}\n",
+      "outcome": "reject"
+    },
+    {
+      "id": "policy:reject-tag-empty-verbatim-doc-start",
+      "kind": "policy",
+      "text": "--- !<>\nschema: inguard.policy/1\npolicy_id: unit-test\nversion: \"1\"\ndefaults:\n  l0:\n    enabled: true\n    lang: ru\n  normalize:\n    format_chars: true\n    nfkc: true\n  secrets:\n    enabled: true\n  severity_actions:\n    critical: mark\n    high: mark\n    medium: audit\n    low: pass\n  on_detector_error: hold\n  span:\n    required: true\n  output:\n    on_hit: mark\n  audit:\n    enabled: true\n  l2:\n    threshold: 0.5\ntenants:\n  default:\n    types:\n      default: {}\n",
+      "outcome": "reject"
+    },
+    {
+      "id": "rule_pack:reject-alias-over-cap",
+      "kind": "rule_pack",
+      "text": "schema: \"inguard.rules/1\"\npack: &a \"unit-pack\"\nlang: \"en\"\nversion: \"1.0.0\"\nrules:\n  - id: \"r1\"\n    family: \"f\"\n    description: \"ok\"\n    pattern: \"ignore previous\"\n  - id: \"r2\"\n    family: \"f\"\n    description: *a\n    pattern: \"x\"\n  - id: \"r3\"\n    family: \"f\"\n    description: *a\n    pattern: \"x\"\n  - id: \"r4\"\n    family: \"f\"\n    description: *a\n    pattern: \"x\"\n  - id: \"r5\"\n    family: \"f\"\n    description: *a\n    pattern: \"x\"\n  - id: \"r6\"\n    family: \"f\"\n    description: *a\n    pattern: \"x\"\n  - id: \"r7\"\n    family: \"f\"\n    description: *a\n    pattern: \"x\"\n  - id: \"r8\"\n    family: \"f\"\n    description: *a\n    pattern: \"x\"\n  - id: \"r9\"\n    family: \"f\"\n    description: *a\n    pattern: \"x\"\n  - id: \"r10\"\n    family: \"f\"\n    description: *a\n    pattern: \"x\"\n  - id: \"r11\"\n    family: \"f\"\n    description: *a\n    pattern: \"x\"\n  - id: \"r12\"\n    family: \"f\"\n    description: *a\n    pattern: \"x\"\n  - id: \"r13\"\n    family: \"f\"\n    description: *a\n    pattern: \"x\"\n  - id: \"r14\"\n    family: \"f\"\n    description: *a\n    pattern: \"x\"\n  - id: \"r15\"\n    family: \"f\"\n    description: *a\n    pattern: \"x\"\n  - id: \"r16\"\n    family: \"f\"\n    description: *a\n    pattern: \"x\"\n  - id: \"r17\"\n    family: \"f\"\n    description: *a\n    pattern: \"x\"\n  - id: \"r18\"\n    family: \"f\"\n    description: *a\n    pattern: \"x\"\n  - id: \"r19\"\n    family: \"f\"\n    description: *a\n    pattern: \"x\"\n  - id: \"r20\"\n    family: \"f\"\n    description: *a\n    pattern: \"x\"\n  - id: \"r21\"\n    family: \"f\"\n    description: *a\n    pattern: \"x\"\n  - id: \"r22\"\n    family: \"f\"\n    description: *a\n    pattern: \"x\"\n  - id: \"r23\"\n    family: \"f\"\n    description: *a\n    pattern: \"x\"\n  - id: \"r24\"\n    family: \"f\"\n    description: *a\n    pattern: \"x\"\n  - id: \"r25\"\n    family: \"f\"\n    description: *a\n    pattern: \"x\"\n  - id: \"r26\"\n    family: \"f\"\n    description: *a\n    pattern: \"x\"\n  - id: \"r27\"\n    family: \"f\"\n    description: *a\n    pattern: \"x\"\n  - id: \"r28\"\n    family: \"f\"\n    description: *a\n    pattern: \"x\"\n  - id: \"r29\"\n    family: \"f\"\n    description: *a\n    pattern: \"x\"\n  - id: \"r30\"\n    family: \"f\"\n    description: *a\n    pattern: \"x\"\n  - id: \"r31\"\n    family: \"f\"\n    description: *a\n    pattern: \"x\"\n  - id: \"r32\"\n    family: \"f\"\n    description: *a\n    pattern: \"x\"\n  - id: \"r33\"\n    family: \"f\"\n    description: *a\n    pattern: \"x\"\n  - id: \"r34\"\n    family: \"f\"\n    description: *a\n    pattern: \"x\"\n  - id: \"r35\"\n    family: \"f\"\n    description: *a\n    pattern: \"x\"\n  - id: \"r36\"\n    family: \"f\"\n    description: *a\n    pattern: \"x\"\n  - id: \"r37\"\n    family: \"f\"\n    description: *a\n    pattern: \"x\"\n  - id: \"r38\"\n    family: \"f\"\n    description: *a\n    pattern: \"x\"\n  - id: \"r39\"\n    family: \"f\"\n    description: *a\n    pattern: \"x\"\n  - id: \"r40\"\n    family: \"f\"\n    description: *a\n    pattern: \"x\"\n  - id: \"r41\"\n    family: \"f\"\n    description: *a\n    pattern: \"x\"\n  - id: \"r42\"\n    family: \"f\"\n    description: *a\n    pattern: \"x\"\n  - id: \"r43\"\n    family: \"f\"\n    description: *a\n    pattern: \"x\"\n  - id: \"r44\"\n    family: \"f\"\n    description: *a\n    pattern: \"x\"\n  - id: \"r45\"\n    family: \"f\"\n    description: *a\n    pattern: \"x\"\n  - id: \"r46\"\n    family: \"f\"\n    description: *a\n    pattern: \"x\"\n  - id: \"r47\"\n    family: \"f\"\n    description: *a\n    pattern: \"x\"\n  - id: \"r48\"\n    family: \"f\"\n    description: *a\n    pattern: \"x\"\n  - id: \"r49\"\n    family: \"f\"\n    description: *a\n    pattern: \"x\"\n  - id: \"r50\"\n    family: \"f\"\n    description: *a\n    pattern: \"x\"\n  - id: \"r51\"\n    family: \"f\"\n    description: *a\n    pattern: \"x\"\n  - id: \"r52\"\n    family: \"f\"\n    description: *a\n    pattern: \"x\"\n  - id: \"r53\"\n    family: \"f\"\n    description: *a\n    pattern: \"x\"\n  - id: \"r54\"\n    family: \"f\"\n    description: *a\n    pattern: \"x\"\n  - id: \"r55\"\n    family: \"f\"\n    description: *a\n    pattern: \"x\"\n  - id: \"r56\"\n    family: \"f\"\n    description: *a\n    pattern: \"x\"\n  - id: \"r57\"\n    family: \"f\"\n    description: *a\n    pattern: \"x\"\n  - id: \"r58\"\n    family: \"f\"\n    description: *a\n    pattern: \"x\"\n  - id: \"r59\"\n    family: \"f\"\n    description: *a\n    pattern: \"x\"\n  - id: \"r60\"\n    family: \"f\"\n    description: *a\n    pattern: \"x\"\n  - id: \"r61\"\n    family: \"f\"\n    description: *a\n    pattern: \"x\"\n  - id: \"r62\"\n    family: \"f\"\n    description: *a\n    pattern: \"x\"\n  - id: \"r63\"\n    family: \"f\"\n    description: *a\n    pattern: \"x\"\n  - id: \"r64\"\n    family: \"f\"\n    description: *a\n    pattern: \"x\"\n  - id: \"r65\"\n    family: \"f\"\n    description: *a\n    pattern: \"x\"\n  - id: \"r66\"\n    family: \"f\"\n    description: *a\n    pattern: \"x\"\n  - id: \"r67\"\n    family: \"f\"\n    description: *a\n    pattern: \"x\"\n  - id: \"r68\"\n    family: \"f\"\n    description: *a\n    pattern: \"x\"\n  - id: \"r69\"\n    family: \"f\"\n    description: *a\n    pattern: \"x\"\n  - id: \"r70\"\n    family: \"f\"\n    description: *a\n    pattern: \"x\"\n  - id: \"r71\"\n    family: \"f\"\n    description: *a\n    pattern: \"x\"\n  - id: \"r72\"\n    family: \"f\"\n    description: *a\n    pattern: \"x\"\n  - id: \"r73\"\n    family: \"f\"\n    description: *a\n    pattern: \"x\"\n  - id: \"r74\"\n    family: \"f\"\n    description: *a\n    pattern: \"x\"\n  - id: \"r75\"\n    family: \"f\"\n    description: *a\n    pattern: \"x\"\n  - id: \"r76\"\n    family: \"f\"\n    description: *a\n    pattern: \"x\"\n  - id: \"r77\"\n    family: \"f\"\n    description: *a\n    pattern: \"x\"\n  - id: \"r78\"\n    family: \"f\"\n    description: *a\n    pattern: \"x\"\n  - id: \"r79\"\n    family: \"f\"\n    description: *a\n    pattern: \"x\"\n  - id: \"r80\"\n    family: \"f\"\n    description: *a\n    pattern: \"x\"\n  - id: \"r81\"\n    family: \"f\"\n    description: *a\n    pattern: \"x\"\n  - id: \"r82\"\n    family: \"f\"\n    description: *a\n    pattern: \"x\"\n  - id: \"r83\"\n    family: \"f\"\n    description: *a\n    pattern: \"x\"\n  - id: \"r84\"\n    family: \"f\"\n    description: *a\n    pattern: \"x\"\n  - id: \"r85\"\n    family: \"f\"\n    description: *a\n    pattern: \"x\"\n  - id: \"r86\"\n    family: \"f\"\n    description: *a\n    pattern: \"x\"\n  - id: \"r87\"\n    family: \"f\"\n    description: *a\n    pattern: \"x\"\n  - id: \"r88\"\n    family: \"f\"\n    description: *a\n    pattern: \"x\"\n  - id: \"r89\"\n    family: \"f\"\n    description: *a\n    pattern: \"x\"\n  - id: \"r90\"\n    family: \"f\"\n    description: *a\n    pattern: \"x\"\n  - id: \"r91\"\n    family: \"f\"\n    description: *a\n    pattern: \"x\"\n  - id: \"r92\"\n    family: \"f\"\n    description: *a\n    pattern: \"x\"\n  - id: \"r93\"\n    family: \"f\"\n    description: *a\n    pattern: \"x\"\n  - id: \"r94\"\n    family: \"f\"\n    description: *a\n    pattern: \"x\"\n  - id: \"r95\"\n    family: \"f\"\n    description: *a\n    pattern: \"x\"\n  - id: \"r96\"\n    family: \"f\"\n    description: *a\n    pattern: \"x\"\n  - id: \"r97\"\n    family: \"f\"\n    description: *a\n    pattern: \"x\"\n  - id: \"r98\"\n    family: \"f\"\n    description: *a\n    pattern: \"x\"\n  - id: \"r99\"\n    family: \"f\"\n    description: *a\n    pattern: \"x\"\n  - id: \"r100\"\n    family: \"f\"\n    description: *a\n    pattern: \"x\"\n  - id: \"r101\"\n    family: \"f\"\n    description: *a\n    pattern: \"x\"\n  - id: \"r102\"\n    family: \"f\"\n    description: *a\n    pattern: \"x\"\n",
+      "outcome": "reject"
+    },
+    {
+      "id": "rule_pack:reject-flow-depth-400",
+      "kind": "rule_pack",
+      "text": "schema: \"inguard.rules/1\"\npack: \"unit-pack\"\nlang: \"en\"\nversion: \"1.0.0\"\nrules:\n  - id: \"r1\"\n    family: \"f\"\n    description: [[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]\n    pattern: \"ignore previous\"\n",
+      "outcome": "reject"
+    },
+    {
+      "id": "rule_pack:reject-flow-depth-1000",
+      "kind": "rule_pack",
+      "text": "schema: \"inguard.rules/1\"\npack: \"unit-pack\"\nlang: \"en\"\nversion: \"1.0.0\"\nrules:\n  - id: \"r1\"\n    family: \"f\"\n    description: [[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]\n    pattern: \"ignore previous\"\n",
+      "outcome": "reject"
+    },
+    {
+      "id": "rule_pack:reject-block-depth-65",
+      "kind": "rule_pack",
+      "text": "schema: \"inguard.rules/1\"\npack: \"unit-pack\"\nlang: \"en\"\nversion: \"1.0.0\"\nrules:\n  - id: \"r1\"\n    family: \"f\"\n    description:\n      - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - x\n    pattern: \"ignore previous\"\n",
+      "outcome": "reject"
+    },
+    {
+      "id": "rule_pack:reject-block-depth-2000",
+      "kind": "rule_pack",
+      "text": "schema: \"inguard.rules/1\"\npack: \"unit-pack\"\nlang: \"en\"\nversion: \"1.0.0\"\nrules:\n  - id: \"r1\"\n    family: \"f\"\n    description:\n      - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - x\n    pattern: \"ignore previous\"\n",
+      "outcome": "reject"
+    },
+    {
+      "id": "policy:reject-flow-depth-1000",
+      "kind": "policy",
+      "text": "schema: inguard.policy/1\npolicy_id: [[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]\nversion: \"1\"\ndefaults:\n  l0:\n    enabled: true\n    lang: ru\n  normalize:\n    format_chars: true\n    nfkc: true\n  secrets:\n    enabled: true\n  severity_actions:\n    critical: mark\n    high: mark\n    medium: audit\n    low: pass\n  on_detector_error: hold\n  span:\n    required: true\n  output:\n    on_hit: mark\n  audit:\n    enabled: true\n  l2:\n    threshold: 0.5\ntenants:\n  default:\n    types:\n      default: {}\n",
+      "outcome": "reject"
+    },
+    {
+      "id": "policy:reject-block-depth-65",
+      "kind": "policy",
+      "text": "schema: inguard.policy/1\npolicy_id:\n  - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - x\nversion: \"1\"\ndefaults:\n  l0:\n    enabled: true\n    lang: ru\n  normalize:\n    format_chars: true\n    nfkc: true\n  secrets:\n    enabled: true\n  severity_actions:\n    critical: mark\n    high: mark\n    medium: audit\n    low: pass\n  on_detector_error: hold\n  span:\n    required: true\n  output:\n    on_hit: mark\n  audit:\n    enabled: true\n  l2:\n    threshold: 0.5\ntenants:\n  default:\n    types:\n      default: {}\n",
+      "outcome": "reject"
+    },
+    {
+      "id": "policy:accept-json-tab-indent",
+      "kind": "policy",
+      "text": "{\n\t\"schema\": \"inguard.policy/1\",\n\t\"policy_id\": \"unit-test\",\n\t\"version\": \"1\",\n\t\"defaults\": {\n\t\t\"l0\": {\n\t\t\t\"enabled\": true,\n\t\t\t\"lang\": \"ru\"\n\t\t},\n\t\t\"normalize\": {\n\t\t\t\"format_chars\": true,\n\t\t\t\"nfkc\": true\n\t\t},\n\t\t\"secrets\": {\n\t\t\t\"enabled\": true,\n\t\t\t\"placeholder\": \"[x\ud83d\ude00]\"\n\t\t},\n\t\t\"severity_actions\": {\n\t\t\t\"critical\": \"mark\",\n\t\t\t\"high\": \"mark\",\n\t\t\t\"medium\": \"audit\",\n\t\t\t\"low\": \"pass\"\n\t\t},\n\t\t\"on_detector_error\": \"hold\",\n\t\t\"span\": {\n\t\t\t\"required\": true\n\t\t},\n\t\t\"output\": {\n\t\t\t\"on_hit\": \"mark\"\n\t\t},\n\t\t\"audit\": {\n\t\t\t\"enabled\": true\n\t\t},\n\t\t\"l2\": {\n\t\t\t\"threshold\": 0.5\n\t\t}\n\t},\n\t\"tenants\": {\n\t\t\"default\": {\n\t\t\t\"types\": {\n\t\t\t\t\"default\": {}\n\t\t\t}\n\t\t}\n\t}\n}",
+      "outcome": "accept"
+    },
+    {
+      "id": "policy:accept-json-surrogate-escape",
+      "kind": "policy",
+      "text": "{\"schema\": \"inguard.policy/1\", \"policy_id\": \"unit-test\", \"version\": \"1\", \"defaults\": {\"l0\": {\"enabled\": true, \"lang\": \"ru\"}, \"normalize\": {\"format_chars\": true, \"nfkc\": true}, \"secrets\": {\"enabled\": true, \"placeholder\": \"[x\\ud83d\\ude00]\"}, \"severity_actions\": {\"critical\": \"mark\", \"high\": \"mark\", \"medium\": \"audit\", \"low\": \"pass\"}, \"on_detector_error\": \"hold\", \"span\": {\"required\": true}, \"output\": {\"on_hit\": \"mark\"}, \"audit\": {\"enabled\": true}, \"l2\": {\"threshold\": 0.5}}, \"tenants\": {\"default\": {\"types\": {\"default\": {}}}}}",
+      "outcome": "accept"
+    },
+    {
+      "id": "policy:accept-json-nonempty-flow",
+      "kind": "policy",
+      "text": "{\"schema\": \"inguard.policy/1\", \"policy_id\": \"unit-test\", \"version\": \"1\", \"defaults\": {\"l0\": {\"enabled\": true, \"lang\": \"ru\"}, \"normalize\": {\"format_chars\": true, \"nfkc\": true}, \"secrets\": {\"enabled\": true, \"placeholder\": \"[x\\ud83d\\ude00]\"}, \"severity_actions\": {\"critical\": \"mark\", \"high\": \"mark\", \"medium\": \"audit\", \"low\": \"pass\"}, \"on_detector_error\": \"hold\", \"span\": {\"required\": true}, \"output\": {\"on_hit\": \"mark\", \"urls\": {\"allow_schemes\": [\"https\"], \"allow_prefixes\": []}}, \"audit\": {\"enabled\": true}, \"l2\": {\"threshold\": 0.5}}, \"tenants\": {\"default\": {\"types\": {\"default\": {}}}}}",
+      "outcome": "accept"
+    },
+    {
+      "id": "policy:reject-key-astral-513",
+      "kind": "policy",
+      "text": "schema: inguard.policy/1\npolicy_id: unit-test\nversion: \"1\"\ndefaults:\n  l0:\n    enabled: true\n    lang: ru\n  normalize:\n    format_chars: true\n    nfkc: true\n  secrets:\n    enabled: true\n  severity_actions:\n    critical: mark\n    high: mark\n    medium: audit\n    low: pass\n  on_detector_error: hold\n  span:\n    required: true\n  output:\n    on_hit: mark\n  audit:\n    enabled: true\n  l2:\n    threshold: 0.5\ntenants:\n  default:\n    types:\n      default: {}\ncopilot:\n  schema: inguard.tool_policy/1\n  on_policy_missing: deny\n  tools:\n    - id: t\n      match: x\n      verdict: allow\n      args_schema:\n        properties:\n          \ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00:\n            type: string\n",
+      "outcome": "reject"
+    },
+    {
+      "id": "policy:reject-key-astral-513-quoted",
+      "kind": "policy",
+      "text": "schema: inguard.policy/1\npolicy_id: unit-test\nversion: \"1\"\ndefaults:\n  l0:\n    enabled: true\n    lang: ru\n  normalize:\n    format_chars: true\n    nfkc: true\n  secrets:\n    enabled: true\n  severity_actions:\n    critical: mark\n    high: mark\n    medium: audit\n    low: pass\n  on_detector_error: hold\n  span:\n    required: true\n  output:\n    on_hit: mark\n  audit:\n    enabled: true\n  l2:\n    threshold: 0.5\ntenants:\n  default:\n    types:\n      default: {}\ncopilot:\n  schema: inguard.tool_policy/1\n  on_policy_missing: deny\n  tools:\n    - id: t\n      match: x\n      verdict: allow\n      args_schema:\n        properties:\n          \"\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\":\n            type: string\n",
+      "outcome": "reject"
+    },
+    {
+      "id": "policy:reject-key-schema-property-600",
+      "kind": "policy",
+      "text": "schema: inguard.policy/1\npolicy_id: unit-test\nversion: \"1\"\ndefaults:\n  l0:\n    enabled: true\n    lang: ru\n  normalize:\n    format_chars: true\n    nfkc: true\n  secrets:\n    enabled: true\n  severity_actions:\n    critical: mark\n    high: mark\n    medium: audit\n    low: pass\n  on_detector_error: hold\n  span:\n    required: true\n  output:\n    on_hit: mark\n  audit:\n    enabled: true\n  l2:\n    threshold: 0.5\ntenants:\n  default:\n    types:\n      default: {}\ncopilot:\n  schema: inguard.tool_policy/1\n  on_policy_missing: deny\n  tools:\n    - id: t\n      match: x\n      verdict: allow\n      args_schema:\n        properties:\n          \ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00:\n            type: string\n",
+      "outcome": "reject"
+    },
+    {
+      "id": "policy:reject-key-ascii-513",
+      "kind": "policy",
+      "text": "schema: inguard.policy/1\npolicy_id: unit-test\nversion: \"1\"\ndefaults:\n  l0:\n    enabled: true\n    lang: ru\n  normalize:\n    format_chars: true\n    nfkc: true\n  secrets:\n    enabled: true\n  severity_actions:\n    critical: mark\n    high: mark\n    medium: audit\n    low: pass\n  on_detector_error: hold\n  span:\n    required: true\n  output:\n    on_hit: mark\n  audit:\n    enabled: true\n  l2:\n    threshold: 0.5\ntenants:\n  default:\n    types:\n      default: {}\ncopilot:\n  schema: inguard.tool_policy/1\n  on_policy_missing: deny\n  tools:\n    - id: t\n      match: x\n      verdict: allow\n      args_schema:\n        properties:\n          kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk:\n            type: string\n",
+      "outcome": "reject"
+    },
+    {
+      "id": "policy:reject-key-mixed-342",
+      "kind": "policy",
+      "text": "schema: inguard.policy/1\npolicy_id: unit-test\nversion: \"1\"\ndefaults:\n  l0:\n    enabled: true\n    lang: ru\n  normalize:\n    format_chars: true\n    nfkc: true\n  secrets:\n    enabled: true\n  severity_actions:\n    critical: mark\n    high: mark\n    medium: audit\n    low: pass\n  on_detector_error: hold\n  span:\n    required: true\n  output:\n    on_hit: mark\n  audit:\n    enabled: true\n  l2:\n    threshold: 0.5\ntenants:\n  default:\n    types:\n      default: {}\ncopilot:\n  schema: inguard.tool_policy/1\n  on_policy_missing: deny\n  tools:\n    - id: t\n      match: x\n      verdict: allow\n      args_schema:\n        properties:\n          a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00:\n            type: string\n",
+      "outcome": "reject"
+    },
+    {
+      "id": "policy:accept-key-astral-512",
+      "kind": "policy",
+      "text": "schema: inguard.policy/1\npolicy_id: unit-test\nversion: \"1\"\ndefaults:\n  l0:\n    enabled: true\n    lang: ru\n  normalize:\n    format_chars: true\n    nfkc: true\n  secrets:\n    enabled: true\n  severity_actions:\n    critical: mark\n    high: mark\n    medium: audit\n    low: pass\n  on_detector_error: hold\n  span:\n    required: true\n  output:\n    on_hit: mark\n  audit:\n    enabled: true\n  l2:\n    threshold: 0.5\ntenants:\n  default:\n    types:\n      default: {}\ncopilot:\n  schema: inguard.tool_policy/1\n  on_policy_missing: deny\n  tools:\n    - id: t\n      match: x\n      verdict: allow\n      args_schema:\n        properties:\n          \ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00:\n            type: string\n",
+      "outcome": "accept"
+    },
+    {
+      "id": "policy:accept-key-ascii-512",
+      "kind": "policy",
+      "text": "schema: inguard.policy/1\npolicy_id: unit-test\nversion: \"1\"\ndefaults:\n  l0:\n    enabled: true\n    lang: ru\n  normalize:\n    format_chars: true\n    nfkc: true\n  secrets:\n    enabled: true\n  severity_actions:\n    critical: mark\n    high: mark\n    medium: audit\n    low: pass\n  on_detector_error: hold\n  span:\n    required: true\n  output:\n    on_hit: mark\n  audit:\n    enabled: true\n  l2:\n    threshold: 0.5\ntenants:\n  default:\n    types:\n      default: {}\ncopilot:\n  schema: inguard.tool_policy/1\n  on_policy_missing: deny\n  tools:\n    - id: t\n      match: x\n      verdict: allow\n      args_schema:\n        properties:\n          kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk:\n            type: string\n",
+      "outcome": "accept"
+    },
+    {
+      "id": "policy:accept-key-quoted-512",
+      "kind": "policy",
+      "text": "schema: inguard.policy/1\npolicy_id: unit-test\nversion: \"1\"\ndefaults:\n  l0:\n    enabled: true\n    lang: ru\n  normalize:\n    format_chars: true\n    nfkc: true\n  secrets:\n    enabled: true\n  severity_actions:\n    critical: mark\n    high: mark\n    medium: audit\n    low: pass\n  on_detector_error: hold\n  span:\n    required: true\n  output:\n    on_hit: mark\n  audit:\n    enabled: true\n  l2:\n    threshold: 0.5\ntenants:\n  default:\n    types:\n      default: {}\ncopilot:\n  schema: inguard.tool_policy/1\n  on_policy_missing: deny\n  tools:\n    - id: t\n      match: x\n      verdict: allow\n      args_schema:\n        properties:\n          \"\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\":\n            type: string\n",
+      "outcome": "accept"
+    },
+    {
+      "id": "policy:accept-key-mixed-256",
+      "kind": "policy",
+      "text": "schema: inguard.policy/1\npolicy_id: unit-test\nversion: \"1\"\ndefaults:\n  l0:\n    enabled: true\n    lang: ru\n  normalize:\n    format_chars: true\n    nfkc: true\n  secrets:\n    enabled: true\n  severity_actions:\n    critical: mark\n    high: mark\n    medium: audit\n    low: pass\n  on_detector_error: hold\n  span:\n    required: true\n  output:\n    on_hit: mark\n  audit:\n    enabled: true\n  l2:\n    threshold: 0.5\ntenants:\n  default:\n    types:\n      default: {}\ncopilot:\n  schema: inguard.tool_policy/1\n  on_policy_missing: deny\n  tools:\n    - id: t\n      match: x\n      verdict: allow\n      args_schema:\n        properties:\n          a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00a\ud83d\ude00:\n            type: string\n",
+      "outcome": "accept"
+    },
+    {
+      "id": "policy:reject-key-astral-512-space-colon",
+      "kind": "policy",
+      "text": "schema: inguard.policy/1\npolicy_id: unit-test\nversion: \"1\"\ndefaults:\n  l0:\n    enabled: true\n    lang: ru\n  normalize:\n    format_chars: true\n    nfkc: true\n  secrets:\n    enabled: true\n  severity_actions:\n    critical: mark\n    high: mark\n    medium: audit\n    low: pass\n  on_detector_error: hold\n  span:\n    required: true\n  output:\n    on_hit: mark\n  audit:\n    enabled: true\n  l2:\n    threshold: 0.5\ntenants:\n  default:\n    types:\n      default: {}\ncopilot:\n  schema: inguard.tool_policy/1\n  on_policy_missing: deny\n  tools:\n    - id: t\n      match: x\n      verdict: allow\n      args_schema:\n        properties:\n          \ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00 : {}\n",
+      "outcome": "reject"
+    },
+    {
+      "id": "policy:reject-key-astral-400-pad-500",
+      "kind": "policy",
+      "text": "schema: inguard.policy/1\npolicy_id: unit-test\nversion: \"1\"\ndefaults:\n  l0:\n    enabled: true\n    lang: ru\n  normalize:\n    format_chars: true\n    nfkc: true\n  secrets:\n    enabled: true\n  severity_actions:\n    critical: mark\n    high: mark\n    medium: audit\n    low: pass\n  on_detector_error: hold\n  span:\n    required: true\n  output:\n    on_hit: mark\n  audit:\n    enabled: true\n  l2:\n    threshold: 0.5\ntenants:\n  default:\n    types:\n      default: {}\ncopilot:\n  schema: inguard.tool_policy/1\n  on_policy_missing: deny\n  tools:\n    - id: t\n      match: x\n      verdict: allow\n      args_schema:\n        properties:\n          \ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    : {}\n",
+      "outcome": "reject"
+    },
+    {
+      "id": "policy:reject-key-quoted-510-pad-5",
+      "kind": "policy",
+      "text": "schema: inguard.policy/1\npolicy_id: unit-test\nversion: \"1\"\ndefaults:\n  l0:\n    enabled: true\n    lang: ru\n  normalize:\n    format_chars: true\n    nfkc: true\n  secrets:\n    enabled: true\n  severity_actions:\n    critical: mark\n    high: mark\n    medium: audit\n    low: pass\n  on_detector_error: hold\n  span:\n    required: true\n  output:\n    on_hit: mark\n  audit:\n    enabled: true\n  l2:\n    threshold: 0.5\ntenants:\n  default:\n    types:\n      default: {}\ncopilot:\n  schema: inguard.tool_policy/1\n  on_policy_missing: deny\n  tools:\n    - id: t\n      match: x\n      verdict: allow\n      args_schema:\n        properties:\n          \"\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\"     : {}\n",
+      "outcome": "reject"
+    },
+    {
+      "id": "policy:reject-key-single-quoted-510-pad-5",
+      "kind": "policy",
+      "text": "schema: inguard.policy/1\npolicy_id: unit-test\nversion: \"1\"\ndefaults:\n  l0:\n    enabled: true\n    lang: ru\n  normalize:\n    format_chars: true\n    nfkc: true\n  secrets:\n    enabled: true\n  severity_actions:\n    critical: mark\n    high: mark\n    medium: audit\n    low: pass\n  on_detector_error: hold\n  span:\n    required: true\n  output:\n    on_hit: mark\n  audit:\n    enabled: true\n  l2:\n    threshold: 0.5\ntenants:\n  default:\n    types:\n      default: {}\ncopilot:\n  schema: inguard.tool_policy/1\n  on_policy_missing: deny\n  tools:\n    - id: t\n      match: x\n      verdict: allow\n      args_schema:\n        properties:\n          '\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00'     : {}\n",
+      "outcome": "reject"
+    },
+    {
+      "id": "policy:accept-key-ascii-511-space-colon",
+      "kind": "policy",
+      "text": "schema: inguard.policy/1\npolicy_id: unit-test\nversion: \"1\"\ndefaults:\n  l0:\n    enabled: true\n    lang: ru\n  normalize:\n    format_chars: true\n    nfkc: true\n  secrets:\n    enabled: true\n  severity_actions:\n    critical: mark\n    high: mark\n    medium: audit\n    low: pass\n  on_detector_error: hold\n  span:\n    required: true\n  output:\n    on_hit: mark\n  audit:\n    enabled: true\n  l2:\n    threshold: 0.5\ntenants:\n  default:\n    types:\n      default: {}\ncopilot:\n  schema: inguard.tool_policy/1\n  on_policy_missing: deny\n  tools:\n    - id: t\n      match: x\n      verdict: allow\n      args_schema:\n        properties:\n          kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk : {}\n",
+      "outcome": "accept"
+    },
+    {
+      "id": "policy:accept-key-astral-256-pad-256",
+      "kind": "policy",
+      "text": "schema: inguard.policy/1\npolicy_id: unit-test\nversion: \"1\"\ndefaults:\n  l0:\n    enabled: true\n    lang: ru\n  normalize:\n    format_chars: true\n    nfkc: true\n  secrets:\n    enabled: true\n  severity_actions:\n    critical: mark\n    high: mark\n    medium: audit\n    low: pass\n  on_detector_error: hold\n  span:\n    required: true\n  output:\n    on_hit: mark\n  audit:\n    enabled: true\n  l2:\n    threshold: 0.5\ntenants:\n  default:\n    types:\n      default: {}\ncopilot:\n  schema: inguard.tool_policy/1\n  on_policy_missing: deny\n  tools:\n    - id: t\n      match: x\n      verdict: allow\n      args_schema:\n        properties:\n          \ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00                                                                                                                                                                                                                                                                : {}\n",
+      "outcome": "accept"
+    },
+    {
+      "id": "policy:reject-key-ascii-500-pad-13",
+      "kind": "policy",
+      "text": "schema: inguard.policy/1\npolicy_id: unit-test\nversion: \"1\"\ndefaults:\n  l0:\n    enabled: true\n    lang: ru\n  normalize:\n    format_chars: true\n    nfkc: true\n  secrets:\n    enabled: true\n  severity_actions:\n    critical: mark\n    high: mark\n    medium: audit\n    low: pass\n  on_detector_error: hold\n  span:\n    required: true\n  output:\n    on_hit: mark\n  audit:\n    enabled: true\n  l2:\n    threshold: 0.5\ntenants:\n  default:\n    types:\n      default: {}\ncopilot:\n  schema: inguard.tool_policy/1\n  on_policy_missing: deny\n  tools:\n    - id: t\n      match: x\n      verdict: allow\n      args_schema:\n        properties:\n          kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk             : {}\n",
+      "outcome": "reject"
+    },
+    {
+      "id": "policy:accept-key-ascii-500-pad-12",
+      "kind": "policy",
+      "text": "schema: inguard.policy/1\npolicy_id: unit-test\nversion: \"1\"\ndefaults:\n  l0:\n    enabled: true\n    lang: ru\n  normalize:\n    format_chars: true\n    nfkc: true\n  secrets:\n    enabled: true\n  severity_actions:\n    critical: mark\n    high: mark\n    medium: audit\n    low: pass\n  on_detector_error: hold\n  span:\n    required: true\n  output:\n    on_hit: mark\n  audit:\n    enabled: true\n  l2:\n    threshold: 0.5\ntenants:\n  default:\n    types:\n      default: {}\ncopilot:\n  schema: inguard.tool_policy/1\n  on_policy_missing: deny\n  tools:\n    - id: t\n      match: x\n      verdict: allow\n      args_schema:\n        properties:\n          kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk            : {}\n",
+      "outcome": "accept"
     }
   ]
 }

@@ -970,12 +970,13 @@ def test_b2_forged_handles_never_keep_a_self_supplied_hash() -> None:
     assert resolve_policy(replace(h), key("default", "default")).policy.policy_sha256 == h.policy_sha256  # type: ignore[union-attr]
 
 
-def test_b4_yaml_directives_other_than_12_rejected() -> None:
+def test_b4_every_yaml_directive_is_rejected_including_yaml_12() -> None:
     base = load_policy(DEFAULT_YAML).policy_sha256
-    for directive in ("%YAML 1.1", "%YAML 1.3"):
-        with pytest.raises(PolicyError):
+    for directive in ("%YAML 1.1", "%YAML 1.2", "%YAML 1.3"):
+        with pytest.raises(PolicyError) as info:
             load_policy(f"{directive}\n---\n{DEFAULT_YAML}")
-    assert load_policy(f"%YAML 1.2\n---\n{DEFAULT_YAML}").policy_sha256 == base
+        assert info.value.code == "policy_invalid"
+    assert load_policy(DEFAULT_YAML).policy_sha256 == base
     with pytest.raises(PolicyError):
         load_policy("%YAML 1.1\n---\n" + DEFAULT_YAML.replace("policy_id: default-v1", "policy_id: yes"))
 
@@ -1201,7 +1202,9 @@ def test_r2_1_multi_document_yaml_rejected() -> None:
         with pytest.raises(PolicyError):
             load_policy(DEFAULT_YAML + tail)
     assert load_policy("---\n" + DEFAULT_YAML).policy_sha256 == DEFAULT_SHA
-    assert load_policy(DEFAULT_YAML + "...\n").policy_sha256 == DEFAULT_SHA
+    # Amendment 9 (A4): a `...` document-end line is rejected
+    with pytest.raises(PolicyError):
+        load_policy(DEFAULT_YAML + "...\n")
 
 
 def test_r2_2_deep_flow_nesting_rejected_quickly() -> None:
@@ -1326,6 +1329,9 @@ def test_r2_minor_node_budget_and_depth_pinned() -> None:
     over = _copilot_doc({"pad": [0] * (100001 - c0)})
     assert _node_count(exact) == 100000 and _node_count(over) == 100001
     depth_ok, depth_bad = _copilot_doc(_nested(60)), _copilot_doc(_nested(61))
+    # Amendment 9 (D6): YAML text allows 64 nested collections, the root counted; the JSON reader
+    # keeps its own depth rule (one level more)
+    yaml_depth_ok, yaml_depth_bad = _copilot_doc(_nested(59)), _copilot_doc(_nested(60))
 
     def dump_yaml(x: Any) -> str:
         return yaml.safe_dump(x, sort_keys=False)
@@ -1341,8 +1347,8 @@ def test_r2_minor_node_budget_and_depth_pinned() -> None:
             load_policy(x)
     expected_depth = sha(depth_ok)
     assert sha(json.dumps(depth_ok)) == expected_depth
-    assert sha(dump_yaml(depth_ok)) == expected_depth
-    for x in (depth_bad, json.dumps(depth_bad), dump_yaml(depth_bad)):
+    assert sha(dump_yaml(yaml_depth_ok)) == sha(yaml_depth_ok)
+    for x in (depth_bad, json.dumps(depth_bad), dump_yaml(yaml_depth_bad)):
         with pytest.raises(PolicyError):
             load_policy(x)
 
@@ -1380,13 +1386,18 @@ YAML_PAIR_SHA = "6527bcdcc3467ca2f89187b567460f032cfc11291420b6fbdaa4ab272c34e4f
 def test_r3_1_escaped_surrogate_pairs_combine_lone_rejected() -> None:
     text = DEFAULT_YAML.replace('placeholder: "[удалено: <kind>]"', 'placeholder: "[\\ud83d\\ude00 <kind>]"')
     assert text != DEFAULT_YAML
-    h = load_policy(text)
+    # Amendment 9 (A2): a surrogate-pair escape is rejected in YAML text; `\U0001F600` loads
+    with pytest.raises(PolicyError):
+        load_policy(text)
+    h = load_policy(text.replace("\\ud83d\\ude00", "\\U0001F600"))
     assert h.policy_doc["defaults"]["secrets"]["placeholder"] == "[\U0001f600 <kind>]"
     via_obj = default_obj()
     via_obj["defaults"]["secrets"]["placeholder"] = "[\U0001f600 <kind>]"
     assert h.policy_sha256 == load_policy(via_obj).policy_sha256 == YAML_PAIR_SHA
     commented = "# c\n" + json.dumps(via_obj)
-    assert load_policy(commented).policy_sha256 == h.policy_sha256
+    with pytest.raises(PolicyError):  # commented JSON is YAML text: rejected by A2 and D2
+        load_policy(commented)
+    assert load_policy(json.dumps(via_obj)).policy_sha256 == h.policy_sha256
     for lone in ("\\ud800", "\\udc00", "\\ud83dx"):
         with pytest.raises(PolicyError):
             load_policy(DEFAULT_YAML.replace('placeholder: "[удалено: <kind>]"', f'placeholder: "[{lone} <kind>]"'))

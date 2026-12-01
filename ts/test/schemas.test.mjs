@@ -1021,11 +1021,12 @@ test('B-1: loadRulePack applies the inguard.rules/1 schema gate (temp package ro
   }
 });
 
-test('MINOR-1: a rule with an explicit-null description loads (twin of the Python test)', async () => {
+test('MINOR-1 / L-11: a rule with an explicit-null description tag is rejected (twin of the Python test)', async () => {
   const { loadRulePack } = await import('../../dist/esm/rules/index.js');
   const yaml = [
     'schema: "inguard.rules/1"', 'pack: "x"', 'lang: "en"', 'version: "1"', 'rules:',
     '  - id: "r1"', '    family: "f"', '    description: !!null ""', '    pattern: "abc"',
   ].join('\n');
-  assert.equal(loadRulePack(yaml).rules.length, 1);
+  assert.throws(() => loadRulePack(yaml), (e) => e instanceof RangeError && /explicit YAML tag/.test(e.message));
+  assert.equal(loadRulePack(yaml.replace('!!null ', '')).rules.length, 1);
 });
