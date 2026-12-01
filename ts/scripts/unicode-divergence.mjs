@@ -4,7 +4,8 @@
  *
  * Runs every code point through NFKC, 1:1 simple lowercase (first code point of
  * `toLowerCase()`, `U+0130 -> 'i'`), the `Cf` / `M` / `Mn` category tests and the Latin diacritic
- * fold of rule C-15 step 4 (full NFD is one letter a..z plus `Mn` marks only) in this Node
+ * fold of rule C-15 step 4 (full NFD is one letter a..z plus `Mn` marks only), the `trim` column
+ * (`White_Space` union `Cf`) and the `ws` column (JS `\s`) in this Node
  * runtime and in Python (`PYTHON` env var, else `.venv/bin/python`, else `python3`), then
  * compares the two tables.
  *
@@ -28,8 +29,20 @@ import { fileURLToPath } from 'node:url';
 const REPO_ROOT = path.resolve(fileURLToPath(new URL('../..', import.meta.url)));
 const LIST_PATH = path.join(REPO_ROOT, 'assets/unicode/divergent-codepoints.json');
 
-const PY_SWEEP = String.raw`
-import sys, unicodedata
+const UNICODE_SETS_PATH = path.join(REPO_ROOT, 'python/inguard/_unicode_sets.py');
+
+const PY_SWEEP_TEMPLATE = String.raw`
+import sys, unicodedata, importlib.util
+# Library sets, loaded by path (stdlib only; no inguard import). argv[1] overrides the default,
+# the absolute path of the repository's file embedded when the program is printed.
+_p = sys.argv[1] if len(sys.argv) > 1 else __SETS_PATH__
+_spec = importlib.util.spec_from_file_location("_inguard_unicode_sets", _p)
+_m = importlib.util.module_from_spec(_spec)
+_spec.loader.exec_module(_m)
+_ws = bytearray(0x110000)
+for _lo, _hi in _m.WHITESPACE_EXACT_INTERVALS:
+    for _c in range(_lo, _hi + 1):
+        _ws[_c] = 1
 out = ["#python %s unicode %s" % (sys.version.split()[0], unicodedata.unidata_version)]
 for cp in range(0x110000):
     if 0xD800 <= cp <= 0xDFFF:
@@ -41,15 +54,20 @@ for cp in range(0x110000):
     d = unicodedata.normalize("NFD", ch)
     fold = d[0] if (len(d) > 1 and "a" <= d[0] <= "z" and all(unicodedata.category(m) == "Mn" for m in d[1:])) else ""
     flags = ("f" if cat == "Cf" else "") + ("m" if cat.startswith("M") else "") + ("n" if cat == "Mn" else "")
-    if n != ch or lo != ch or flags or fold:
-        out.append("%X:%s:%X:%s:%s" % (cp, n.encode("utf-8").hex(), ord(lo), flags, fold))
+    trim = "t" if _m.is_trimmable(ch) else ""
+    ws = "s" if _ws[cp] else ""
+    if n != ch or lo != ch or flags or fold or trim or ws:
+        out.append("%X:%s:%X:%s:%s:%s:%s" % (cp, n.encode("utf-8").hex(), ord(lo), flags, fold, trim, ws))
 sys.stdout.write("\n".join(out))
 `;
+const PY_SWEEP = PY_SWEEP_TEMPLATE.replace('__SETS_PATH__', () => JSON.stringify(UNICODE_SETS_PATH));
 
 export function dumpNode() {
   const reCf = /^\p{Cf}$/u;
   const reM = /^\p{M}$/u;
   const reMn = /^\p{Mn}$/u;
+  const reTrim = /^[\p{White_Space}\p{Cf}]$/u;
+  const reWs = /^\s$/u;
   const out = [`#node ${process.version} unicode ${process.versions.unicode}`];
   for (let cp = 0; cp < 0x110000; cp += 1) {
     if (cp >= 0xd800 && cp <= 0xdfff) continue;
@@ -61,10 +79,12 @@ export function dumpNode() {
     const d = Array.from(ch.normalize('NFD'));
     const fold =
       d.length > 1 && d[0] >= 'a' && d[0] <= 'z' && d.slice(1).every((m) => reMn.test(m)) ? d[0] : '';
-    if (n !== ch || lo !== ch || flags !== '' || fold !== '') {
+    const trim = reTrim.test(ch) ? 't' : '';
+    const ws = reWs.test(ch) ? 's' : '';
+    if (n !== ch || lo !== ch || flags !== '' || fold !== '' || trim !== '' || ws !== '') {
       out.push(
         `${cp.toString(16).toUpperCase()}:${Buffer.from(n, 'utf8').toString('hex')}:` +
-          `${lo.codePointAt(0).toString(16).toUpperCase()}:${flags}:${fold}`,
+          `${lo.codePointAt(0).toString(16).toUpperCase()}:${flags}:${fold}:${trim}:${ws}`,
       );
     }
   }
@@ -77,7 +97,7 @@ export function dumpPython() {
   let lastErr;
   for (const exe of candidates) {
     try {
-      return execFileSync(exe, ['-I', '-c', PY_SWEEP], { encoding: 'utf8', maxBuffer: 1 << 28 });
+      return execFileSync(exe, ['-I', '-c', PY_SWEEP, UNICODE_SETS_PATH], { encoding: 'utf8', maxBuffer: 1 << 28 });
     } catch (err) {
       if (forced) {
         throw new Error(`PYTHON=${forced} could not be run: ${err.message}`);
@@ -88,8 +108,12 @@ export function dumpPython() {
   throw new Error(`No usable Python interpreter found (set PYTHON): ${lastErr?.message ?? ''}`);
 }
 
+// Columns of a dump row after the code point.
+export const COLUMNS = ['nfkc', 'lower', 'flags', 'fold', 'trim', 'ws'];
+
 export function parseDump(text) {
   const map = new Map();
+  let width = COLUMNS.length;
   for (const line of text.split('\n')) {
     if (line === '') continue;
     if (line.startsWith('#')) {
@@ -97,33 +121,48 @@ export function parseDump(text) {
       continue;
     }
     const parts = line.split(':');
-    const [cp, n, lo, flags] = parts;
-    // A dump from before the step 4 column has 4 fields; the table then carries no fold column.
-    if (parts.length < 5) map.noFold = true;
-    map.set(Number.parseInt(cp, 16), `${n}:${lo}:${flags ?? ''}:${parts[4] ?? ''}`);
+    // A dump from before a column was added has fewer fields; the table then carries no such
+    // column and is compared on the columns it has (4 fields: no fold; 5: no trim / ws).
+    width = Math.min(width, parts.length - 1);
+    map.set(Number.parseInt(parts[0], 16), parts.slice(1).join(':'));
   }
+  map.width = width;
   return map;
 }
 
-export function divergentFrom(tables) {
+function tableWidth(t) {
+  if (typeof t.width === 'number') return t.width;
+  const first = t.values().next().value;
+  return first === undefined ? COLUMNS.length : first.split(':').length;
+}
+
+// Per code point: the names of the columns that differ among the tables that have the column.
+export function divergenceDetails(tables) {
   const all = new Set();
   for (const t of tables) for (const cp of t.keys()) all.add(cp);
-  const bad = [];
+  const widths = tables.map(tableWidth);
+  const out = [];
   for (const cp of [...all].sort((a, b) => a - b)) {
-    const ch = String.fromCodePoint(cp);
-    const identity = `${Buffer.from(ch, 'utf8').toString('hex')}:${cp.toString(16).toUpperCase()}::`;
-    // A table without the fold column is compared on the first three fields; when any table
-    // lacks the column, only the tables that have it are compared on all four.
-    const anyOld = tables.some((t) => t.noFold);
-    const cut = (v) => v.slice(0, v.lastIndexOf(':'));
-    const vals = new Set(tables.map((t) => (anyOld ? cut(t.get(cp) ?? identity) : (t.get(cp) ?? identity))));
-    if (anyOld && new Set(tables.filter((t) => !t.noFold).map((t) => t.get(cp) ?? identity)).size > 1) {
-      bad.push(cp);
-      continue;
+    const identity = [Buffer.from(String.fromCodePoint(cp), 'utf8').toString('hex'), cp.toString(16).toUpperCase()];
+    const rows = tables.map((t) => {
+      const v = t.get(cp);
+      return v === undefined ? identity : v.split(':');
+    });
+    const columns = [];
+    for (let k = 0; k < COLUMNS.length; k += 1) {
+      const seen = new Set();
+      for (let i = 0; i < tables.length; i += 1) {
+        if (widths[i] > k) seen.add(rows[i][k] ?? '');
+      }
+      if (seen.size > 1) columns.push(COLUMNS[k]);
     }
-    if (vals.size > 1) bad.push(cp);
+    if (columns.length > 0) out.push({ cp, columns });
   }
-  return bad;
+  return out;
+}
+
+export function divergentFrom(tables) {
+  return divergenceDetails(tables).map((d) => d.cp);
 }
 
 export function toRanges(cps) {
@@ -167,9 +206,40 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     if (extraIdx >= 0) {
       for (const f of args.slice(extraIdx + 1)) tables.push(parseDump(fs.readFileSync(f, 'utf8')));
     }
+    for (const [name, t] of [['node', nodeTable], ['python', pyTable]]) {
+      if (t.width !== COLUMNS.length) {
+        process.stderr.write(`the live ${name} table has ${t.width} columns, expected ${COLUMNS.length}\n`);
+        process.exit(1);
+      }
+    }
     const checked = tables.map((t) => String(t.header ?? 'unknown'));
     process.stdout.write(`checked: ${checked.join('; ')}\n`);
-    const bad = divergentFrom(tables);
+    const details = divergenceDetails(tables);
+    // AD-10: the list is read by normalize / matchView only. TRIM_RE, BLANK_RE, the Python trim table
+    // and regex `\s` do not read it, so a `trim` / `ws` divergence can never be listed: it is
+    // reported separately and fails the run in both modes.
+    const isListCol = (c) => c !== 'trim' && c !== 'ws';
+    const listable = details
+      .filter((d) => d.columns.some(isListCol))
+      .map((d) => ({ cp: d.cp, columns: d.columns.filter(isListCol) }));
+    const nonListable = details.filter((d) => d.columns.some((c) => !isListCol(c)));
+    const bad = listable.map((d) => d.cp);
+    const fmt = (d) => `U+${hex(d.cp)} (${d.columns.join(',')})`;
+    const reportNonListable = (verb) => {
+      process.stderr.write(
+        `trim / ws divergences ${verb}: ${nonListable.map(fmt).join(' ')}\n` +
+          'trim / ws divergences cannot be listed (needs a literal fix in both runtimes or an architect decision):\n',
+      );
+      for (const d of nonListable) {
+        const cf = tables.some((t) => (t.get(d.cp) ?? '').split(':')[2]?.includes('f'));
+        const why = d.columns.includes('ws')
+          ? 'Zs / JS \\s class: architect decision'
+          : cf
+            ? 'Cf: architect decision'
+            : 'White_Space: use the shared literal in TS TRIM_RE / BLANK_RE instead of \\p{White_Space}';
+        process.stderr.write(`  U+${hex(d.cp)}: ${why}\n`);
+      }
+    };
     if (args.includes('--write')) {
       let existing = { covers: [], cps: new Set() };
       if (!args.includes('--replace') && fs.existsSync(LIST_PATH)) {
@@ -182,7 +252,8 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
         schema: 'inguard.unicode_divergence/1',
         description:
           'Code points whose NFKC, 1:1 simple lowercase, Cf/M/Mn category, or the Latin diacritic fold (rule C-15 step 4) differ between the ' +
-          'supported runtimes. normalize() and matchView() pass them through unchanged in TS and ' +
+          'supported runtimes (the White_Space-or-Cf trim set and the JS `\\s` class are swept too but never listed: a difference there fails the check). ' +
+          'normalize() and matchView() pass them through unchanged in TS and ' +
           'Python (divergent marks are therefore not stripped). Regenerate (merging) with: ' +
           'node ts/scripts/unicode-divergence.mjs --write [--extra dump...]',
         covers,
@@ -194,13 +265,18 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
         .replace(/"covers": \[([^\]]*)\]/, (_m, body) => `"covers": [${body.replace(/\s*\n\s*/g, ' ').trim()}]`);
       fs.writeFileSync(LIST_PATH, `${text}\n`);
       process.stdout.write(`wrote ${merged.length} code points\n`);
-    } else {
-      const listed = loadList();
-      const missing = bad.filter((cp) => !listed.has(cp));
-      if (missing.length > 0) {
-        process.stderr.write(`unlisted divergences: ${missing.map(hex).join(' ')}\n`);
+      if (nonListable.length > 0) {
+        reportNonListable('NOT written');
         process.exit(1);
       }
+    } else {
+      const listed = loadList();
+      const missing = listable.filter((d) => !listed.has(d.cp));
+      if (missing.length > 0) {
+        process.stderr.write(`unlisted divergences: ${missing.map(fmt).join(' ')}\n`);
+      }
+      if (nonListable.length > 0) reportNonListable('found');
+      if (missing.length > 0 || nonListable.length > 0) process.exit(1);
       process.stdout.write(`ok: ${bad.length} divergent, all listed\n`);
     }
   } else {

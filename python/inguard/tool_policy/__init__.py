@@ -31,7 +31,6 @@ import hmac
 import math
 import re
 import threading
-import unicodedata
 from types import MappingProxyType
 from typing import Any, Literal
 
@@ -40,9 +39,10 @@ from jsonschema.protocols import Validator
 from referencing import Registry
 
 from inguard._canonical import canonical_json, sha256_canonical
-from inguard._redos import check_regex_safety
+from inguard._redos import check_regex_safety, compile_portable_ecma_regex
 from inguard._schemas import _StrictDraft202012Validator, validate_schema
 from inguard._types import ApprovalReason
+from inguard._unicode_sets import is_trimmable as _is_trimmable
 
 ToolLabel = Literal["A", "B", "C"]
 
@@ -93,11 +93,6 @@ _SCHEMA_VALUED_KEYWORDS: frozenset[str] = frozenset(
 )
 _SCHEMA_ARRAY_KEYWORDS: frozenset[str] = frozenset({"allOf", "anyOf", "oneOf", "prefixItems"})
 _SCHEMA_MAP_KEYWORDS: frozenset[str] = frozenset({"properties", "patternProperties", "$defs"})
-# Unicode White_Space property (stdlib `re` has no `\p{White_Space}`); `Cf` comes from unicodedata.
-_UNICODE_WHITE_SPACE: frozenset[str] = frozenset(
-    "\t\n\x0b\x0c\r \x85\xa0\u1680\u2000\u2001\u2002\u2003\u2004\u2005\u2006\u2007\u2008"
-    "\u2009\u200a\u2028\u2029\u202f\u205f\u3000"
-)
 _EMPTY_REGISTRY: Registry[Any] = Registry()
 
 _VERDICT_RANK: dict[ToolVerdictKind, int] = {
@@ -105,9 +100,6 @@ _VERDICT_RANK: dict[ToolVerdictKind, int] = {
     "approve": 1,
     "deny": 2,
 }
-
-# Exact ECMA-262 `\s` character set matching JS `RegExp(..., 'u')`.
-_ECMA_WS_RANGE = r"\t\n\x0b\x0c\r \xa0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000\ufeff"
 
 _SCHEMA_CACHE: OrderedDict[str, Validator] = OrderedDict()
 _SCHEMA_CACHE_LOCK = threading.Lock()
@@ -195,58 +187,8 @@ class _CompiledPolicy:
 
 @lru_cache(maxsize=512)
 def _compile_portable_ecma_regex(pattern: str) -> re.Pattern[str]:
-    """Translate portable ECMA-262 regex (`$`, `.`, `\\s`, `\\S`) to Python `re.ASCII`."""
-    out: list[str] = []
-    in_class = False
-    i = 0
-    n = len(pattern)
-    while i < n:
-        ch = pattern[i]
-        if ch == "\\" and i + 1 < n:
-            nxt = pattern[i + 1]
-            if nxt == "s":
-                out.append(_ECMA_WS_RANGE if in_class else f"[{_ECMA_WS_RANGE}]")
-            elif nxt == "S":
-                if not in_class:
-                    out.append(f"[^{_ECMA_WS_RANGE}]")
-                else:
-                    # Inside `[...]`, expand `\S` to complementary ranges
-                    out.append(
-                        r"\x00-\x08\x0e-\x1f\x21-\x9f\xa1-\u167f\u1681-\u1fff"
-                        r"\u200b-\u2027\u202a-\u202e\u2030-\u205e\u2060-\u2fff"
-                        r"\u3001-\ufefe\uff00-\U0010ffff"
-                    )
-            else:
-                out.append(pattern[i : i + 2])
-            i += 2
-            continue
-        if ch == "[" and not in_class:
-            in_class = True
-            out.append(ch)
-            i += 1
-            if i < n and pattern[i] == "^":
-                out.append("^")
-                i += 1
-            if i < n and pattern[i] == "]":
-                out.append("]")
-                i += 1
-            continue
-        if ch == "]" and in_class:
-            in_class = False
-            out.append(ch)
-            i += 1
-            continue
-        if not in_class and ch == ".":
-            out.append(r"[^\n\r\u2028\u2029]")
-            i += 1
-            continue
-        if not in_class and ch == "$":
-            out.append(r"\Z")
-            i += 1
-            continue
-        out.append(ch)
-        i += 1
-    return re.compile("".join(out), re.ASCII)
+    """Cached `_redos.compile_portable_ecma_regex` (`$`, `.`, `\\s`, `\\S`; Python `re.ASCII`)."""
+    return compile_portable_ecma_regex(pattern)
 
 
 def _portable_schema_pattern(
@@ -928,10 +870,6 @@ def check(
         return ToolVerdict(verdict="deny", rule_id="unlisted_tool", args_sha256=args_sha256)
 
     return ToolVerdict(verdict=best_verdict, rule_id=best_rule_id, args_sha256=args_sha256)
-
-
-def _is_trimmable(ch: str) -> bool:
-    return ch in _UNICODE_WHITE_SPACE or unicodedata.category(ch) == "Cf"
 
 
 def _trim_unicode(text: str) -> str:

@@ -25,6 +25,7 @@ import re
 from urllib.parse import quote as url_quote
 
 from inguard._redos import check_regex_safety, compile_portable_ecma_regex
+from inguard._unicode_sets import WHITESPACE_EXACT_SET
 from inguard._types import (
     CANONICAL_SECRET_KINDS,
     ExtraSecretPattern,
@@ -116,13 +117,11 @@ _MIN_BODY_LEN: dict[str, int] = {
     "password_pair": 6,
 }
 
-_WS_CODE_POINTS = frozenset(
-    {0x09, 0x0A, 0x0B, 0x0C, 0x0D, 0x20, 0xA0, 0x1680, 0x2028, 0x2029, 0x202F, 0x205F, 0x3000, 0xFEFF}
-)
+_WS_CODE_POINTS = WHITESPACE_EXACT_SET
 
 
 def _is_ecma_ws(cp: int) -> bool:
-    return cp in _WS_CODE_POINTS or 0x2000 <= cp <= 0x200A
+    return cp in _WS_CODE_POINTS
 
 
 _CANONICAL_KIND_SET = frozenset(CANONICAL_SECRET_KINDS)

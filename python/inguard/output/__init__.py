@@ -43,6 +43,7 @@ from inguard._types import (
     ResolvedSecretsConfig,
 )
 from inguard._resources import resolve_resource_path
+from inguard._unicode_sets import WHITESPACE_EXACT_INTERVALS, class_body
 from inguard.normalize import NormalizeOptions, match_view, normalize
 from inguard.output._aho import build_matcher
 from inguard.secrets import SecretOptions, encode_variants, redact_secrets
@@ -123,14 +124,13 @@ _CANONICAL_OCTET_RE = re.compile(r"^(?:0|[1-9][0-9]{0,2})\Z")
 _LINE_LEADING_MD_ACTIVES = frozenset("#>|*+-~_=")
 _MIN_FRAGMENT_CODE_POINTS = 8
 _ASCII_SPACES = "\t\n\v\f\r "
-# Explicit class equal to JS `\s` (identical in both runtimes; Python `\s` differs).
-_WS = "\\t\\n\\v\\f\\r \\u00a0\\u1680\\u2000-\\u200a\\u2028\\u2029\\u202f\\u205f\\u3000\\ufeff"
-_WS_CHARS = (
-    "\t\n\v\f\r \u00a0\u1680"
-    + "".join(chr(c) for c in range(0x2000, 0x200B))
-    + "\u2028\u2029\u202f\u205f\u3000\ufeff"
+# Explicit class equal to JS `\s` (identical in both runtimes; Python `\s` differs), built from the
+# shared `WHITESPACE_EXACT_INTERVALS` (checked by the Unicode divergence sweep).
+_WS = class_body(WHITESPACE_EXACT_INTERVALS)
+_WS_CHARS = "".join(chr(c) for lo, hi in WHITESPACE_EXACT_INTERVALS for c in range(lo, hi + 1))
+_UNICODE_SPACE_RE = re.compile(
+    "[" + class_body(tuple((lo, hi) for lo, hi in WHITESPACE_EXACT_INTERVALS if lo >= 0x80)) + "]"
 )
-_UNICODE_SPACE_RE = re.compile(r"[\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000\ufeff]")
 _WHATWG_PATH_SAFE = "!$%&'()*+,-./:;=@[\\]_|~"
 
 # Scheme token bounded to 32 characters (linear-time scan).

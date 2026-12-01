@@ -1,6 +1,6 @@
 {
   "schema": "inguard.unicode_divergence/1",
-  "description": "Code points whose NFKC, 1:1 simple lowercase, Cf/M/Mn category, or the Latin diacritic fold (rule C-15 step 4) differ between the supported runtimes. normalize() and matchView() pass them through unchanged in TS and Python (divergent marks are therefore not stripped). Regenerate (merging) with: node ts/scripts/unicode-divergence.mjs --write [--extra dump...]",
+  "description": "Code points whose NFKC, 1:1 simple lowercase, Cf/M/Mn category, or the Latin diacritic fold (rule C-15 step 4) differ between the supported runtimes (the White_Space-or-Cf trim set and the JS `\\s` class are swept too but never listed: a difference there fails the check). normalize() and matchView() pass them through unchanged in TS and Python (divergent marks are therefore not stripped). Regenerate (merging) with: node ts/scripts/unicode-divergence.mjs --write [--extra dump...]",
   "covers": ["node v24.22.1 unicode 17.0", "python 3.14.8 unicode 16.0.0", "python 3.12-synthetic (3.14 dump minus Unicode 15.1/16.0 assignments) unicode 15.0.0", "python 3.12.16 unicode 15.0.0"],
   "count": 186,
   "ranges": [

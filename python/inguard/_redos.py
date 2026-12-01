@@ -15,6 +15,7 @@ import math
 import re
 
 from inguard._types import Lang
+from inguard._unicode_sets import WHITESPACE_EXACT_INTERVALS, class_body
 
 MAX_REGEX_LENGTH: int = 512
 REDOS_PROBE_MS: int = 50
@@ -119,18 +120,7 @@ _DOT_INTERVALS: tuple[Interval, ...] = (
 
 # Exact JS `\s` / `.` sets (Python compiles through the portable helper with JS semantics);
 # used by the polynomial rule so `\s+\S+` does not self-overlap.
-_WHITESPACE_EXACT_INTERVALS: tuple[Interval, ...] = (
-    (0x09, 0x0D),
-    (0x20, 0x20),
-    (0xA0, 0xA0),
-    (0x1680, 0x1680),
-    (0x2000, 0x200A),
-    (0x2028, 0x2029),
-    (0x202F, 0x202F),
-    (0x205F, 0x205F),
-    (0x3000, 0x3000),
-    (0xFEFF, 0xFEFF),
-)
+_WHITESPACE_EXACT_INTERVALS: tuple[Interval, ...] = WHITESPACE_EXACT_INTERVALS
 _DOT_EXACT_INTERVALS: tuple[Interval, ...] = (
     (0x00, 0x09),
     (0x0B, 0x0C),
@@ -758,14 +748,10 @@ class _PortableRegexParser:
         return bounds
 
 
-# Exact ECMA-262 `/u` `\s` code-point set and its exact Unicode complement (`\S`).
-_JS_WS_CLASS_BODY = (
-    r"\x09\x0a\x0b\x0c\x0d \u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000\ufeff"
-)
-_JS_NON_WS_CLASS_BODY = (
-    r"\x00-\x08\x0e-\x1f\x21-\x9f\xa1-\u167f\u1681-\u1fff\u200b-\u2027"
-    r"\u202a-\u202e\u2030-\u205e\u2060-\u2fff\u3001-\ufefe\uff00-\U0010ffff"
-)
+# Exact ECMA-262 `/u` `\s` code-point set and its exact Unicode complement (`\S`), both built
+# from `WHITESPACE_EXACT_INTERVALS` (one source; the divergence sweep checks that table).
+_JS_WS_CLASS_BODY = class_body(_WHITESPACE_EXACT_INTERVALS)
+_JS_NON_WS_CLASS_BODY = class_body(_NON_WHITESPACE_EXACT_INTERVALS)
 
 
 def translate_portable_ecma_pattern(pattern: str) -> str:
@@ -850,10 +836,7 @@ def _check_regex_safety_cached(pattern: str, lang: Lang | None) -> RegexSafetyRe
     return _OK_RESULT
 
 
-_LANG_TRIM_RE = re.compile(
-    "^[\t-\r \u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000\ufeff]+"
-    "|[\t-\r \u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000\ufeff]+$"
-)
+_LANG_TRIM_RE = re.compile(f"^[{_JS_WS_CLASS_BODY}]+|[{_JS_WS_CLASS_BODY}]+$")
 
 
 def _normalize_lang(raw: object) -> Lang | None:

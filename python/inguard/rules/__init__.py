@@ -44,6 +44,7 @@ from inguard._yaml_gate import (
     has_yaml_raw_hazard,
     scan_yaml_events,
 )
+from inguard._unicode_sets import WHITESPACE_EXACT_SET
 from inguard._types import CHANNELS, Doc, Finding, Lang, Span, Unit
 from inguard.normalize import NormalizedText, map_norm_span_to_raw, match_view, normalize
 from inguard.normalize import _is_divergent
@@ -228,9 +229,7 @@ def _compile_cached_rule_regex(expanded: str) -> re.Pattern[str]:
     return compile_portable_ecma_regex(expanded)
 
 
-_WS_SET = frozenset(
-    {0x09, 0x0A, 0x0B, 0x0C, 0x0D, 0x20, 0xA0, 0x1680, 0x2028, 0x2029, 0x202F, 0x205F, 0x3000, 0xFEFF}
-) | frozenset(range(0x2000, 0x200B))
+_WS_SET = WHITESPACE_EXACT_SET
 _PROBE_TARGET_LEN = 2000
 _PROBE_MIN_LEN = 256
 _PROBE_TOTAL_CAP = 120000
