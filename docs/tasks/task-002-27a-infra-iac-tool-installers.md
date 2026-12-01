@@ -108,11 +108,11 @@ in gate 8. No workflow file changes in this task.
 
 ## Acceptance Criteria
 
-- [ ] AC-2.2 (tooling): Trivy and cosign are pinned by version and digest; Trivy's checksum file
+- [x] AC-2.2 (tooling): Trivy and cosign are pinned by version and digest; Trivy's checksum file
   is cosign-verified; the excluded releases appear nowhere.
-- [ ] AC-2.4 (test): TC-UNIT-01 passes.
-- [ ] TC-E2E-01 passes on the host; TC-UNIT-02 passes.
-- [ ] Full regression passes; `scripts/.AGENTS.md` updated.
+- [x] AC-2.4 (test): TC-UNIT-01 passes.
+- [x] TC-E2E-01 passes on the host; TC-UNIT-02 passes.
+- [x] Full regression passes; `scripts/.AGENTS.md` updated.
 
 ## Notes
 

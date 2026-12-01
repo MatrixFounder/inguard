@@ -509,3 +509,30 @@ orchestrator re-computed on return; the orchestrator ran the regression evidence
 - **Integration:** rebased onto `06ae93d` without conflicts; stream regression `npm test` 497/497,
   `pytest` 941 passed / 5 skipped, `run-parity` 1478 / 0 (1465 corpus items, AC-1.6 120),
   `smoke-install-ts` passes; cherry-picked as `e110e0f`.
+- **CI:** run `46708028521` on `36f1569`: all jobs green.
+
+## 002-27a — verified Trivy and cosign installers, tool digests, suppression test (stream s2, worktree `injection-guard-s2`)
+
+- **Round 1** (worktree fingerprint `6bef0af2ed0f`, match): **APPROVED** with two MAJOR test gaps. The
+  reviewer re-derived all three digests (release checksum file, GitHub API, local hash), checked the
+  Trivy bundle certificate (SAN = the reusable-release workflow at `refs/tags/v0.76.2`, GitHub OIDC
+  issuer, chain to Fulcio, signature verified with openssl) and the cosign bundle; no TOCTOU; no
+  failure path leaves a binary. M-1: the suppression test saw only `#checkov:skip=` (missed
+  `trivy:ignore`, the `bridgecrew:` / `cortex:` aliases, mid-comment markers, a root
+  `.checkov.yaml`). M-2: the `verify-blob` arguments were not pinned (`--insecure-ignore-tlog`,
+  `--trusted-root`, an identity regexp passed). MINOR: other downloaders / shell pipes, curl flags
+  (`-k` in combined flags, `~/.curlrc`, no retries or timeouts), installed bytes unchecked, the
+  real-network test in every gate 2 run, the default digest path and `shasum` fallback unexercised,
+  `$'…'` parsing, provenance docs, cosign accepted on `-x` alone. Orchestrator decisions recorded in
+  `deployment-and-ci-cd.md`: exact identity string, pin-time publisher-signature check, a 7-day
+  minimum age for tool binaries at first CI use; the network test is opt-in and 002-27b sets it.
+- **Follow-up check** (`57dfb2922ead`, match): **APPROVED**. Retries cannot keep a partial file; the
+  default `npm test` runs offline under a network-denying sandbox; B1–B4 caught by both the
+  structural and the behaviour layer; `shasum` exists on ubuntu-24.04. Final MINORs applied before
+  commit: cosign is copied into the private temp directory, hashed and run from there; checkov's id
+  grammar; behaviour runs on a minimal PATH and split command words rejected; docs. Verified by the
+  orchestrator in the script and by regression.
+- **Integration:** rebased onto `36f1569` without conflicts; stream regression `npm test` 549 (548 pass,
+  1 opt-in skip), `pytest` 871 passed / 5 skipped, `run-parity` 1470 / 0, `smoke-install-ts` passes,
+  `bash -n` and `shellcheck` clean; the opt-in real-network run passed 72 / 72; cherry-picked as
+  `2de9d59`. The real `cosign verify-blob` and Trivy extraction run in CI with Task 002-27b.

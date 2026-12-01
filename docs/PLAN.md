@@ -265,7 +265,7 @@ One item maps one RTM requirement of [TASK.md](TASK.md) §1 to its tasks:
   - Description File: [002-26](tasks/task-002-26-deploy-ci-structural-tests.md)
   - Priority: High
   - Dependencies: Task 002-25
-- [ ] [R-02] **Task 002-27a** — Verified Trivy and cosign installers, tool digests, suppression
+- [x] [R-02] **Task 002-27a** — Verified Trivy and cosign installers, tool digests, suppression
   test (`[INFRASTRUCTURE]`)
   - Use Cases: UC-3
   - Description File: [002-27a](tasks/task-002-27a-infra-iac-tool-installers.md)
@@ -416,8 +416,8 @@ The `v0.2.0` tag is an operator action after the merge (TASK §3).
     {"id": "002-23", "title": "Deny proxy, harness", "stage": "Stage 3 Test infra", "est": 3, "deps": ["002-10"], "status": "not-started"},
     {"id": "002-24", "title": "Hash locks and bounds", "stage": "Stage 4 CI supply chain", "est": 4, "deps": [], "status": "done"},
     {"id": "002-25", "title": "Hashed CI installs", "stage": "Stage 4 CI supply chain", "est": 4, "deps": ["002-01", "002-19", "002-24"], "status": "done"},
-    {"id": "002-26", "title": "Gate 7 script, CI tests", "stage": "Stage 4 CI supply chain", "est": 4, "deps": ["002-25"], "status": "not-started"},
-    {"id": "002-27a", "title": "IaC tool installers", "stage": "Stage 4 CI supply chain", "est": 3, "deps": [], "status": "in-progress"},
+    {"id": "002-26", "title": "Gate 7 script, CI tests", "stage": "Stage 4 CI supply chain", "est": 4, "deps": ["002-25"], "status": "in-progress"},
+    {"id": "002-27a", "title": "IaC tool installers", "stage": "Stage 4 CI supply chain", "est": 3, "deps": [], "status": "done"},
     {"id": "002-27b", "title": "IaC scan gate", "stage": "Stage 4 CI supply chain", "est": 3, "deps": ["002-24", "002-26", "002-27a", "002-29"], "status": "not-started"},
     {"id": "002-28", "title": "SBOM artifacts", "stage": "Stage 4 CI supply chain", "est": 3, "deps": ["002-27b"], "status": "not-started"},
     {"id": "002-29", "title": "Container port and stop", "stage": "Stage 4 CI supply chain", "est": 3, "deps": ["002-09", "002-10", "002-19", "002-25"], "status": "not-started"},
@@ -476,9 +476,9 @@ gantt
     002-21 Unicode full-set sweeps:active, t002x21, 19, 3ms
   section Stage 4 CI supply chain
     002-24 Hash locks and bounds:done, t002x24, 0, 4ms
-    002-27a IaC tool installers:active, t002x27a, 0, 3ms
+    002-27a IaC tool installers:done, t002x27a, 0, 3ms
     002-25 Hashed CI installs:done, t002x25, 4, 4ms
-    002-26 Gate 7 script, CI tests:t002x26, 8, 4ms
+    002-26 Gate 7 script, CI tests:active, t002x26, 8, 4ms
     002-29 Container port and stop:t002x29, 12, 3ms
     002-27b IaC scan gate:t002x27b, 15, 3ms
     002-28 SBOM artifacts:t002x28, 18, 3ms
@@ -502,10 +502,9 @@ Ready to start — every dependency done:
 - **002-15** Ship wi63-v2 defaults — 4 h, critical path, in progress
 - **002-29** Container port and stop — 3 h, slack 1 h
 - **002-21** Unicode full-set sweeps — 3 h, slack 3 h, in progress
-- **002-26** Gate 7 script, CI tests — 4 h, slack 4 h
+- **002-26** Gate 7 script, CI tests — 4 h, slack 4 h, in progress
 - **002-34** Parallel probe test — 2 h, slack 4 h
 - **002-23** Deny proxy, harness — 3 h, slack 12 h
-- **002-27a** IaC tool installers — 3 h, slack 13 h, in progress
 - **002-36** Version 0.2.0 — 2 h, slack 15 h
 - **002-22** BPE fixture live test — 3 h, slack 16 h
 - **002-33** Encode-variant automaton — 4 h, slack 18 h
