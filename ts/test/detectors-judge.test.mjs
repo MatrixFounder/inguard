@@ -317,7 +317,7 @@ test('B1: detect hard cut-off at deadlineMs + 250 for detectors ignoring deadlin
 
 test('B2: id-shaped rubric without bundled file is a construction error', () => {
   const transport = async () => ({ json: { findings: [] } });
-  assert.throws(() => llmJudge({ transport, rubric: 'wi63-v2', lang: 'en' }), TypeError);
+  assert.throws(() => llmJudge({ transport, rubric: 'wi63-v9', lang: 'en' }), TypeError);
   assert.throws(() => llmJudge({ transport, rubric: 'nonexistent', lang: 'ru' }), TypeError);
   assert.doesNotThrow(() => llmJudge({ transport, rubric: 'wi63-v1', lang: 'ru' }));
   assert.doesNotThrow(() => llmJudge({ transport, rubric: 'WI63-V2', lang: 'en' }), 'uppercase is literal text');

@@ -85,3 +85,22 @@ orchestrator re-computed on return; the orchestrator ran the regression evidence
   developer).
 - **Evidence (orchestrator):** `npm test` 350/350, `pytest` 557 passed / 5 skipped, `run-parity` 1092 / 0,
   both smoke scripts exit 0.
+- **CI:** run `46563229757` on `1296143`: all jobs green.
+
+## 002-05 — stubs: `maxUnits` option, `wi63-v2` rubric assets and pins
+
+- **Round 1** (fingerprint `b33f594b1e04`, match): CHANGES_REQUESTED, `has_critical_issues: false`. MAJOR-1 the
+  TS half of TC-UNIT-04 could not fail (`.mjs` checks no type; removing `maxUnits` stayed green).
+  MAJOR-2 the draft line 30 read as plural ("spanning consecutive units") and contradicted the bound
+  at `N` = 1. MINOR: a single `REQUIRED_RUBRICS` entry drop survived in both runtimes; append instead
+  of a same-length flip; no positive control; `.AGENTS.md` placement; task wording ("does not
+  forward"); unrecorded `wi63-v9` deviation; v2 digests to pin after approval (carried to 002-38).
+- **Round 2** (fingerprint `768207b997f4`, match): **APPROVED**, `has_critical_issues: false`. Line 30 uses
+  "one or more" / "одну или несколько"; `.d.ts` assertion kills four TS type mutants; per-language
+  drop cases kill single-entry drops in both runtimes; positive control kills a vacuity mutant.
+  Duplicate test label (n-1) renamed by the orchestrator.
+- **Rubric digests submitted for operator approval (T2-OQ-4):** `wi63-v2.en.txt`
+  `729b4dd7c2541723572792a90489f3db310a42a9eba90bb453c029e3395c0e1e`, `wi63-v2.ru.txt`
+  `a0b349bef7cc09be9433809ad3e13b5e46712469e7b9f8971402842dd185530f`.
+- **Evidence (orchestrator):** `npm test` 355/355, `pytest` 563 passed / 5 skipped, `run-parity` 1092 / 0,
+  both smoke scripts exit 0.

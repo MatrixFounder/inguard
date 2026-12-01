@@ -376,7 +376,7 @@ def test_b2_unknown_rubric_id_is_construction_error() -> None:
         return JudgeResponse(json={"findings": []})
 
     with pytest.raises(ValueError):
-        LlmJudge(tr, "wi63-v2", "en")
+        LlmJudge(tr, "wi63-v9", "en")
     with pytest.raises(ValueError):
         LlmJudge(tr, "nonexistent", "ru")
     LlmJudge(tr, "wi63-v1", "ru")

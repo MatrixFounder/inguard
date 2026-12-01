@@ -110,6 +110,8 @@ class DetectOptions:
     threshold: float | None = None
     deadline_ms: int | None = None
     retry: DetectRetryContext | None = None
+    max_units: int | None = None
+    """Max consecutive units a judge quote may span (`{{MAX_UNITS}}` of `wi63-v2`); wired by Task 002-14."""
 
 
 @dataclass(frozen=True)

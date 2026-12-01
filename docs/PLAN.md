@@ -129,7 +129,7 @@ One item maps one RTM requirement of [TASK.md](TASK.md) §1 to its tasks:
   - Description File: [002-04](tasks/task-002-04-stub-sidecar-startup-contract.md)
   - Priority: Critical
   - Dependencies: none
-- [ ] [R-07] **Task 002-05** — `maxUnits` option, `wi63-v2` rubric assets and pins, wording
+- [x] [R-07] **Task 002-05** — `maxUnits` option, `wi63-v2` rubric assets and pins, wording
   approval request (`[STUB CREATION]`)
   - Use Cases: UC-2, UC-6
   - Description File: [002-05](tasks/task-002-05-stub-max-units-rubric-v2.md)
@@ -393,7 +393,7 @@ The `v0.2.0` tag is an operator action after the merge (TASK §3).
     {"id": "002-02", "title": "Rules and doc schemas", "stage": "Stage 0 Contracts", "est": 4, "deps": ["002-01"], "status": "done"},
     {"id": "002-03", "title": "Stub URL and options", "stage": "Stage 1 Stubs", "est": 4, "deps": [], "status": "done"},
     {"id": "002-04", "title": "Stub sidecar startup", "stage": "Stage 1 Stubs", "est": 3, "deps": [], "status": "done"},
-    {"id": "002-05", "title": "Stub maxUnits, wi63-v2", "stage": "Stage 1 Stubs", "est": 3, "deps": [], "status": "not-started"},
+    {"id": "002-05", "title": "Stub maxUnits, wi63-v2", "stage": "Stage 1 Stubs", "est": 3, "deps": [], "status": "done"},
     {"id": "002-06", "title": "Stub L1 view, YAML gate", "stage": "Stage 1 Stubs", "est": 3, "deps": ["002-02"], "status": "not-started"},
     {"id": "002-07", "title": "Stub perf counters, redos", "stage": "Stage 1 Stubs", "est": 3, "deps": [], "status": "not-started"},
     {"id": "002-08", "title": "Client URL rules", "stage": "Stage 2 Logic", "est": 4, "deps": ["002-03"], "status": "not-started"},
@@ -451,7 +451,7 @@ gantt
   section Stage 1 Stubs
     002-03 Stub URL and options:done, t002x03, 0, 4ms
     002-04 Stub sidecar startup:done, t002x04, 0, 3ms
-    002-05 Stub maxUnits, wi63-v2:t002x05, 0, 3ms
+    002-05 Stub maxUnits, wi63-v2:done, t002x05, 0, 3ms
     002-07 Stub perf counters, redos:t002x07, 0, 3ms
     002-06 Stub L1 view, YAML gate:t002x06, 8, 3ms
   section Stage 2 Logic
@@ -503,7 +503,6 @@ Ready to start — every dependency done:
 - **002-24** Hash locks and bounds — 4 h, slack 4 h
 - **002-19** Rename test fixtures — 2 h, slack 6 h
 - **002-10** Fail-closed tokenizer pin — 3 h, slack 7 h
-- **002-05** Stub maxUnits, wi63-v2 — 3 h, slack 11 h
 - **002-27a** IaC tool installers — 3 h, slack 13 h
 - **002-07** Stub perf counters, redos — 3 h, slack 18 h
 - **002-20** Parity runner residuals — 3 h, slack 22 h

@@ -101,7 +101,12 @@ _REQUIRED_TEMPLATES: tuple[str, ...] = (
     "fence-judge.ru.txt",
     "fence-judge.en.txt",
 )
-_REQUIRED_RUBRICS: tuple[str, ...] = ("wi63-v1.ru.txt", "wi63-v1.en.txt")
+_REQUIRED_RUBRICS: tuple[str, ...] = (
+    "wi63-v1.ru.txt",
+    "wi63-v1.en.txt",
+    "wi63-v2.ru.txt",
+    "wi63-v2.en.txt",
+)
 
 
 def _sha256_bytes(data: bytes) -> str:

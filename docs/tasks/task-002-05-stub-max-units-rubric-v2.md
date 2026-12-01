@@ -67,7 +67,8 @@ judge built on `wi63-v2` constructs and Task 002-14 fills the substitution.
 #### File: `ts/src/detectors/types.ts`
 
 - `DetectOptions` gains `maxUnits?: number` (ARCHITECTURE §5.1). `Detector.run` and `detect`
-  share this type. The stub `detect` does not forward the value.
+  share this type. `detect` already passes the value through to `run` unchanged (C-12); the stub
+  `llmJudge.run` does not use it (amended 2026-12-01, code review m-6).
 
 #### File: `python/inguard/detectors/types.py`
 
@@ -136,15 +137,25 @@ token `{{MAX_UNITS}}` until Task 002-14 substitutes it.
 
 ## Acceptance Criteria
 
-- [ ] AC-7.1: TC-UNIT-01 passes for both languages.
-- [ ] AC-7.2: TC-UNIT-02 and TC-UNIT-03 pass; `wi63-v1` files and pins are unchanged.
+- [x] AC-7.1: TC-UNIT-01 passes for both languages.
+- [x] AC-7.2: TC-UNIT-02 and TC-UNIT-03 pass; `wi63-v1` files and pins are unchanged.
 - [ ] AC-7.9 (draft): both lines read correctly for `N` = 1, 2, 5.
 - [ ] The approval request with the two digests is in the draft PR; the hand-back links it.
-- [ ] `REQUIRED_RUBRICS` lists in both runtimes name the two v2 files.
-- [ ] Option types exist in both runtimes; TC-E2E-01 passes on the stub.
+- [x] `REQUIRED_RUBRICS` lists in both runtimes name the two v2 files.
+- [x] Option types exist in both runtimes; TC-E2E-01 passes on the stub.
 - [ ] Full regression passes; `.AGENTS.md` files updated.
 
 ## Notes
+
+**Deviations (code review, 2026-12-01).**
+
+- m-7: the "unknown bundled rubric id" example in `ts/test/detectors-judge.test.mjs` and
+  `python/tests/test_detectors_judge.py` moves from `wi63-v2` to `wi63-v9`, because `wi63-v2` now
+  exists.
+- MAJOR-2: line 30 uses "one or more" (EN) and "одну или несколько" (RU), so the main clause
+  stays true at `N` = 1.
+- m-8: Task 002-38 pins the approved v2 digests as literals in TC-UNIT-02 once the operator
+  approves them.
 
 `[STUB CREATION]` task.
 

@@ -95,6 +95,8 @@ export interface DetectOptions {
   readonly deadlineMs?: number;
   readonly signal?: AbortSignal;
   readonly retry?: DetectRetryContext;
+  /** Max consecutive units a judge quote may span (`{{MAX_UNITS}}` of `wi63-v2`); wired by Task 002-14. */
+  readonly maxUnits?: number;
 }
 
 export interface DetectResult {

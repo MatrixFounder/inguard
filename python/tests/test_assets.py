@@ -176,7 +176,7 @@ def test_unit_manifests_pin_all_templates_and_rubrics() -> None:
             assert "detector_itself" in system_part
 
     rubrics_dir = resolve_resource_path("assets", "rubrics")
-    expected_rubrics = ["wi63-v1.ru.txt", "wi63-v1.en.txt"]
+    expected_rubrics = ["wi63-v1.ru.txt", "wi63-v1.en.txt", "wi63-v2.ru.txt", "wi63-v2.en.txt"]
     _verify_manifest(rubrics_dir, "rubrics.sha256", expected_rubrics)
 
     judge_schema = get_schema("judge-response")

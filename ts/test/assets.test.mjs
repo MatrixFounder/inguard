@@ -199,7 +199,7 @@ test('TC-UNIT-01: templates.sha256 and rubrics.sha256 match all on-disk assets w
     }
 
     const rubricsDir = rootMod.resolvePackagePath('assets', 'rubrics');
-    const expectedRubrics = ['wi63-v1.ru.txt', 'wi63-v1.en.txt'];
+    const expectedRubrics = ['wi63-v1.ru.txt', 'wi63-v1.en.txt', 'wi63-v2.ru.txt', 'wi63-v2.en.txt'];
     verifyManifest(rubricsDir, 'rubrics.sha256', expectedRubrics);
 
     const judgeSchema = schemasMod.getSchema('judge-response');

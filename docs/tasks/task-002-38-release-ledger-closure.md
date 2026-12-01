@@ -110,6 +110,12 @@ Follow-up when the approval arrives after this task is `done` (N-3):
 - checkov closure release dates (age rule) and any flag difference of ARCHITECTURE §10.2.
 - Before and after timings of WI-1, WI-2, WI-3 (AC-12.5), for the tasks that landed.
 
+#### Carried from the Task 002-05 code review (m-8)
+
+- After the T2-OQ-4 approval, pin the approved `wi63-v2.{en,ru}.txt` sha256 values as literals in
+  TC-UNIT-02 of `ts/test/stub-max-units.test.mjs` and `python/tests/test_stub_max_units.py`, so a
+  later re-pinned wording drift fails.
+
 ### Component Integration
 
 Record bodies are data. A record body that disagrees with TASK 002 is not edited beyond the
