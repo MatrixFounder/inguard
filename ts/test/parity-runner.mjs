@@ -530,6 +530,8 @@ async function evalRunGuard() {
       audit_sha256: canonical.sha256Canonical(audit),
       prefilter_calls: counters.prefilter,
       judge_attempts: counters.judgeAttempts,
+      // byte parity of every judge `system` text (rule C-12), pinned as a digest per call
+      judge_system_sha256: counters.judgeSystems.map(sha256Hex),
     };
     if (vector.expect.tokenizer_calls !== undefined) r.tokenizer_calls = counters.tokenizer;
     return r;

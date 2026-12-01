@@ -641,6 +641,8 @@ async def eval_run_guard() -> dict[str, Any]:
             "audit_sha256": sha256_canonical(audit),
             "prefilter_calls": counters["prefilter"],
             "judge_attempts": counters["judge_attempts"],
+            # byte parity of every judge `system` text (rule C-12), pinned as a digest per call
+            "judge_system_sha256": [hashlib.sha256(t.encode("utf-8")).hexdigest() for t in counters["judge_systems"]],
         }
         if vector["expect"].get("tokenizer_calls") is not None:
             r["tokenizer_calls"] = counters["tokenizer"]

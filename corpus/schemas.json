@@ -191,6 +191,196 @@
       "valid": false
     },
     {
+      "id": "policy-max-units-max-safe",
+      "schema": "inguard.policy/1",
+      "document": {
+        "schema": "inguard.policy/1",
+        "policy_id": "default-v1",
+        "version": "1.0.0",
+        "defaults": {
+          "channels": [
+            "transcript",
+            "title"
+          ],
+          "l0": {
+            "enabled": true,
+            "lang": "ru"
+          },
+          "normalize": {
+            "format_chars": true,
+            "nfkc": true
+          },
+          "secrets": {
+            "enabled": true,
+            "kinds": [
+              "sk",
+              "ghp",
+              "akia",
+              "openai_key"
+            ],
+            "placeholder": "[удалено: <kind>]",
+            "max_encoded_token_len": 4096
+          },
+          "l1": {
+            "packs": [
+              "ru-core",
+              "en-core"
+            ],
+            "on_hit": "escalate"
+          },
+          "l2": {
+            "prefilter": "horizon",
+            "judge": "wi63",
+            "judge_coverage": "flagged_windows",
+            "threshold": 0.5,
+            "max_tokens": 1024,
+            "overlap_tokens": 128
+          },
+          "severity_actions": {
+            "critical": "mark",
+            "high": "mark",
+            "medium": "audit",
+            "low": "pass"
+          },
+          "on_detector_error": "hold",
+          "span": {
+            "required": true,
+            "max_units": 9007199254740991,
+            "max_retries": 1,
+            "on_invalid_critical_span": "hold"
+          },
+          "output": {
+            "on_hit": "mark",
+            "protected": [
+              {
+                "id": "sys-prompt-1",
+                "text": "secret instructions"
+              }
+            ],
+            "urls": {
+              "allow_schemes": [
+                "https"
+              ],
+              "allow_prefixes": [
+                "https://example.com/docs"
+              ]
+            },
+            "secrets": true
+          },
+          "audit": {
+            "enabled": true
+          }
+        },
+        "tenants": {
+          "default": {
+            "types": {
+              "call": {
+                "channels": [
+                  "transcript"
+                ]
+              }
+            }
+          }
+        }
+      },
+      "valid": true
+    },
+    {
+      "id": "policy-max-units-above-max-safe",
+      "schema": "inguard.policy/1",
+      "document": {
+        "schema": "inguard.policy/1",
+        "policy_id": "default-v1",
+        "version": "1.0.0",
+        "defaults": {
+          "channels": [
+            "transcript",
+            "title"
+          ],
+          "l0": {
+            "enabled": true,
+            "lang": "ru"
+          },
+          "normalize": {
+            "format_chars": true,
+            "nfkc": true
+          },
+          "secrets": {
+            "enabled": true,
+            "kinds": [
+              "sk",
+              "ghp",
+              "akia",
+              "openai_key"
+            ],
+            "placeholder": "[удалено: <kind>]",
+            "max_encoded_token_len": 4096
+          },
+          "l1": {
+            "packs": [
+              "ru-core",
+              "en-core"
+            ],
+            "on_hit": "escalate"
+          },
+          "l2": {
+            "prefilter": "horizon",
+            "judge": "wi63",
+            "judge_coverage": "flagged_windows",
+            "threshold": 0.5,
+            "max_tokens": 1024,
+            "overlap_tokens": 128
+          },
+          "severity_actions": {
+            "critical": "mark",
+            "high": "mark",
+            "medium": "audit",
+            "low": "pass"
+          },
+          "on_detector_error": "hold",
+          "span": {
+            "required": true,
+            "max_units": 9007199254740992,
+            "max_retries": 1,
+            "on_invalid_critical_span": "hold"
+          },
+          "output": {
+            "on_hit": "mark",
+            "protected": [
+              {
+                "id": "sys-prompt-1",
+                "text": "secret instructions"
+              }
+            ],
+            "urls": {
+              "allow_schemes": [
+                "https"
+              ],
+              "allow_prefixes": [
+                "https://example.com/docs"
+              ]
+            },
+            "secrets": true
+          },
+          "audit": {
+            "enabled": true
+          }
+        },
+        "tenants": {
+          "default": {
+            "types": {
+              "call": {
+                "channels": [
+                  "transcript"
+                ]
+              }
+            }
+          }
+        }
+      },
+      "valid": false
+    },
+    {
       "id": "finding-valid",
       "schema": "inguard.finding/1",
       "document": {

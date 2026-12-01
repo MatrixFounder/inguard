@@ -41,10 +41,10 @@ test('TC-E2E-01: scripts/run-parity.mjs exits 0 with zero TS/Python diffs over a
   const r = runParity();
   assert.equal(r.signal, null, `signal ${r.signal}`);
   assert.equal(r.status, 0, `exit ${r.status}\n${r.stderr.slice(-3000)}`);
-  // exact pins: 1457 corpus items (4 restricted to one runtime) + 17 runner-generated entries
-  assert.match(r.stderr, /TOTAL\s+files=15 compared=1470 diffs=0/);
-  assert.match(r.stderr, /expected: corpus-items=1457 \(runtime-restricted: 4\) runner-generated=17/);
-  assert.match(r.stderr, /AC-1\.6: 108 \(runtime x vector\) AuditRecord\[\] scanned/);
+  // exact pins: 1465 corpus items (4 restricted to one runtime) + 17 runner-generated entries
+  assert.match(r.stderr, /TOTAL\s+files=15 compared=1478 diffs=0/);
+  assert.match(r.stderr, /expected: corpus-items=1465 \(runtime-restricted: 4\) runner-generated=17/);
+  assert.match(r.stderr, /AC-1\.6: 120 \(runtime x vector\) AuditRecord\[\] scanned/);
   assert.match(r.stderr, /lintRulePack \(ts\): en-core\.yaml=ok ru-core\.yaml=ok/);
   assert.match(r.stderr, /lintRulePack \(python\): en-core\.yaml=ok ru-core\.yaml=ok/);
   assert.match(r.stderr, /unicode-divergence --check: ok/);

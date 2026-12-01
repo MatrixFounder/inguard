@@ -91,8 +91,8 @@ def test_unit_v2_tamper_and_missing_fail(tmp_path: Path) -> None:
 
 
 @pytest.mark.parametrize("lang", ["en", "ru"])
-async def test_e2e_judge_on_v2_keeps_literal_token(lang: str) -> None:
-    """TC-E2E-01 & TC-UNIT-04: wi63-v2 judge builds; stub keeps the literal token; option builds."""
+async def test_e2e_judge_on_v2_substitutes_digits(lang: str) -> None:
+    """TC-E2E-01 & TC-UNIT-04: wi63-v2 judge builds; the token becomes the digits; option builds."""
     calls: list[JudgeRequest] = []
 
     async def transport(req: JudgeRequest) -> JudgeResponse:
@@ -109,4 +109,5 @@ async def test_e2e_judge_on_v2_keeps_literal_token(lang: str) -> None:
     res = await detect(ws, judge, opts)
     assert res.errors == ()
     assert len(calls) == 1
-    assert "{{MAX_UNITS}}" in calls[0].system
+    assert "{{MAX_UNITS}}" not in calls[0].system
+    assert ("(maximum number of units: 3)" if lang == "en" else "(максимальное число реплик: 3)") in calls[0].system

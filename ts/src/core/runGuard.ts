@@ -336,6 +336,13 @@ async function pipeline(
     return failClosed(ctx, [{ source: 'core:policy', code: 'policy_invalid' }], endLatency(), policy);
   }
 
+  // Rule C-12: `span.max_units` must be a positive safe integer before any detector call (the schema bounds it
+  // to 1..2^53-1; a hand-built resolution is checked here), else always-hold `policy_invalid`.
+  const spanMaxUnits: unknown = policy.span.max_units;
+  if (typeof spanMaxUnits !== 'number' || !Number.isSafeInteger(spanMaxUnits) || spanMaxUnits < 1) {
+    return failClosed(ctx, [{ source: 'core:runguard', code: 'policy_invalid' }], endLatency(), policy);
+  }
+
   const errors: DetectorError[] = [];
   let l2 = prefilterOn || judgeOn;
   if ((prefilterOn && prefilter === undefined) || (judgeOn && judge === undefined) || (l2 && tokenizer === undefined)) {
@@ -506,7 +513,7 @@ async function pipeline(
         const jd = judge!;
         const selected =
           policy.l2.judge_coverage === 'all_windows' ? [...wins] : wins.filter((w) => flagged.has(w.idx));
-        const maxUnits = policy.span.max_units;
+        const maxUnits = spanMaxUnits; // the value checked above (read once)
         const evaluate = (
           res: DetectResult,
           sent: readonly Window[],
@@ -567,7 +574,7 @@ async function pipeline(
           if (rem1 !== undefined && rem1 <= 0) {
             addError(errors, judgeSource, 'judge_timeout');
           } else {
-            const res = await detect(selected, jd, { ...deadlineOpt(rem1), ...signalOpt });
+            const res = await detect(selected, jd, { ...deadlineOpt(rem1), ...signalOpt, maxUnits });
             for (const e of res.errors ?? []) addError(errors, e.source, e.code);
             const ev = evaluate(res, selected, 1);
             for (const e of ev.errors) addError(errors, e.source, e.code);
@@ -606,6 +613,7 @@ async function pipeline(
             const res = await detect(sent, jd, {
               ...deadlineOpt(rem),
               ...signalOpt,
+              maxUnits,
               retry: { attempt: attemptNo, reasons },
             });
             if ((res.errors ?? []).length > 0) {

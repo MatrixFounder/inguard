@@ -44,6 +44,8 @@ export interface LlmJudgeOptions {
 }
 
 const DEFAULT_DEADLINE_MS = 30_000;
+const DEFAULT_MAX_UNITS = 2;
+const MAX_UNITS_TOKEN = '{{MAX_UNITS}}';
 const MAX_TIMER_MS = 2_147_483_647;
 const RUBRIC_ID_RE = /^[a-z0-9][a-z0-9._-]{0,63}$/;
 const CALL_ID_RE =
@@ -218,9 +220,13 @@ function validateReply(json: unknown): Record<string, unknown>[] | null {
  *
  * @param opts - Consumer transport, rubric identifier/text, language, and optional `id`, `revision`,
  *   `maxTokens`. `undefined` and `null` mean absent for `id`, `revision` and `rng`; `maxTokens: null` is rejected (rule C-11).
- * @returns `Detector` whose `run` fences each window per attempt and validates replies.
+ * @returns `Detector` whose `run` fences each window per attempt and validates replies. Per call it reads
+ *   `runOpts.maxUnits` once (rule C-12): `undefined` / `null` mean `2`; anything but a `number` that is a
+ *   positive safe integer adds `judge_error` and sends no transport call; every `{{MAX_UNITS}}` of the rubric
+ *   is replaced by the decimal digits before the text joins the `system` block.
  * @throws {TypeError} On an invalid transport, language, `id`, `revision` (1..128 code points, single-line
- *   identifier), `maxTokens` (positive safe integer), or unknown bundled rubric id.
+ *   identifier), `maxTokens` (positive safe integer), unknown bundled rubric id, or a literal rubric that
+ *   holds an unpaired surrogate.
  */
 export function llmJudge(opts: LlmJudgeOptions): Detector {
   if (!isPlainObject(opts)) {
@@ -236,6 +242,9 @@ export function llmJudge(opts: LlmJudgeOptions): Detector {
   }
   if (typeof rubric !== 'string' || rubric.length === 0) {
     throw new TypeError('llmJudge: rubric must be a non-empty string');
+  }
+  if (/\p{Surrogate}/u.test(rubric)) {
+    throw new TypeError('llmJudge: rubric must not contain an unpaired surrogate');
   }
   const rubricId = RUBRIC_ID_RE.test(rubric) ? rubric : null;
   if (rubricId !== null) {
@@ -278,6 +287,14 @@ export function llmJudge(opts: LlmJudgeOptions): Detector {
         }
         total = dl;
       }
+      // Read once (rule C-11); `undefined` and `null` mean absent. Rule C-12: absent -> 2.
+      const muRaw: unknown = runOpts?.maxUnits;
+      const maxUnits: unknown = muRaw === undefined || muRaw === null ? DEFAULT_MAX_UNITS : muRaw;
+      if (typeof maxUnits !== 'number' || !Number.isSafeInteger(maxUnits) || maxUnits < 1) {
+        addError('judge_error');
+        return { findings, windowMeta, errors };
+      }
+      const unitsText = String(maxUnits);
       const retry = runOpts?.retry;
       const attempt =
         retry !== undefined && retry !== null && Number.isInteger(retry.attempt)
@@ -317,7 +334,7 @@ export function llmJudge(opts: LlmJudgeOptions): Detector {
           const note = attempt > 1 ? retryNote(retry?.reasons ?? [], lang) : '';
           req = {
             purpose: 'guard' as const,
-            system: `${fenced.system}\n\n${rubricText}${note}`,
+            system: `${fenced.system}\n\n${rubricText.split(MAX_UNITS_TOKEN).join(unitsText)}${note}`,
             user: fenced.user,
             jsonSchema: getSchema('judge-response'),
             deadlineMs: Math.max(1, Math.floor(remaining)),
@@ -525,7 +542,8 @@ async function runWithCutoff(
  *
  * @param ws - Normalized windows to evaluate.
  * @param detector - Classifier or judge detector instance.
- * @param opts - Optional threshold, deadline, abort signal, and retry context.
+ * @param opts - Optional threshold, deadline, abort signal, retry context, and `maxUnits` (forwarded unchanged, not
+ *   validated here; a judge validates it, rule C-12; any other detector ignores it).
  * @returns `DetectResult` from the detector, or an error-only result on failure.
  */
 export async function detect(

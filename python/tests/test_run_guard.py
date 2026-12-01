@@ -14,6 +14,8 @@ import re
 import time
 from typing import Any
 
+import pytest
+
 from inguard._canonical import sha256_canonical
 from inguard._schemas import validate_schema
 from inguard.core import (
@@ -203,6 +205,7 @@ class WrappedJudge:
 
         async def transport(req):
             counters["judge_attempts"].append(req.attempt)
+            counters["judge_systems"].append(req.system)
             if self.idx >= len(spec["responses"]):
                 raise RuntimeError("recorded transport exhausted")
             item = spec["responses"][self.idx]
@@ -221,7 +224,12 @@ class WrappedJudge:
             self.rng_count += 1
             return bytes([self.rng_count]) * 16
 
-        self.inner = LlmJudge(transport=transport, rubric="wi63-v1", lang="ru", rng=rng)
+        self.inner = LlmJudge(
+            transport=transport,
+            rubric=spec["rubric"] if spec.get("rubric") is not None else "wi63-v1",
+            lang=spec["lang"] if spec.get("lang") is not None else "ru",
+            rng=rng,
+        )
 
     @property
     def id(self) -> str:
@@ -266,7 +274,7 @@ def build_adapters(vector: dict[str, Any]):
         isinstance(spec.get(k), dict) and spec[k].get("advance_ms") is not None for k in ("tokenizer", "judge")
     )
     counters: dict[str, Any] = {
-        "tokenizer": 0, "prefilter": 0, "judge_attempts": [], "judge_runs": [], "budget": budget,
+        "tokenizer": 0, "prefilter": 0, "judge_attempts": [], "judge_systems": [], "judge_runs": [], "budget": budget,
     }
     kw: dict[str, Any] = {"now": make_clock(), "audit_context": audit_context()}
     if spec.get("deadline_ms") is not None:
@@ -308,6 +316,18 @@ async def test_tc_e2e_01_corpus_vectors_match_golden() -> None:
         assert [r.record_kind for r in res.audit] == e["kinds"], tag
         assert counters["prefilter"] == e["prefilter_calls"], tag
         assert counters["judge_attempts"] == e["judge_calls"], tag
+        if "judge_system_states" in e:
+            # AC-7.6: the quote-length line of every recorded system text states the policy value (pinned phrases).
+            n = e["judge_system_states"]
+            phrase = (
+                f"(maximum number of units: {n})"
+                if v["adapters"]["judge"]["lang"] == "en"
+                else f"(максимальное число реплик: {n})"
+            )
+            assert len(counters["judge_systems"]) == len(e["judge_calls"]), tag
+            for system in counters["judge_systems"]:
+                assert phrase in system, tag
+                assert "{{MAX_UNITS}}" not in system, tag
         if "tokenizer_calls" in e:
             assert counters["tokenizer"] == e["tokenizer_calls"], tag
         assert validate_schema("decision", plain(res.decision)).ok is True, tag
@@ -1611,3 +1631,127 @@ async def test_r4_tokenizer_stage_timeout_is_exactly_the_remaining_budget() -> N
         module.asyncio = real  # type: ignore[attr-defined]
     assert recorded == [0.1]
     assert [(e.source, e.code) for e in r.decision.errors] == [("core:tokenizer", "tokenizer_timeout")]
+
+
+# ---------------------------------------------------------------------------
+# Task 002-14 (rule C-12): `span.max_units` pre-check
+# ---------------------------------------------------------------------------
+
+
+class _LieInt(int):
+    """An `int` subclass whose comparisons, `__repr__` and `__class__` lie (exact-copy check must ignore all)."""
+
+    def __lt__(self, other):  # type: ignore[override]
+        return True
+
+    __le__ = __gt__ = __ge__ = __lt__  # every comparison claims True (passes `1 <= x <= 2**53-1` and `x < 1`)
+
+    def __eq__(self, other):  # type: ignore[override]
+        return True
+
+    __hash__ = int.__hash__
+
+    def __repr__(self) -> str:
+        return "evil"
+
+    @property  # type: ignore[misc]
+    def __class__(self):  # noqa: D105
+        return str
+
+
+def _with_max_units(resolved: Any, value: Any) -> Any:
+    import dataclasses
+
+    span = dataclasses.replace(resolved.policy.span, max_units=value)
+    return dataclasses.replace(resolved, policy=dataclasses.replace(resolved.policy, span=span))
+
+
+@pytest.mark.parametrize(
+    "make",
+    [lambda: 0, lambda: -1, lambda: 1.5, lambda: "3", lambda: 3.0, lambda: True, lambda: False, lambda: 2**53,
+     lambda: None, lambda: [], lambda: _LieInt(0), lambda: _LieInt(2**60)],
+    ids=["0", "-1", "1.5", "str", "3.0", "True", "False", "2^53", "None", "list", "lie0", "lie2^60"],
+)
+async def test_max_units_prechecked_hand_built_resolution(make: Any) -> None:
+    """A hand-built resolution with a bad `span.max_units` -> always-hold `core:runguard/policy_invalid`, no judge call."""
+    value = make()
+    lk = policy_input(ALL)
+    resolved = resolve_policy(lk.policy_doc, PolicyKey(tenant="default", type="default", channel="transcript"))
+    judge = StubJudge([{}])
+    r = await run_guard(DOC(SAY), _with_max_units(resolved, value), plain_adapters(judge=judge))
+    assert r.decision.action == "hold"
+    assert [(e.source, e.code) for e in r.decision.errors] == [("core:runguard", "policy_invalid")]
+    assert judge.runs == []
+
+
+async def test_max_units_precheck_accepts_the_largest_safe_integer() -> None:
+    lk = policy_input(ALL)
+    resolved = resolve_policy(lk.policy_doc, PolicyKey(tenant="default", type="default", channel="transcript"))
+    judge = StubJudge([{}])
+    r = await run_guard(DOC(SAY), _with_max_units(resolved, 2**53 - 1), plain_adapters(judge=judge))
+    assert r.decision.errors == ()
+    assert judge.runs and judge.runs[0][1].max_units == 2**53 - 1
+
+
+# ---------------------------------------------------------------------------
+# Task 002-14 round 2: the checked `max_units` is the value every later use sees
+# ---------------------------------------------------------------------------
+
+
+class _FlipSpan:
+    """A span config whose `max_units` property answers 3 on the first read and 0 afterwards."""
+
+    required = True
+    max_retries = 1
+    on_invalid_critical_span = "hold"
+
+    def __init__(self) -> None:
+        self.reads = 0
+
+    @property
+    def max_units(self) -> int:
+        self.reads += 1
+        return 3 if self.reads == 1 else 0
+
+
+async def test_max_units_read_once_and_the_checked_value_is_used() -> None:
+    import dataclasses
+
+    lk = policy_input(ALL)
+    resolved = resolve_policy(lk.policy_doc, PolicyKey(tenant="default", type="default", channel="transcript"))
+    span = _FlipSpan()
+    flipped = dataclasses.replace(resolved, policy=dataclasses.replace(resolved.policy, span=span))
+    judge = StubJudge([{}])
+    r = await run_guard(DOC(SAY), flipped, plain_adapters(judge=judge))
+    assert span.reads == 1
+    assert r.decision.errors == ()
+    assert [opts.max_units for _, opts in judge.runs] == [3]
+
+
+async def test_lying_int_max_units_judge_and_verify_span_both_use_the_exact_value() -> None:
+    """`max_units_3_en_retry` with a lying `int(1)`: both judge calls state 1 and a 3-unit quote no longer verifies."""
+    vector = next(v for v in CORPUS["vectors"] if v["id"] == "max_units_3_en_retry")
+    lk = lookup(vector)
+    resolved = resolve_policy(lk.policy_doc, PolicyKey(tenant="default", type="default", channel="transcript"))
+    lying = _with_max_units(resolved, _LieInt(1))
+    adapters, counters = build_adapters(vector)
+    r = await run_guard(to_doc(vector["doc"]), lying, adapters)
+    assert counters["judge_attempts"] == [1, 2]
+    assert len(counters["judge_systems"]) == 2
+    for system in counters["judge_systems"]:
+        assert "(maximum number of units: 1)" in system
+    assert len(r.decision.findings) == 0, "a 3-unit quote must not verify under a limit of 1"
+
+
+@pytest.mark.parametrize("bad", [0, 1.5, "3"])
+async def test_invalid_max_units_stops_before_any_prefilter_or_tokenizer_call(bad: Any) -> None:
+    lk = policy_input({"l2": {"prefilter": PRE, "max_tokens": 40, "overlap_tokens": 0}})
+    resolved = resolve_policy(lk.policy_doc, PolicyKey(tenant="default", type="default", channel="transcript"))
+    counters: dict[str, Any] = {"tokenizer": 0, "prefilter": 0, "budget": _FakeBudgetClock()}
+    judge = StubJudge([{}])
+    adapters = plain_adapters(
+        tokenizer=CountingTokenizer(counters), prefilter=StubPrefilter({}, counters), judge=judge
+    )
+    r = await run_guard(DOC(SAY), _with_max_units(resolved, bad), adapters)
+    assert [(e.source, e.code) for e in r.decision.errors] == [("core:runguard", "policy_invalid")]
+    assert counters["prefilter"] == 0 and counters["tokenizer"] == 0 and judge.runs == []

@@ -347,6 +347,20 @@ async def _pipeline(
             ctx, [DetectorError(source="core:policy", code="policy_invalid")], end_latency(), policy
         )
 
+    # Rule C-12: `span.max_units` must be an exact positive safe int before any detector call (the schema bounds
+    # it to 1..2**53-1; a hand-built resolution is checked here), else always-hold `policy_invalid`.
+    span_max_units: Any = policy.span.max_units  # read once; the exact copy below is used for every later use
+    mu_type = type(span_max_units)
+    if issubclass(mu_type, bool) or not issubclass(mu_type, int):
+        return _fail_closed(
+            ctx, [DetectorError(source="core:runguard", code="policy_invalid")], end_latency(), policy
+        )
+    checked_max_units = int.__add__(span_max_units, 0)
+    if not 1 <= checked_max_units <= 2**53 - 1:
+        return _fail_closed(
+            ctx, [DetectorError(source="core:runguard", code="policy_invalid")], end_latency(), policy
+        )
+
     errors: list[DetectorError] = []
     l2 = prefilter_on or judge_on
     if (
@@ -492,7 +506,7 @@ async def _pipeline(
                     if policy.l2.judge_coverage == "all_windows"
                     else [w for w in wins if w.idx in flagged]
                 )
-                max_units = policy.span.max_units
+                max_units = checked_max_units
 
                 def evaluate(
                     res: Any, sent: list[Window], attempt: int
@@ -553,7 +567,7 @@ async def _pipeline(
                     if rem1 is not None and rem1 <= 0:
                         _add_error(errors, judge_source, "judge_timeout")
                     else:
-                        res = await detect(selected, judge, DetectOptions(deadline_ms=rem1))
+                        res = await detect(selected, judge, DetectOptions(deadline_ms=rem1, max_units=max_units))
                         for e in res.errors:
                             _add_error(errors, e.source, e.code)
                         v, d, er = evaluate(res, selected, 1)
@@ -594,6 +608,7 @@ async def _pipeline(
                             judge,
                             DetectOptions(
                                 deadline_ms=rem,
+                                max_units=max_units,
                                 retry=DetectRetryContext(attempt=attempt_no, reasons=reasons),
                             ),
                         )

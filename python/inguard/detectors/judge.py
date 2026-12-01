@@ -74,6 +74,11 @@ def _classify_transport_error(err: BaseException) -> ErrorCode:
         return "judge_error"
 
 
+_DEFAULT_MAX_UNITS = 2
+_MAX_SAFE_INT = 2**53 - 1
+_MAX_UNITS_TOKEN = "{{MAX_UNITS}}"
+
+
 def _rubric_path(rubric: str, lang: Lang) -> Any:
     return resolve_resource_path("assets", "rubrics", f"{rubric}.{lang}.txt")
 
@@ -174,8 +179,11 @@ class LlmJudge:
         ValueError: At construction, for an invalid transport, `lang`, `rubric`, `detector_id`, an unknown
             bundled rubric id, a `revision` that is not a single-line identifier of 1..128 code points, or a
             `max_tokens` that is not a positive safe integer (`int`, not `bool`, at most `2**53 - 1`; `None`
-            is rejected). `detector_id=None` and `revision=None` mean absent. At run time, a transport
-            `ValueError` (any subclass) is `judge_invalid`.
+            is rejected), or a literal `rubric` holding an unpaired surrogate (rule C-12). `detector_id=None`
+            and `revision=None` mean absent. At run time, a transport `ValueError` (any subclass) is
+            `judge_invalid`. `run` never raises for `opts.max_units` (rule C-12): `None` means 2, and a value
+            that is not an exact positive safe `int` (not a `bool`, `1..2**53 - 1`) is `judge_error` with no
+            transport call. Every `{{MAX_UNITS}}` in the rubric is replaced per call by the decimal digits.
     """
 
     def __init__(
@@ -194,6 +202,10 @@ class LlmJudge:
             raise ValueError(f"LlmJudge: invalid lang {lang!r}")
         if not isinstance(rubric, str) or rubric == "":
             raise ValueError("LlmJudge: rubric must be a non-empty string")
+        try:
+            rubric.encode("utf-8")
+        except UnicodeEncodeError:
+            raise ValueError("LlmJudge: rubric must not contain an unpaired surrogate") from None
         rubric_id = rubric if _RUBRIC_ID_RE.match(rubric) else None
         if rubric_id is not None:
             try:
@@ -252,7 +264,8 @@ class LlmJudge:
 
         Args:
             ws: Normalized windows to evaluate (one fenced transport call each).
-            opts: Optional `deadline_ms` and A5 `retry` context.
+            opts: Optional `deadline_ms`, A5 `retry` context and `max_units` (the `{{MAX_UNITS}}` quote limit of
+                the rubric, rule C-12; `None` = 2, invalid = `judge_error` and no transport call).
 
         Returns:
             `DetectResult` with `severity=None` L2 findings, `WindowMeta` carrying
@@ -275,6 +288,19 @@ class LlmJudge:
                 add_error("judge_timeout")
                 return DetectResult(findings=(), window_meta=(), errors=tuple(errors))
             total_ms = dl
+        # Read once (rule C-11); None means absent. Rule C-12: absent -> 2.
+        mu_raw: Any = opts.max_units if opts is not None else None
+        max_units: Any = _DEFAULT_MAX_UNITS if mu_raw is None else mu_raw
+        mu_type = type(max_units)
+        if issubclass(mu_type, bool) or not issubclass(mu_type, int):
+            add_error("judge_error")
+            return DetectResult(findings=(), window_meta=(), errors=tuple(errors))
+        # Exact int copy: a subclass cannot override the comparison, `__repr__` or `__class__` (same check as `max_tokens`).
+        plain_units = int.__add__(max_units, 0)
+        if not 1 <= plain_units <= _MAX_SAFE_INT:
+            add_error("judge_error")
+            return DetectResult(findings=(), window_meta=(), errors=tuple(errors))
+        units_text = int.__repr__(plain_units)
         retry = opts.retry if opts is not None else None
         attempt = 1
         if retry is not None and isinstance(retry.attempt, int) and not isinstance(retry.attempt, bool):
@@ -311,7 +337,7 @@ class LlmJudge:
                 note = _retry_note(retry.reasons if retry is not None else (), self.lang) if attempt > 1 else ""
                 request = JudgeRequest(
                     purpose="guard",
-                    system=f"{fenced.system}\n\n{rubric_text}{note}",
+                    system=f"{fenced.system}\n\n{rubric_text.replace(_MAX_UNITS_TOKEN, units_text)}{note}",
                     user=fenced.user,
                     json_schema=get_schema("judge-response"),
                     deadline_ms=max(1, int(remaining_ms)),
@@ -573,7 +599,8 @@ async def detect(
     Args:
         ws: Normalized windows to evaluate.
         detector: Classifier or judge detector instance.
-        opts: Optional threshold, deadline, and retry context.
+        opts: Optional threshold, deadline, retry context and `max_units` (forwarded unchanged and not validated
+            here; a judge validates it, rule C-12; any other detector ignores it).
 
     Returns:
         The detector's `DetectResult`, or an error-only result on failure.

@@ -212,7 +212,7 @@
       "additionalProperties": false,
       "properties": {
         "required": { "const": true },
-        "max_units": { "type": "integer", "minimum": 1 },
+        "max_units": { "type": "integer", "minimum": 1, "maximum": 9007199254740991 },
         "max_retries": { "type": "integer", "minimum": 0 },
         "on_invalid_critical_span": {
           "type": "string",

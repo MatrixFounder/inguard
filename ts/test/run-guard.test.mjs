@@ -69,6 +69,17 @@ for (const [label, core, det] of MODS) {
       assert.deepEqual(res.audit.map((r) => r.record_kind), e.kinds, `${tag} audit kinds`);
       assert.equal(counters.prefilter, e.prefilter_calls, `${tag} prefilter calls`);
       assert.deepEqual(counters.judgeAttempts, e.judge_calls, `${tag} judge attempts`);
+      if (e.judge_system_states !== undefined) {
+        // AC-7.6: the quote-length line of every recorded `system` text states the policy value (pinned phrases).
+        const phrase = v.adapters.judge.lang === 'en'
+          ? `(maximum number of units: ${e.judge_system_states})`
+          : `(максимальное число реплик: ${e.judge_system_states})`;
+        assert.equal(counters.judgeSystems.length, e.judge_calls.length, `${tag} recorded systems`);
+        for (const system of counters.judgeSystems) {
+          assert.ok(system.includes(phrase), `${tag} states ${e.judge_system_states}`);
+          assert.ok(!system.includes('{{MAX_UNITS}}'), `${tag} token replaced`);
+        }
+      }
       if (e.tokenizer_calls !== undefined) assert.equal(counters.tokenizer, e.tokenizer_calls, `${tag} tokenizer calls`);
       assert.equal(schemas.validateSchema('decision', res.decision).ok, true, `${tag} decision schema`);
       for (const row of res.audit) assert.equal(schemas.validateSchema('audit', row).ok, true, `${tag} audit schema`);
@@ -1142,6 +1153,89 @@ for (const [label, core, det] of MODS) {
       assert.deepEqual(r.decision.errors, [{ source: 'core:tokenizer', code: 'tokenizer_timeout' }]);
     } finally {
       globalThis.setTimeout = realSet;
+    }
+  });
+}
+
+// ---------------------------------------------------------------------------
+// Task 002-14 (rule C-12): `span.max_units` pre-check
+// ---------------------------------------------------------------------------
+
+for (const [label, core, det] of MODS) {
+  const withMaxUnits = (resolved, value) => ({
+    ok: true,
+    policy: { ...resolved.policy, span: { ...resolved.policy.span, max_units: value } },
+  });
+  test(`max_units pre-check (${label}): a hand-built resolution with a bad span.max_units holds with core:runguard/policy_invalid`, async () => {
+    const lookup = policyInput(ALL);
+    const resolved = core.resolvePolicy(lookup.policyDoc, { ...CORPUS.key, channel: 'transcript' });
+    for (const value of [0, -1, 1.5, '3', 2 ** 53, NaN, Infinity, null, undefined, true, [], 3n]) {
+      const judge = stubJudge([{}]);
+      const r = await core.runGuard(DOC(SAY), withMaxUnits(resolved, value), plainAdapters(det, { judge }));
+      assert.equal(r.decision.action, 'hold', `${label}:${String(value)}`);
+      assert.deepEqual(r.decision.errors, [{ source: 'core:runguard', code: 'policy_invalid' }], String(value));
+      assert.equal(judge.runs.length, 0, `${String(value)} never reaches the judge`);
+    }
+    const judge = stubJudge([{}]);
+    const ok = await core.runGuard(DOC(SAY), withMaxUnits(resolved, 2 ** 53 - 1), plainAdapters(det, { judge }));
+    assert.deepEqual(ok.decision.errors, []);
+    assert.equal(judge.runs[0].opts.maxUnits, 2 ** 53 - 1);
+  });
+}
+
+// ---------------------------------------------------------------------------
+// Task 002-14 round 2: the checked `max_units` is the value every later use sees
+// ---------------------------------------------------------------------------
+
+for (const [label, core, det] of MODS) {
+  test(`max_units (${label}): read once, the checked value reaches the judge and the span check`, async () => {
+    const lookup = policyInput(ALL);
+    const resolved = core.resolvePolicy(lookup.policyDoc, { ...CORPUS.key, channel: 'transcript' });
+    let reads = 0;
+    const span = { ...resolved.policy.span };
+    Object.defineProperty(span, 'max_units', {
+      enumerable: true,
+      get() {
+        reads += 1;
+        return reads === 1 ? 3 : 0;
+      },
+    });
+    const judge = stubJudge([{}]);
+    const r = await core.runGuard(DOC(SAY), { ok: true, policy: { ...resolved.policy, span } }, plainAdapters(det, { judge }));
+    assert.equal(reads, 1);
+    assert.deepEqual(r.decision.errors, []);
+    assert.deepEqual(judge.runs.map((x) => x.opts.maxUnits), [3]);
+  });
+
+  test(`max_units (${label}): an invalid span.max_units stops before any prefilter or tokenizer call`, async () => {
+    const lookup = policyInput({ l2: { prefilter: PRE, max_tokens: 40, overlap_tokens: 0 } });
+    const resolved = core.resolvePolicy(lookup.policyDoc, { ...CORPUS.key, channel: 'transcript' });
+    for (const bad of [0, 1.5, '3']) {
+      const counts = { tokenizer: 0, prefilter: 0 };
+      const base = det.offlineTokenizer();
+      const tokenizer = {
+        ...base,
+        async countTokensBatch(...a) {
+          counts.tokenizer += 1;
+          return base.countTokensBatch(...a);
+        },
+        splitToTokenChunks: base.splitToTokenChunks.bind(base),
+      };
+      const prefilter = {
+        id: 'sidecar:stub',
+        revision: 'x',
+        maxTokens: 1024,
+        async run(ws) {
+          counts.prefilter += 1;
+          return { findings: [], windowMeta: ws.map((w) => ({ windowIdx: w.idx, score: 0 })), errors: [] };
+        },
+      };
+      const judge = stubJudge([{}]);
+      const policy = { ...resolved.policy, span: { ...resolved.policy.span, max_units: bad } };
+      const r = await core.runGuard(DOC(SAY), { ok: true, policy }, { tokenizer, prefilter, judge, now: makeClock() });
+      assert.deepEqual(r.decision.errors, [{ source: 'core:runguard', code: 'policy_invalid' }], String(bad));
+      assert.deepEqual(counts, { tokenizer: 0, prefilter: 0 }, String(bad));
+      assert.equal(judge.runs.length, 0);
     }
   });
 }

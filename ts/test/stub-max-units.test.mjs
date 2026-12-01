@@ -111,7 +111,7 @@ test('TC-UNIT-03: a changed v2 byte or a missing v2 file fails verifyAssetPins w
   }
 });
 
-test('TC-E2E-01: llmJudge on wi63-v2 builds, keeps the literal token, and detect accepts maxUnits', async () => {
+test('TC-E2E-01: llmJudge on wi63-v2 builds, substitutes the digits, and detect accepts maxUnits', async () => {
   const ws = [{ idx: 0, unit_from: 0, unit_to: 0, token_count: 5, text: 'hello' }];
   for (const [label, mod] of [
     ['esm', await import('inguard/detectors')],
@@ -129,7 +129,8 @@ test('TC-E2E-01: llmJudge on wi63-v2 builds, keeps the literal token, and detect
       const res = await mod.detect(ws, judge, { deadlineMs: 5000, maxUnits: 3 });
       assert.deepEqual(res.errors, [], `${label}:${lang}`);
       assert.equal(calls.length, 1, `${label}:${lang}`);
-      assert.ok(calls[0].system.includes('{{MAX_UNITS}}'), `${label}:${lang} literal token (stub)`);
+      assert.ok(!calls[0].system.includes('{{MAX_UNITS}}'), `${label}:${lang} token replaced`);
+      assert.ok(calls[0].system.includes(lang === 'en' ? '(maximum number of units: 3)' : '(максимальное число реплик: 3)'), `${label}:${lang} states 3`);
     }
   }
 });

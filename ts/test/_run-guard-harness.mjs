@@ -49,7 +49,7 @@ export function buildAdapters(CORPUS, vector, det, opts = {}) {
     enabled: spec.tokenizer?.advance_ms !== undefined || spec.judge?.advance_ms !== undefined,
     advance(ms) { this.t += ms; },
   };
-  const counters = { tokenizer: 0, prefilter: 0, judgeAttempts: [], judgeRuns: [], budget };
+  const counters = { tokenizer: 0, prefilter: 0, judgeAttempts: [], judgeSystems: [], judgeRuns: [], budget };
   const adapters = { now: makeClock(CORPUS, opts.clockStart), auditContext: clone(CORPUS.audit_context) };
   if (spec.deadline_ms !== undefined && spec.deadline_ms !== null) adapters.deadlineMs = spec.deadline_ms;
 
@@ -148,6 +148,7 @@ export function buildAdapters(CORPUS, vector, det, opts = {}) {
     let rngCount = opts.rngBase ?? 0;
     const transport = async (req) => {
       counters.judgeAttempts.push(req.attempt);
+      counters.judgeSystems.push(req.system);
       const item = jd.responses[idx++];
       if (item === undefined) throw new Error('recorded transport exhausted');
       if (item.throw === 'error') throw new Error('boom');
@@ -162,8 +163,9 @@ export function buildAdapters(CORPUS, vector, det, opts = {}) {
     };
     const inner = det.llmJudge({
       transport,
-      rubric: 'wi63-v1',
-      lang: 'ru',
+      // `jd.rubric` / `jd.lang` select the judge rubric and language; the default stays wi63-v1 / ru.
+      rubric: jd.rubric ?? 'wi63-v1',
+      lang: jd.lang ?? 'ru',
       rng: () => new Uint8Array(16).fill(++rngCount),
     });
     adapters.judge = {
