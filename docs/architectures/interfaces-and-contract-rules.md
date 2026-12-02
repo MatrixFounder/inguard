@@ -1346,21 +1346,35 @@ state**, and **Neighbour-rule trace**.
 
 - **Input owner:** policy objects are trusted but caller-mutable; the document and the output
   text are **untrusted**; protected fragments are trusted.
-- **`tool_policy.check` cache (WI-1):**
-  - Per call, `check` snapshots the policy into isolated plain data, computes
+- **`tool_policy.check` cache (WI-1, Python only; AD-8 amendment 2026-12-02):**
+  - Per call, Python `check` snapshots the policy into isolated plain data, computes
     `sha256(jcs(snapshot))`, and looks the digest up in a bounded LRU of compiled policies. The
-    bound is the named constant `TOOL_POLICY_CACHE_MAX_ENTRIES = 64` in both runtimes.
-  - The compile consumes the snapshot, never the caller's object. A snapshot or JCS failure
-    (throwing getter, proxy, non-JSON value) returns `deny` / `policy_invalid` and never throws.
+    bound is the named constant `TOOL_POLICY_CACHE_MAX_ENTRIES = 64`.
+  - The snapshot copies every key and scalar to its exact built-in type (`str`, `int`, `float`,
+    `bool`), so a cached entry holds no caller subclass instance. The same helper snapshots `args`,
+    so `args_sha256` also binds exact content.
+  - A mapping that yields the same key twice (a `multidict.MultiDict` with a repeated key, or
+    two `str`-subclass keys with equal content) fails the snapshot: `policy_invalid` for the
+    policy, `invalid_args` for `args`. 0.1.0 kept the last value.
+  - The compile consumes the snapshot, never the caller's object. A snapshot failure (a failing
+    mapping, a non-JSON value) returns `deny` / `policy_invalid` and never throws.
+  - A JCS failure on a valid snapshot (a lone surrogate in a string or an object key) compiles
+    the snapshot without the cache, so the verdict equals 0.1.0.
   - Only a successful compile is stored. A failure is not cached; an invalid policy is recompiled
     per call and returns the same `policy_invalid` as before.
   - The cache key is the content digest, never object identity. A caller that mutates its policy
     object gets a new digest and a new compile; the old entry stays valid for the old content.
-  - Python guards the LRU with a `threading.Lock`; JS is single-threaded.
-  - **Why.** Compile cost (`ajv` schema compile, regex safety) exceeds the snapshot and digest
-    cost, so the digest is paid on every call and the compile only on a miss.
-  - Tests: N calls with unchanged content -> compile counter `1`; mutate then call -> counter `2`
-    and the new content applies; key ignoring content -> test fails.
+  - A `threading.Lock` guards the LRU. Evicted and cleared entries are released after the lock
+    is dropped, so releasing an entry never runs code while the lock is held.
+  - TS `check` compiles on every call, as in 0.1.0. It resets the `errors` of each `ajv` validator
+    and of its `$ref` sub-validators after each validation, so no argument key name stays
+    reachable from the schema cache.
+  - **Why.** In Python the compile (`jsonschema`, regex safety) costs more than the per-call
+    digest. In TS the per-call digest costs more than the compile it would save:
+    `compileUserSchema` already caches the `ajv` schema compile by content.
+  - Tests: Python N calls with unchanged content -> compile counter `1`; mutate then call ->
+    counter `2` and the new content applies; key ignoring content, or a key over part of the
+    policy -> test fails. TS: counter grows by one per call.
 - **Prepared document (WI-2):** `runGuard` builds one prepared document per call
   (`span/_prepared`, internal) and verifies every finding of every attempt against it through the
   internal `verifySpanPrepared`. A unit is normalized and tokenized on its first use and at most

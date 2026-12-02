@@ -188,6 +188,19 @@ operator creates the tag `v0.2.0` after the merge.
     - **Action.** Run `lintRulePack` / `lint_rule_pack` over custom packs. Write the base letter
       (`e` for `é`) or `{{GAP}}` instead of such a literal.
 
+11. **Python tool policy: one value per key.**
+    - `tool_policy.check` and `verify_approval` reject a mapping that yields the same key twice, in
+      `args` or in the policy. Examples are a `multidict.MultiDict` with a repeated key and two
+      `str`-subclass keys with equal content. `args` give `invalid_args` (`verify_approval`:
+      `args_sha256_mismatch`); a policy gives `policy_invalid`.
+    - 0.1.0 kept the last value, so a tool that reads the first value could receive an argument
+      the policy never checked.
+    - Keys and scalars are copied to exact `str`, `int`, `float`, and `bool` before hashing and
+      evaluation. A subclass's own `__eq__`, `__hash__`, or `__iter__` no longer changes a verdict
+      or `args_sha256`.
+    - **Action.** Pass `args` and policies as mappings with one value per key, for example a `dict`
+      that holds the value the tool will use.
+
 ### Added
 
 - Sidecar: `INGUARD_ALLOW_UNAUTHENTICATED_BIND`, `INGUARD_PORT` (read by the CLI), the startup
@@ -216,8 +229,15 @@ operator creates the tag `v0.2.0` after the merge.
   unverifiable findings, unit preparations fall from 3600 to 60. The measured median `runGuard`
   time falls from about 66 ms to about 4 ms (TypeScript) and from about 467 ms to about 67 ms
   (Python). Results are unchanged.
+- Performance: Python `tool_policy.check` compiles a policy once per distinct content, in a
+  bounded cache of 64 entries keyed by the policy digest. The measured time per call falls from
+  about 51 µs to about 22 µs for a one-rule policy and from about 480 µs to about 148 µs for a
+  policy with schemas. TypeScript compiles on every call, as in 0.1.0. Results are unchanged.
 - Eval kit: the stub judges name `wi63-v2`, and the offline baseline is regenerated.
 - Repository: the Python test package `fixtures` under `python/tests` is renamed `synthetic`.
+- README: a table of contents, and a "How it works" section with two figures. The TypeScript
+  quick start does not forward the input to the model when the action is `hold` or `stop`. The
+  0.1.0 example checked only `hold`.
 - Version: `0.2.0` in `package.json`, `package-lock.json`, `pyproject.toml`, and the version
   constant. A test asserts that the values are equal.
 
@@ -241,6 +261,8 @@ operator creates the tag `v0.2.0` after the merge.
   revoked emSign root). A constraints file that pins an older certifi now fails to resolve.
 - CI only: the `eval/` promptfoo harness overrides `ws` under `engine.io-client` to `^8.23.0`
   (GHSA-37g9-w4hg-h9qr), and `cross-spawn` to `7.1.2` (GHSA-ghv9-86vm-4v8m).
+- TypeScript `tool_policy`: each `ajv` validator and its `$ref` sub-validators clear `errors` after
+  every validation, so the schema cache keeps no argument key name of an earlier call.
 - `401` responses of the sidecar are not rate-limited. Deployments throttle them at a reverse
   proxy or in a network policy.
 

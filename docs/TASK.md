@@ -39,7 +39,7 @@ ledger records `open`.
 | R-09 | One YAML directive rule in both runtimes | Yes | reject every `%` directive; policies and rule packs; vectors | L-1 | AC-9.1 – 9.4 |
 | R-10 | Parity runner and shared test infrastructure | Yes | Q-8 sub-items; full-set sweeps; schema vectors; BPE fixture | Q-8, WI-9, WI-4, WI-6 | AC-10.1 – 10.12 |
 | R-11 | CI workflow structural-test and deny-proxy residuals | Yes | Q-9 sub-items; Q-2 sub-items; Q-3 sub-items | Q-9, Q-2, Q-3 | AC-11.1 – 11.14 |
-| R-12 | Performance work-items with identical results | No | policy cache; prepared document; linear fragment scan; faster probe test | WI-1, WI-2, WI-3, WI-10, P-2 | AC-12.1 – 12.7 |
+| R-12 | Performance work-items with identical results | No | policy cache (Python); prepared document; linear fragment scan; faster probe test | WI-1, WI-2, WI-3, WI-10, P-2 | AC-12.1 – 12.7 |
 | R-13 | Fewer ReDoS false rejections, same safety | No | delimiter-guarded repeats; catastrophic fixtures still rejected | WI-8, SEC-1 | AC-13.1 – 13.4 |
 | R-14 | Version, schema ids, migration, hygiene | Yes | `0.2.0`; `decision/2`, `audit/2`; CHANGELOG; test-package rename | WI-5, all breaking items | AC-14.1 – 14.9 |
 | R-15 | README table of contents and how-it-works figures | Yes | TOC with a sync test; request-path figure; figure of the helpers around the LLM call | operator request 2026-12-02 | AC-15.1 – 15.7 |
@@ -765,15 +765,17 @@ Q-3 sub-items (live sidecar harnesses, TS and Python):
 
 ### R-12. Performance work-items with identical results (WI-1, WI-2, WI-3, WI-10)
 
-- AC-12.1 — WI-1: `tool_policy.check` compiles a policy once per distinct policy content. The
-  cache key is the canonical digest of an isolated snapshot of the policy. The cache is bounded;
-  the bound is a named constant. Tests:
+- AC-12.1 — WI-1: Python `tool_policy.check` compiles a policy once per distinct policy content.
+  The cache key is the canonical digest of an isolated snapshot of the policy. The cache is
+  bounded; the bound is a named constant. Tests:
   - N calls with unchanged content → compile counter = 1;
   - a call after the caller mutated its policy object reflects the new content (new digest, new
     compile); the earlier cache entry is unaffected;
   - fails when the key ignores policy content.
 
-  Whether a trusted-handle API is added is OQ-8.
+  TS `check` compiles on every call, as in 0.1.0 (operator decision 2026-12-02: the measured
+  per-call digest cost exceeded the TS compile cost it would save). Whether a trusted-handle API
+  is added is OQ-8.
 - AC-12.2 — WI-2: `runGuard` prepares the normalized document once per call for `verifySpan`.
   Test: three unverifiable findings, normalize counter = 1.
 - AC-12.3 — WI-3: the encode-variant scan uses one multi-pattern automaton over all variants.

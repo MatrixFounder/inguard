@@ -196,9 +196,14 @@ Open-question ids below carry the prefix `T2-` to separate them from TASK 001 OQ
 
 - AD-8, 2026-11-30, architect: `check` compiles a policy once per distinct content through a
   bounded LRU keyed by `sha256(jcs(snapshot))` (rule C-14). No handle API.
+- AD-8 amendment, 2026-12-02, operator: the cache is Python-only. TS `check` compiles on every
+  call, as in 0.1.0. Measured in Task 002-31: the TS per-call digest costs more than the compile
+  it saves, because `compileUserSchema` already caches the `ajv` schema compile by content (1-rule
+  policy 3.0 → 4.5 µs per call, 200 plain rules +35 %; only a 51-rule policy with 50
+  `args_schema` gained, −18 %). The Python cache is 2.3 to 3.6 times faster.
 - Rejected: a trusted `compilePolicy(policy)` handle — it adds a public export in both runtimes,
-  and a Python handle can be tampered in process (SEC-8). The digest cost is below the compile
-  cost, so the handle saves little.
+  and a Python handle can be tampered in process (SEC-8). In Python the digest cost is below the
+  compile cost, so the handle saves little; TS has no cache.
 - Rejected: cache by object identity — a mutated policy would return a stale compile.
 - Rejected: cache invalid policies — the failure path is rare and an unbounded variety of invalid
   inputs would fill the bound.

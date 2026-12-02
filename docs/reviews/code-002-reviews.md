@@ -942,3 +942,35 @@ orchestrator re-computed on return; the orchestrator ran the regression evidence
   `smoke-install-ts` passes, `lint_mermaid` 0 / 0, register scan 0 warn; fast-forwarded onto
   `50755c7`. Figures rendered in mermaid 11.17.2 (light and dark) and 10.9.8. TC-E2E-01 (GitHub
   render on the pull request head) is checked after the push.
+- **CI:** run `46886564757` on `b01995c`: all jobs green.
+
+## 002-31 — `tool_policy` compile cache, Python only (WI-1) (stream s1, worktree `injection-guard-s1`)
+
+- **Round 1** (worktree fingerprint `de833eccda6a`, match): CHANGES_REQUESTED, not critical. The
+  digest-keyed cache was faster in Python (2.2 to 3.5 times) and slower in TS (one-rule policy
+  2.6 µs → 4.3 µs per call), because `compileUserSchema` already caches the `ajv` compile.
+  MAJOR-2: a lone surrogate made the JCS digest fail and turned an `allow` into `policy_invalid`.
+  MAJOR-3: no test covered the key against a partial policy. MINOR: Python scalar subclasses could
+  poison or leak through the cache and release entries under the lock; TS `ajv` `errors` kept
+  argument key names (pre-existing); five more.
+- **Operator decision 2026-12-02:** the cache is Python-only; TS compiles on every call as at
+  `0.1.0`. AD-8, rule C-14, AC-12.1, the scalability text and the task file carry the amendment.
+- **Fix round 1:** TS reverted to `0.1.0` behaviour (plus the `errors` reset); a JCS failure on a
+  valid snapshot compiles uncached; exact-type snapshot; release outside the lock.
+- **Round 2** (`6069ae269b50`, match): CHANGES_REQUESTED. MAJOR-R1: five partial-key mutants
+  (`on_policy_missing`, unknown top-level keys, rule `labels`, rule `match`, unknown rule keys)
+  still passed. MINOR: the `errors` of `$ref` sub-validators kept key names; two content-equal
+  keys were merged where `0.1.0` rejected the policy; the finalizer tests did not reach eviction and
+  an `assert` in a worker thread did not fail the test; exact doc texts.
+- **Fix round 2:** a test that every one-field change of a cached policy compiles again and equals
+  a cold run; `clearValidatorErrors` walks the `$ref` sub-validators; a key yielded twice makes the
+  snapshot invalid (args: `invalid_args`, `0.1.0` merged them); thread errors are collected.
+- **Round 3** (`a25ce2cba992`, match): APPROVED, not critical. All replayed mutants killed (TS R1 to
+  R5; Python K1 to K11, D1 to D3, L1, L2, X1 to X4, F1, F2); public `.d.ts` byte-identical to `0.1.0`;
+  9 args mapping types give the `0.1.0` verdict and `args_sha256`. Two text items (the key-twice
+  rule in C-14 and the task file, an inverted test comment) were applied by the orchestrator from
+  the reviewer's exact text. CHANGELOG: breaking entry 11 "Python tool policy: one value per key",
+  the Python timing under Changed, and the TS `errors` reset under Security.
+- **Timings** (µs per call, median of 15, before → after, Python): one-rule policy 51 → 22;
+  `q10_admin` 282 → 103; `precedence_and_schema` 480 → 148; `large50_schema` 7896 → 2183. TS is
+  unchanged within noise.

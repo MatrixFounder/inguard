@@ -386,8 +386,9 @@ character offsets across every package use **Unicode code points**.
   labels, and canonical `{tool, args}` `args_sha256` approval binding.
 - **Functions:**
   - `check(call, policy, sessionLabels)` — Input: `{tool, args}`, `ToolPolicy`, `SessionLabels`.
-    Output: `{verdict: 'allow' | 'deny' | 'approve', ruleId, argsSha256}`. It compiles a policy
-    once per distinct policy content through a bounded digest-keyed cache (rule C-14, AD-8).
+    Output: `{verdict: 'allow' | 'deny' | 'approve', ruleId, argsSha256}`. Python compiles a
+    policy once per distinct policy content through a bounded digest-keyed cache; TS compiles on
+    every call (rule C-14, AD-8).
     The public signature is unchanged; there is no policy handle API. UC-5.
   - `verifyApproval(call, approval)` — Input: `{tool, args}`, `{argsSha256, approverId,
     agentActorId}`. Output: `{verdict: 'allow' | 'deny', reason?}`. UC-5.

@@ -18,9 +18,11 @@
   `schemas/*.schema.json` once at module load.
 - **Policy digest cache:** `loadPolicy` computes `policy_sha256 = sha256(jcs(policyDoc))` once
   inside an immutable policy handle; callers passing an unfrozen plain dict/object compute fresh.
-- **Compiled tool policies:** `tool_policy.check` keeps a bounded LRU of compiled policies keyed
-  by `sha256(jcs(snapshot))`, at most `TOOL_POLICY_CACHE_MAX_ENTRIES = 64` entries (AD-8, rule
-  C-14). Only successful compiles are stored.
+- **Compiled tool policies:** Python `tool_policy.check` keeps a bounded LRU of compiled policies
+  keyed by `sha256(jcs(snapshot))`, at most `TOOL_POLICY_CACHE_MAX_ENTRIES = 64` entries (AD-8,
+  rule C-14). Only successful compiles are stored. TS `check` compiles on every call, because
+  its compile costs less than the per-call digest (`compileUserSchema` already caches the `ajv`
+  schema compile).
 - **Prepared document:** one normalized document per `runGuard` call serves every `verifySpan`
   (rule C-14). Nothing persists across calls.
 - **Sidecar model session:** ONNX `InferenceSession` (`CPUExecutionProvider`, `intra_op_num_threads`
