@@ -751,3 +751,35 @@ orchestrator re-computed on return; the orchestrator ran the regression evidence
   `pytest` 972 passed / 5 skipped, `run-parity` 1485 / 0 with both packs ok in both runtimes,
   `smoke-install-ts` passes, the `ci.yml` surface fixture current, no orphan left; cherry-picked as
   `35a89a0`.
+- **CI:** run `46811279144` on `78fcbe3`: all jobs green, so the orphan tests also pass on Linux
+  (`/proc` CPU time, SIGKILL at `N`).
+
+## 002-29 — container port from `INGUARD_PORT`, `docker stop` exit code (stream s2, worktree `injection-guard-s2`)
+
+- **Round 1** (worktree fingerprint `6712551cfc97`, match): CHANGES_REQUESTED, not critical. The
+  runtime change is correct: the reviewer ran the container script end to end under bash 3.2
+  against a docker CLI model, and the host shutdown test catches the uvicorn `KeyboardInterrupt`
+  re-raise. Gate 3 on Python 3.12 runs `test_sidecar_shutdown.py` with the image's uvicorn 0.55.0
+  (`ci/locks/dev-cp312.lock` equals the sidecar lock), so `__main__.py` stays unchanged. MAJOR-1:
+  the structural test checked presence, not shape (9 of 17 mutants survived). MAJOR-2: the
+  "8080 is closed" check passed on any non-zero exit, so a listener answering 401 / 404 / 503
+  gave a green run. MINOR: no worker-thread request before SIGINT, readiness accepted any 200, the
+  stop contract's reason undocumented.
+- **Fix round 1:** `stop_and_check` and the 8080-stop-plus-9090 stretch pinned verbatim at
+  control-flow depth 0; the 8080 probe passes only on `connect_ex == ECONNREFUSED`; score and
+  tokenize before SIGINT; readiness on the fixture's `model_sha256`.
+- **Round 2** (`3b2eb581053d`, match): **APPROVED**, not critical. All round-1 mutants and the 37 of
+  the table are killed; the CLI-model scenarios (401, 200, timeout, exec errors, exit 137, an 11 s
+  stop, a failing `docker stop`) fail red; a closed loopback port is ECONNREFUSED, and an IPv4
+  listener on `0.0.0.0:8080` cannot pass (the `CMD` pins `--host 0.0.0.0`). MINOR, fixed in a
+  bounded follow-up verified by the orchestrator: a second definition of `stop_and_check` (N1, N2)
+  and a `false && { … }` wrapper (N3) turned gate 8 green with a broken stop — the depth now counts
+  brace and subshell openers and must balance, `fail` / `stop_and_check` are defined once, no
+  function shadows `docker`, `command`, `python`, `exit` and the like, strict mode and traps appear
+  once at depth 0, every `exit` takes a non-zero literal (the whole-script class N5–N7 closed with
+  it); the mutant count is asserted (54); `String.replace` with a function so `$$` stays literal.
+- **Integration:** rebased onto `78fcbe3` without conflicts; regression on the combined tree `npm
+  test` 632 (631 pass, 1 opt-in skip), `pytest` 973 passed / 5 skipped, `run-parity` 1485 / 0,
+  `smoke-install-ts` passes, `bash -n` and `shellcheck` clean on the container script, the
+  `ci.yml` surface fixture current; cherry-picked as `981baf3`. Gate 8 (the container part of
+  AC-2.7 and AC-3.6) is verified by the next CI run.

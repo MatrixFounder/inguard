@@ -17,7 +17,8 @@ resolved_by: TASK 002 stream s3 (commit 35a89a0)
 > Orphan tests in both runtimes kill the parent only after the child has burned 0.3 CPU-s, require
 > the child to outlive the parent, and judge by the child's CPU time (gone at >= N - 1, red above
 > N + 2); Python also with `SIGXCPU` ignored and blocked by the parent. Gaps: win32, and TS without
-> an executable `/bin/sh`, keep the parent-only timeout (documented).
+> an executable `/bin/sh`, keep the parent-only timeout (documented). Verified by CI run 46811279144 on
+> `78fcbe3` (Linux).
 
 `lintRulePack` / `lint_rule_pack` run the ReDoS probes of a rule pack in a child process:
 

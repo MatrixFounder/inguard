@@ -282,7 +282,7 @@ One item maps one RTM requirement of [TASK.md](TASK.md) §1 to its tasks:
   - Description File: [002-28](tasks/task-002-28-infra-sbom-artifacts.md)
   - Priority: High
   - Dependencies: Task 002-27b
-- [ ] [R-02] [R-03] **Task 002-29** — Container port, `CMD`, and `docker stop` exit code
+- [x] [R-02] [R-03] **Task 002-29** — Container port, `CMD`, and `docker stop` exit code
   (`[INFRASTRUCTURE]`)
   - Use Cases: UC-1
   - Description File: [002-29](tasks/task-002-29-infra-container-port-stop.md)
@@ -413,14 +413,14 @@ The `v0.2.0` tag is an operator action after the merge (TASK §3).
     {"id": "002-20", "title": "Parity runner residuals", "stage": "Stage 3 Test infra", "est": 3, "deps": [], "status": "done"},
     {"id": "002-21", "title": "Unicode full-set sweeps", "stage": "Stage 3 Test infra", "est": 3, "deps": ["002-17"], "status": "done"},
     {"id": "002-22", "title": "BPE fixture live test", "stage": "Stage 3 Test infra", "est": 3, "deps": ["002-10", "002-19"], "status": "not-started"},
-    {"id": "002-23", "title": "Deny proxy, harness", "stage": "Stage 3 Test infra", "est": 3, "deps": ["002-10"], "status": "not-started"},
+    {"id": "002-23", "title": "Deny proxy, harness", "stage": "Stage 3 Test infra", "est": 3, "deps": ["002-10"], "status": "in-progress"},
     {"id": "002-24", "title": "Hash locks and bounds", "stage": "Stage 4 CI supply chain", "est": 4, "deps": [], "status": "done"},
     {"id": "002-25", "title": "Hashed CI installs", "stage": "Stage 4 CI supply chain", "est": 4, "deps": ["002-01", "002-19", "002-24"], "status": "done"},
     {"id": "002-26", "title": "Gate 7 script, CI tests", "stage": "Stage 4 CI supply chain", "est": 4, "deps": ["002-25"], "status": "done"},
     {"id": "002-27a", "title": "IaC tool installers", "stage": "Stage 4 CI supply chain", "est": 3, "deps": [], "status": "done"},
     {"id": "002-27b", "title": "IaC scan gate", "stage": "Stage 4 CI supply chain", "est": 3, "deps": ["002-24", "002-26", "002-27a", "002-29"], "status": "not-started"},
     {"id": "002-28", "title": "SBOM artifacts", "stage": "Stage 4 CI supply chain", "est": 3, "deps": ["002-27b"], "status": "not-started"},
-    {"id": "002-29", "title": "Container port and stop", "stage": "Stage 4 CI supply chain", "est": 3, "deps": ["002-09", "002-10", "002-19", "002-25"], "status": "in-progress"},
+    {"id": "002-29", "title": "Container port and stop", "stage": "Stage 4 CI supply chain", "est": 3, "deps": ["002-09", "002-10", "002-19", "002-25"], "status": "done"},
     {"id": "002-30", "title": "arm64 container gate", "stage": "Stage 4 CI supply chain", "est": 3, "deps": ["002-24", "002-28", "002-29"], "status": "not-started"},
     {"id": "002-31", "title": "Tool policy cache", "stage": "Stage 5 Performance", "est": 3, "deps": ["002-07"], "status": "not-started"},
     {"id": "002-32", "title": "Prepared document", "stage": "Stage 5 Performance", "est": 3, "deps": ["002-07", "002-15"], "status": "done"},
@@ -472,14 +472,14 @@ gantt
     002-19 Rename test fixtures:done, t002x19, 0, 2ms
     002-20 Parity runner residuals:done, t002x20, 0, 3ms
     002-22 BPE fixture live test:t002x22, 6, 3ms
-    002-23 Deny proxy, harness:t002x23, 6, 3ms
+    002-23 Deny proxy, harness:active, t002x23, 6, 3ms
     002-21 Unicode full-set sweeps:done, t002x21, 19, 3ms
   section Stage 4 CI supply chain
     002-24 Hash locks and bounds:done, t002x24, 0, 4ms
     002-27a IaC tool installers:done, t002x27a, 0, 3ms
     002-25 Hashed CI installs:done, t002x25, 4, 4ms
     002-26 Gate 7 script, CI tests:done, t002x26, 8, 4ms
-    002-29 Container port and stop:active, t002x29, 12, 3ms
+    002-29 Container port and stop:done, t002x29, 12, 3ms
     002-27b IaC scan gate:t002x27b, 15, 3ms
     002-28 SBOM artifacts:t002x28, 18, 3ms
     002-30 arm64 container gate:t002x30, 21, 3ms
@@ -499,16 +499,16 @@ Legend: green fill — done · amber fill — in progress · white fill — not 
 
 Ready to start — every dependency done:
 
-- **002-29** Container port and stop — 3 h, slack 1 h, in progress
+- **002-27b** IaC scan gate — 3 h, slack 1 h
 - **002-34** Parallel probe test — 2 h, slack 4 h
-- **002-23** Deny proxy, harness — 3 h, slack 12 h
+- **002-23** Deny proxy, harness — 3 h, slack 12 h, in progress
 - **002-36** Version 0.2.0 — 2 h, slack 15 h
 - **002-22** BPE fixture live test — 3 h, slack 16 h
 - **002-33** Encode-variant automaton — 4 h, slack 18 h, in progress
 - **002-31** Tool policy cache — 3 h, slack 19 h
 - **002-35** ReDoS delimiter repeats — 3 h, slack 19 h
 
-Critical path — 29 h by estimates, 6 of 8 tasks done, 16 h remaining: 002-01 → 002-11 → 002-12 → 002-13 → 002-14 → 002-15 → 002-37 → 002-38.
+Critical path — 29 h by estimates, 6 of 8 tasks done, 13 h remaining: 002-01 → 002-11 → 002-12 → 002-13 → 002-14 → 002-15 → 002-37 → 002-38.
 
 <!-- generated:plan-gantt-end -->
 
