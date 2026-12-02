@@ -2,7 +2,7 @@
 
 inguard is a dual-runtime (TypeScript and Python) prompt-injection guard library for services that
 put untrusted text in front of an LLM. The function `runGuard` / `run_guard` runs deterministic
-rules (L1), an optional classifier prefilter served by a local sidecar, and an optional LLM judge.
+rules (L1), an optional classifier prefilter served by a sidecar, and an optional LLM judge.
 It then returns a `Decision` (`pass`, `audit`, `mark`, `hold`, or `stop`) plus text-free audit
 rows. Around it sit helpers for nonce fencing, secret redaction, model-output checks and a
 deny-by-default tool policy.
@@ -13,6 +13,163 @@ not end in a silent `pass`.
 
 Requirements: Node >= 22 and/or Python >= 3.12. The package is not published to a registry; you
 install a pinned git tag or a release artifact.
+
+**Contents**
+
+- [How it works](#how-it-works)
+- [Install](#install)
+- [Upgrading from 0.1.0](#upgrading-from-010)
+- [Quick start: `runGuard`](#quick-start-runguard)
+  - [Detector clients: URL rule and options](#detector-clients-url-rule-and-options)
+  - [`JudgeTransport`: your LLM call](#judgetransport-your-llm-call)
+  - [Judge rubrics and measurement](#judge-rubrics-and-measurement)
+- [Helpers](#helpers)
+- [Sidecar deployment](#sidecar-deployment)
+  - [Topologies](#topologies)
+  - [Authentication and bind guard](#authentication-and-bind-guard)
+  - [Run the container](#run-the-container)
+  - [Warning: do not enable `NODE_USE_ENV_PROXY`
+    for sidecar traffic](#warning-do-not-enable-node_use_env_proxy-for-sidecar-traffic)
+- [Web consumers: harden rendered markdown](#web-consumers-harden-rendered-markdown)
+- [Fail-open settings](#fail-open-settings)
+- [Policy files and error messages](#policy-files-and-error-messages)
+- [What v1 does not do](#what-v1-does-not-do)
+- [Development](#development)
+
+## How it works
+
+**Figure 1.** Request path of `runGuard` / `run_guard`, in the order the code runs it.
+
+```mermaid
+%%{init: {"layout": "dagre", "look": "classic", "flowchart": {"nodeSpacing": 45, "rankSpacing": 55, "wrappingWidth": 400}, "themeCSS": "foreignObject { overflow: visible; }"}}%%
+flowchart TB
+  accTitle: Request path of runGuard
+  accDescr: A document and a policy pass through policy resolution, normalization, L1 rules, windows, an optional classifier prefilter, an optional LLM judge, severity and span verification, and a decision. A configuration error always ends in hold; a detector or tokenizer error ends in hold under the shipped policy. Audit rows are text-free.
+  DOC(["Doc and policy input<br/>from the consumer"])
+  POL("Policy resolution<br/>channel and unit checks")
+  NORM("Normalization<br/>normalize()")
+  L1("L1 rules<br/>scanRules")
+  WIN["Windows<br/>windows() · sidecarTokenizer"]
+  PRE["Classifier prefilter<br/>optional · sidecar"]
+  JUD["LLM judge<br/>optional · consumer transport"]
+  SPAN("Severity and span check<br/>severityOf · verifySpan")
+  DEC("Decision<br/>pass · audit · mark · hold · stop")
+  HOLD("hold, fail-closed<br/>on_detector_error: hold")
+  AUD(["Audit rows<br/>text-free"])
+  DOC --> POL
+  POL --> NORM
+  NORM --> L1
+  L1 --> WIN
+  WIN --> PRE
+  PRE --> JUD
+  JUD -->|"judge findings"| SPAN
+  SPAN --> DEC
+  DEC --> AUD
+  POL -.->|"config error · always"| HOLD
+  DEC -.->|"detector · tokenizer"| HOLD
+  HOLD --> AUD
+  class DOC,AUD ext
+  class POL,NORM,L1,SPAN,DEC wf
+  class WIN,PRE,JUD svc
+  class HOLD wfNew
+  classDef ext fill:#FFFFFF,stroke:#607D8B,color:#263238,stroke-dasharray:4 3
+  classDef wf fill:#E8F0FB,stroke:#2E5A8A,color:#0F2A47
+  classDef wfNew fill:#FFF4E0,stroke:#B36B00,color:#4A2C00,stroke-width:2px
+  classDef svc fill:#F5F5F5,stroke:#546E7A,color:#1F2A30
+```
+
+Legend:
+
+- dashed stadium: data that crosses the library boundary;
+- blue rounded box: a stage that runs in the process;
+- grey rectangle: a stage that calls out (the sidecar, or your LLM transport); the policy can
+  switch it off;
+- orange box with a thick border: the fail-closed result;
+- solid arrow: the next step; dashed arrow: an error path that ends in `hold`.
+
+- Input and policy resolution: a missing policy, a channel that the policy does not list, or a
+  wrong unit order ends in `hold`. See [Quick start: `runGuard`](#quick-start-runguard) and
+  [Policy files and error messages](#policy-files-and-error-messages).
+- Normalization: `normalize` folds each unit as the policy sets (`normalize.format_chars`,
+  `normalize.nfkc`). No README section covers it; see
+  [the `normalize` component](docs/architectures/functional-architecture.md#component-normalize).
+- L1 rules: `scanRules` runs the rule packs that the policy names. A hit marks its windows for
+  the judge and never sets the action by itself. See
+  [Policy files and error messages](#policy-files-and-error-messages).
+- Windows: `windows` cuts the text into token windows with the sidecar tokenizer. See
+  [Detector clients: URL rule and options](#detector-clients-url-rule-and-options).
+- Classifier prefilter: `httpDetector` scores the windows on the sidecar. A score at or above the
+  threshold marks the window for the judge and never sets the action by itself. See
+  [Sidecar deployment](#sidecar-deployment).
+- LLM judge: `llmJudge` sends the marked windows (every window under
+  `judge_coverage: all_windows`) through your transport. Only its findings carry a severity. See
+  [`JudgeTransport`: your LLM call](#judgetransport-your-llm-call).
+- Severity and span check: `severityOf` rates each judge finding and `verifySpan` checks its
+  quote. A critical finding whose quote fails goes back to the judge, up to `span.max_retries`
+  times. See [Judge rubrics and measurement](#judge-rubrics-and-measurement).
+- Decision: `decide` maps the severities and the errors to `pass`, `audit`, `mark`, `hold` or
+  `stop`. See [Quick start: `runGuard`](#quick-start-runguard) and
+  [What v1 does not do](#what-v1-does-not-do).
+- Fail-closed path: a configuration error ends in `hold` under every policy, and so do
+  `judge_invalid` and `critical_span_unverified`. A detector or tokenizer error, a timeout
+  included, ends in `hold` under the shipped policy (`on_detector_error: hold`). A fail-open
+  setting can turn it into `pass`. See [Fail-open settings](#fail-open-settings).
+- Audit rows: text-free rows come back with the decision. See
+  [Quick start: `runGuard`](#quick-start-runguard).
+
+**Figure 2.** Helpers around your own LLM call, and the sidecar that serves `runGuard`.
+
+```mermaid
+%%{init: {"layout": "dagre", "look": "classic", "flowchart": {"nodeSpacing": 45, "rankSpacing": 55, "wrappingWidth": 400}, "themeCSS": "foreignObject { overflow: visible; }"}}%%
+flowchart TB
+  accTitle: Helpers around the consumer's LLM call
+  accDescr: Untrusted input is inspected by runGuard and its secrets are redacted. Unless the decision is hold or stop, the redacted text is fenced with a nonce and sent in the consumer's own LLM call. checkOutput scans the model output, secrets included, and reports findings. A tool call goes through the tool policy. The sidecar is a separate process, on the same host or remote, that serves the classifier prefilter and the tokenizer of runGuard.
+  UNT(["Untrusted input"])
+  GUARD("runGuard<br/>figure 1")
+  SIDE["Sidecar<br/>separate process · local or remote"]
+  RED("Secret redaction<br/>redactSecrets")
+  FEN("Nonce fencing<br/>fence")
+  LLM(["Consumer's LLM call<br/>your own client"])
+  OUT("Output check<br/>checkOutput · secret scan")
+  TOOL("Tool policy<br/>toolPolicy")
+  UNT --> GUARD
+  UNT --> RED
+  GUARD <-.->|"prefilter · tokens"| SIDE
+  GUARD -->|"unless hold or stop"| FEN
+  RED -->|"redacted text"| FEN
+  FEN --> LLM
+  LLM -->|"model output"| OUT
+  LLM -->|"tool call"| TOOL
+  class UNT,LLM ext
+  class GUARD,RED,FEN,OUT,TOOL wf
+  class SIDE svc
+  classDef ext fill:#FFFFFF,stroke:#607D8B,color:#263238,stroke-dasharray:4 3
+  classDef wf fill:#E8F0FB,stroke:#2E5A8A,color:#0F2A47
+  classDef svc fill:#F5F5F5,stroke:#546E7A,color:#1F2A30
+```
+
+Legend:
+
+- dashed stadium: something you own or send;
+- blue rounded box: an inguard helper;
+- grey rectangle: a separate process;
+- solid arrow: the next step, labelled with its condition or its data;
+- dashed two-headed arrow: an HTTP call and its reply.
+
+- `runGuard`: inspects the untrusted input. On `hold` or `stop`, do not send the input to the
+  model. See [Quick start: `runGuard`](#quick-start-runguard).
+- Sidecar: a separate process, on the same host or remote, that serves the prefilter and the
+  tokenizer. See [Sidecar deployment](#sidecar-deployment).
+- `fence`: wraps untrusted text in nonce delimiters. See [Helpers](#helpers).
+- Your LLM call: inguard never calls an LLM itself. See
+  [`JudgeTransport`: your LLM call](#judgetransport-your-llm-call).
+- `checkOutput`: checks the model output for protected fragments, disallowed URLs and images, and
+  secrets. It calls `redactSecrets` to find secrets and reports findings; it does not change the
+  text. See [Helpers](#helpers) and
+  [Web consumers: harden rendered markdown](#web-consumers-harden-rendered-markdown).
+- `redactSecrets`: replaces credentials in the input with placeholders. The redacted text is what
+  you fence and send. See [Helpers](#helpers).
+- `toolPolicy`: decides a tool call, deny by default. See [Helpers](#helpers).
 
 ## Install
 
@@ -98,7 +255,7 @@ const { decision, audit } = await runGuard(
     deadlineMs: 20_000,
   },
 );
-if (decision.action === 'hold') { /* do not forward to the model */ }
+if (decision.action === 'hold' || decision.action === 'stop') { /* do not forward to the model */ }
 ```
 
 Python:
