@@ -1134,3 +1134,7 @@ orchestrator re-computed on return; the orchestrator ran the regression evidence
   error::SyntaxWarning` 1175 passed / 5 skipped, `run-parity` 1589 / 0, `smoke-install-ts` passes,
   `bash -n` on both scripts, the CI surface fixture is current, checkov GitHub Actions schema 0
   errors.
+- **CI:** run `46981773960` on `80a61a5`: all 17 jobs green, including the first runs of gate 9
+  (checkov `dockerfile` 74 passed / 1 skipped, `github_actions` 416 passed; Trivy 0 HIGH /
+  CRITICAL), gate 10 (native arm64 smoke), gate 11 (npm SBOM), the gate 8 image SBOM and the gate 5
+  BPE tests. The `docs/audit/security-001.md` addendum records the IaC slots as RAN (AC-2.5).
