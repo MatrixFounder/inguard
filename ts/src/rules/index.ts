@@ -1008,13 +1008,35 @@ export function scanRules(doc: Doc, pack: RulePack): readonly Finding[] {
   return Object.freeze(findings);
 }
 
+function probeUsesShell(): boolean {
+  if (process.platform === 'win32') return false;
+  try {
+    fs.accessSync('/bin/sh', fs.constants.X_OK);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 function runProbeBatch(
   rules: readonly ProbeRuleInput[],
   timeoutMs: number,
 ):
   | { readonly ok: true; readonly results: readonly ProbeRuleOutput[] }
   | { readonly ok: false; readonly reason: string } {
-  const res = spawnSync(process.execPath, ['-e', PROBE_WORKER_JS], {
+  // P-4: the kernel, not only this parent, bounds the child. On POSIX the worker starts through
+  // `sh` with `ulimit -t N` (RLIMIT_CPU, whole seconds); `exec` keeps the pid, so the parent's
+  // SIGKILL hits node itself. At soft == hard (what `ulimit -t` sets) Linux sends SIGKILL at N CPU
+  // seconds, macOS sends SIGXCPU (terminate); both work inside one synchronous `test()` and with
+  // the parent dead. RLIMIT_CPU counts every thread of the process, and node's helper threads
+  // (GC, libuv) can make CPU time exceed wall time (measured up to 1.84x), so
+  // N = 2 * ceil(T / 1000) + 1 keeps a live parent's wall `timeout` T first. Gaps, parent-only
+  // timeout as before: win32 (no `ulimit`) and a host without an executable `/bin/sh`.
+  const cpuLimitS = 2 * Math.max(1, Math.ceil(timeoutMs / 1000)) + 1;
+  const [cmd, args] = probeUsesShell()
+    ? ['/bin/sh', ['-c', `ulimit -t ${cpuLimitS} 2>/dev/null; exec "$0" -e "$1"`, process.execPath, PROBE_WORKER_JS]]
+    : [process.execPath, ['-e', PROBE_WORKER_JS]];
+  const res = spawnSync(cmd, args, {
     env: Object.fromEntries(Object.entries(process.env).filter(([k]) => k !== 'NODE_OPTIONS')),
     input: JSON.stringify({ baseProbes: BASE_PROBES, rules }),
     timeout: timeoutMs,

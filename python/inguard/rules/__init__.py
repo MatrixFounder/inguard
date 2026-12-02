@@ -194,6 +194,23 @@ try:
 except Exception:
     sys.stdout.write(json.dumps({"ok": False, "error": "bad_request"}))
     sys.exit(0)
+# P-4: the kernel bounds this child even if the parent dies (re holds the GIL, so no thread can).
+# Soft == hard: Linux sends SIGKILL at N CPU seconds; macOS sends SIGXCPU (default: terminate, core
+# dump on some systems). An ignored or blocked SIGXCPU survives exec and macOS never escalates, so
+# restore the default disposition and unblock it first. POSIX only; on Windows `resource` is absent
+# and only the parent's timeout applies (unchanged).
+try:
+    import resource, signal
+    _lim = int(req.get("cpuLimitS", 0))
+    if _lim > 0:
+        try:
+            signal.signal(signal.SIGXCPU, signal.SIG_DFL)
+            signal.pthread_sigmask(signal.SIG_UNBLOCK, {signal.SIGXCPU})
+        except (AttributeError, ValueError, OSError):
+            pass
+        resource.setrlimit(resource.RLIMIT_CPU, (_lim, _lim))
+except (ImportError, ValueError, OSError):
+    pass
 base_probes = req.get("baseProbes", [])
 results = []
 for item in req.get("rules", []):
@@ -1080,7 +1097,10 @@ def scan_rules(doc: Doc, pack: RulePack) -> tuple[Finding, ...]:
 def _run_probe_batch(
     rules: list[dict[str, Any]], timeout_ms: int
 ) -> tuple[bool, list[dict[str, Any]] | str]:
-    payload = json.dumps({"baseProbes": list(_BASE_PROBES), "rules": rules})
+    # P-4 CPU limit N = 2 * ceil(T / 1000) + 1 s: a live parent's wall timeout T fires first (CPU time
+    # of a multi-threaded child can exceed wall time); the limit only matters once the parent is gone.
+    cpu_limit_s = 2 * max(1, math.ceil(timeout_ms / 1000.0)) + 1
+    payload = json.dumps({"baseProbes": list(_BASE_PROBES), "rules": rules, "cpuLimitS": cpu_limit_s})
     try:
         proc = subprocess.run(
             [sys.executable, "-I", "-c", _PROBE_WORKER_PY],
