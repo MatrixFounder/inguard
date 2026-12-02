@@ -615,3 +615,171 @@ test('m5/m8: duplicate rule ids invalid; compiled schemas are cached safely', as
     }
   }
 });
+
+// --------------------------------------------------------------------------------------
+// Task 002-31 (rule C-14; operator decision 2026-12-02: the compiled-policy cache is Python-only).
+// TS compiles on every call, as before. These tests pin that behaviour and the verdicts that a
+// cache keyed on part of the policy would get wrong (counted work only, no wall-clock).
+// --------------------------------------------------------------------------------------
+
+async function loadCounted() {
+  const { modules } = await loadModules();
+  const stats = {
+    esm: await import(new URL('../../dist/esm/tool_policy/_stats.js', import.meta.url).href),
+    cjs: require('../../dist/cjs/tool_policy/_stats.js'),
+  };
+  return modules.map(([label, mod]) => {
+    stats[label].__resetToolPolicyStats();
+    return {
+      label,
+      mod,
+      stats: stats[label],
+      count: () => stats[label].__toolPolicyStats().compileCount,
+    };
+  });
+}
+
+const cachePolicy = (id, verdict = 'allow') => ({
+  schema: 'inguard.tool_policy/1',
+  on_policy_missing: 'deny',
+  tools: [{ id, match: 'x', verdict, labels: ['B'] }],
+});
+const callX = { tool: 'x', args: {} };
+
+test('002-31 TS compiles on every call: the counter grows by one per call', async () => {
+  for (const rt of await loadCounted()) {
+    const policy = cachePolicy('r');
+    for (let i = 1; i <= 20; i += 1) {
+      assert.equal(rt.mod.check(callX, policy, CLEAN).verdict, 'allow', rt.label);
+      assert.equal(rt.count(), i, `${rt.label}: call ${i}`);
+    }
+    policy.tools[0].verdict = 'deny';
+    assert.equal(rt.mod.check(callX, policy, CLEAN).verdict, 'deny', `${rt.label}: mutation applies`);
+    assert.equal(rt.count(), 21, rt.label);
+    // A throwing getter, a proxy and a cycle never compile and never throw.
+    const getter = cachePolicy('r');
+    Object.defineProperty(getter, 'on_policy_missing', {
+      enumerable: true,
+      get() {
+        throw new Error('boom');
+      },
+    });
+    const cyc = cachePolicy('r');
+    cyc.self = cyc;
+    for (const bad of [getter, cyc, new Proxy(cachePolicy('r'), { ownKeys() { throw new Error('trap'); } })]) {
+      const v = rt.mod.check(callX, bad, CLEAN);
+      assert.deepEqual([v.verdict, v.ruleId], ['deny', 'policy_invalid'], rt.label);
+    }
+    assert.equal(rt.count(), 21, `${rt.label}: hostile policies do not compile`);
+  }
+});
+
+test('002-31 each policy gets its own verdict: rule_of_two and schema are part of the compiled input', async () => {
+  for (const rt of await loadCounted()) {
+    const tools = [{ id: 'c', match: 'x', verdict: 'approve', labels: ['C'] }];
+    const off = { schema: 'inguard.tool_policy/1', on_policy_missing: 'deny', rule_of_two: { enabled: false, downgrade_action: 'approve' }, tools };
+    const on = { schema: 'inguard.tool_policy/1', on_policy_missing: 'deny', rule_of_two: { enabled: true, downgrade_action: 'deny' }, tools };
+    const tainted = { labels: ['A'] };
+    for (const order of [[off, on], [on, off]]) {
+      rt.stats.__resetToolPolicyStats();
+      const got = order.map((p) => rt.mod.check(callX, p, tainted).verdict);
+      const want = order.map((p) => (p === off ? 'approve' : 'deny'));
+      assert.deepEqual(got, want, `${rt.label}: rule_of_two`);
+      assert.equal(rt.count(), 2, `${rt.label}: separate compiles`);
+    }
+    const good = cachePolicy('r');
+    const bogus = { ...cachePolicy('r'), schema: 'bogus/9' };
+    for (const order of [[good, bogus], [bogus, good]]) {
+      const got = order.map((p) => rt.mod.check(callX, p, CLEAN).ruleId);
+      assert.deepEqual(got, order.map((p) => (p === good ? 'r' : 'policy_invalid')), `${rt.label}: schema const`);
+    }
+  }
+});
+
+test('002-31 lone surrogates in deny_fields / deny_if values compile and apply (HEAD verdicts)', async () => {
+  for (const rt of await loadCounted()) {
+    const shapes = [
+      { deny_fields: ['\uD800'] },
+      { deny_if: { path: '$.a', op: 'equals', value: '\uDC00', when_missing: 'ignore' } },
+      { deny_if: { path: '$.a', op: 'missing_item', value: '\uD83D', when_missing: 'ignore' } },
+    ];
+    for (const extra of shapes) {
+      const policy = cachePolicy('r');
+      Object.assign(policy.tools[0], extra);
+      const v = rt.mod.check(callX, policy, CLEAN);
+      assert.deepEqual([v.verdict, v.ruleId], ['allow', 'r'], `${rt.label}: ${JSON.stringify(extra)}`);
+    }
+  }
+});
+
+function reachableFrom(root) {
+  const seen = new Set();
+  const stack = [root];
+  while (stack.length > 0) {
+    const node = stack.pop();
+    if ((typeof node !== 'object' && typeof node !== 'function') || node === null || seen.has(node)) continue;
+    seen.add(node);
+    if (node instanceof Map) for (const [k, v] of node) stack.push(k, v);
+    else if (node instanceof Set) for (const v of node) stack.push(v);
+    for (const key of Reflect.ownKeys(node)) {
+      const d = Object.getOwnPropertyDescriptor(node, key);
+      if (d && 'value' in d) stack.push(d.value);
+    }
+  }
+  return seen;
+}
+
+test('002-31 m2: a failing validation leaves no args key name reachable from the schema cache', async () => {
+  for (const rt of await loadCounted()) {
+    const MARK = 'ARGS-KEY-MARKER-31';
+    const policy = cachePolicy('r');
+    policy.tools[0].args_schema = { type: 'object', additionalProperties: false, properties: { ok: { type: 'string' } } };
+    policy.tools[0].deny_if = [{ args_schema_not: { type: 'object', required: ['ok'], additionalProperties: false, properties: { ok: { type: 'string' } } } }];
+    const v = rt.mod.check({ tool: 'x', args: { [MARK]: 1 } }, policy, CLEAN);
+    assert.equal(v.verdict, 'deny', rt.label);
+    const cached = rt.stats.__toolPolicySchemaCacheValues();
+    assert.ok(cached.length >= 2, `${rt.label}: the probe sees the cached validators`);
+    for (const fn of cached) assert.equal(fn.errors, null, `${rt.label}: errors reset`);
+    for (const node of reachableFrom(cached)) {
+      for (const key of Reflect.ownKeys(node)) {
+        const d = Object.getOwnPropertyDescriptor(node, key);
+        assert.ok(!String(key).includes(MARK), `${rt.label}: key name retained`);
+        if (d && typeof d.value === 'string') assert.ok(!d.value.includes(MARK), `${rt.label}: value retained`);
+      }
+    }
+  }
+});
+
+test('002-31 m2: recursive $ref sub-validators and the args_schema site keep no args key name', async () => {
+  for (const rt of await loadCounted()) {
+    const node = {
+      $defs: { n: { type: 'object', additionalProperties: false, properties: { child: { $ref: '#/$defs/n' }, v: { type: 'string' } } } },
+      $ref: '#/$defs/n',
+    };
+    const cases = [
+      [{ args_schema: node }, { child: { child: { 'MARK-REC-A-31': 1 } } }],
+      [{ deny_if: [{ args_schema_not: node }] }, { child: { 'MARK-REC-N-31': 1 } }],
+      [
+        { args_schema: { type: 'object', additionalProperties: false, properties: { ok: { type: 'string' } } } },
+        { 'MARK-SITE-31': 1 },
+      ],
+    ];
+    for (const [extra, args] of cases) {
+      const policy = cachePolicy('r');
+      Object.assign(policy.tools[0], extra);
+      // args_schema_not denies when the args fail the schema; these args fail it, so the recursive
+      // validator runs a failing pass at both sites.
+      const verdict = rt.mod.check({ tool: 'x', args }, policy, CLEAN).verdict;
+      assert.equal(verdict, 'deny', `${rt.label}: ${JSON.stringify(Object.keys(extra))}`);
+    }
+    const cached = rt.stats.__toolPolicySchemaCacheValues();
+    assert.ok(cached.length >= 3, `${rt.label}: probe sees the validators`);
+    for (const obj of reachableFrom(cached)) {
+      for (const key of Reflect.ownKeys(obj)) {
+        const d = Object.getOwnPropertyDescriptor(obj, key);
+        assert.ok(!String(key).includes('MARK-'), `${rt.label}: key name retained: ${String(key)}`);
+        if (d && typeof d.value === 'string') assert.ok(!d.value.includes('MARK-'), `${rt.label}: value retained`);
+      }
+    }
+  }
+});

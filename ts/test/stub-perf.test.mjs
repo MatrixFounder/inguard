@@ -8,8 +8,9 @@ import * as harness from './_run-guard-harness.mjs';
 // Which numbers are final and which are still STUB values:
 //  - Task 002-32 is done: the unit-preparation counters are 1 (one-unit doc) and 4 (four-unit doc),
 //    and each unit is normalized once per call (tests below); the prepared document is real.
-//  - Still STUB values: Task 002-31 changes the compile counter 5 -> 1 (TC-UNIT-01), and Task 002-35
-//    asserts `expected_safe` instead of the stub verdict (TC-E2E-02).
+//  - Task 002-31 (operator decision 2026-12-02: the compiled-policy cache is Python-only): TS keeps
+//    compiling on every call, so the compile counter stays 5 for five calls (TC-UNIT-01).
+//  - Still a STUB value: Task 002-35 asserts `expected_safe` instead of the stub verdict (TC-E2E-02).
 //  - Task 002-33 keeps TC-UNIT-03 as it is.
 const require = createRequire(import.meta.url);
 const readJson = (rel) => JSON.parse(fs.readFileSync(new URL(`../../${rel}`, import.meta.url), 'utf8'));
@@ -49,8 +50,8 @@ const REDOS_EXPECTED = {
 };
 
 for (const rt of ['esm', 'cjs']) {
-  test(`TC-UNIT-01 (${rt}): five check calls with one unchanged policy compile five times (stub)`, () => {
-    assert.equal(toolStats[rt].TOOL_POLICY_CACHE_MAX_ENTRIES, 64);
+  test(`TC-UNIT-01 (${rt}): five check calls with one unchanged policy compile five times (TS has no policy cache)`, () => {
+    assert.equal(toolStats[rt].TOOL_POLICY_CACHE_MAX_ENTRIES, undefined, 'the cache bound is Python-only');
     assert.equal(toolPolicy[rt].TOOL_POLICY_CACHE_MAX_ENTRIES, undefined, 'not a public export');
     toolStats[rt].__resetToolPolicyStats();
     assert.deepEqual(toolStats[rt].__toolPolicyStats(), { compileCount: 0 });
@@ -288,7 +289,7 @@ test('TC-UNIT-04: every new interface is declared in dist/{esm,cjs}/**/*.d.ts', 
   const read = (dir, rel) => fs.readFileSync(new URL(`../../dist/${dir}/${rel}`, import.meta.url), 'utf8');
   for (const dir of ['esm', 'cjs']) {
     const ts = read(dir, 'tool_policy/_stats.d.ts');
-    assert.match(ts, /export declare const TOOL_POLICY_CACHE_MAX_ENTRIES = 64;/, `${dir}: constant`);
+    assert.doesNotMatch(ts, /TOOL_POLICY_CACHE_MAX_ENTRIES/, `${dir}: no cache bound in TS`);
     assert.match(ts, /export declare function __toolPolicyStats\(\): ToolPolicyStats;/, `${dir}: __toolPolicyStats`);
     assert.match(ts, /export declare function __resetToolPolicyStats\(\): void;/, `${dir}: reset`);
     assert.match(ts, /readonly compileCount: number;/, `${dir}: compileCount`);

@@ -4,8 +4,8 @@ corpus/redos.json (Task 002-07); mirrors ts/test/stub-perf.test.mjs.
 Which numbers are final and which are still STUB values:
 - Task 002-32 is done: the unit-preparation counters are 1 (one-unit doc) and 4 (four-unit doc), and
   each unit is normalized once per call (tests below); the prepared document is real.
-- Still STUB values: Task 002-31 changes the compile counter 5 -> 1 (TC-UNIT-01), and Task 002-35
-  asserts `expected_safe` instead of the stub verdict (TC-E2E-02).
+- Task 002-31 is done: the compile counter is 1 for five unchanged-policy calls (TC-UNIT-01).
+- Still a STUB value: Task 002-35 asserts `expected_safe` instead of the stub verdict (TC-E2E-02).
 - Task 002-33 keeps TC-UNIT-03 as it is.
 """
 
@@ -28,6 +28,7 @@ from inguard.span import _prepared
 from inguard.span._prepared import PreparedDoc, prepare_document, seed_prepared_unit, verify_span_prepared
 from inguard.tool_policy import (
     TOOL_POLICY_CACHE_MAX_ENTRIES,
+    _clear_tool_policy_cache,
     _reset_tool_policy_stats,
     _tool_policy_stats,
     ToolCall,
@@ -59,14 +60,15 @@ REDOS_EXPECTED = {
 }
 
 
-def test_unit_01_five_checks_compile_five_times_stub() -> None:
-    """TC-UNIT-01: 5 `check` calls with one unchanged policy -> compile counter 5 (stub value)."""
+def test_unit_01_five_checks_compile_once() -> None:
+    """TC-UNIT-01: 5 `check` calls with one unchanged policy -> compile counter 1 (Task 002-31)."""
     assert TOOL_POLICY_CACHE_MAX_ENTRIES == 64
+    _clear_tool_policy_cache()
     _reset_tool_policy_stats()
     assert _tool_policy_stats() == {"compile_count": 0}
     for _ in range(5):
         assert check(ToolCall(tool="fs.read", args={}), POLICY).verdict == "allow"
-    assert _tool_policy_stats() == {"compile_count": 5}
+    assert _tool_policy_stats() == {"compile_count": 1}
 
 
 def _finding(quote: str, target: str) -> dict[str, str]:

@@ -268,18 +268,26 @@ def _to_plain_json(root: Any, reject_reserved: bool = False) -> tuple[bool, Any]
         visited += 1
         if visited > _MAX_JSON_NODES or depth > _MAX_JSON_DEPTH:
             return (False, None)
-        if node is None or isinstance(node, (bool, str)):
-            return (True, node)
+        # Scalars and keys are copied to exact builtin types, so the snapshot (and any cache entry
+        # built from it) never holds a caller object: a `str` / `int` / `float` subclass instance
+        # could otherwise carry overridden `__hash__` / `__eq__` / `__del__` into the cache.
+        if node is None:
+            return (True, None)
+        if isinstance(node, bool):
+            return (True, bool(node))
+        if isinstance(node, str):
+            return (True, str.__str__(node))
         if isinstance(node, int):
             # Canonical hashing rounds ints through float64; ints that are not exactly
             # representable would bind a rounded value, so they are rejected.
+            exact_int = int.__int__(node)
             try:
-                exact = int(float(node)) == node
+                exact = int(float(exact_int)) == exact_int
             except OverflowError:
                 exact = False
-            return (True, node) if exact else (False, None)
+            return (True, exact_int) if exact else (False, None)
         if isinstance(node, float):
-            return (True, node) if math.isfinite(node) else (False, None)
+            return (True, float.__float__(node)) if math.isfinite(node) else (False, None)
         if isinstance(node, list):
             obj_id = id(node)
             if obj_id in ancestors:
@@ -301,14 +309,18 @@ def _to_plain_json(root: Any, reject_reserved: bool = False) -> tuple[bool, Any]
             ancestors.add(obj_id)
             out_dict: dict[str, Any] = {}
             for k, v in node.items():
-                if not isinstance(k, str) or (reject_reserved and k in _RESERVED_KEYS):
+                if not isinstance(k, str):
+                    ancestors.remove(obj_id)
+                    return (False, None)
+                key = str.__str__(k)
+                if key in out_dict or (reject_reserved and key in _RESERVED_KEYS):
                     ancestors.remove(obj_id)
                     return (False, None)
                 ok, converted = walk(v, depth + 1)
                 if not ok:
                     ancestors.remove(obj_id)
                     return (False, None)
-                out_dict[k] = converted
+                out_dict[key] = converted
             ancestors.remove(obj_id)
             return (True, out_dict)
         return (False, None)
@@ -572,8 +584,62 @@ def _parse_dot_path(path_str: str) -> tuple[str, ...] | None:
     return segments
 
 
-# Upper bound of the compiled-policy cache (rule C-14). STUB: not used yet (Task 002-31).
+# Upper bound of the compiled-policy cache (rule C-14, Task 002-31).
 TOOL_POLICY_CACHE_MAX_ENTRIES = 64
+
+# Bounded LRU of compiled policies keyed by `sha256(jcs(snapshot))` (rule C-14, AD-8). The key is
+# the content digest of an isolated plain-data snapshot, never object identity. An entry is the
+# compiled policy only: no document text, no `args`, no reference to the caller's policy object
+# (the compile consumed the snapshot). Only a successful compile is stored. The `threading.Lock`
+# guards the `OrderedDict`; the compile runs outside it, so two threads that miss on the same
+# digest at once may both compile. That duplicate is harmless: both results are equal, the first
+# stored entry wins, the second is dropped, and the verdicts are identical.
+_POLICY_CACHE: OrderedDict[str, _CompiledPolicy] = OrderedDict()
+_POLICY_CACHE_LOCK = threading.Lock()
+
+
+def _cache_get(digest: str) -> _CompiledPolicy | None:
+    """Returns the compiled policy cached under `digest` (marking it most recently used) or `None`."""
+    with _POLICY_CACHE_LOCK:
+        hit = _POLICY_CACHE.get(digest)
+        if hit is not None:
+            _POLICY_CACHE.move_to_end(digest)
+        return hit
+
+
+def _cache_put(digest: str, compiled: _CompiledPolicy) -> _CompiledPolicy:
+    """Stores `compiled` unless a concurrent compile already did; returns the entry now cached.
+
+    Evicted entries are dropped only after the lock is released, so a finalizer that runs on
+    their release can call `check` without deadlocking on the non-reentrant lock.
+    """
+    evicted: list[_CompiledPolicy] = []
+    with _POLICY_CACHE_LOCK:
+        existing = _POLICY_CACHE.get(digest)
+        if existing is not None:
+            _POLICY_CACHE.move_to_end(digest)
+            result = existing
+        else:
+            _POLICY_CACHE[digest] = compiled
+            while len(_POLICY_CACHE) > TOOL_POLICY_CACHE_MAX_ENTRIES:
+                evicted.append(_POLICY_CACHE.popitem(last=False)[1])
+            result = compiled
+    del evicted
+    return result
+
+
+def _tool_policy_cache_entries() -> list[tuple[str, _CompiledPolicy]]:
+    """Test-only: the cached `(digest, compiled)` pairs, least recently used first."""
+    with _POLICY_CACHE_LOCK:
+        return list(_POLICY_CACHE.items())
+
+
+def _clear_tool_policy_cache() -> None:
+    """Test-only: empties the compiled-policy cache."""
+    with _POLICY_CACHE_LOCK:
+        dropped = list(_POLICY_CACHE.values())
+        _POLICY_CACHE.clear()
+    del dropped
 
 # Test-only compile counter (Task 002-07): each policy compile increments it.
 _COMPILE_COUNT = 0
@@ -820,9 +886,23 @@ def check(
         if len(policy) == 0:
             return ToolVerdict(verdict="deny", rule_id="policy_missing", args_sha256=args_sha256)
         ok_pol, plain_policy = _to_plain_json(policy)
-        compiled = (
-            _compile_policy(plain_policy) if ok_pol and isinstance(plain_policy, dict) else None
-        )
+        compiled = None
+        if ok_pol and isinstance(plain_policy, dict):
+            # Rule C-14: one isolated snapshot feeds both the digest and the compile.
+            try:
+                digest: str | None = sha256_canonical(plain_policy)
+            except Exception:
+                # A snapshot that is valid but not canonicalizable (a lone surrogate in a
+                # `deny_fields` item or a `deny_if` value) compiles as before, uncached.
+                digest = None
+            if digest is None:
+                compiled = _compile_policy(plain_policy)
+            else:
+                compiled = _cache_get(digest)
+                if compiled is None:
+                    compiled = _compile_policy(plain_policy)
+                    if compiled is not None:
+                        compiled = _cache_put(digest, compiled)
     except Exception:  # hostile policy Mapping fails closed
         compiled = None
     if compiled is None:

@@ -210,7 +210,7 @@ test('the Task 002-07 internal names never appear in the public .d.ts files', ()
       const dts = fs.readFileSync(new URL(`../../dist/${dir}/${rel}`, import.meta.url), 'utf8');
       assert.doesNotMatch(
         dts,
-        /__spanStats|__toolPolicyStats|__resetSpanStats|__resetToolPolicyStats|__count\w*|\bMatch\b|PreparedDoc|SpanStats|ToolPolicyStats|prepareDocument|verifySpanPrepared|buildMatcher|linearScan|TOOL_POLICY_CACHE_MAX_ENTRIES/,
+        /__spanStats|__toolPolicyStats|__resetSpanStats|__resetToolPolicyStats|__count\w*|\bMatch\b|PreparedDoc|SpanStats|ToolPolicyStats|prepareDocument|verifySpanPrepared|buildMatcher|linearScan|TOOL_POLICY_CACHE_MAX_ENTRIES|__setToolPolicySchemaCacheProbe|__toolPolicySchemaCacheValues/,
         `${dir}/${rel}`,
       );
     }

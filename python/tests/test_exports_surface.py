@@ -277,6 +277,12 @@ def test_task_002_07_internal_names_are_not_public() -> None:
             "_reset_tool_policy_stats",
             "_COMPILE_COUNT",
             "TOOL_POLICY_CACHE_MAX_ENTRIES",
+            "_tool_policy_cache_entries",
+            "_clear_tool_policy_cache",
+            "_cache_get",
+            "_cache_put",
+            "_POLICY_CACHE",
+            "_POLICY_CACHE_LOCK",
         },
         "output": {"build_matcher", "linear_scan", "Match"},
     }
