@@ -714,7 +714,7 @@ state**, and **Neighbour-rule trace**.
   rejects that URL without `allowInsecureHttp`; D-8 only moves the check to construction time.
   Supported topologies: (a) same pod or host, loopback bind, `http://127.0.0.1`, no token;
   (b) TLS terminated by a proxy or service mesh, `https:` client URL; (c) `allowInsecureHttp` on
-  a trusted network, token sent in clear text. README guidance is a PLAN item.
+  a trusted network, token sent in clear text. The README describes them.
 - **Neighbour-rule trace:** policy sets `on_detector_error: pass`; the consumer configures
   `http://10.0.0.5:8080`.
   - Per-call error (rejected design): every call yields `sidecar_error`, the override turns it into

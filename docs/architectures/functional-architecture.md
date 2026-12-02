@@ -117,17 +117,26 @@ character offsets across every package use **Unicode code points**.
   - `loadRulePack(source)` — Input: YAML path or string. Expands boundary macros (`{{WB_L}}` /
     `{{WB_R}}` -> `(?<![А-Яа-яЁёA-Za-z0-9_])` / `(?![А-Яа-яЁёA-Za-z0-9_])`) and the word-gap macro
     `{{GAP}}` -> `(?:[ \t]*\n[ \t]*|[ \t]+)` (at most one line break; unchanged by TASK 002);
-    `MAX_REGEX_LENGTH` applies after expansion. Packs pass the directive gate (rule C-13), are
-    parsed with the YAML failsafe schema, and validate against `inguard.rules/1`. It compiles
+    `MAX_REGEX_LENGTH` applies after expansion. Packs pass the four YAML gates of rule C-13
+    (raw-text, directive, tag, and structure: the strict portable subset), are parsed with the
+    YAML failsafe schema, and validate against `inguard.rules/1`. It compiles
     with `gu` (JS) / default Unicode without `re.I` (Python) into an immutable `RulePack`. A
     rejected pack raises `RangeError` (TS) / `ValueError` (Python). UC-1, UC-6.
   - `scanRules(doc, pack)` — Input: `Doc`, `RulePack`. Output: L1 `Finding[]` (`severity: null`,
     `addressee/target/mode: 'none'`). It builds the L1 match view per unit by four 1:1
-    code-point steps (rule C-15). Offsets stay 1:1 code points (TASK 001 D-13 holds). T2-UC-5.
+    code-point steps (rule C-15). The word gap covers `U+0020`, `U+0009`, one `U+000A`, and the
+    folded characters VT, FF, NEL, `U+001C..U+001F`, `U+00A0`, `U+1680`, `U+2000..U+200A`,
+    `U+202F`, `U+205F`, `U+3000`, and `U+2800`. The mark rule folds a combining mark that follows a
+    separator into the gap. EN packs also fold a precomposed Latin letter whose full decomposition
+    is a base letter plus `Mn` marks. Offsets stay 1:1 code points (TASK 001 D-13 holds). T2-UC-5.
   - `lintRulePack(pack, opts?)` — Input: `RulePack`, timeout budget (`REDOS_PROBE_MS = 50`). Runs
     `_redos.checkRegexSafety` (`MAX_REGEX_LENGTH = 512`, banning `\b`/`\B` on RU,
     `\p{...}`/`\P{...}`, bare `\w`/`\W`/`\d`/`\D`, inline flags, backreferences, variable-width
-    lookbehinds) plus isolated subprocess ReDoS probes. UC-6.
+    lookbehinds) plus isolated subprocess ReDoS probes. The per-rule probe time is child CPU time,
+    and the probe child limits its own CPU time (rule C-2, Q-14, P-4). It also rejects a pattern
+    literal that the L1 view never produces, with `literal_not_in_folded_view` (rule C-15): a gap
+    or pre-pass character, `U+2028`, `U+2029`, and in EN packs a precomposed Latin letter that
+    step 4 folds. UC-6.
 - **Dependencies:** `_redos`, `normalize`, `schemas/`.
 
 ### Component: `secrets`
@@ -192,18 +201,21 @@ character offsets across every package use **Unicode code points**.
     single text over `maxBodyBytes` yields `sidecar_413` locally without a request. Neither
     client throws at run time: a non-finite `deadlineMs` yields `sidecar_timeout` /
     `tokenizer_timeout`; `authToken` must match RFC 6750 `b64token` (construction error
-    otherwise); `timeoutMs` (default `5000`), `maxBatch`, `maxBodyBytes`, `maxTokens`, `overlapTokens` must be positive
-    integers (construction error / typed `TokenizerError`). The Python client ignores proxy environment variables
+    otherwise). `maxTokens` and `overlapTokens` must be positive integers (construction error /
+    typed `TokenizerError`). `timeoutMs` (default `5000`), `maxBatch`, and `maxBodyBytes` are
+    checked at construction (rule C-11): `timeoutMs` is a positive integer of at most `2^31 - 1`,
+    the other two are positive safe integers, and `null` / `None` is rejected for all three. The
+    Python client ignores proxy environment variables
     (`trust_env=False`); Node `fetch` honours `HTTP(S)_PROXY` only when the host process enables
     `NODE_USE_ENV_PROXY` or installs a global dispatcher — operators must not enable either for
     sidecar traffic (documented in the README).
   - Construction-time URL rule (rule C-10, AD-1): both clients validate `url` when they are
     built. A static defect throws `TypeError` (TS) / `ValueError` (Python). The defects are S1 to
-    S10 of rule C-10: scheme, `//`, `@`, `\`, bad characters, empty host, host characters, port,
-    parser failure, and remote `http:`. These cases no longer yield a per-call `sidecar_error` /
-    `tokenizer_error`. Only the boolean `true` of `allowInsecureHttp` (Python
-    `allow_insecure_http`) waives the remote `http:` case (S10); any other non-boolean value is a
-    construction error. `https:` and loopback `http:` are unchanged.
+    S11 of rule C-10: scheme, `//`, `@`, `\`, bad characters, empty host, host characters, port,
+    parser failure, remote `http:`, and a URL over 2048 code points. These cases no longer yield a
+    per-call `sidecar_error` / `tokenizer_error`. Only the boolean `true` of `allowInsecureHttp`
+    (Python `allow_insecure_http`) waives the remote `http:` case (S10); any other non-boolean value
+    is a construction error. `https:` and loopback `http:` are unchanged.
   - `expectedModelSha256` (Python `expected_model_sha256`): 64 lowercase hex characters, else a
     construction error (no trimming, no case folding). When set, a response whose `model_sha256`
     differs yields `sidecar_error` / `tokenizer_error` and no findings. The mismatch stays a
@@ -224,7 +236,8 @@ character offsets across every package use **Unicode code points**.
     calling `POST /v1/score` with client batch chunking and redirects disabled. Python:
     `HttpDetector(url, model, timeout_ms, auth_token, max_batch, revision, max_tokens,
     max_body_bytes, *, allow_insecure_http, expected_model_sha256)` (the last two are
-    keyword-only). `revision` and `maxTokens` follow the `llmJudge` validation below. UC-1, UC-7.
+    keyword-only). `revision` and `maxTokens` follow the `llmJudge` validation below, and `model`
+    follows the `revision` rule (rule C-11). UC-1, UC-7.
   - `llmJudge(opts)` — Input: `{transport, rubric, lang, id?, revision?, maxTokens?}`. Output: `Detector` fencing each window
     via `fence(window.text, {lang, label: 'transcript', mode: 'judge'})`, combining `rubric` into
     `system`, calling `JudgeTransport`, stripping inbound `severity`, and validating strict

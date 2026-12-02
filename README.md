@@ -1,13 +1,15 @@
 # inguard
 
 inguard is a dual-runtime (TypeScript and Python) prompt-injection guard library for services that
-put untrusted text in front of an LLM. `runGuard` / `run_guard` runs deterministic rules (L1), an
-optional classifier prefilter served by a local sidecar, and an optional LLM judge, then returns a
-`Decision` (`pass`, `audit`, `mark`, `hold`, or `stop`) plus text-free audit rows. Around it sit
-helpers for nonce fencing, secret redaction, model-output checks and a deny-by-default tool policy.
-Both runtimes share one policy format, one rule pack and one test corpus, and are held to identical
-results by a parity gate. Failures are fail-closed by default: with the shipped policy (`on_detector_error: hold`) detector,
-tokenizer and configuration errors end in `hold`, not in a silent `pass`.
+put untrusted text in front of an LLM. The function `runGuard` / `run_guard` runs deterministic
+rules (L1), an optional classifier prefilter served by a local sidecar, and an optional LLM judge.
+It then returns a `Decision` (`pass`, `audit`, `mark`, `hold`, or `stop`) plus text-free audit
+rows. Around it sit helpers for nonce fencing, secret redaction, model-output checks and a
+deny-by-default tool policy.
+Both runtimes share one policy format, one rule pack and one test corpus. A parity gate holds them
+to identical results. Failures are fail-closed by default. With the shipped policy
+(`on_detector_error: hold`), detector, tokenizer and configuration errors end in `hold`. They do
+not end in a silent `pass`.
 
 Requirements: Node >= 22 and/or Python >= 3.12. The package is not published to a registry; you
 install a pinned git tag or a release artifact.
@@ -41,6 +43,32 @@ packages; nothing is read from a repository checkout at runtime. TypeScript subp
 `inguard.rules`, `inguard.secrets`, `inguard.fence`, `inguard.detectors`, `inguard.span`,
 `inguard.output`, `inguard.tool_policy`, `inguard.eval_kit` (plus `inguard.sidecar`).
 
+The packages bundle nine runtime schemas in `schemas/`:
+
+- `policy.schema.json` (`inguard.policy/1`)
+- `finding.schema.json` (`inguard.finding/1`)
+- `decision.schema.json` (`inguard.decision/2`)
+- `audit.schema.json` (`inguard.audit/2`)
+- `tool-policy.schema.json` (`inguard.tool_policy/1`)
+- `judge-response.schema.json` (`inguard.judge_response/1`)
+- `sidecar-score.schema.json` (`inguard.sidecar_score/1`)
+- `rules.schema.json` (`inguard.rules/1`)
+- `doc.schema.json` (`inguard.doc/1`)
+
+The archived `/1` copies of the decision and audit schemas are not runtime schemas.
+
+## Upgrading from 0.1.0
+
+The [CHANGELOG `0.2.0` section](CHANGELOG.md#020) lists every breaking change with the action to
+take. Read it before you upgrade.
+
+Stored documents follow these rules:
+
+- A stored `inguard.decision/1` document validates against `inguard.decision/2` unchanged.
+- A stored `inguard.audit/1` row validates against `schemas/archive/audit.schema.json`.
+- New audit rows carry `inguard.audit/2`. Validate them against `schemas/audit.schema.json`.
+- `schemas/archive/` is in the repository only. The npm package and the wheel do not contain it.
+
 ## Quick start: `runGuard`
 
 The shipped `default-v1` policy enables a prefilter, a judge and token windowing. If any of the three
@@ -66,7 +94,7 @@ const { decision, audit } = await runGuard(
   {
     prefilter: httpDetector({ url: SIDECAR_URL, model: 'horizon-base', timeoutMs: 5000, authToken: TOKEN }),
     tokenizer: sidecarTokenizer({ url: SIDECAR_URL, timeoutMs: 5000, authToken: TOKEN }),
-    judge: llmJudge({ transport: myJudgeTransport, rubric: 'wi63-v1', lang: 'en' }),
+    judge: llmJudge({ transport: myJudgeTransport, rubric: 'wi63-v2', lang: 'en' }),
     deadlineMs: 20_000,
   },
 );
@@ -86,7 +114,7 @@ policy = load_policy((get_resource_dir("assets") / "policies" / "default-v1.yaml
 adapters = Adapters(
     prefilter=HttpDetector(SIDECAR_URL, "horizon-base", timeout_ms=5000, auth_token=TOKEN),
     tokenizer=SidecarTokenizer(SIDECAR_URL, timeout_ms=5000, auth_token=TOKEN),
-    judge=LlmJudge(my_judge_transport, "wi63-v1", "en"),
+    judge=LlmJudge(my_judge_transport, "wi63-v2", "en"),
     deadline_ms=20_000,
 )
 doc = Doc(channel="text_input", lang="en", units=(Unit(i=0, text=user_text),))
@@ -95,6 +123,52 @@ result = asyncio.run(run_guard(doc, PolicyLookupInput(policy, PolicyKey("default
 
 `runGuard` never throws. `decision.action` is the enforcement result, `decision.findings` and
 `decision.errors` explain it, and `audit` is a list of text-free rows for you to persist.
+
+### Detector clients: URL rule and options
+
+`httpDetector`, `sidecarTokenizer`, `HttpDetector`, and `SidecarTokenizer` check `url` when you
+build them. A static defect throws `TypeError` (TypeScript) or `ValueError` (Python). Build the
+clients at startup, not per request. The static defects are:
+
+- a scheme other than `http` or `https`, or a URL without `//` after the scheme;
+- `@` in the authority, or `\` anywhere in the URL;
+- a control, space, or other bad character, a malformed host, or a malformed port;
+- a URL over 2048 code points, or a URL that the runtime parser rejects;
+- `http:` to a host that is not loopback.
+
+Only the last defect is waived by `allowInsecureHttp: true` (Python `allow_insecure_http=True`).
+`false`, `null` / `None`, and an absent option waive nothing. A non-boolean value, such as `'true'`
+or `1`, is a construction error. A token that travels over remote `http:` is sent in clear text.
+Use `https:`, or a trusted network.
+
+The loopback grammar accepts these literal forms and no others:
+
+- `localhost`, in any ASCII case, without a trailing dot;
+- a dotted quad of four decimal octets without leading zeros, with first octet `127`;
+- `[::1]` and `[0:0:0:0:0:0:0:1]`.
+
+Forms such as `127.1`, `0x7f.0.0.1`, `2130706433`, `localhost.`, `[::ffff:127.0.0.1]`, and
+`0.0.0.0` are not loopback. The client makes no DNS lookup to decide this. It connects to
+`localhost` as written, and the operating system resolves that name. Write `127.0.0.1` or `[::1]`
+when the address family matters.
+
+`expectedModelSha256` (Python `expected_model_sha256`) takes 64 lowercase hex characters, with no
+trimming or case folding. A response whose `model_sha256` differs gives `sidecar_error` /
+`tokenizer_error` and no findings. The mismatch is a runtime error. With `on_detector_error: pass`
+or another fail-open override, it can end in `pass`.
+
+```ts
+const prefilter = httpDetector({
+  url: 'https://guard.internal.example:8443', model: 'horizon-base',
+  authToken: TOKEN, expectedModelSha256: SIDECAR_MODEL_SHA256,
+});
+// Remote http: needs allowInsecureHttp: true, and the token is then sent in clear text.
+```
+
+```python
+prefilter = HttpDetector("http://10.0.0.5:8080", "horizon-base", auth_token=TOKEN,
+                         allow_insecure_http=True, expected_model_sha256=SIDECAR_MODEL_SHA256)
+```
 
 ### `JudgeTransport`: your LLM call
 
@@ -129,10 +203,50 @@ async def my_judge_transport(req: JudgeRequest) -> JudgeResponse:
     return JudgeResponse(json=raw, call_id=None)   # or: return {"json": raw}
 ```
 
-A throw, timeout, or
-schema-invalid answer becomes `judge_error` / `judge_timeout` / `judge_invalid` and resolves to
-`hold`. Do not match inguard errors with `instanceof` in TypeScript (ESM and CJS copies are
-distinct classes): compare `err.name` / `err.code`.
+A throw, timeout, or schema-invalid answer becomes `judge_error` / `judge_timeout` /
+`judge_invalid`. With the shipped policy each resolves to `hold`.
+
+In Python, every `ValueError` that the transport raises becomes `judge_invalid`: a JSON parse
+error and any other `ValueError`. `judge_invalid` resolves to `hold` under every policy. A fail-open
+`on_detector_error` cannot override it.
+
+A custom detector that throws, or returns a malformed result, ends in `detector_error`. A result is
+malformed when a finding does not validate against `inguard.finding/1`, when an error code is
+outside the closed set, or when `errors[].source` is outside `^[a-z0-9:._/@-]{1,128}$`.
+
+Do not match inguard errors with `instanceof` in TypeScript (ESM and CJS copies are distinct
+classes): compare `err.name` / `err.code`.
+
+### Judge rubrics and measurement
+
+`wi63-v2` is the shipped rubric. The policy `default-v1` names it, and the examples above use it.
+Its quote-length line holds the placeholder `{{MAX_UNITS}}`. `llmJudge` replaces the placeholder
+with the `span.max_units` of the policy on every call, and `runGuard` passes that value. A judge
+built on `wi63-v2` writes `Finding.source` as `judge:wi63-v2`.
+
+`wi63-v1` stays in the package for recorded measurements. It keeps the fixed quote limit "2".
+`runGuard` does not compare the rubric of the judge with the rubric that the policy names, so it
+reports no mismatch. A judge on `wi63-v1` under a policy with `max_units: 3` states "2" in the
+prompt, and `verifySpan` still accepts three units.
+
+Re-measurement rule:
+
+- No PROT-001 measurement exists for either rubric, and `default-v1` has no `stop` action.
+- One `wi63-v2` SHA-256 covers every `span.max_units` value. A measurement is identified by the
+  pair (rubric SHA-256, `span.max_units`), or by `policy_sha256`.
+- A measurement made with `wi63-v1` does not transfer to `wi63-v2`. A measurement at one
+  `max_units` does not transfer to another.
+- A consumer that enables `stop` runs PROT-001 against the rubric revision and the `max_units`
+  limit that it ships.
+
+A `rubric` string that matches `^[a-z0-9][a-z0-9._-]{0,63}$` names a bundled rubric. A literal
+rubric that is one lowercase word, such as `strict`, matches that pattern, and construction fails
+with an "unknown bundled rubric id" error. Add whitespace, an uppercase letter, or another
+character outside `a-z`, `0-9`, `.`, `_`, `-` to make it literal text.
+
+Python requires `Finding` instances from a detector. A dict finding is a malformed result. This is
+a typed-API difference: TypeScript accepts plain-object findings that validate against
+`inguard.finding/1`.
 
 ## Helpers
 
@@ -154,26 +268,73 @@ violations and nonce collisions; `toolPolicy` binds approvals to the SHA-256 of 
 The prefilter and the tokenizer talk to `inguard.sidecar`, an ONNX classifier service (Python,
 `inguard[sidecar]`). Build the image from `docker/sidecar.Dockerfile` (non-root uid 10001, pinned
 base digest, hash-locked dependencies, no model weights inside). Mount your read-only mirror of the
-model and run it hardened:
+model and run it hardened.
+
+### Topologies
+
+The sidecar has no TLS listener. Three topologies are supported:
+
+- (a) Same pod or host. The sidecar binds loopback, the client URL is `http://127.0.0.1:<port>`,
+  and no token is needed. Run `python -m inguard.sidecar` with the default `--host 127.0.0.1`.
+- (b) TLS terminated by a proxy or service mesh. The client URL is `https:`, and the token
+  protects the hop from the proxy to the sidecar.
+- (c) `allowInsecureHttp` on a trusted network. The client URL is remote `http:`, and the token
+  travels in clear text.
+
+The shipped image binds `0.0.0.0`, so it serves (b) and (c). It always needs a token, or the
+opt-in below.
+
+### Authentication and bind guard
+
+The bind guard belongs to the CLI (`python -m inguard.sidecar` and its `main()`):
+
+- A non-loopback `--host` needs a non-empty `INGUARD_AUTH_TOKEN`. Without one, startup fails with
+  `auth_token_required` before the sidecar binds.
+- A non-empty token under 32 characters fails with `invalid_configuration` on any host.
+- `create_app` embedders own bind and auth. They still get the token-length rule.
+
+Use a token of 32 or more characters from a cryptographic random source, for example
+`python -c 'import secrets; print(secrets.token_hex(32))'`. Pass the same value to the clients as
+`authToken` / `auth_token`.
+
+`INGUARD_ALLOW_UNAUTHENTICATED_BIND=1` waives the missing-token check and nothing else. Only `1`
+enables it. Unset or empty means off. `0`, `false`, and any other value fail startup with
+`invalid_configuration`. When the opt-in waives the check, the sidecar logs the WARNING event
+`unauthenticated_bind_allowed`.
+
+The sidecar does not rate-limit `401` responses. Throttle them in the deployment, for example at a
+reverse proxy or with a network policy.
+
+### Run the container
 
 ```sh
+export INGUARD_AUTH_TOKEN="$(python -c 'import secrets; print(secrets.token_hex(32))')"
 docker build -f docker/sidecar.Dockerfile -t inguard-sidecar .
 docker run -d --name inguard-sidecar \
   --read-only --tmpfs /tmp --cap-drop=ALL --security-opt=no-new-privileges \
   --memory=3g --cpus=2 \
   -v /mirror/horizon-678a931:/model:ro \
   -e INGUARD_MODEL_SHA256=<64-hex digest of the ONNX file> \
-  -e INGUARD_TOKENIZER_SHA256=<sha256 of tokenizer.json> \
-  -e INGUARD_AUTH_TOKEN=<b64token> \
+  -e INGUARD_AUTH_TOKEN \
   -p 127.0.0.1:8080:8080 \
   inguard-sidecar
 ```
 
-`INGUARD_TOKENIZER_SHA256` defaults to the pinned Horizon `tokenizer.json` digest, so the check is on
-unless you turn it off. Any other tokenizer file needs its own digest. The only opt-out is the value
-`unpinned` (trimmed and case-insensitive, so `UNPINNED` also opts out); the sidecar then logs a
-`tokenizer_pin_disabled` warning. A blank or malformed value fails startup with
-`tokenizer_sha256_invalid`, and a digest mismatch fails with `tokenizer_sha256_mismatch`.
+`-e INGUARD_AUTH_TOKEN` passes the value from your shell by name, so it stays out of the process
+list. The command has no `--port`. The server and the image `HEALTHCHECK` read `INGUARD_PORT`
+(default `8080`). To move the port, add `-e INGUARD_PORT=9090` and publish `-p 127.0.0.1:9090:9090`.
+
+Port precedence is `--port`, then `INGUARD_PORT`, then `8080`. Each value must be a decimal
+integer in `1..65535` without a sign or leading zeros. Both values are validated whenever they are
+present, including an `INGUARD_PORT` that `--port` overrides. An invalid value fails startup with
+`invalid_configuration`.
+
+The example sets no `INGUARD_TOKENIZER_SHA256`. The default is the pinned Horizon `tokenizer.json`
+digest, so the check is on unless you turn it off. Any other tokenizer file needs its own digest.
+The only opt-out is the value `unpinned` (trimmed and case-insensitive, so `UNPINNED` also opts
+out). The sidecar then logs a `tokenizer_pin_disabled` warning. A blank or malformed value fails
+startup with `tokenizer_sha256_invalid`, and a digest mismatch fails with
+`tokenizer_sha256_mismatch`. A custom `INGUARD_MODEL_SHA256` does not unpin the tokenizer.
 
 The container needs no network access at all (`HF_HUB_OFFLINE=1`; zero hub egress). Memory: a
 2 MiB `/v1/tokenize` request with offsets peaks near 770 MB RSS, so use **3 GiB for the Horizon
@@ -182,20 +343,39 @@ model**; `1g` is enough only for the small synthetic test fixture. You can also 
 
 | Variable | Default | Purpose |
 | --- | --- | --- |
-| `INGUARD_MODEL_SHA256` | Horizon base digest | 64-hex digest of the ONNX file; startup fails closed on mismatch or blank |
-| `INGUARD_TOKENIZER_SHA256` | Horizon `tokenizer.json` digest | 64-hex digest of `tokenizer.json`, or `unpinned` to opt out (logs `tokenizer_pin_disabled`); blank or malformed fails with `tokenizer_sha256_invalid`, a mismatch with `tokenizer_sha256_mismatch` |
-| `INGUARD_MODEL_DIR`, `INGUARD_MODEL_FILE` | CLI `--model-dir`; `onnx/model_quantized.onnx` | Model directory and the contained relative ONNX path |
-| `INGUARD_AUTH_TOKEN` | unset | Enables constant-time bearer auth on every route except `/healthz`; must be an RFC 6750 `b64token` (letters, digits, `-._~+/`, trailing `=`) or startup fails with `invalid_configuration` |
-| `INGUARD_MAX_BODY_BYTES` | `2097152` | Streamed payload cap; larger bodies get `413 payload_too_large`. Invalid value fails startup |
+| `INGUARD_MODEL_SHA256` | Horizon base digest | 64-hex digest of the ONNX file; blank or mismatch fails startup |
+| `INGUARD_TOKENIZER_SHA256` | Horizon `tokenizer.json` digest | 64-hex digest, or `unpinned` to opt out (note 1) |
+| `INGUARD_MODEL_DIR`, `INGUARD_MODEL_FILE` | CLI `--model-dir`; `onnx/model_quantized.onnx` | Model directory and the contained ONNX path |
+| `INGUARD_AUTH_TOKEN` | unset | Bearer token of 32 or more characters; required for a non-loopback bind (note 2) |
+| `INGUARD_ALLOW_UNAUTHENTICATED_BIND` | unset (off) | `1` waives the missing-token check for a non-loopback bind (note 3) |
+| `INGUARD_PORT` | `8080` | Server port when `--port` is absent; the image `HEALTHCHECK` reads it too |
+| `INGUARD_MAX_BODY_BYTES` | `2097152` | Streamed payload cap; larger bodies get `413 payload_too_large` (note 4) |
 | `INGUARD_MAX_WINDOWS` | `128` | Windows per `/v1/score` batch |
 | `INGUARD_MAX_TOKENIZE_TEXTS` | `256` | Texts per `/v1/tokenize` batch |
 | `INGUARD_MAX_CONCURRENCY` | `1` | Concurrent ONNX inferences |
 | `HF_HUB_OFFLINE` | `1` (forced) | Blocks Hugging Face Hub access |
-| `ORT_DISABLE_TELEMETRY` | `1` (forced) | Keeps onnxruntime telemetry off; it would otherwise upload to `mobile.events.data.microsoft.com` on networked hosts. Keep it if you build your own image |
-| `INGUARD_PORT` | `8080` | Read by the image `HEALTHCHECK` only; if you change `--port`, change this too |
+| `ORT_DISABLE_TELEMETRY` | `1` (forced) | Keeps onnxruntime telemetry off; keep it in your own image (note 5) |
+
+Notes to the table:
+
+1. The value is trimmed and lowercased. `unpinned` opts out and logs `tokenizer_pin_disabled`. A
+   blank or malformed value fails with `tokenizer_sha256_invalid`. A mismatch fails with
+   `tokenizer_sha256_mismatch`.
+2. The value must be an RFC 6750 `b64token` (letters, digits, `-._~+/`, trailing `=`). A
+   non-loopback `--host` without a token fails with `auth_token_required`. A value under 32
+   characters fails with `invalid_configuration`. Auth covers every route except `/healthz`.
+3. Only `1` enables the opt-in. Any other non-empty value fails with `invalid_configuration`. The
+   opt-in does not waive the 32-character rule.
+4. An invalid value fails startup.
+5. Without it, onnxruntime uploads telemetry to `mobile.events.data.microsoft.com` on networked
+   hosts.
 
 Set the same token and size limits on the client side (`authToken`, `maxBodyBytes`). Endpoints:
 `GET /healthz`, `POST /v1/tokenize`, `POST /v1/score`.
+
+A test client that sends a body and then closes the connection (`Connection: close`) can lose an
+early `413` response. A server cannot guarantee delivery while the client still sends and then
+closes. The product clients (undici and httpx) keep the connection, so they receive the `413`.
 
 ### Warning: do not enable `NODE_USE_ENV_PROXY` for sidecar traffic
 
@@ -235,11 +415,29 @@ Keep the link/image allow-lists equal to the URL policy in your inguard `output.
 ## Fail-open settings
 
 `on_detector_error` and `channel_error_overrides` decide what happens when a detector fails. The
-default is `hold`. Setting either to a fail-open action (`pass`, `audit`, `mark`) lets an attacker who
-can induce detector errors (a judge refusal or timeout, an oversized input that triggers
-`sidecar_413`, an input crafted to make the sidecar slow) bypass detection entirely. Use fail-open
-only for channels where an undetected injection is acceptable, and keep `hold` for everything that
-can reach tools or sensitive data.
+default is `hold`. Setting either to a fail-open action (`pass`, `audit`, `mark`) lets an attacker
+bypass detection entirely when they can induce detector errors. Examples are a judge refusal or
+timeout, an oversized input that triggers `sidecar_413`, and an input crafted to make the sidecar
+slow. Use fail-open only for channels where an undetected injection is acceptable. Keep `hold` for
+everything that can reach tools or sensitive data.
+
+## Policy files and error messages
+
+Both runtimes load the same policy and rule-pack YAML through one strict subset. Text outside it
+is rejected. Examples:
+
+- a `%` directive line, a `...` line, or a line that starts with `? ` or `: `;
+- a block scalar, a multi-line quoted scalar, or a non-empty flow collection;
+- an anchor, an alias, or a tag;
+- a tab or other control character;
+- more than 64 nested collections.
+
+The CHANGELOG `0.2.0` item 7 lists the full set. A policy that is a JSON object keeps its JSON
+syntax.
+
+Only the error code of a rejected policy or rule pack is stable (`policy_invalid`, or the loader
+error class). The wording and the order of schema errors differ between the runtimes. Do not match
+on message text.
 
 ## What v1 does not do
 

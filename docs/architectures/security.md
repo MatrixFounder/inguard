@@ -30,9 +30,10 @@
   - (c) `allowInsecureHttp` on a trusted network. The client URL is remote `http:`, and the token
     travels in clear text.
 
-  The shipped image binds `0.0.0.0`, so it serves (b) and (c). README guidance for the three
-  topologies is a PLAN item. The README also states that `localhost` is resolved by the operating
-  system and that the token comes from a cryptographic random source.- **Residual risk (SEC-13):** `401` responses are not rate-limited. SEC-13 closes as `mitigated`
+  The shipped image binds `0.0.0.0`, so it serves (b) and (c). The README describes the three
+  topologies. It also states that `localhost` is resolved by the operating system and that the
+  token comes from a cryptographic random source.
+- **Residual risk (SEC-13):** `401` responses are not rate-limited. SEC-13 closes as `mitigated`
   (D-9); rate limiting stays with the deployment (reverse proxy, network policy).
 - **Copilot authorization (`tool_policy`):** Policies default to `deny` (`on_policy_missing:
   deny`), enforce `deny > approve > allow`, apply recursive `deny_fields` and declarative

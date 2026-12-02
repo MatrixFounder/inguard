@@ -19,7 +19,7 @@ construction time. "Internal HTTP only" is therefore not a supported topology on
 - (b) TLS terminated by a proxy or service mesh: client URL `https:`, token on the proxy hop.
 - (c) `allowInsecureHttp` on a trusted network: remote `http:`, token sent in clear text.
 
-README guidance for the three topologies is a PLAN item.
+The README describes the three topologies.
 
 ## 10.2. CI/CD Pipeline (`.github/workflows/ci.yml`)
 
@@ -256,14 +256,16 @@ non-loopback needs a token or the opt-in), `--port` (read as a string, validated
     `tokenizer_sha256_mismatch`;
   - `detector_error`, `decision/2`, `audit/2`;
   - `wi63-v2`, the `Finding.source` change, and the `default-v1` `policy_sha256` change;
-  - YAML directive rejection;
+  - the re-measurement rule for the judge (AC-7.8);
+  - YAML directive rejection and the strict portable YAML subset (rule C-13);
   - stricter construction errors and the new "malformed result" errors;
   - the `ValueError` move from `judge_error` to `judge_invalid`; every `ValueError` a transport
     raises is now `judge_invalid`, including a non-parse error;
   - widened L1 matching, which can raise judge calls.
 
   README links to the section and states the `0.1.0` -> `0.2.0` rule for stored documents
-  (section 4.3).
+  (section 4.3). Outside "Breaking changes", the section records the `model_load_failed` detail
+  `WindowExceedsMaxTokens` of a warm-up overflow.
 - **Release artifact (TS):** tag `vX.Y.Z` in GitHub repo `inguard`; consumers install via
   `npm install git+https://github.com/<org>/inguard.git#vX.Y.Z` (`prepare` builds `dist/`) or
   prebuilt `npm pack` tarball (for `--ignore-scripts` environments).
@@ -274,7 +276,8 @@ non-loopback needs a token or the opt-in), `--port` (read as a string, validated
   pinned build tools, runtime dependencies from the hash-locked
   `docker/requirements-sidecar.lock` (`--require-hashes --only-binary=:all:`).
   - Run flags: `--read-only`, `--cap-drop=ALL`, `-v /mirror/horizon-678a931:/model:ro`, explicit
-    `--memory` and `--cpus`, and `-e INGUARD_AUTH_TOKEN=<32+ characters>`.
+    `--memory` and `--cpus`, and `-e INGUARD_AUTH_TOKEN` (name only; the value of 32 or more
+    characters comes from the shell).
   - `CMD` is `--model-dir /model --host 0.0.0.0`. It binds `0.0.0.0`, so a container without a
     token or the opt-in exits `auth_token_required`.
   - The port comes from `INGUARD_PORT`, which also feeds the `HEALTHCHECK`.

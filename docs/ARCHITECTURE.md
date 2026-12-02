@@ -184,9 +184,9 @@ These acceptance criteria have no architectural home and are PLAN-level:
 - AC-12.6 (parallel probe test) and AC-12.7 (P-2 refresh);
 - the token clause of AC-3.12.
 
-README items are PLAN-level: the three topologies, `localhost` resolved by the operating system,
-and a token from a cryptographic random source. The CHANGELOG notes that mapping every transport
-`ValueError` to `judge_invalid` also catches non-parse errors.
+README items are PLAN-level and are in the README: the three topologies, `localhost` resolved by
+the operating system, and a token from a cryptographic random source. The CHANGELOG notes that
+mapping every transport `ValueError` to `judge_invalid` also catches non-parse errors.
 
 Carried from [TASK 001](tasks/task-001-inguard-v1.md), non-blocking:
 

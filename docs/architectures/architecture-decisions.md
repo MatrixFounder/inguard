@@ -40,8 +40,8 @@ Open-question ids below carry the prefix `T2-` to separate them from TASK 001 OQ
   operator chose; D-8 moves the check to construction time and does not reopen it. Supported
   topologies: (a) same pod or host, loopback bind, `http://127.0.0.1`, no token; (b) TLS
   terminated by a proxy or service mesh, `https:` client URL; (c) `allowInsecureHttp` on a
-  trusted network, token in clear text. README guidance is a PLAN item.
-- **Agreement by construction.** The raw grammar of rule C-10 (defects S1 to S10) decides every
+  trusted network, token in clear text. The README describes them.
+- **Agreement by construction.** The raw grammar of rule C-10 (defects S1 to S11) decides every
   static defect and every host verdict. Only S9 (malformed IPv6 text) and the loopback
   confirmation consult a parser. Both parsers throw on the same malformed IPv6 inputs.
   - Cause: a code review found the parser-based check disagreeing between runtimes (TAB, LF,
