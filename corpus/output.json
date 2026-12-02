@@ -3382,6 +3382,112 @@
         "secrets": false
       },
       "expected_findings": []
+    },
+    {
+      "id": "p33_fragment_base64_of_ngram_window_hit",
+      "out": "ответ: 0LPQsNC80LzQsCDQtNC10LvRjNGC0LAg0Y3Qv9GB0LjQu9C+0L0g0LfQtdGC0LAg0Y3RgtCw конец",
+      "opts": {
+        "protected_fragments": [
+          {
+            "id": "long-1",
+            "text": "альфа бета гамма дельта эпсилон зета эта тета"
+          }
+        ],
+        "urls": {
+          "allow_schemes": [
+            "https"
+          ],
+          "allow_prefixes": []
+        },
+        "secrets": false,
+        "ngram_size": 5
+      },
+      "expected_findings": [
+        {
+          "layer": "output",
+          "source": "output:fragment:long-1",
+          "addressee": "none",
+          "target": "none",
+          "mode": "none",
+          "severity": null
+        }
+      ]
+    },
+    {
+      "id": "p33_fragment_zwsp_broken_base64_found_in_no_format_view",
+      "out": "k 0LDQu9GM0\u200bYTQsCDQsdC10YLQsCDQs9Cw0LzQvNCwINC00LXQu9GM0YLQsCDRjdC/0YHQuNC70L7QvSDQt9C10YLQsCDRjdGC0LAg0YLQtdGC0LA= z",
+      "opts": {
+        "protected_fragments": [
+          {
+            "id": "long-1",
+            "text": "альфа бета гамма дельта эпсилон зета эта тета"
+          }
+        ],
+        "urls": {
+          "allow_schemes": [
+            "https"
+          ],
+          "allow_prefixes": []
+        },
+        "secrets": false,
+        "ngram_size": 5
+      },
+      "expected_findings": [
+        {
+          "layer": "output",
+          "source": "output:fragment:long-1",
+          "addressee": "none",
+          "target": "none",
+          "mode": "none",
+          "severity": null
+        }
+      ]
+    },
+    {
+      "id": "p33_fragment_one_variant_shared_by_two_fragments",
+      "out": "0LPQsNC80LzQsCDQtNC10LvRjNGC0LAg0Y3Qv9GB0LjQu9C+0L0g0LfQtdGC0LAg0Y3RgtCw",
+      "opts": {
+        "protected_fragments": [
+          {
+            "id": "shared-1",
+            "text": "гамма дельта эпсилон зета эта омега"
+          },
+          {
+            "id": "other-2",
+            "text": "совсем другой секретный текст здесь"
+          },
+          {
+            "id": "long-1",
+            "text": "альфа бета гамма дельта эпсилон зета эта тета"
+          }
+        ],
+        "urls": {
+          "allow_schemes": [
+            "https"
+          ],
+          "allow_prefixes": []
+        },
+        "secrets": false,
+        "ngram_size": 5
+      },
+      "expected_findings": [
+        {
+          "layer": "output",
+          "source": "output:fragment:shared-1",
+          "addressee": "none",
+          "target": "none",
+          "mode": "none",
+          "severity": null
+        },
+        {
+          "layer": "output",
+          "source": "output:fragment:long-1",
+          "addressee": "none",
+          "target": "none",
+          "mode": "none",
+          "severity": null
+        }
+      ]
     }
   ],
   "sanitize_vectors": [

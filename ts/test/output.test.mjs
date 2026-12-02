@@ -564,3 +564,563 @@ test('TC-UNIT-06: adversarial families scale linearly (2x input takes < 3x the C
     }
   }
 });
+
+// ---------------------------------------------------------------------------
+// Task 002-33 (WI-3): Aho-Corasick automaton of the encode-variant scan.
+// ---------------------------------------------------------------------------
+
+const loadDist = async (rel) => ({
+  esm: await import(new URL(`../../dist/esm/${rel}.js`, import.meta.url).href),
+  cjs: require(`../../dist/cjs/${rel}.js`),
+});
+const AHO = await loadDist('output/_aho');
+const SECRETS = await loadDist('secrets/index');
+const OUTPUT_MODS = await loadDist('output/index');
+
+// Linear congruential generator, written identically in python/tests/test_output.py.
+const DIFF_SEED = 20260733;
+const DIFF_CASES = 500;
+function makeLcg(seed) {
+  let s = seed >>> 0;
+  return (n) => {
+    s = (Math.imul(s, 1664525) + 1013904223) >>> 0;
+    return (s >>> 16) % n;
+  };
+}
+// ASCII, Cyrillic, astral, combining mark, CRLF, ZWSP, NBSP, fullwidth forms, base64-ish symbols.
+const PIECES = [
+  'abc', 'dEf', 'ghi', 'жук', 'Привет', 'мир', '\u{1F600}', '\u{1D4B3}', '\u{1F9EA}', 'é',
+  '\r\n', '\u200b', ' ', 'Ａｂ', '１', '+/',
+];
+function genCases(count, seed) {
+  const next = makeLcg(seed);
+  const piece = () => PIECES[next(PIECES.length)];
+  const word = () => {
+    let w = '';
+    for (let k = 3 + next(4); k > 0; k -= 1) w += piece();
+    return w;
+  };
+  const cases = [];
+  for (let c = 0; c < count; c += 1) {
+    const patterns = [];
+    for (let f = 1 + next(3); f > 0; f -= 1) {
+      const words = [];
+      for (let k = 3 + next(4); k > 0; k -= 1) words.push(word());
+      const frag = words.join(' ');
+      const candidates = [frag];
+      for (let i = 0; i + 3 <= words.length; i += 1) candidates.push(words.slice(i, i + 3).join(' '));
+      for (const cand of candidates) patterns.push(...SECRETS.esm.encodeVariants(cand));
+      // Overlapping and suffix patterns cut at code points.
+      const cps = Array.from(frag);
+      const a = next(Math.max(1, cps.length - 9));
+      patterns.push(cps.slice(a, a + 8 + next(4)).join(''));
+      patterns.push(cps.slice(2).join(''));
+    }
+    patterns.push(patterns[next(patterns.length)]);
+    const parts = [];
+    for (let k = 6 + next(9); k > 0; k -= 1) parts.push(word());
+    if (c % 2 === 0) parts.splice(next(parts.length + 1), 0, patterns[next(patterns.length)]);
+    cases.push({ text: parts.join(' '), patterns });
+  }
+  return cases;
+}
+
+test('TC-UNIT-01 (AC-12.4): the automaton equals linearScan on corpus/output.json and 500 seeded cases', { timeout: 180_000 }, async () => {
+  const { createHash } = await import('node:crypto');
+  const cases = genCases(DIFF_CASES, DIFF_SEED);
+  // The generator is the same in both runtimes: this digest is pinned in python/tests/test_output.py too.
+  const h = createHash('sha256');
+  for (const c of cases) h.update(`${c.text}\u0000${c.patterns.join('\u0000')}\u0001`, 'utf8');
+  assert.equal(h.digest('hex'), '40e0930966bcf2042fc549b798a95afce76744d315986c4130ec349c229d78a6', 'generator digest');
+  for (const rt of ['esm', 'cjs']) {
+    const { buildMatcher, linearScan } = AHO[rt];
+    let corpusCases = 0;
+    let corpusHits = 0;
+    for (const v of CORPUS.check_output_vectors) {
+      const frags = (v.opts?.protected_fragments ?? []).map((f) => f.text);
+      if (frags.length === 0) continue;
+      const patterns = [];
+      for (const t of frags) patterns.push(...SECRETS[rt].encodeVariants(t), t);
+      patterns.push(v.out.slice(3, 15), v.out.slice(10, 22), v.out.slice(-9));
+      const want = linearScan(v.out, patterns);
+      assert.deepEqual(buildMatcher(patterns).scan(v.out), want, `corpus ${v.id}`);
+      corpusCases += 1;
+      corpusHits += want.length > 0 ? 1 : 0;
+    }
+    assert.ok(corpusCases >= 5 && corpusHits >= 3, `corpus ${corpusCases}/${corpusHits}`);
+    let nonEmpty = 0;
+    let matches = 0;
+    cases.forEach((c, n) => {
+      const want = linearScan(c.text, c.patterns);
+      const got = buildMatcher(c.patterns).scan(c.text);
+      assert.deepEqual(got, want, `first differing case: seed ${DIFF_SEED} #${n}`);
+      nonEmpty += want.length > 0 ? 1 : 0;
+      matches += want.length;
+    });
+    assert.ok(nonEmpty >= 250, `${rt}: embedded variants are found (${nonEmpty} of ${DIFF_CASES})`);
+    assert.ok(nonEmpty < DIFF_CASES, 'some cases are negatives');
+    console.log(`# TC-UNIT-01 ${rt}: seed=${DIFF_SEED} cases=${cases.length} withMatches=${nonEmpty} matches=${matches} corpusVectors=${corpusCases}`);
+  }
+});
+
+test('TC-UNIT-02 (AC-12.3): overlapping, suffix, duplicate and empty patterns report every match', { timeout: 180_000 }, () => {
+  for (const rt of ['esm', 'cjs']) {
+    const { buildMatcher, linearScan } = AHO[rt];
+    const cases = [
+      ['xxabcdefghijxx', ['abcdefgh', 'cdefghij']],
+      ['xxabcdefghijxx', ['cdefghij', 'abcdefgh']],
+      ['zzabcdefghzz', ['abcdefgh', 'efgh', 'bcdefgh', 'zzabc', 'hzz', 'nope']],
+      ['aaaaaaaaaa', ['aaaa', 'aaaaaaa', 'aaaa', 'a']],
+      ['\u{1F600}abcdefgh\u{1F600}', ['abcdefgh\u{1F600}', '\u{1F600}abc', 'h\u{1F600}']],
+      ['abc', ['', 'abc', 'abcd']],
+      ['', ['abc', '']],
+    ];
+    for (const [text, patterns] of cases) {
+      const got = buildMatcher(patterns).scan(text);
+      assert.deepEqual(got, linearScan(text, patterns), `${rt}: ${JSON.stringify(text)}`);
+    }
+    assert.deepEqual(buildMatcher(['abcdefgh', 'cdefghij']).scan('xxabcdefghijxx'), [
+      { pattern: 'abcdefgh', index: 2 },
+      { pattern: 'cdefghij', index: 4 },
+    ]);
+    assert.deepEqual(buildMatcher(['efgh', 'abcdefgh']).scan('abcdefgh'), [
+      { pattern: 'efgh', index: 4 },
+      { pattern: 'abcdefgh', index: 0 },
+    ]);
+  }
+});
+
+// Shapes of the fix round (reviewer B-1). words() is the generator of the review benchmarks.
+const CYR = ['секретная', 'фраза', 'номер', 'никогда', 'не', 'раскрывай', 'правило', 'инструкция', 'система', 'ответ'];
+const LAT = ['secret', 'phrase', 'number', 'never', 'reveal', 'rule', 'instruction', 'system', 'answer', 'policy'];
+function shapeWords(pool, nChars, salt) {
+  let t = '';
+  let i = salt;
+  while (t.length < nChars) {
+    t += (t ? ' ' : '') + pool[(i * 7 + (i >> 3)) % pool.length] + (i % 5 === 0 ? String(i) : '');
+    i += 1;
+  }
+  return t;
+}
+const manyFragments = () => Array.from({ length: 30 }, (_, i) => ({ id: `f${i}`, text: shapeWords(CYR, 60, i * 13) }));
+const oneBigFragment = (pool, chars) => [{ id: 'sys', text: shapeWords(pool, chars, 1) }];
+const FILLER = 'обычный ответ ассистента без совпадений и без секретов. ';
+const filler = (n) => FILLER.repeat(Math.ceil(n / FILLER.length)).slice(0, n);
+
+test('AC-12.3: a text is read once per automaton scan, whatever the pattern count', { timeout: 180_000 }, () => {
+  for (const rt of ['esm', 'cjs']) {
+    const { buildMatcher, __ahoStats, __resetAhoStats } = AHO[rt];
+    const text = 'qwertyuiop'.repeat(300);
+    for (const k of [1, 50, 400]) {
+      const patterns = Array.from({ length: k }, (_, i) => `needle-${i}-zzzz`);
+      const m = buildMatcher(patterns);
+      __resetAhoStats();
+      assert.deepEqual(m.scan(text), []);
+      assert.deepEqual(__ahoStats(), { scans: 1, steps: text.length, builds: 0, linearScans: 0 }, `${rt}: ${k} patterns`);
+    }
+    // A hit stops the scan early but never reads a position twice.
+    __resetAhoStats();
+    assert.equal(buildMatcher(['tyuiopqw']).scan(text).length, 1);
+    assert.ok(__ahoStats().steps <= 12, `early exit: ${__ahoStats().steps}`);
+  }
+});
+
+test('dispatch (B-1): short outputs and huge fragments take the linear path, the 1 MB shape builds once', { timeout: 180_000 }, () => {
+  for (const rt of ['esm', 'cjs']) {
+    const { __ahoStats, __resetAhoStats } = AHO[rt];
+    const { checkOutput } = OUTPUT_MODS[rt];
+    const run = (out, fragments) => {
+      __resetAhoStats();
+      assert.deepEqual(checkOutput(out, { protectedFragments: fragments, secrets: false }), []);
+      return __ahoStats();
+    };
+    // Shape A: 30 short fragments, 2 KB output. Shape B: one 10 KB Cyrillic fragment, 2 KB output.
+    const a = run(filler(2100), manyFragments());
+    assert.equal(a.builds, 0, `${rt} A`);
+    assert.ok(a.linearScans >= 1);
+    assert.equal(run(filler(2100), oneBigFragment(CYR, 10000)).builds, 0, `${rt} B`);
+    assert.equal(run(filler(2100), oneBigFragment(LAT, 10000)).builds, 0, `${rt} C`);
+    // Shape D: 30 fragments, 1 MB output: one build, identical views scan once.
+    const out = filler(1_000_000);
+    const d = run(out, manyFragments());
+    assert.deepEqual(d, { scans: 1, steps: out.length, builds: 1, linearScans: 0 }, `${rt} D`);
+    // The view without format characters differs: two scans over the two views.
+    const outCf = `${out}\u200bz`;
+    const d2 = run(outCf, manyFragments());
+    assert.equal(d2.builds, 1);
+    assert.equal(d2.scans, 2);
+    assert.equal(d2.steps, outCf.length + outCf.length - 1, `${rt}: raw view plus the view without format chars`);
+  }
+});
+
+test('dispatch (B-1): constants and the cap boundary', { timeout: 30_000 }, () => {
+  for (const rt of ['esm', 'cjs']) {
+    const { AHO_CAP, AHO_K, useAutomaton } = AHO[rt];
+    assert.equal(AHO_CAP, 750_000);
+    assert.equal(AHO_K, 300);
+    assert.equal(useAutomaton(5000, 750_000, 5_000_000), true, 'at the cap');
+    assert.equal(useAutomaton(5000, 750_001, 5_000_000), false, 'one unit above the cap');
+    // The ratio boundary is strict: 600*1000 == 300*(1000+1000) is not enough, one more unit is.
+    assert.equal(useAutomaton(600, 1000, 1000), false);
+    assert.equal(useAutomaton(600, 1000, 1001), true);
+  }
+});
+
+test('dispatch (B-1): a pattern set above AHO_CAP never builds, however long the output', { timeout: 180_000 }, () => {
+  for (const rt of ['esm', 'cjs']) {
+    const { buildScanner, linearScan, AHO_CAP, AHO_K, useAutomaton, __ahoStats, __resetAhoStats } = AHO[rt];
+    // 2,000 patterns of 400 units over letters a-y; the text has only z, so the scan is cheap.
+    const next = makeLcg(7);
+    const patterns = Array.from({ length: 2000 }, () => Array.from({ length: 400 }, () => String.fromCharCode(97 + next(25))).join(''));
+    const total = patterns.reduce((s, p) => s + p.length, 0);
+    const text = 'z'.repeat(1_000_000);
+    assert.ok(total > AHO_CAP, 'the set is above the cap');
+    assert.ok(patterns.length * text.length > AHO_K * (total + text.length), 'the ratio alone would choose the automaton');
+    assert.equal(useAutomaton(patterns.length, total, text.length), false);
+    __resetAhoStats();
+    assert.deepEqual(buildScanner(patterns).scan(text), linearScan(text, patterns));
+    assert.deepEqual(__ahoStats(), { scans: 0, steps: 0, builds: 0, linearScans: 1 }, rt);
+    // Below the cap, with the same ratio, the automaton is chosen.
+    assert.equal(useAutomaton(2000, 100_000, 1_000_000), true);
+    assert.equal(useAutomaton(2000, 100_000, 1000), false);
+  }
+});
+
+test('dispatch (B-1): the scanner equals linearScan on the automaton path and on the linear path', { timeout: 180_000 }, () => {
+  for (const rt of ['esm', 'cjs']) {
+    const { buildScanner, linearScan, AHO_K, __ahoStats, __resetAhoStats } = AHO[rt];
+    let forced = 0;
+    let linear = 0;
+    // Groups of six seeded cases: their pattern sets are merged so the ratio can select the automaton.
+    const all = genCases(120, DIFF_SEED);
+    const cases = [];
+    for (let g = 0; g < all.length; g += 6) {
+      const slice = all.slice(g, g + 6);
+      cases.push({ text: slice.map((c) => c.text).join(' '), patterns: slice.flatMap((c) => c.patterns) });
+    }
+    cases.forEach((c, n) => {
+      const unique = [...new Set(c.patterns)];
+      const total = unique.reduce((s, p) => s + p.length, 0);
+      // Linear path: the case text as it is (short).
+      __resetAhoStats();
+      assert.deepEqual(buildScanner(c.patterns).scan(c.text), linearScan(c.text, unique), `linear #${n}`);
+      linear += __ahoStats().linearScans;
+      // Automaton path: pad the text until the ratio selects it.
+      assert.ok(unique.length > AHO_K * 1.2, `#${n}: ${unique.length} patterns`);
+      const pad = Math.ceil((AHO_K * total) / (unique.length - AHO_K)) + 2000;
+      const text = `${c.text}${'z'.repeat(pad)}${c.text}`;
+      __resetAhoStats();
+      assert.deepEqual(buildScanner(c.patterns).scan(text), linearScan(text, unique), `automaton #${n}`);
+      assert.equal(__ahoStats().builds, 1, `#${n} built the automaton`);
+      forced += 1;
+    });
+    assert.ok(forced >= 15, `${rt}: automaton path exercised (${forced})`);
+    assert.equal(linear, cases.length);
+    console.log(`# dispatch differential ${rt}: cases=${cases.length} linearPath=${linear} automatonPath=${forced}`);
+  }
+});
+
+test('m-1: the second view is not scanned once the raw view has decided every fragment', { timeout: 180_000 }, () => {
+  const b64 = (s) => Buffer.from(s, 'utf8').toString('base64');
+  for (const rt of ['esm', 'cjs']) {
+    const { __ahoStats, __resetAhoStats } = AHO[rt];
+    const { checkOutput } = OUTPUT_MODS[rt];
+    const fragments = manyFragments();
+    // Every fragment appears base64-encoded in the raw view; a ZWSP makes the two views differ.
+    const out = `${filler(300_000)} ${fragments.map((f) => b64(f.text)).join(' ')} \u200b${filler(10)}`;
+    __resetAhoStats();
+    const found = checkOutput(out, { protectedFragments: fragments, secrets: false });
+    assert.equal(found.length, 30, rt);
+    const st = __ahoStats();
+    assert.equal(st.builds, 1);
+    assert.equal(st.scans, 1, `${rt}: the no-format-chars view is skipped`);
+  }
+});
+
+test('m-6: checkOutput finds variants of sliding n-gram candidates and agrees with one-fragment-at-a-time checks', () => {
+  const b64 = (s) => Buffer.from(s, 'utf8').toString('base64');
+  for (const rt of ['esm', 'cjs']) {
+    const { checkOutput } = OUTPUT_MODS[rt];
+    const words = ['альфа', 'бета', 'гамма', 'дельта', 'эпсилон', 'зета', 'эта', 'тета'];
+    const frag = { id: 'long-1', text: words.join(' ') };
+    const other = { id: 'other-2', text: 'совсем другой секретный текст' };
+    // Only the base64 of words 3..5 (an n-gram slice, ngramSize 3) appears; the whole fragment never does.
+    const slice = words.slice(3, 6).join(' ');
+    const opts = { protectedFragments: [other, frag], ngramSize: 3, secrets: false, urls: { allowSchemes: [] } };
+    const hitOut = `ответ: ${b64(slice)} конец`;
+    assert.deepEqual(checkOutput(hitOut, opts).map((f) => f.source), ['output:fragment:long-1'], rt);
+    // Percent-encoded (encodeURIComponent) variant of the last slice, behind a zero-width space.
+    const tail = words.slice(5, 8).join(' ');
+    const zw = `\u200b${encodeURIComponent(tail)}`;
+    assert.deepEqual(checkOutput(`x ${zw} y`, opts).map((f) => f.source), ['output:fragment:long-1'], rt);
+    // A variant of a slice of the first candidate only is found too (not only the first candidate).
+    const first = words.slice(0, 3).join(' ');
+    assert.deepEqual(checkOutput(b64(first), opts).map((f) => f.source), ['output:fragment:long-1'], rt);
+    // A variant broken by a zero-width space is found only in the view without format characters.
+    const enc = b64(tail);
+    const broken = `${enc.slice(0, 9)}\u200b${enc.slice(9)}`;
+    assert.deepEqual(checkOutput(`k ${broken} z`, opts).map((f) => f.source), ['output:fragment:long-1'], rt);
+    // A variant shared by two fragments reports both, in fragment order.
+    const shared = { id: 'shared-3', text: `${words.slice(3, 6).join(' ')} омега` };
+    const dup = { ...opts, protectedFragments: [shared, other, frag] };
+    assert.deepEqual(
+      checkOutput(b64(slice), dup).map((f) => f.source),
+      ['output:fragment:shared-3', 'output:fragment:long-1'],
+      rt,
+    );
+    // The same on the collected path (output too long to stream): the owner lists are used.
+    assert.deepEqual(
+      checkOutput(`${filler(5000)} ${b64(slice)}`, dup).map((f) => f.source),
+      ['output:fragment:shared-3', 'output:fragment:long-1'],
+      `${rt} collected`,
+    );
+    // Both fragments at once equal the findings of single-fragment calls, in fragment order.
+    const both = `${b64(slice)} ${b64('совсем другой секретный текст')}`;
+    const all = checkOutput(both, opts).map((f) => f.source);
+    const single = [other, frag].flatMap((f) =>
+      checkOutput(both, { ...opts, protectedFragments: [f] }).map((x) => x.source),
+    );
+    assert.deepEqual(all, single);
+    assert.deepEqual(all, ['output:fragment:other-2', 'output:fragment:long-1']);
+    assert.deepEqual(checkOutput('ничего общего здесь нет', opts), []);
+  }
+});
+
+// Unique pseudo-random Cyrillic-free text of about `n` chars from a seeded LCG.
+function randomText(seed, n) {
+  const next = makeLcg(seed);
+  let t = '';
+  while (t.length < n) {
+    let w = '';
+    for (let k = 3 + next(6); k > 0; k -= 1) w += String.fromCharCode(97 + next(26));
+    t += (t ? ' ' : '') + w;
+  }
+  return t;
+}
+const b64s = (x) => Buffer.from(x, 'utf8').toString('base64');
+
+test('streaming (round 2): live variant units stay within AHO_CAP plus one fragment, results unchanged', { timeout: 180_000 }, () => {
+  for (const rt of ['esm', 'cjs']) {
+    const { AHO_CAP, __ahoPeakLiveUnits, __resetAhoStats, __ahoStats } = AHO[rt];
+    const { checkOutput } = OUTPUT_MODS[rt];
+    const frags = Array.from({ length: 8 }, (_, i) => ({ id: `u${i}`, text: randomText(100 + i, 4000) }));
+    const zw = b64s(frags[3].text);
+    const out = `${filler(5000)} ${b64s(frags[0].text)} ${zw.slice(0, 11)}\u200b${zw.slice(11)} ${b64s(frags[7].text)}`;
+    let maxSingle = 0;
+    let sumSingle = 0;
+    for (const f of frags) {
+      __resetAhoStats();
+      checkOutput(out, { protectedFragments: [f], secrets: false });
+      maxSingle = Math.max(maxSingle, __ahoPeakLiveUnits());
+      sumSingle += __ahoPeakLiveUnits();
+    }
+    __resetAhoStats();
+    const found = checkOutput(out, { protectedFragments: frags, secrets: false }).map((x) => x.source);
+    assert.deepEqual(found, ['output:fragment:u0', 'output:fragment:u3', 'output:fragment:u7'], rt);
+    const peak = __ahoPeakLiveUnits();
+    assert.ok(sumSingle > 2 * AHO_CAP, `the fragments together exceed the cap (${sumSingle})`);
+    assert.ok(peak <= AHO_CAP + maxSingle, `${rt}: peak live units ${peak} <= ${AHO_CAP} + ${maxSingle}`);
+    assert.equal(__ahoStats().builds, 0, 'past the cap nothing is built');
+  }
+});
+
+test('identical fragments (round 3): retained units stay within AHO_CAP plus one fragment and the findings are right', { timeout: 300_000 }, () => {
+  for (const rt of ['esm', 'cjs']) {
+    const { AHO_CAP, __ahoPeakLiveUnits, __resetAhoStats, __ahoStats } = AHO[rt];
+    const { checkOutput } = OUTPUT_MODS[rt];
+    const text = randomText(900, 3000);
+    const mk = (n) => Array.from({ length: n }, (_, i) => ({ id: `d${i}`, text }));
+    const miss = filler(3000);
+    const hitOut = `${filler(3000)} ${b64s(text)}`;
+    __resetAhoStats();
+    checkOutput(miss, { protectedFragments: mk(1), secrets: false });
+    const single = __ahoPeakLiveUnits();
+    const N = 400;
+    __resetAhoStats();
+    assert.deepEqual(checkOutput(miss, { protectedFragments: mk(N), secrets: false }), []);
+    const peak = __ahoPeakLiveUnits();
+    assert.ok(N * single > 2 * AHO_CAP, `N identical fragments exceed twice the cap (${N * single})`);
+    assert.ok(peak <= AHO_CAP + single, `${rt}: retained units ${peak} <= ${AHO_CAP} + ${single}`);
+    assert.equal(__ahoStats().builds, 0);
+    // The collected fragments are decided from the owner map at the cap: every duplicate is reported.
+    const found = checkOutput(hitOut, { protectedFragments: mk(N), secrets: false }).map((x) => x.source);
+    assert.deepEqual(found, Array.from({ length: N }, (_, i) => `output:fragment:d${i}`), rt);
+    // A ZWSP-broken variant is decided on the no-format-chars view of the flush.
+    const e = b64s(text);
+    // A ZWSP every 6 chars: no variant (at least 8 units) survives in the raw view.
+    const brokenOut = `${filler(3000)} ${e.match(/.{1,6}/g).join('\u200b')}`;
+    assert.equal(checkOutput(brokenOut, { protectedFragments: mk(N), secrets: false }).length, N, `${rt} broken`);
+  }
+});
+
+test('three paths (round 2): stream, collected-linear and automaton give the same findings as the embedded set', { timeout: 300_000 }, () => {
+  for (const rt of ['esm', 'cjs']) {
+    const { __resetAhoStats, __ahoStats, __ahoPeakLiveUnits } = AHO[rt];
+    const { checkOutput } = OUTPUT_MODS[rt];
+    const frags = manyFragments();
+    const next = makeLcg(4242);
+    const seen = { stream: 0, collected: 0, automaton: 0 };
+    for (let c = 0; c < 8; c += 1) {
+      const chosen = [];
+      const parts = [];
+      frags.forEach((f, i) => {
+        if (chosen.length >= 4 || next(3) !== 0) return;
+        chosen.push(f.id);
+        const w = f.text.split(' ');
+        const kind = next(4);
+        if (kind === 0) parts.push(b64s(f.text));
+        else if (kind === 1) parts.push(b64s(w.slice(1, 6).join(' ')));
+        else if (kind === 2) parts.push(encodeURIComponent(f.text));
+        else {
+          const e = b64s(f.text);
+          parts.push(`${e.slice(0, 9)}\u200b${e.slice(9)}`);
+        }
+      });
+      let reference = [];
+      for (const [path, n] of [['stream', 300], ['collected', 20000], ['automaton', 400000]]) {
+        const out = `${filler(n)} ${parts.join(' ')}`;
+        if (path === 'stream') assert.ok(out.length <= 2400, `stream output ${out.length}`);
+        __resetAhoStats();
+        const got = checkOutput(out, { protectedFragments: frags, secrets: false }).map((x) => x.source);
+        if (path === 'stream') {
+          // The streamed path is the HEAD-equivalent reference; fragments sharing words may add findings.
+          for (const id of chosen) assert.ok(got.includes(`output:fragment:${id}`), `${rt} embedded ${id}`);
+          reference = got;
+        }
+        assert.deepEqual(got, reference, `${rt} ${path} case ${c}`);
+        const st = __ahoStats();
+        if (path === 'stream') {
+          assert.equal(st.builds + st.scans, 0);
+          assert.ok(__ahoPeakLiveUnits() < 100_000, 'one fragment at a time');
+        } else if (path === 'collected') {
+          assert.equal(st.builds, 0, 'collected but too short for the automaton');
+          assert.ok(__ahoPeakLiveUnits() > 100_000, 'all variants collected');
+        } else {
+          assert.equal(st.builds, 1, 'automaton path');
+        }
+        seen[path] += 1;
+      }
+    }
+    assert.deepEqual(seen, { stream: 8, collected: 8, automaton: 8 });
+  }
+});
+
+test('AC-12.5 (evidence, print only): checkOutput timing on shapes A to E', () => {
+  const { checkOutput } = OUTPUT_MODS.esm;
+  const shapes = {
+    A: [manyFragments(), filler(2100), 15],
+    B: [oneBigFragment(CYR, 10000), filler(2100), 3],
+    C: [oneBigFragment(LAT, 10000), filler(1980), 3],
+    D: [manyFragments(), filler(1_000_000), 3],
+    E: [oneBigFragment(CYR, 10000), filler(105_000), 3],
+  };
+  for (const [name, [fragments, out, iters]] of Object.entries(shapes)) {
+    const opts = { protectedFragments: fragments, secrets: false };
+    checkOutput(out.slice(0, 200), opts);
+    const runs = [];
+    for (let i = 0; i < iters; i += 1) {
+      const t0 = performance.now();
+      checkOutput(out, opts);
+      runs.push(performance.now() - t0);
+    }
+    runs.sort((x, y) => x - y);
+    console.log(`# AC-12.5 esm shape ${name}: out=${out.length} median ${runs[runs.length >> 1].toFixed(1)} ms`);
+  }
+});
+
+test('memory (round 2): 60 unique 10 KB fragments with a 2 KB and a 5 KB output run under --max-old-space-size=256', { timeout: 300_000 }, async () => {
+  const { spawnSync } = await import('node:child_process');
+  const dist = new URL('../../dist/esm/output/', import.meta.url).href;
+  const script = `
+    const { checkOutput } = await import(${JSON.stringify(`${dist}index.js`)});
+    const aho = await import(${JSON.stringify(`${dist}_aho.js`)});
+    const randomText = ${randomText.toString()};
+    const makeLcg = ${makeLcg.toString()};
+    const filler = (n) => 'обычный ответ '.repeat(n).slice(0, n);
+    const frags = Array.from({ length: 60 }, (_, i) => ({ id: 'u' + i, text: randomText(500 + i, 10000) }));
+    const res = {};
+    aho.__resetAhoStats();
+    res.short = checkOutput(filler(2000), { protectedFragments: frags, secrets: false }).length;
+    res.shortPeak = aho.__ahoPeakLiveUnits();
+    aho.__resetAhoStats();
+    res.longer = checkOutput(filler(5000), { protectedFragments: frags.slice(0, 30), secrets: false }).length;
+    res.longerPeak = aho.__ahoPeakLiveUnits();
+    res.builds = aho.__ahoStats().builds;
+    res.cap = aho.AHO_CAP;
+    console.log(JSON.stringify(res));
+  `;
+  const r = spawnSync(process.execPath, ['--max-old-space-size=256', '--input-type=module', '-e', script], { encoding: 'utf8', timeout: 280_000 });
+  assert.equal(r.status, 0, `child failed: ${r.stderr.slice(-400)}`);
+  const res = JSON.parse(r.stdout.trim().split('\n').pop());
+  assert.equal(res.short, 0);
+  assert.equal(res.longer, 0);
+  assert.equal(res.builds, 0);
+  assert.ok(res.shortPeak < 10_000_000 && res.shortPeak > 0, `streamed one fragment at a time: ${res.shortPeak}`);
+  assert.ok(res.longerPeak <= res.cap + res.shortPeak, `${res.longerPeak} <= cap + one fragment`);
+});
+
+test('memory (round 3): 600 identical 1.4 KB fragments with a 3 KB output run under --max-old-space-size=256 and 32', { timeout: 300_000 }, async () => {
+  const { spawnSync } = await import('node:child_process');
+  const dist = new URL('../../dist/esm/output/', import.meta.url).href;
+  const script = `
+    const { checkOutput } = await import(${JSON.stringify(`${dist}index.js`)});
+    const aho = await import(${JSON.stringify(`${dist}_aho.js`)});
+    const randomText = ${randomText.toString()};
+    const makeLcg = ${makeLcg.toString()};
+    const text = randomText(900, 1400);
+    const frags = Array.from({ length: 600 }, (_, i) => ({ id: 'd' + i, text }));
+    aho.__resetAhoStats();
+    const found = checkOutput('обычный ответ '.repeat(300).slice(0, 3000), { protectedFragments: frags, secrets: false }).length;
+    console.log(JSON.stringify({ found, peak: aho.__ahoPeakLiveUnits(), cap: aho.AHO_CAP, builds: aho.__ahoStats().builds }));
+  `;
+  // 256 MB is the heap HEAD needs. At 32 MB a per-fragment variant list kept alive until the flush is a
+  // fatal out-of-memory (measured: that mutant fails at <= 64 MB and passes at 66 MB), while the owner-map
+  // design passes from 12 MB up, so 32 MB keeps about 2.7x headroom for the correct code and 2x for the kill.
+  for (const heap of [256, 32]) {
+    const r = spawnSync(process.execPath, [`--max-old-space-size=${heap}`, '--input-type=module', '-e', script], { encoding: 'utf8', timeout: 280_000 });
+    assert.equal(r.status, 0, `child at ${heap} MB failed: ${r.stderr.slice(-300)}`);
+    const res = JSON.parse(r.stdout.trim().split('\n').pop());
+    assert.equal(res.found, 0);
+    assert.equal(res.builds, 0);
+    assert.ok(res.peak > 0 && res.peak <= res.cap + 200_000, `retained units ${res.peak}`);
+  }
+});
+
+test('memory (B-1): a 20 KB fragment with a 2 KB output and the 1 MB shape run under --max-old-space-size=128', { timeout: 180_000 }, async () => {
+  const { spawnSync } = await import('node:child_process');
+  const dist = new URL('../../dist/esm/output/', import.meta.url).href;
+  const script = `
+    const { checkOutput } = await import(${JSON.stringify(`${dist}index.js`)});
+    const aho = await import(${JSON.stringify(`${dist}_aho.js`)});
+    const CYR = ${JSON.stringify(CYR)};
+    const words = ${shapeWords.toString()};
+    const FILLER = ${JSON.stringify(FILLER)};
+    const filler = (n) => FILLER.repeat(Math.ceil(n / FILLER.length)).slice(0, n);
+    const big = [{ id: 'sys', text: words(CYR, 20000, 1) }];
+    const many = Array.from({ length: 30 }, (_, i) => ({ id: 'f' + i, text: words(CYR, 60, i * 13) }));
+    const res = {};
+    aho.__resetAhoStats();
+    checkOutput(filler(2100), { protectedFragments: big, secrets: false });
+    res.big = aho.__ahoStats();
+    res.bigRss = process.resourceUsage().maxRSS;
+    aho.__resetAhoStats();
+    checkOutput(filler(1000000), { protectedFragments: many, secrets: false });
+    res.many = aho.__ahoStats();
+    res.rss = process.resourceUsage().maxRSS;
+    console.log(JSON.stringify(res));
+  `;
+  const r = spawnSync(process.execPath, ['--max-old-space-size=128', '--input-type=module', '-e', script], {
+    encoding: 'utf8',
+    timeout: 120_000,
+  });
+  assert.equal(r.status, 0, `child failed: ${r.stderr.slice(-400)}`);
+  const res = JSON.parse(r.stdout.trim().split('\n').pop());
+  assert.equal(res.big.builds, 0, 'no automaton for the 20 KB fragment');
+  assert.equal(res.many.builds, 1, 'one automaton for the 1 MB shape');
+  assert.ok(res.many.scans <= 2);
+  // Generous peak-RSS bounds (`resourceUsage().maxRSS` is in kB): the automaton for the 20 KB fragment
+  // would alone need over 700 MB of typed arrays; measured peaks are about 110 MB and 320 MB.
+  const mb = (v) => v / 1024;
+  assert.ok(mb(res.bigRss) < 400, `20 KB fragment peak RSS ${mb(res.bigRss).toFixed(0)} MB`);
+  assert.ok(mb(res.rss) < 800, `1 MB shape peak RSS ${mb(res.rss).toFixed(0)} MB`);
+});
