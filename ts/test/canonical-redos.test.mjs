@@ -571,3 +571,100 @@ test('TC-E2E-01 (002-35): every vector of corpus/redos.json yields expected_safe
     assert.equal(byPattern.get(p), false, p);
   }
 });
+
+// Task 002-40 (SEC-19): the sound crossing test, fixed-width absorption and assertions as required
+// elements. Pinned independently of the corpus; `[pattern, reason]` as in DELIMITER_CASES.
+const SEC19_CASES = [
+  // gap 2: a fixed-width element of width 2 overlapping the open repeat is absorbed
+  ['[a-z]*[a-z]{2}[a-z]*!', 'polynomial_backtracking'],
+  ['[a-z]*(?:ab)[a-z]*!', 'polynomial_backtracking'],
+  // gap 3: an assertion after an overlapping pair is a required element
+  ['a+a+$', 'polynomial_backtracking'],
+  ['a+a+\\b', 'polynomial_backtracking'],
+  ['a+a+(?=x)', 'polynomial_backtracking'],
+  ['[a-z-]*-(?:a-)+$', 'polynomial_backtracking'],
+  ['^a*a*a*$', 'polynomial_backtracking'],
+  ['(?:a*-)+-+$', 'polynomial_backtracking'],
+  ['(?:b*a)+a+$', 'polynomial_backtracking'],
+  // gap 1: the crossed set must be disjoint from every character the next repeat can match
+  ['\\S+[^a][0-9]+!', 'polynomial_backtracking'],
+  ['\\S+[^a](?:1x)+!', 'polynomial_backtracking'],
+  ['[ab-]*[a-]-*!', 'polynomial_backtracking'],
+  ['(?:[ab]{0,2}-)+[a-]-*!', 'polynomial_backtracking'],
+  // accepted side
+  ['[a-z]+-[0-9]+', null],
+  ['\\S+ [0-9]+', null],
+  ['^.*password.*$', null],
+  ['.*secret.*', null],
+  ['[ \\t>]*>[ \\t]*x', null],
+  ['(?:[a-z]+-)+[a-z]+', null],
+  ['[a-z-]*-((?:a-)+)$', 'polynomial_backtracking'],
+  ['[ab-]*-(?:(?:a-)+)!', 'polynomial_backtracking'],
+  ['a+a+(?:x|$)', 'polynomial_backtracking'],
+  ['.*secret.*(?:$)', 'polynomial_backtracking'],
+  ['^a*a*b*b*$', 'polynomial_backtracking'],
+  ['^.*.*(?=.*x)', 'polynomial_backtracking'],
+  ['.*(?=.*x)', 'polynomial_backtracking'],
+  ['a*(?=a*x)', 'polynomial_backtracking'],
+  ['.*secret.*$', 'polynomial_backtracking'],
+  ['^\\s*(.*?)\\s*$', 'polynomial_backtracking'],
+  ['\\S+@\\S+$', 'polynomial_backtracking'],
+  ['.*token=.*$', 'polynomial_backtracking'],
+  ['[ab]+[ab]+(?<=a)', 'polynomial_backtracking'],
+  ['^a*a*(?=.*x)', 'polynomial_backtracking'],
+  // the fixed prefix before a lookahead's repeat must be absorbable by the open run
+  ['a*(?=b.*x)', null],
+  ['a*(?:b(?=.*x))', null],
+  ['.*(?:b(?=.*x))', 'polynomial_backtracking'],
+  ['(?:[a-z0-9]+\\.)+[a-z]{2,}$', null],
+  ['(?:[a-z0-9-]+\\.)+[a-z]{2,}\\b', null],
+  ['[a-z0-9._%+-]+@(?:[a-z0-9-]+\\.)+[a-z]{2,}\\b', null],
+  ['(?:[a-z]+\\s)+[a-z]+$', null],
+  ['(?:[a-z]+-)+[a-z]+\\b', null],
+  ['^(?=.*[0-9])(?=.*[a-z]).{8,}$', null],
+  ['(?=.*password).*', null],
+  ['[a-z]+(?=-[0-9]+)', null],
+  ['\\S+(?=\\s|$)', null],
+  ['secret.*$', null],
+  ['token=.*$', null],
+  ['^(?:[a-z0-9-]+\\.)+[a-z]{2,}$', null],
+  ['.*(?=b.*x)', 'polynomial_backtracking'],
+  ['.*(?:(?=.*x))', 'polynomial_backtracking'],
+  ['.*(?:y|(?=.*x))', 'polynomial_backtracking'],
+  ['.*(?=(?=.*x))', 'polynomial_backtracking'],
+  ['a*(?<=(?=a*x)a)', 'polynomial_backtracking'],
+  ['^a*a*(?=(?=.*x))', 'polynomial_backtracking'],
+  ['^a*a*(?<=(?=.*x)a)', 'polynomial_backtracking'],
+  ['(?:a(?=.*x))*!', 'polynomial_backtracking'],
+  ['^a*a*(?=b*x)', null],
+  ['^a*a*(?=[^a]*x)', null],
+  ['^(?=.*[0-9]).*password.*$', null],
+  ['.*secret.*(?=\\s|$)', null],
+  ['.*secret.*(?![a-z0-9])', null],
+  ['password\\s*[:=]\\s*.+(?=\\s|$)', null],
+  ['[^\\s@]+@[^\\s@]+\\.[^\\s@]+(?![a-z0-9])', null],
+  ['^a*a*', null],
+  ['[a-z]+-[0-9]+$', null],
+  ['a+a+', null],
+];
+
+// 36 x `[a-z]*[a-z]{2}` + `[a-z]*!` (511 characters): degree 37, 14 s on 80 characters in V8 at 945f9d7.
+const SEC19_GROUPS_36 = `${'[a-z]*[a-z]{2}'.repeat(36)}[a-z]*!`;
+
+test('TC-UNIT-01 (002-40): SEC-19 crossing test, fixed-width absorption and assertions as required elements', async () => {
+  assert.equal(SEC19_GROUPS_36.length, 511);
+  for (const [label, , redosMod] of await loadModules()) {
+    for (const [pattern, reason] of SEC19_CASES) {
+      assert.deepEqual(
+        redosMod.checkRegexSafety(pattern),
+        reason === null ? { ok: true } : { ok: false, reason },
+        `${label}: ${pattern}`,
+      );
+    }
+    assert.deepEqual(
+      redosMod.checkRegexSafety(SEC19_GROUPS_36),
+      { ok: false, reason: 'polynomial_backtracking' },
+      `${label}: 36-group pattern`,
+    );
+  }
+});

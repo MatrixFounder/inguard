@@ -554,3 +554,97 @@ def test_e2e_01_redos_corpus_yields_expected_safe() -> None:
         assert by_pattern[p] is True, p
     for p in (r"(?:[0-9]+\.?)+", r"(?:[a-z.]+\.)+", r"(?:[a-z]+\s?)*", r"(?:\w+\s?)*"):
         assert by_pattern[p] is False, p
+
+
+# Task 002-40 (SEC-19): the sound crossing test, fixed-width absorption and assertions as required
+# elements. Pinned independently of the corpus.
+SEC19_CASES: list[tuple[str, str | None]] = [
+    ("[a-z]*[a-z]{2}[a-z]*!", "polynomial_backtracking"),
+    ("[a-z]*(?:ab)[a-z]*!", "polynomial_backtracking"),
+    ("a+a+$", "polynomial_backtracking"),
+    (r"a+a+\b", "polynomial_backtracking"),
+    ("a+a+(?=x)", "polynomial_backtracking"),
+    ("[a-z-]*-(?:a-)+$", "polynomial_backtracking"),
+    ("^a*a*a*$", "polynomial_backtracking"),
+    ("(?:a*-)+-+$", "polynomial_backtracking"),
+    ("(?:b*a)+a+$", "polynomial_backtracking"),
+    (r"\S+[^a][0-9]+!", "polynomial_backtracking"),
+    (r"\S+[^a](?:1x)+!", "polynomial_backtracking"),
+    ("[ab-]*[a-]-*!", "polynomial_backtracking"),
+    ("(?:[ab]{0,2}-)+[a-]-*!", "polynomial_backtracking"),
+    ("[a-z]+-[0-9]+", None),
+    (r"\S+ [0-9]+", None),
+    ("^.*password.*$", None),
+    (".*secret.*", None),
+    (r"[ \t>]*>[ \t]*x", None),
+    ("(?:[a-z]+-)+[a-z]+", None),
+    ("[a-z-]*-((?:a-)+)$", "polynomial_backtracking"),
+    ("[ab-]*-(?:(?:a-)+)!", "polynomial_backtracking"),
+    ("a+a+(?:x|$)", "polynomial_backtracking"),
+    (".*secret.*(?:$)", "polynomial_backtracking"),
+    ("^a*a*b*b*$", "polynomial_backtracking"),
+    ("^.*.*(?=.*x)", "polynomial_backtracking"),
+    (".*(?=.*x)", "polynomial_backtracking"),
+    ("a*(?=a*x)", "polynomial_backtracking"),
+    (".*secret.*$", "polynomial_backtracking"),
+    (r"^\s*(.*?)\s*$", "polynomial_backtracking"),
+    (r"\S+@\S+$", "polynomial_backtracking"),
+    (".*token=.*$", "polynomial_backtracking"),
+    ("[ab]+[ab]+(?<=a)", "polynomial_backtracking"),
+    ("^a*a*(?=.*x)", "polynomial_backtracking"),
+    # the fixed prefix before a lookahead's repeat must be absorbable by the open run
+    ("a*(?=b.*x)", None),
+    ("a*(?:b(?=.*x))", None),
+    (".*(?:b(?=.*x))", "polynomial_backtracking"),
+    (r"(?:[a-z0-9]+\.)+[a-z]{2,}$", None),
+    (r"(?:[a-z0-9-]+\.)+[a-z]{2,}\b", None),
+    (r"[a-z0-9._%+-]+@(?:[a-z0-9-]+\.)+[a-z]{2,}\b", None),
+    (r"(?:[a-z]+\s)+[a-z]+$", None),
+    (r"(?:[a-z]+-)+[a-z]+\b", None),
+    ("^(?=.*[0-9])(?=.*[a-z]).{8,}$", None),
+    ("(?=.*password).*", None),
+    ("[a-z]+(?=-[0-9]+)", None),
+    (r"\S+(?=\s|$)", None),
+    ("secret.*$", None),
+    ("token=.*$", None),
+    (r"^(?:[a-z0-9-]+\.)+[a-z]{2,}$", None),
+    (".*(?=b.*x)", "polynomial_backtracking"),
+    (".*(?:(?=.*x))", "polynomial_backtracking"),
+    (".*(?:y|(?=.*x))", "polynomial_backtracking"),
+    (".*(?=(?=.*x))", "polynomial_backtracking"),
+    ("a*(?<=(?=a*x)a)", "polynomial_backtracking"),
+    ("^a*a*(?=(?=.*x))", "polynomial_backtracking"),
+    ("^a*a*(?<=(?=.*x)a)", "polynomial_backtracking"),
+    ("(?:a(?=.*x))*!", "polynomial_backtracking"),
+    ("^a*a*(?=b*x)", None),
+    ("^a*a*(?=[^a]*x)", None),
+    ("^(?=.*[0-9]).*password.*$", None),
+    (r".*secret.*(?=\s|$)", None),
+    (".*secret.*(?![a-z0-9])", None),
+    (r"password\s*[:=]\s*.+(?=\s|$)", None),
+    (r"[^\s@]+@[^\s@]+\.[^\s@]+(?![a-z0-9])", None),
+    ("^a*a*", None),
+    ("[a-z]+-[0-9]+$", None),
+    ("a+a+", None),
+]
+
+# 36 x `[a-z]*[a-z]{2}` + `[a-z]*!` (511 characters): degree 37.
+SEC19_GROUPS_36 = "[a-z]*[a-z]{2}" * 36 + "[a-z]*!"
+
+
+@pytest.mark.parametrize(("pattern", "reason"), SEC19_CASES)
+def test_unit_01_sec19_crossing_and_assertions(pattern: str, reason: str | None) -> None:
+    """TC-UNIT-01 (002-40): SEC-19 rejects and the accepted side of the rules."""
+    res = check_regex_safety(pattern)
+    if reason is None:
+        assert res == RegexSafetyResult(ok=True), pattern
+    else:
+        assert res == RegexSafetyResult(ok=False, reason=reason), pattern
+
+
+def test_unit_01_sec19_36_groups() -> None:
+    """TC-UNIT-01 (002-40): the 36-group pattern is generated, not stored."""
+    assert len(SEC19_GROUPS_36) == 511
+    assert check_regex_safety(SEC19_GROUPS_36) == RegexSafetyResult(
+        ok=False, reason="polynomial_backtracking"
+    )
