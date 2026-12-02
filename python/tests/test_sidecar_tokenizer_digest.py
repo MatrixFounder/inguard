@@ -13,8 +13,8 @@ import sys
 import time
 from typing import Any
 
+from _sidecar_ready import healthz_ok, log_has_listen_line
 from synthetic.make_synthetic_onnx import SyntheticModelArtifacts, build_synthetic_model_dir
-import httpx
 import pytest
 from starlette.testclient import TestClient
 
@@ -263,25 +263,74 @@ def _cli_env(art: SyntheticModelArtifacts, tokenizer_digest: str, port: int) -> 
 
 
 def _watch(
-    proc: subprocess.Popen[bytes], log_path: Path, port: int, stop_on_failure: bool
+    proc: subprocess.Popen[bytes],
+    log_path: Path,
+    port: int,
+    stop_on_failure: bool,
+    model_sha256: str,
 ) -> tuple[str, bool]:
-    """Poll until the child is ready, exits, or (optionally) prints `startup_failed`."""
+    """Poll until the child is ready, exits, or (optionally) prints `startup_failed`.
+
+    Ready is the shared rule of `_sidecar_ready` (200, exact `model_sha256`, bounded attempt, and
+    the child's own `Uvicorn running on` line), so a foreign server on the port never counts.
+    """
     deadline = time.monotonic() + 60
     ready = False
     while time.monotonic() < deadline and proc.poll() is None:
         text = log_path.read_text(encoding="utf-8", errors="replace")
         if stop_on_failure and '"startup_failed"' in text:
             break
-        try:
-            ready = httpx.get(
-                f"http://127.0.0.1:{port}/healthz", timeout=1, trust_env=False
-            ).status_code == 200
-        except httpx.HTTPError:
-            ready = False
+        ready = (
+            log_has_listen_line(log_path, port)
+            and healthz_ok(f"http://127.0.0.1:{port}", model_sha256)
+            and proc.poll() is None
+        )
         if ready:
             break
         time.sleep(0.2)
     return log_path.read_text(encoding="utf-8", errors="replace"), ready
+
+
+def test_unit_watch_requires_digest_and_own_log_line(
+    art: SyntheticModelArtifacts, tmp_path: Path
+) -> None:
+    """`_watch` never reports ready for a foreign server on the port (wrong body, or no log line)."""
+    import http.server
+    import threading
+
+    def serve(payload: bytes) -> tuple[http.server.HTTPServer, int]:
+        class H(http.server.BaseHTTPRequestHandler):
+            def do_GET(self) -> None:
+                self.send_response(200)
+                self.send_header("Content-Length", str(len(payload)))
+                self.end_headers()
+                self.wfile.write(payload)
+
+            def log_message(self, *a: object) -> None:
+                pass
+
+        srv = http.server.HTTPServer(("127.0.0.1", 0), H)
+        threading.Thread(target=srv.serve_forever, daemon=True).start()
+        return srv, int(srv.server_address[1])
+
+    right = json.dumps({"status": "ok", "model_sha256": art.model_sha256}).encode()
+    for name, payload, log_has_line in (
+        ("foreign 200 {}", b"{}", True),
+        ("twin with the right digest, log lacks the line", right, False),
+        ("right digest and own log line", right, True),
+    ):
+        srv, port = serve(payload)
+        log = tmp_path / f"{name.split()[0]}-{port}.log"
+        log.write_text(f"INFO: Uvicorn running on http://127.0.0.1:{port}\n" if log_has_line else "")
+        # a stand-in child that stays alive long enough for a few polls, then exits
+        proc = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(2)"])
+        try:
+            _, ready = _watch(proc, log, port, False, art.model_sha256)
+        finally:
+            _stop(proc)
+            srv.shutdown()
+            srv.server_close()
+        assert ready is (name == "right digest and own log line"), name
 
 
 def test_e2e_changed_tokenizer_byte_fails_before_bind(tmp_path: Path) -> None:
@@ -300,7 +349,9 @@ def test_e2e_changed_tokenizer_byte_fails_before_bind(tmp_path: Path) -> None:
             stdin=subprocess.DEVNULL,
         )
         try:
-            text, ready = _watch(proc, log_path, port, stop_on_failure=True)
+            text, ready = _watch(
+                proc, log_path, port, stop_on_failure=True, model_sha256=art.model_sha256
+            )
             if proc.poll() is None:
                 time.sleep(0.5)  # let the failing child finish exiting
                 text = log_path.read_text(encoding="utf-8", errors="replace")
@@ -389,7 +440,9 @@ def test_e2e_real_cli_unpinned_logs_exactly_one_pin_disabled_event(
                 stdin=subprocess.DEVNULL,
             )
             try:
-                text, ready = _watch(proc, log_path, port, stop_on_failure=False)
+                text, ready = _watch(
+                    proc, log_path, port, stop_on_failure=False, model_sha256=art.model_sha256
+                )
             finally:
                 _stop(proc)
         if ready:

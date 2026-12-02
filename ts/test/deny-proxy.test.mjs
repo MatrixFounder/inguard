@@ -316,3 +316,136 @@ test('--check-log edge cases', T, () => {
     fs.rmSync(dir, { recursive: true, force: true });
   }
 });
+
+/** Open a socket, send `bytes`, and resolve once the socket is connected and written. */
+function openAndSend(port, bytes) {
+  return new Promise((resolve, reject) => {
+    const s = net.connect({ host: '127.0.0.1', port });
+    s.on('error', () => {});
+    s.once('error', reject);
+    s.on('connect', () => {
+      if (bytes === null) resolve(s);
+      else s.write(bytes, () => resolve(s));
+    });
+  });
+}
+
+/** Bounded poll: resolve once `pred()` is true, reject after `ms` (a hang guard, not a budget). */
+async function waitFor(pred, what, ms = HARD_TIMEOUT_MS) {
+  const end = Date.now() + ms;
+  while (!pred()) {
+    if (Date.now() > end) throw new Error(`timed out waiting for ${what}`);
+    await new Promise((r) => setTimeout(r, 20));
+  }
+}
+
+test('TC-UNIT-01 (AC-11.9): a partial request open at stop is logged as one INVALID attempt', T, async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'deny-proxy-'));
+  try {
+    const log = path.join(dir, 'p.jsonl');
+    const proxy = startProxy(['--log', log]);
+    const { port } = await proxy.ready;
+    const sock = await openAndSend(port, 'GET http://x'); // no line end: no complete header block
+    // a second, idle connection that never sent a byte must not be counted
+    const idle = await openAndSend(port, null);
+    // a second partial connection: counting is per connection, not "any partial exists"
+    const sock2 = await openAndSend(port, 'POST http://y');
+    // Round trip through the proxy on a third connection: the partial bytes above were sent
+    // first on loopback, so the proxy has read them once this denial is logged (no sleep).
+    assert.equal(await viaProxy(port, { method: 'CONNECT', path: 'example.org:443' }), 403);
+    await waitFor(() => deniedOf(proxy.events).length >= 1, 'the marker request');
+    const { code, signal } = await stopAndExit(proxy);
+    sock.destroy();
+    sock2.destroy();
+    idle.destroy();
+    assert.equal(signal, null);
+    assert.equal(code, 1);
+    const invalid = (e) => e.method === 'INVALID';
+    const one = { event: 'denied', method: 'INVALID', host: 'unknown', promptfoo: false };
+    const expected = [one, one];
+    assert.deepEqual(deniedOf(proxy.events).filter(invalid), expected);
+    const fromFile = fs.readFileSync(log, 'utf8').trim().split('\n').map((l) => JSON.parse(l));
+    assert.deepEqual(deniedOf(fromFile).filter(invalid), expected);
+    assert.deepEqual(
+      fromFile.map((e) => e.event),
+      ['listening', 'denied', 'denied', 'denied', 'stopped'],
+    );
+    assert.equal(fromFile.at(-1).denied, 3);
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('a completed request is not flushed again at stop (no double count)', T, async () => {
+  const proxy = startProxy();
+  const { port } = await proxy.ready;
+  assert.equal(await viaProxy(port, { method: 'CONNECT', path: 'example.org:443' }), 403);
+  assert.match(await rawBytes(port, 'GET / HTTP/1.1\r\nHost: example.com\r\n\r\n'), /403/);
+  await stopAndExit(proxy);
+  assert.equal(deniedOf(proxy.events).length, 2);
+});
+
+test('TC-UNIT-02 (AC-11.8): a reset with no bytes sent is one INVALID attempt (strict counting)', T, async () => {
+  const proxy = startProxy();
+  const { port } = await proxy.ready;
+  const sock = await openAndSend(port, null);
+  sock.resetAndDestroy(); // RST, no bytes ever sent
+  await waitFor(() => deniedOf(proxy.events).length >= 1, 'the reset to be counted');
+  const { code, signal } = await stopAndExit(proxy);
+  assert.equal(signal, null);
+  assert.equal(code, 1);
+  assert.deepEqual(deniedOf(proxy.events), [
+    { event: 'denied', method: 'INVALID', host: 'unknown', promptfoo: false },
+  ]);
+});
+
+test('TC-UNIT-03 (AC-11.10): bracketed IPv6 CONNECT is a valid target; unbracketed is invalid', T, async () => {
+  const proxy = startProxy();
+  const { port } = await proxy.ready;
+  assert.match(await rawBytes(port, 'CONNECT [::1]:443 HTTP/1.1\r\nHost: [::1]:443\r\n\r\n'), /403/);
+  assert.match(await rawBytes(port, 'CONNECT ::1:443 HTTP/1.1\r\nHost: x\r\n\r\n'), /403/);
+  const { code } = await stopAndExit(proxy);
+  assert.equal(code, 1);
+  assert.deepEqual(
+    deniedOf(proxy.events).map((e) => [e.method, e.host]),
+    [
+      ['CONNECT', '::1'],
+      ['CONNECT', 'invalid'],
+    ],
+  );
+});
+
+test('half-open clients kept open until stop are counted exactly once (no double count)', T, async () => {
+  const proxy = startProxy();
+  const { port } = await proxy.ready;
+  const half = (bytes) =>
+    new Promise((resolve, reject) => {
+      const s = net.connect({ host: '127.0.0.1', port, allowHalfOpen: true });
+      let got = '';
+      s.on('error', () => {});
+      s.once('error', reject);
+      s.on('data', (d) => {
+        got += d.toString('latin1');
+        if (got.includes('\r\n\r\n')) resolve({ s, status: got.split('\r\n')[0] });
+      });
+      s.on('connect', () => s.write(bytes));
+    });
+  // A: malformed bytes -> clientError, 400; B: CONNECT -> 403. Neither client ends its half.
+  const a = await half(Buffer.from('\x01\x02 garbage\r\n\r\n', 'latin1'));
+  const b = await half('CONNECT example.org:443 HTTP/1.1\r\n\r\n');
+  assert.match(a.status, /^HTTP\/1\.1 400/);
+  assert.match(b.status, /^HTTP\/1\.1 403/);
+  const { code, signal } = await stopAndExit(proxy);
+  a.s.destroy();
+  b.s.destroy();
+  assert.equal(signal, null);
+  assert.equal(code, 1);
+  assert.deepEqual(
+    deniedOf(proxy.events).map((e) => [e.method, e.host]),
+    [
+      ['INVALID', 'unknown'],
+      ['CONNECT', 'example.org'],
+    ],
+  );
+  assert.equal(proxy.events.find((e) => e.event === 'stopped').denied, 2);
+});

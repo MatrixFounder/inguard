@@ -371,7 +371,7 @@
             "  > \"$RUNNER_TEMP/sidecar.log\" 2>&1 &",
             "echo \"$!\" > \"$RUNNER_TEMP/sidecar.pid\"",
             "for _ in $(seq 1 60); do",
-            "  curl -fsS -m 2 \"$INGUARD_SIDECAR_URL/healthz\" >/dev/null 2>&1 && exit 0",
+            "  curl -fsS -m 2 \"$INGUARD_SIDECAR_URL/healthz\" 2>/dev/null | grep \"\\\"model_sha256\\\":\\\"$INGUARD_MODEL_SHA256\\\"\" >/dev/null && exit 0",
             "  sleep 1",
             "done",
             "echo 'sidecar did not become healthy within 60s' >&2",

@@ -464,6 +464,10 @@ function checkGate5(jobsObj) {
   const start = stepNamed(job, /^Start the sidecar/);
   assert.match(start.run, /\.venv\/bin\/python -m inguard\.sidecar --host 127\.0\.0\.1 --port "\$INGUARD_SIDECAR_PORT"/);
   assert.match(start.run, /curl -fsS .*\/healthz/);
+  assert.ok(
+    start.run.includes('grep "\\"model_sha256\\":\\"$INGUARD_MODEL_SHA256\\"" >/dev/null'),
+    'healthz wait must require the fixture model_sha256 in the body (a foreign 200 is not ready)',
+  );
   assert.match(start.run, /seq 1 60\)/, 'healthz wait must be bounded');
   const gate = stepNamed(job, /^Parity gate/);
   const assertStep = stepNamed(job, /^Assert per-window sidecar latency/);
@@ -1861,7 +1865,7 @@ function untrustedProblems(doc) {
   return out;
 }
 /** The one `exit 0` allowed: the healthz wait loop of the parity job's "Start the sidecar" step. */
-const SIDECAR_WAIT_EXIT0 = 'curl -fsS -m 2 "$INGUARD_SIDECAR_URL/healthz" >/dev/null 2>&1 && exit 0';
+const SIDECAR_WAIT_EXIT0 = 'curl -fsS -m 2 "$INGUARD_SIDECAR_URL/healthz" 2>/dev/null | grep "\\"model_sha256\\":\\"$INGUARD_MODEL_SHA256\\"" >/dev/null && exit 0';
 /** Every `exit` must carry a non-zero integer literal; `exit 0`, bare `exit`, `exit $((0))`, `exit "$x"` end a step early with success. */
 function earlyExitProblems(doc) {
   const out = [];
@@ -2144,7 +2148,7 @@ test('Task 002-26 mutants of Q-9 (in memory, ci.yml): each fails the suite for i
     ['R2 ./run relative executable', stepRun('./run'), /relative executable/],
     ['R2 toJSON(github) in env', mutate(text, '        run: npm test\n', '        env:\n          T: ${{ toJSON(github) }}\n        run: npm test\n'), /bare github context/],
     // ---- m-3 / m-6 / m-7
-    ['m3 exit 0 wait line moved to another step', mutate(text, '        run: npm test\n', '        run: |\n          curl -fsS -m 2 "$INGUARD_SIDECAR_URL/healthz" >/dev/null 2>&1 && exit 0\n          npm test\n'), /exit without a non-zero/],
+    ['m3 exit 0 wait line moved to another step', mutate(text, '        run: npm test\n', '        run: |\n          curl -fsS -m 2 "$INGUARD_SIDECAR_URL/healthz" 2>/dev/null | grep "\\"model_sha256\\":\\"$INGUARD_MODEL_SHA256\\"" >/dev/null && exit 0\n          npm test\n'), /exit without a non-zero/],
     ['m6 CR in a run script', mutate(text, '        run: npm test\n', '        run: "npm test\\r"\n'), /raw CR/],
     ['m6 NBSP in a run script', mutate(text, '        run: npm test\n', `        run: "npm test${String.fromCharCode(160)}"\n`), /invisible character/],
     ...Object.keys(jobs).map((jn) => [`m7 exit $((0)) first in the first run step of ${jn}`, firstRunStep(jn, 'exit $((0))\n'), /exit without a non-zero/]),
