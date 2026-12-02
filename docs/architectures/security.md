@@ -81,7 +81,7 @@
 | YAML parser differential (L-1, L-11, L-12) | One character, directive, tag, and structure gate set in both runtimes: a strict portable YAML subset (rule C-13, AD-3) |
 | CI supply chain (SEC-9, Q-7) | Hash-locked installs, verified scanners, SBOMs (AD-11) |
 | Log / Verdict Injection (CWE-117) | Closed `ErrorCode`, regex `source`, 128-char single-line IDs; canaries emit family names only |
-| Telemetry / Data Exfiltration in CI | `promptfoo` runs with `PROMPTFOO_DISABLE_*` + `docker run --network=none` + logging deny proxy |
+| Telemetry / Data Exfiltration in CI | `promptfoo` runs with `PROMPTFOO_DISABLE_*` + `docker run --network=none` + logging deny proxy; gate 9 runs `trivy` with `--disable-telemetry --skip-version-check --skip-check-update` and `checkov` with `CKV_SKIP_PACKAGE_UPDATE_CHECK=true` |
 
 **Notes to the table.**
 

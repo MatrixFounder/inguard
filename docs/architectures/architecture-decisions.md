@@ -198,9 +198,10 @@ Open-question ids below carry the prefix `T2-` to separate them from TASK 001 OQ
   bounded LRU keyed by `sha256(jcs(snapshot))` (rule C-14). No handle API.
 - AD-8 amendment, 2026-12-02, operator: the cache is Python-only. TS `check` compiles on every
   call, as in 0.1.0. Measured in Task 002-31: the TS per-call digest costs more than the compile
-  it saves, because `compileUserSchema` already caches the `ajv` schema compile by content (1-rule
-  policy 3.0 → 4.5 µs per call, 200 plain rules +35 %; only a 51-rule policy with 50
-  `args_schema` gained, −18 %). The Python cache is 2.3 to 3.6 times faster.
+  it saves, because `compileUserSchema` already caches the `ajv` schema compile by content. A
+  1-rule policy goes from 3.0 to 4.5 µs per call, and 200 plain rules take 35 % longer. Only a
+  51-rule policy with 50 `args_schema` gained (−18 %). The Python cache is 2.3 to 3.6 times
+  faster.
 - Rejected: a trusted `compilePolicy(policy)` handle — it adds a public export in both runtimes,
   and a Python handle can be tampered in process (SEC-8). In Python the digest cost is below the
   compile cost, so the handle saves little; TS has no cache.
@@ -270,5 +271,18 @@ Open-question ids below carry the prefix `T2-` to separate them from TASK 001 OQ
 - AD-13, 2026-11-30, architect: rule C-2 accepts a repeated group whose iteration holds a required
   single-character delimiter outside the sets of its other elements. The three reject cases of
   AC-13.3 and every catastrophic fixture stay rejected. SEC-1 stays `documented`.
+- AD-13 amendment, 2026-12-02, orchestrator (Task 002-35, R-13 "same safety"): the variable-length
+  elements of the body must also have pairwise disjoint character sets. The two original
+  conditions accept `(?:a?a?a?-)+`, which takes 241 ms at 16 iterations in V8 and grows about
+  nine times per two iterations.
+- AD-13 amendment, 2026-12-02 (Task 002-35 review): one iteration must have one parse. A
+  fixed-length element between two variable-length elements overlaps none of them, and no optional
+  quantifier applies to a nullable atom. Without these, `(?:a+[ab]b+-)+` (2 s at 24 iterations,
+  doubling per iteration in V8 and CPython) and `(?:(?:a?)?-)+` (exponential in CPython) pass. The
+  neighbour rule treats the group as a repeat of its leading set, which also trails it; otherwise
+  `(?:[a-z]+-)+(?:[a-z]+-)+!` passes (cubic; 40 such groups exceed 15 s on 100 characters).
+- AD-13 amendment, 2026-12-02 (Task 002-35 review round 2): when `D` does not end the body, the
+  body's trailing repeats take the group's quantifier; otherwise `(?:-a?)+(?:a-+)+!` passes
+  (cubic: 18 s on 6,000 characters in V8).
 - Rejected: a general ambiguity analysis (automaton product construction) — it exceeds the need of
   two shapes and the subprocess probe remains the gate for shipped packs.

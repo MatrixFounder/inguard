@@ -315,6 +315,44 @@ state**, and **Neighbour-rule trace**.
   `MAX_REGEX_LENGTH` counts code points. `lang` is trimmed, lowercased, and reduced to its
   primary subtag (`'RU'`, `'ru-RU'` equal `'ru'`). Static analysis is a heuristic; the
   subprocess probe in `lintRulePack` remains the gate for shipped rule packs.
+- **Crossing, absorption and assertions (SEC-19, Task 002-40):**
+  1. A required element absorbed by an open repeat pins the next repeat only when the absorbed
+     characters are non-empty and disjoint from every character the next repeat can match. This
+     holds also when the next repeat starts a group body (`[a-z-]*-((?:a-)+)$`); a repeat that a
+     group body reaches only after a fixed-width element is not compared (SEC-19, residual 7:
+     `.*(secret.*)$`). Rejected: `\S+[^a][0-9]+!`, `[ab-]*[a-]-*!`, `[a-z-]*-((?:a-)+)$`.
+     Accepted: `[a-z]+-[0-9]+`, `[ \t>]*>[ \t]*x`.
+  2. A required fixed-width element of any width (`[a-z]{2}`, `(?:ab)`, a literal word) whose
+     characters overlap the open repeat is absorbed like a single-character separator and no
+     longer resets the chain (`[a-z]*[a-z]{2}[a-z]*!`, `.*token=.*$` rejected). A variable-width
+     required element still resets it (SEC-19, open: `[ab-]*[-b]{1,3}(?:a-b)+!`,
+     `.*(?:password|secret).*$`). A fixed-width element at the start of a group body is not
+     absorbed (residual 7).
+  3. A zero-width assertion after an overlapping pair counts as a required element: `$`, `^`,
+     `\b`, `\B`, a lookahead or a lookbehind, also inside a group or an alternation branch
+     (`a+a+$`, `a+a+(?:x|$)` rejected). An overlap counts only when the later repeat can match a
+     character of every class that each iteration of the earlier group requires
+     (`(?:[a-z0-9-]+\.)+[a-z]{2,}$` accepted). A lookahead right after an unbounded
+     single-character repeat does not count when it holds wherever that repeat must stop. Two
+     forms qualify. The first is `(?=B)` whose every branch is one character class or `$`, with a
+     `$` branch and classes that cover every character the repeat cannot match. The second is
+     `(?!B)` whose body needs at least one character and cannot start with a character the repeat
+     cannot match. Accepted: `.*secret.*(?=\s|$)`, `[^\s@]+@[^\s@]+\.[^\s@]+(?![a-z0-9])`. An
+     overlap with the leading repeat of a group is treated as followed by nothing even when the
+     group requires a character after it (SEC-19, residual 8: `a*(a*b)`).
+  4. Exception to 3: a top-level branch that starts with `^` may hold one overlapping pair of open
+     repeats (degree 2, no bounded product above 10^4) followed only by assertions. No lookahead
+     after the pair may reach a repeat that overlaps the pair (rule 5). One start position bounds
+     it to quadratic time (`^.*password.*$`, `^a*a*(?=b*x)` accepted; `^a*a*a*$`, `^a*a*b*b*$`,
+     `^a*a*(?=.*x)` rejected). With nothing after the pair, the first split that fits ends the
+     match (`.*secret.*`, `(?:[a-z]+-)+[a-z]+` accepted).
+  5. A lookahead is tried at every split of the open repeat before it. A repeat that the lookahead
+     body can reach through fixed-width elements absorbable by the open repeat counts as the next
+     repeat. This holds also inside a group, an alternation, a nested lookaround or a lookbehind.
+     An overlap is rejected (`a*(?=a*x)`, `.*(?=b.*x)`, `.*(?:(?=.*x))`). A lookaround inside a
+     repeated group is rejected when such a repeat overlaps the group (`(?:a(?=.*x))*!`).
+     `(?=.*password).*` and `^(?=.*[0-9])(?=.*[a-z]).{8,}$` stay accepted. A variable-width
+     element of the body ends the path (SEC-19, residual 9: `.*(?=c{1,3}.*x)`).
 - **Windowed norms:** `lintRulePack` runs in BOTH TS and Python (`MAX_REGEX_LENGTH = 512`,
   `REDOS_PROBE_MS = 50`, `START_ALLOWANCE_MS = 2000` outer kill). The 50 ms per-rule budget is
   measured as CPU time of the probe child (Node `process.cpuUsage`, Python `time.process_time`),
@@ -353,28 +391,57 @@ state**, and **Neighbour-rule trace**.
   probe budget is an input-length cap, not a count cap; the whole-pattern probe ends with a
   character that cannot complete the match. Lint rejects uppercase literals written as escapes.
 - **Delimiter-guarded repeats (AD-13):** a quantified group with an upper bound above `1` passes
-  the nested-quantifier check under two conditions.
-  - Its body starts or ends with a required single-character atom `D`. `D` is required when it
-    sits outside every optional quantifier and every alternation branch of the body.
+  the nested-quantifier check under three conditions.
+  - Its body starts or ends with a required single-character atom `D`. `D` is unquantified, and it
+    is required when it sits outside every optional quantifier and every alternation branch of
+    the body. A body with a lookaround has no `D`.
   - The character set of `D` is disjoint from the union of the sets of every other element of
     the body.
+  - One iteration has exactly one parse. An element is variable-length when its minimum and
+    maximum widths differ; elements at every depth inside the body count.
+    - The variable-length elements have pairwise disjoint character sets. An element is not
+      compared with its own descendants, but siblings in different alternation branches are
+      compared, so `(?:(?:a+|a*)-)+` stays rejected.
+    - A fixed-length element between two variable-length elements of its sequence overlaps no
+      variable-length element: `(?:a+[ab]b+-)+` parses `aabb-` two ways. A fixed-length element
+      before the first or after the last variable-length element of its sequence may overlap any
+      element: `D`, or the enclosing group whose set covers it, anchors it.
+    - No quantifier with a lower bound of `0` and an upper bound above `0` applies to a nullable
+      atom: Python `re` matches `(?:a?)?` against the empty string two ways.
 
-  The neighbour overlap rule above still applies to the group as a whole. The group's leading
-  set is the set of `D` when `D` starts the body, and its trailing set is the set of `D` when `D`
-  ends the body (the union of the body sets would reject `^[a-z]+(?:-[a-z]+)*$`).
+    A body that fails this condition keeps its `nested_quantifier` verdict (amended 2026-12-02,
+    Task 002-35 and its review: without it `(?:a?a?a?-)+`, `(?:[a-z]+[0-9]?[a-z]+-)+`,
+    `(?:a+[ab]b+-)+` and, in Python, `(?:(?:a?)?-)+` pass and match in exponential time).
+
+  The neighbour overlap rule above still applies to the group as a whole, with the group's own
+  quantifier. The leading set is the set of `D` when `D` starts the body; otherwise it is the
+  body's first characters, together with the body's leading repeats. Another iteration can follow
+  the last one, so the leading set also trails the group. The trailing set adds the set of `D`
+  when `D` ends the body. Otherwise it adds the body's own trailing repeats, which recur in every
+  iteration and so take the group's quantifier (`(?:-a?)+(?:a-+)+!` is rejected). A separator
+  absorbed by an open repeat before the group pins the group only when no character of the group
+  matches it. A violation of the neighbour rule between a preceding repeat and the group's leading
+  set is rejected with `polynomial_backtracking` at any depth, even when the group is nullable.
+  With `D` as the leading set, `^[a-z]+(?:-[a-z]+)*$` passes; the union of the body sets would
+  reject it. Without the trailing leading set, `(?:[a-z]+-)+(?:[a-z]+-)+!` passes and grows with
+  the cube of the input length, one degree more per added group.
   - Accepted: `(?:[0-9]{1,3}\.){3}[0-9]{1,3}` (`D` = `\.`), `^[a-z]+(?:-[a-z]+)*$`
     (`D` = `-`), and `(a?b)+` (`D` = `b`; each `b` closes exactly one iteration, so matching is
     linear). Amended 2026-12-01 (Task 002-07 review M-2): the rule as written accepts `(a?b)+`,
     and TASK AC-13.2 does not require it to stay rejected.
   - Rejected: `(?:[0-9]+\.?)+` (`D` optional), `(?:[a-z.]+\.)+` (the inner repeat matches
-    `D`), and `(?:[a-z]+\s?)*` (`D` optional). `(?:\w+\s?)*` stays rejected earlier, by the
-    `shorthand_char_class` rule, so it does not exercise this rule.
+    `D`), `(?:[a-z]+\s?)*` (`D` optional), `(?:a?a?a?-)+` (overlapping variable-length
+    elements), `(?:a+[ab]b+-)+` (an iteration has two parses), and `(?:[a-z]+-)+(?:[a-z]+-)+!`
+    and `[a-z-]*-(?:[a-z]+-)+$` (a neighbour re-splits the iterations). `(?:\w+\s?)*` stays
+    rejected earlier, by the `shorthand_char_class` rule, so it does not exercise this rule.
 
   `corpus/redos.json` holds the accept and reject vectors. Both runtimes evaluate them and the
   parity runner pins the count. Every catastrophic fixture of the `canonical-redos` tests stays
   rejected.
-  **Why.** Each iteration ends at a fixed delimiter, so one input has one split into iterations
-  and backtracking cannot multiply.
+  **Why.** Each iteration starts or ends at a delimiter that no other element of the body matches,
+  so one input has one split into iterations. With one parse per iteration, backtracking cannot
+  multiply across iterations, and the neighbour rule stops an adjacent repeat from re-splitting
+  them.
 - **L1 match view:** the gap set, the mark rule, and the diacritic fold are rule C-15. They do
   not change a compiled pattern, so the ReDoS rule and `MAX_REGEX_LENGTH = 512` are unaffected.
 - **Neighbour-rule trace:** A 2,000-character repeated Cyrillic input finishes in `< 5 ms` in V8

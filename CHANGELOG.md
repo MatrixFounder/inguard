@@ -201,6 +201,40 @@ operator creates the tag `v0.2.0` after the merge.
     - **Action.** Pass `args` and policies as mappings with one value per key, for example a `dict`
       that holds the value the tool will use.
 
+12. **Static ReDoS check: delimiter-guarded repeats and neighbour rule.**
+    - `checkRegexSafety` checks custom `extraPatterns` / `excludePatterns`, `deny_if` `matches`,
+      placeholder matchers, and the static gate of `lintRulePack`. It accepts a repeated group
+      when every iteration starts or ends at a required single-character delimiter that no other
+      element of the body matches, and one iteration has exactly one parse. Examples:
+      `(?:[0-9]{1,3}\.){3}[0-9]{1,3}`, `^[a-z]+(?:-[a-z]+)*$`. 0.1.0 rejected them with
+      `nested_quantifier`.
+    - Shapes that 0.1.0 also rejected now report `polynomial_backtracking` instead of
+      `nested_quantifier` when a neighbouring repeat can re-split the iterations, for example
+      `(?:[a-z]+-)+(?:[a-z]+-)+!`.
+    - **Action.** Code that compares the reason string of a rejected pattern checks for both
+      codes. Entry 13 lists the patterns that 0.1.0 accepted and `0.2.0` rejects.
+
+13. **Static ReDoS check: patterns that match in cubic time (SEC-19).**
+    - `checkRegexSafety` / `check_regex_safety` now rejects with `polynomial_backtracking` two
+      unbounded repeats that can match the same characters in these cases:
+      - `$`, `\b`, `\B` or a lookaround follows them, also inside a group; a lookahead that holds
+        wherever the second repeat must stop, such as `(?=\s|$)` after `.*`, does not count;
+      - a fixed-width element that both can match sits between them;
+      - a lookahead (also inside a group, a lookbehind or another lookahead) that can reach a
+        repeat matching the same characters follows the first one, or sits inside a repeated
+        group.
+    - A pattern that is one top-level branch starting with `^` may hold one such pair
+      (`^.*password.*$` stays accepted).
+    - 0.1.0 accepted these patterns; on a long input they take cubic time. Examples:
+      `.*secret.*$`, `^\s*(.*?)\s*$`, `\S+@\S+$`, `[a-z]*[a-z]{2}[a-z]*!`, `.*(?=.*x)`,
+      `.*(?=b.*x)`.
+    - **Action.** Before the upgrade, run every custom pattern through `checkRegexSafety` /
+      `check_regex_safety`. Rewrite a rejected pattern so that each stretch of the input can be
+      matched by one unbounded repeat only, for example `.*secret.*$` → `secret.*$` (the same
+      inputs match; the match starts at `secret`). Alternatively, end it with `(?=\s|$)` instead
+      of `$` (`.*secret.*(?=\s|$)` is accepted), or anchor it with `^` when it describes the whole
+      value.
+
 ### Added
 
 - Sidecar: `INGUARD_ALLOW_UNAUTHENTICATED_BIND`, `INGUARD_PORT` (read by the CLI), the startup
@@ -213,7 +247,7 @@ operator creates the tag `v0.2.0` after the merge.
   English and Russian.
 - Schemas: `inguard.rules/1` and `inguard.doc/1`. The package now holds nine runtime schemas.
 - Shared corpora: `detector_urls.json`, `detector_options.json`, `schemas.json`,
-  `yaml_directives.json`, and `redos.json`.
+  `yaml_directives.json`, and `redos.json` (vectors of the static ReDoS check).
 
 ### Changed
 
@@ -280,3 +314,11 @@ operator creates the tag `v0.2.0` after the merge.
   sidecar harnesses accept readiness only when `/healthz` carries the fixture `model_sha256`.
 - The parity runner reaps its process group on exit and on a signal. The Unicode divergence sweep
   covers the trim set and the `\s` class.
+- Gate 9 scans `docker/sidecar.Dockerfile` and `ci.yml` with checkov `3.4.7` and Trivy `0.76.2`;
+  each scanner has a pinned proof that it ran checks. Gate 10 builds and smokes the sidecar
+  container natively on `ubuntu-24.04-arm`. Gate 11 writes a CycloneDX SBOM of the npm package,
+  and gate 8 one of the sidecar image (`--scanners license`, empty cache, no download).
+- Every `npm ci` runs with `--no-audit` under a step timeout; a hung install fails its step.
+- Gate 5 runs live tests of both clients on a byte-level BPE tokenizer fixture, where token
+  offsets of multi-byte text overlap.
+- `rules.test.mjs` runs the ReDoS probe fixtures in parallel child processes.

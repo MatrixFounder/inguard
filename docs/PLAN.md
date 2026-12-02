@@ -236,7 +236,7 @@ One item maps one RTM requirement of [TASK.md](TASK.md) §1 to its tasks:
   - Description File: [002-21](tasks/task-002-21-testing-unicode-full-set-sweeps.md)
   - Priority: Medium
   - Dependencies: Task 002-17
-- [ ] [R-10] **Task 002-22** — Byte-level BPE fixture and live multi-byte test (`[TESTING]`)
+- [x] [R-10] **Task 002-22** — Byte-level BPE fixture and live multi-byte test (`[TESTING]`)
   - Use Cases: UC-1, UC-3
   - Description File: [002-22](tasks/task-002-22-testing-bpe-fixture-live.md)
   - Priority: Medium
@@ -273,12 +273,12 @@ One item maps one RTM requirement of [TASK.md](TASK.md) §1 to its tasks:
   - Description File: [002-27a](tasks/task-002-27a-infra-iac-tool-installers.md)
   - Priority: High
   - Dependencies: none
-- [ ] [R-02] **Task 002-27b** — IaC scan job, findings, audit addendum (`[INFRASTRUCTURE]`)
+- [x] [R-02] **Task 002-27b** — IaC scan job, findings, audit addendum (`[INFRASTRUCTURE]`)
   - Use Cases: UC-3
   - Description File: [002-27b](tasks/task-002-27b-infra-iac-scan-gate.md)
   - Priority: High
   - Dependencies: Task 002-24, Task 002-26, Task 002-27a, Task 002-29
-- [ ] [R-01] **Task 002-28** — CycloneDX SBOMs of the npm package and the sidecar image
+- [x] [R-01] **Task 002-28** — CycloneDX SBOMs of the npm package and the sidecar image
   (`[INFRASTRUCTURE]`)
   - Use Cases: UC-3
   - Description File: [002-28](tasks/task-002-28-infra-sbom-artifacts.md)
@@ -290,7 +290,7 @@ One item maps one RTM requirement of [TASK.md](TASK.md) §1 to its tasks:
   - Description File: [002-29](tasks/task-002-29-infra-container-port-stop.md)
   - Priority: High
   - Dependencies: Task 002-09, Task 002-10, Task 002-19, Task 002-25
-- [ ] [R-02] **Task 002-30** — arm64 container smoke job (`[INFRASTRUCTURE]`)
+- [x] [R-02] **Task 002-30** — arm64 container smoke job (`[INFRASTRUCTURE]`)
   - Use Cases: UC-1, UC-3
   - Description File: [002-30](tasks/task-002-30-infra-arm64-gate.md)
   - Priority: High
@@ -316,17 +316,23 @@ One item maps one RTM requirement of [TASK.md](TASK.md) §1 to its tasks:
   - Description File: [002-33](tasks/task-002-33-perf-encode-variant-automaton.md)
   - Priority: Medium
   - Dependencies: Task 002-07
-- [ ] [R-12] **Task 002-34** — Parallel ReDoS probe test (`[TESTING]`)
+- [x] [R-12] **Task 002-34** — Parallel ReDoS probe test (`[TESTING]`)
   - Use Cases: UC-3
   - Description File: [002-34](tasks/task-002-34-perf-parallel-probe-test.md)
   - Priority: Medium
   - Dependencies: Task 002-17
-- [ ] [R-13] **Task 002-35** — ReDoS delimiter-guarded repeats (`[LOGIC IMPLEMENTATION]`,
+- [x] [R-13] **Task 002-35** — ReDoS delimiter-guarded repeats (`[LOGIC IMPLEMENTATION]`,
   `tdd-strict`)
   - Use Cases: UC-3
   - Description File: [002-35](tasks/task-002-35-impl-redos-delimiter-repeats.md)
   - Priority: Medium
   - Dependencies: Task 002-07
+- [x] [R-13] **Task 002-40** — SEC-19: sound crossing test of the static ReDoS neighbour rule
+  (`[LOGIC IMPLEMENTATION]`, `tdd-strict`)
+  - Use Cases: UC-3
+  - Description File: [002-40](tasks/task-002-40-impl-redos-crossing-test.md)
+  - Priority: High
+  - Dependencies: Task 002-35
 
 ### Stage 6: Documentation and Release
 
@@ -356,7 +362,7 @@ One item maps one RTM requirement of [TASK.md](TASK.md) §1 to its tasks:
   - Description File: [002-38](tasks/task-002-38-release-ledger-closure.md)
   - Priority: Critical
   - Dependencies: Task 002-20, Task 002-21, Task 002-22, Task 002-30, Task 002-31,
-    Task 002-32, Task 002-33, Task 002-34, Task 002-35, Task 002-37, Task 002-39
+    Task 002-32, Task 002-33, Task 002-34, Task 002-35, Task 002-37, Task 002-39, Task 002-40
 
 ### Release Gate (after Task 002-38)
 
@@ -420,25 +426,26 @@ The `v0.2.0` tag is an operator action after the merge (TASK §3).
     {"id": "002-19", "title": "Rename test fixtures", "stage": "Stage 3 Test infra", "est": 2, "deps": [], "status": "done"},
     {"id": "002-20", "title": "Parity runner residuals", "stage": "Stage 3 Test infra", "est": 3, "deps": [], "status": "done"},
     {"id": "002-21", "title": "Unicode full-set sweeps", "stage": "Stage 3 Test infra", "est": 3, "deps": ["002-17"], "status": "done"},
-    {"id": "002-22", "title": "BPE fixture live test", "stage": "Stage 3 Test infra", "est": 3, "deps": ["002-10", "002-19"], "status": "in-progress"},
+    {"id": "002-22", "title": "BPE fixture live test", "stage": "Stage 3 Test infra", "est": 3, "deps": ["002-10", "002-19"], "status": "done"},
     {"id": "002-23", "title": "Deny proxy, harness", "stage": "Stage 3 Test infra", "est": 3, "deps": ["002-10"], "status": "done"},
     {"id": "002-24", "title": "Hash locks and bounds", "stage": "Stage 4 CI supply chain", "est": 4, "deps": [], "status": "done"},
     {"id": "002-25", "title": "Hashed CI installs", "stage": "Stage 4 CI supply chain", "est": 4, "deps": ["002-01", "002-19", "002-24"], "status": "done"},
     {"id": "002-26", "title": "Gate 7 script, CI tests", "stage": "Stage 4 CI supply chain", "est": 4, "deps": ["002-25"], "status": "done"},
     {"id": "002-27a", "title": "IaC tool installers", "stage": "Stage 4 CI supply chain", "est": 3, "deps": [], "status": "done"},
-    {"id": "002-27b", "title": "IaC scan gate", "stage": "Stage 4 CI supply chain", "est": 3, "deps": ["002-24", "002-26", "002-27a", "002-29"], "status": "in-progress"},
-    {"id": "002-28", "title": "SBOM artifacts", "stage": "Stage 4 CI supply chain", "est": 3, "deps": ["002-27b"], "status": "in-progress"},
+    {"id": "002-27b", "title": "IaC scan gate", "stage": "Stage 4 CI supply chain", "est": 3, "deps": ["002-24", "002-26", "002-27a", "002-29"], "status": "done"},
+    {"id": "002-28", "title": "SBOM artifacts", "stage": "Stage 4 CI supply chain", "est": 3, "deps": ["002-27b"], "status": "done"},
     {"id": "002-29", "title": "Container port and stop", "stage": "Stage 4 CI supply chain", "est": 3, "deps": ["002-09", "002-10", "002-19", "002-25"], "status": "done"},
-    {"id": "002-30", "title": "arm64 container gate", "stage": "Stage 4 CI supply chain", "est": 3, "deps": ["002-24", "002-28", "002-29"], "status": "not-started"},
+    {"id": "002-30", "title": "arm64 container gate", "stage": "Stage 4 CI supply chain", "est": 3, "deps": ["002-24", "002-28", "002-29"], "status": "done"},
     {"id": "002-31", "title": "Tool policy cache", "stage": "Stage 5 Performance", "est": 3, "deps": ["002-07"], "status": "done"},
     {"id": "002-32", "title": "Prepared document", "stage": "Stage 5 Performance", "est": 3, "deps": ["002-07", "002-15"], "status": "done"},
     {"id": "002-33", "title": "Encode-variant automaton", "stage": "Stage 5 Performance", "est": 4, "deps": ["002-07"], "status": "done"},
-    {"id": "002-34", "title": "Parallel probe test", "stage": "Stage 5 Performance", "est": 2, "deps": ["002-17"], "status": "in-progress"},
-    {"id": "002-35", "title": "ReDoS delimiter repeats", "stage": "Stage 5 Performance", "est": 3, "deps": ["002-07"], "status": "not-started"},
+    {"id": "002-34", "title": "Parallel probe test", "stage": "Stage 5 Performance", "est": 2, "deps": ["002-17"], "status": "done"},
+    {"id": "002-35", "title": "ReDoS delimiter repeats", "stage": "Stage 5 Performance", "est": 3, "deps": ["002-07"], "status": "done"},
     {"id": "002-36", "title": "Version 0.2.0", "stage": "Stage 6 Docs release", "est": 2, "deps": ["002-24"], "status": "done"},
     {"id": "002-37", "title": "README and CHANGELOG", "stage": "Stage 6 Docs release", "est": 4, "deps": ["002-08", "002-09", "002-10", "002-13", "002-15", "002-17", "002-18", "002-23", "002-29", "002-36"], "status": "done"},
     {"id": "002-39", "title": "README TOC and figures", "stage": "Stage 6 Docs release", "est": 2, "deps": ["002-37"], "status": "done"},
-    {"id": "002-38", "title": "Ledger closure, release", "stage": "Stage 6 Docs release", "est": 4, "deps": ["002-20", "002-21", "002-22", "002-30", "002-31", "002-32", "002-33", "002-34", "002-35", "002-37", "002-39"], "status": "not-started"}
+    {"id": "002-40", "title": "SEC-19 ReDoS crossing test", "stage": "Stage 5 Performance", "est": 3, "deps": ["002-35"], "status": "done"},
+    {"id": "002-38", "title": "Ledger closure, release", "stage": "Stage 6 Docs release", "est": 4, "deps": ["002-20", "002-21", "002-22", "002-30", "002-31", "002-32", "002-33", "002-34", "002-35", "002-37", "002-39", "002-40"], "status": "not-started"}
   ]
 }
 ```
@@ -480,7 +487,7 @@ gantt
   section Stage 3 Test infra
     002-19 Rename test fixtures:done, t002x19, 0, 2ms
     002-20 Parity runner residuals:done, t002x20, 0, 3ms
-    002-22 BPE fixture live test:active, t002x22, 6, 3ms
+    002-22 BPE fixture live test:done, t002x22, 6, 3ms
     002-23 Deny proxy, harness:done, t002x23, 6, 3ms
     002-21 Unicode full-set sweeps:done, t002x21, 19, 3ms
   section Stage 4 CI supply chain
@@ -489,14 +496,15 @@ gantt
     002-25 Hashed CI installs:done, t002x25, 4, 4ms
     002-26 Gate 7 script, CI tests:done, t002x26, 8, 4ms
     002-29 Container port and stop:done, t002x29, 12, 3ms
-    002-27b IaC scan gate:active, t002x27b, 15, 3ms
-    002-28 SBOM artifacts:active, t002x28, 18, 3ms
-    002-30 arm64 container gate:t002x30, 21, 3ms
+    002-27b IaC scan gate:done, t002x27b, 15, 3ms
+    002-28 SBOM artifacts:done, t002x28, 18, 3ms
+    002-30 arm64 container gate:done, t002x30, 21, 3ms
   section Stage 5 Performance
     002-31 Tool policy cache:done, t002x31, 3, 3ms
     002-33 Encode-variant automaton:done, t002x33, 3, 4ms
-    002-35 ReDoS delimiter repeats:t002x35, 3, 3ms
-    002-34 Parallel probe test:active, t002x34, 19, 2ms
+    002-35 ReDoS delimiter repeats:done, t002x35, 3, 3ms
+    002-40 SEC-19 ReDoS crossing…:done, t002x40, 6, 3ms
+    002-34 Parallel probe test:done, t002x34, 19, 2ms
     002-32 Prepared document:done, t002x32, 21, 3ms
   section Stage 6 Docs release
     002-36 Version 0.2.0:done, t002x36, 4, 2ms
@@ -505,16 +513,13 @@ gantt
     002-38 Ledger closure, release:crit, t002x38, 27, 4ms
 ```
 
-Legend: green fill — done · amber fill — in progress · white fill — not started · red border — critical path.
+Legend: green fill — done · white fill — not started · red border — critical path.
 
 Ready to start — every dependency done:
 
-- **002-27b** IaC scan gate — 3 h, slack 3 h, in progress
-- **002-34** Parallel probe test — 2 h, slack 6 h, in progress
-- **002-22** BPE fixture live test — 3 h, slack 18 h, in progress
-- **002-35** ReDoS delimiter repeats — 3 h, slack 21 h
+- **002-38** Ledger closure, release — 4 h, critical path
 
-Critical path — 31 h by estimates, 8 of 9 tasks done, 13 h remaining: 002-01 → 002-11 → 002-12 → 002-13 → 002-14 → 002-15 → 002-37 → 002-39 → 002-38.
+Critical path — 31 h by estimates, 8 of 9 tasks done, 4 h remaining: 002-01 → 002-11 → 002-12 → 002-13 → 002-14 → 002-15 → 002-37 → 002-39 → 002-38.
 
 <!-- generated:plan-gantt-end -->
 

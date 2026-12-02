@@ -148,8 +148,37 @@ Follow-up when the approval arrives after this task is `done` (N-3):
   the release is at least 7 days old, regenerate `ci/locks/checkov.lock` and close the `asteval`
   half of SEC-18; otherwise record the check date in SEC-18.
 
+#### Carried from the Task 002-35 code review (SEC-19, CHANGELOG)
+
+- Flip SEC-19 to `mitigated` (the fourth gap stays open), with Task 002-40 named in the
+  resolution note, and update the SEC-1 text with the
+  accepted delimiter-guarded shapes and the three conditions of rule C-2 (AC-13.4).
+- CHANGELOG `0.2.0`: under Changed, the delimiter-guarded repeats that `checkRegexSafety` now
+  accepts (Task 002-35); under Breaking changes, the custom patterns that it now rejects with
+  `polynomial_backtracking` and that `0.1.0` accepted (Task 002-40 and the guarded-group neighbour
+  rule of Task 002-35), with the action of CHANGELOG entry 13.
+- Fix the `\.` escape in the `_redos.py` module docstring before release if Task 002-35 did not.
+- SEC-1 resolution note (appended blockquote, AC-13.4) carries the known false rejections of the
+  static check from the Task 002-40 review: "Known false rejections of the static check
+  (`polynomial_backtracking` on shapes that are linear per start): an overlapping pair after a
+  literal that occurs once per match (`password\s*[:=]\s*.+$`); `\b` after `.*word.*`; `$` after
+  a repeat that always reaches the end of input (`[a-z]:\\(?:[^\\]+\\)*[^\\]*\s*$`).
+  Workaround: anchor with `^` (`^password\s*[:=]\s*.+$`), end with `(?=\s|$)`
+  (`password\s*[:=]\s*.+(?=\s|$)`, `.*secret.*(?=\s|$)`), or drop a trailing `\s*` before `$`
+  (`[a-z]:\\(?:[^\\]+\\)*[^\\]*$`); all three are accepted."
+
+#### Carried from the Task 002-34 code review (probe margin)
+
+- Check the gate 2 logs of every CI run after Task 002-34 for a `redos_probe_timeout` of the safe
+  sibling in `rules.test.mjs` TC-UNIT-02 (the parallel children cut the margin of its 1.8 s probe
+  window). If one appears, file a `Q` record and fix it before the release; otherwise record the
+  checked run ids and the TC-UNIT-02 durations in the PR notes.
+
 #### Carried from the Task 002-05 code review (m-8)
 
+- T2-OQ-4 approved by the operator on 2026-12-02 and recorded in PR #1
+  (https://github.com/MatrixFounder/inguard/pull/1#issuecomment-7356071053): `wi63-v2.en.txt`
+  `729b4dd7…0e1e`, `wi63-v2.ru.txt` `a0b349be…530f`. The PR description links this comment.
 - After the T2-OQ-4 approval, pin the approved `wi63-v2.{en,ru}.txt` sha256 values as literals in
   TC-UNIT-02 of `ts/test/stub-max-units.test.mjs` and `python/tests/test_stub_max_units.py`, so a
   later re-pinned wording drift fails.

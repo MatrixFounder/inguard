@@ -943,6 +943,8 @@ orchestrator re-computed on return; the orchestrator ran the regression evidence
   `50755c7`. Figures rendered in mermaid 11.17.2 (light and dark) and 10.9.8. TC-E2E-01 (GitHub
   render on the pull request head) is checked after the push.
 - **CI:** run `46886564757` on `b01995c`: all jobs green.
+- **TC-E2E-01:** the operator checked the README on the pull request branch on GitHub on
+  2026-12-02; the table of contents and both figures render.
 
 ## 002-31 — `tool_policy` compile cache, Python only (WI-1) (stream s1, worktree `injection-guard-s1`)
 
@@ -974,3 +976,161 @@ orchestrator re-computed on return; the orchestrator ran the regression evidence
 - **Timings** (µs per call, median of 15, before → after, Python): one-rule policy 51 → 22;
   `q10_admin` 282 → 103; `precedence_and_schema` 480 → 148; `large50_schema` 7896 → 2183. TS is
   unchanged within noise.
+- **CI:** run `46895529979` on `ce83ae3`: all jobs green.
+
+## 002-27b — gate 9 IaC scan: checkov and verified Trivy (stream s2, worktree `injection-guard-s2`)
+
+- **Round 1** (worktree fingerprint `0a4dfbb2e737`, match): REJECTED, critical. B-1: checkov
+  `3.4.7` silently dropped `ci.yml`, because the workflow failed checkov's bundled GitHub Actions
+  schema on `cancel-in-progress: ${{ … }}`, and checkov exits `0` for a dropped file. M-1:
+  `CKV_DOCKER_7` fails on `ARG … FROM`. M-2: a workflow-level `CKV_*`, `TRIVY_*` or
+  `XDG_CACHE_HOME` variable could switch a scanner's checks off. MINOR: the network step order, the
+  Trivy cache directory, `--disable-telemetry` and `CKV_SKIP_PACKAGE_UPDATE_CHECK`, the green skip
+  of TC-E2E-01, pinned `uses` steps and order, the mutant count.
+- **Fix round 1:** `cancel-in-progress` is a literal; checkov writes JSON and a pinned `jq -e`
+  line requires both check types with at least one check each; `CKV_DOCKER_7` is suppressed with a
+  reason; workflow and job `env` keys are pinned to an allowlist; ARCHITECTURE §10.2 and security
+  §7.3 amended.
+- **Round 2** (`90b746508437`, match): APPROVED. Bounded follow-up verified by the orchestrator:
+  the Trivy cache directory must be absent before the scans, a JSON proof that the Dockerfile scan
+  ran checks (`MisconfSummary.Successes > 0`), the TC-E2E-01 body pinned.
+- **Integration:** held until cosign `3.1.6` met the 7-day tool age rule (2026-12-02 22:06 UTC);
+  integrated together with 002-28 and 002-22 (combined regression below).
+
+## 002-28 — CycloneDX SBOMs of the npm package (gate 11) and the sidecar image (gate 8); Q-17 (stream s2)
+
+- **Round 1** (`f1634142a297`, match): CHANGES_REQUESTED, not critical. MAJOR-1: the SBOM image
+  was not tied to the tested image. MAJOR-2: a `trivy.yaml` or `$HOME/.trivy` planted before the
+  SBOM run would change it. MINOR: `.npmrc` `include=dev`, an `.AGENTS.md` overclaim.
+- **Fix round 1:** the build step is pinned; absence checks before the run; gate 9 also checks
+  `$HOME/.trivy`. Q-17 (gate 7 `npm ci` hang): `--no-audit` and a step timeout on the eval installs.
+- **Round 2** (`632a2bb450ce`, match): CHANGES_REQUESTED. MAJOR-1: the module directory was not
+  checked, and an earlier step could start a background writer (`&` was not rejected).
+- **Fix round 2:** job `container` pinned step by step; a background rule over every run step
+  (only the gate 5 sidecar start may use `&`); `--module-dir` under the cache directory and
+  `--config ""` on every Trivy run (Trivy `0.76.2` source confirmed); Q-17 extended to all nine
+  `npm ci` calls with a pinned inventory.
+- **Round 3** (`e54ca58bd8ca`, match): APPROVED, not critical. The reviewer replayed 13 lockstep
+  variants and the step-run scenarios, checked every `$HOME/.trivy` reader in the Trivy `0.76.2`
+  tree, and the step timeouts against 8 CI runs (at least 25 times the observed duration). Six
+  MINOR: the closed list of npm subcommands (npm 11 resolves `ic`, `install-cl` and `sit`), process
+  substitution, detached containers and the `systemd-run` / `at` / `batch` wrappers, stale counts,
+  a dead parameter, the module directory default, and the Q-17 record text. Bounded follow-up
+  verified by the orchestrator (`ci.yml` unchanged, fixture current).
+
+## 002-22 — byte-level BPE fixture and live multi-byte tests (stream s2)
+
+- **Round 1** (`16a95a35b85d`, match): CHANGES_REQUESTED, not critical. The fixture is a real
+  byte-level BPE (8 of 17 token boundaries of the sample fall inside a code point). MAJOR-1: it
+  produced only identical offset pairs, so a client that merges only identical spans passed in both
+  runtimes. MINOR: the Python harness left its sidecar running when readiness raised; retries
+  covered hangs, so a hang outlasted the step timeout; the builder's option guard was tested for one
+  option; the WordPiece digest literal did not name its serializer.
+- **Fix round 1:** one merge across the 漢|字 byte boundary makes a token whose pair overlaps its
+  neighbours partially; TC-E2E-01 asserts the exact pairs; the bounds vector has 14 chunks; the
+  harness stops its child on any readiness error and retries only an early exit.
+- **Round 2** (`c1248b36a861`, match): APPROVED, not critical. Identical-span-only and
+  overlap-merge-off mutants killed in both runtimes, with the shared vector removed too; the
+  lost-port-race retry still works. One MINOR (the regression test left its sidecar when it
+  failed) was applied by the orchestrator from the reviewer's exact text.
+
+## 002-34 — parallel ReDoS probe test (WI-10) (stream s3, worktree `injection-guard-s3`)
+
+- **Round 1** (worktree fingerprint `14cd9a68982e`, match): CHANGES_REQUESTED, not critical, six
+  MINOR. Only the 3 probe-reaching fixtures and the `slow-budget` rule run in children (8 with both
+  builds); the 14 static-gate fixtures never reach the probe and stay in-process. Each fixture keeps
+  its HEAD reason. Under load on 4 efficiency cores the safe sibling's 1.8 s probe window timed out
+  once in 47 runs (at 6 extra busy loops; 0 in 18 runs at 2 loops). MINOR: detached children
+  outlived a test process killed by a signal; `start` was taken before the module import, so an
+  end-before-lint mutant survived; the 120 s hard kill came before the 180 s `slow-budget` window;
+  three comment and `.AGENTS.md` corrections.
+- **Follow-up** (bounded, verified by the orchestrator): signal handlers kill the child groups and
+  re-raise; `start` right before `lintRulePack` (the end-before-lint mutant is red); hard kill
+  240 s; the guard comment records the measured margin.
+- **Integration:** `8cebb66` fast-forwarded onto `ce83ae3`; regression `npm test` 672 (671 pass, 1
+  opt-in skip), `pytest` 1013 passed / 5 skipped, `run-parity` 1488 / 0. TC-UNIT-02 took 28 s before
+  and about 5 s after on the development host.
+- **CI:** run `46908970488` on `8cebb66`: all jobs green. TC-UNIT-02 took 7.8 s (Node 22) and
+  14.0 s (Node 24) under `npm test` file concurrency on the 2-vCPU runner; the 6 s target is not
+  asserted. Task 002-38 records whether a safe-sibling `redos_probe_timeout` appears in later runs.
+
+## 002-30 — gate 10, sidecar container smoke on arm64 (stream s2)
+
+- **Round 1** (worktree fingerprint `b34881183533`, match): CHANGES_REQUESTED, not critical, three
+  MINOR. The job shape, the lock list and order, and the 002-26 carry rules hold; 16 more pin
+  mutants (matrix, `container:`, `services:`, job defaults, `needs`, `runs-on` as an array or an
+  expression, merge keys) all fail TC-UNIT-01. All 30 pins of the runtime lock have a hashed wheel
+  for CPython 3.12 on aarch64 (highest glibc needed 2.28; image 2.41, runner 2.39); 8 aarch64
+  hashes match PyPI. The base image pin is an OCI index with `linux/arm64/v8` (Python 3.12.16).
+  checkov `github_actions` rules flag nothing new. MINOR: a `--platform` override in the script or
+  the Dockerfile stayed green; the lock check covered 3 pins; three wording fixes.
+- **Follow-up** (bounded, verified by the orchestrator): a native-build assertion with 4 plants;
+  `aarch64LockProblems` over every pin of both aarch64 locks with 2 plants; the gate map comment,
+  the docker verb set, and the queued-label note.
+
+## 002-35 — ReDoS delimiter-guarded repeats (WI-8) (stream s1, worktree `injection-guard-s1`)
+
+- **Development round 0:** the developer implemented the spec rule and found that its two
+  conditions accept exponential bodies (`(?:a?a?a?-)+`: 241 ms at 16 iterations in V8, about nine
+  times slower per two iterations). Orchestrator decision under R-13 "same safety": a third
+  condition, pairwise disjoint variable-length elements. A search over 420 generated bodies found 0
+  offenders with it and 36 without it.
+- **Round 1** (worktree fingerprint `a343635aa8e3`, match): REJECTED, critical. B-1: a fixed
+  element between two variable elements gives two parses per iteration (`(?:a+[ab]b+-)+`, doubling
+  per iteration in V8 and CPython). B-2: an optional quantifier over a nullable atom is exponential
+  in CPython only (`(?:(?:a?)?-)+`). B-3: the neighbour model of the guarded group missed the
+  iteration restart, the outer quantifier and the crossing test (`(?:[a-z]+-)+(?:[a-z]+-)+!` is
+  cubic; 40 groups exceed 15 s on 100 characters). M-1: an invalid `\.` escape in the `_redos.py`
+  docstring, a `SyntaxError` under `-W error::SyntaxWarning`. The reviewer attached a patch for
+  both runtimes, 12 vectors and exact doc texts.
+- **Operator decision 2026-12-02:** take the reviewer's patch.
+- **Round 2** (`0191639ce807`, match): REJECTED, critical. All round-1 items closed. B-4, a new gap
+  in the patch: when `D` starts the body, a bounded trailing repeat recurs every iteration
+  (`(?:-a?)+(?:a-+)+!`, 18 s on 6,000 characters in V8). Two-hunk fix and 4 vectors.
+- **Round 3** (`f0ac45a57093`, match): APPROVED, not critical. B-4 closed; sweeps of 270
+  compositions and 900 targeted patterns leave only flags that belong to SEC-19. Three doc fixes
+  applied by the orchestrator.
+- **Outside the diff:** the static check of `0.1.0` accepts cubic and worse patterns
+  (`a+a+$`, `[a-z]*[a-z]{2}[a-z]*!`; a 511-character pattern takes 14 s on 80 characters). Filed as
+  SEC-19 (`SEV-3`, open) and planned as Task 002-40 in this wave.
+- **Evidence:** 109 rejected and 37 accepted `canonical-redos` fixtures keep their verdicts and
+  codes; the 23 bundled rules are unchanged; 50 shared redos vectors (parity 1531 / 0); on a
+  30,000-pattern sample no pattern that `0.1.0` accepts is rejected, and 1,831 patterns that it
+  rejected are accepted.
+
+## 002-40 — SEC-19, sound crossing test of the static ReDoS neighbour rule (stream s1)
+
+- **Round 1** (worktree fingerprint `5ceb208ea9b5`, match): REJECTED, critical. The port of the
+  Task 002-35 reviewer's prototype rejected every SEC-19 pattern and kept the 301-item unchanged
+  set, but four rewrites bypassed the new rules (a group around the next repeat, an assertion inside
+  a group or alternation, two pairs after `^`, a wide lookahead after `^`). A fifth gap (a lookahead
+  body overlapping the open repeat before it, also accepted by `0.1.0`) and over-rejection (89 % of
+  the sampled assertion-ending patterns were not cubic). The reviewer attached prototype P,
+  including the narrowing F6 (orchestrator decision: adopted).
+- **Round 2** (`13b79ae0ffa8`, match): REJECTED, critical. P ported faithfully (0 TS/Python diffs
+  on 220,000 patterns). The new lookahead rule could be bypassed through a fixed prefix, a group,
+  an alternation, a nested lookahead or a lookbehind; a lookaround inside a repeated group was not
+  checked; the wide-lookahead clause of the `^` exception over-rejected quadratic patterns. On a
+  684-pattern plausible corpus, 15 of the 32 newly rejected patterns are cubic; the narrowing N1
+  frees 9 of the other 17. Prototype P3 (P2 + N1).
+- **Operator decision 2026-12-02:** P3 and one last review round; further bypasses become SEC-19
+  residuals.
+- **Round 3** (`1c7b397125dd`, match): APPROVED, not critical. The port equals P3 except the
+  stated removals of dead state; 0 diffs on 130,000 fresh patterns and a 2,646-case `simpleLookBody`
+  sweep. Three residual classes, all cubic and all accepted by `0.1.0`, are recorded in SEC-19 as
+  residuals 7 to 9 (`.*(secret.*)$`, `a*(a*b)`, `.*(?=c{1,3}.*x)`). Doc corrections applied by the
+  orchestrator.
+- **Evidence:** 109 rejected and 37 accepted `canonical-redos` fixtures, 82 `DELIMITER_CASES`, 50
+  earlier corpus vectors and 23 bundled rules keep their verdicts; 108 shared redos vectors (parity
+  1589 / 0); the 30,000 and 99,637-pattern samples have 0 patterns that `0.1.0` accepts and this
+  change rejects. Known false rejections are recorded for the SEC-1 note in Task 002-38.
+
+## Integration of 002-35, 002-40, 002-27b, 002-28, 002-22, 002-30
+
+- Held until 2026-12-02 22:06 UTC, when cosign `3.1.6` met the 7-day tool age rule (gates 8 and 9
+  install it). Fast-forwarded as one linear chain onto `8cebb66`: `945f9d7` (002-35), `6ce6869`
+  (002-40), `ea3ca1a` (002-27b), `24f7349` (002-28), `bb3a7d1` (002-22), `fb4f493` (002-30).
+- Combined regression on `fb4f493`: `npm test` 694 (693 pass, 1 opt-in skip), `pytest -W
+  error::SyntaxWarning` 1175 passed / 5 skipped, `run-parity` 1589 / 0, `smoke-install-ts` passes,
+  `bash -n` on both scripts, the CI surface fixture is current, checkov GitHub Actions schema 0
+  errors.

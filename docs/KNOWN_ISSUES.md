@@ -132,7 +132,7 @@ frontmatter above (body preserved verbatim — never drop a clause); ③ add one
 - **Q-14** [Rule-pack lint fails under heavy load](issues/q-14-rule-pack-lint-fails-under-heavy-load.md) — severity `SEV-4`, status `fixed`, opened 2026-12-01
 - **Q-15** [runGuard B2 CPU-ratio bound too tight on CI runners](issues/q-15-runguard-b2-cpu-ratio-bound-too-tight-on-ci-runners.md) — severity `SEV-4`, status `fixed`, opened 2026-12-01
 - **Q-16** [P-4 orphan tests read zero CPU from an ended child](issues/q-16-p-4-orphan-tests-read-zero-cpu-from-an-ended-child.md) — severity `SEV-4`, status `fixed`, opened 2026-12-02
-- **Q-17** [gate 7 npm ci can hang after it finishes](issues/q-17-gate-7-npm-ci-can-hang-after-it-finishes.md) — severity `SEV-4`, status `open`, opened 2026-12-02
+- **Q-17** [gate 7 npm ci can hang after it finishes](issues/q-17-gate-7-npm-ci-can-hang-after-it-finishes.md) — severity `SEV-4`, status `mitigated`, opened 2026-12-02
 - **Q-18** [Python memory tests read the parent's peak RSS on Linux](issues/q-18-python-memory-tests-read-the-parent-peak-rss-on-linux.md) — severity `SEV-4`, status `fixed`, opened 2026-12-02
 
 ## security
@@ -155,3 +155,4 @@ frontmatter above (body preserved verbatim — never drop a clause); ③ add one
 - **SEC-16** [Fail-open error overrides turn induced detector errors into bypasses](issues/sec-16-fail-open-error-overrides-turn-induced-detector-errors-into-bypasses.md) — severity `LOW`, status `by-design`, opened 2026-11-30
 - **SEC-17** [ws advisory in the CI-only promptfoo harness](issues/sec-17-ws-advisory-in-the-ci-only-promptfoo-harness.md) — severity `LOW`, status `fixed`, opened 2026-12-01
 - **SEC-18** [CI-only checkov closure carries asteval and ecdsa advisories](issues/sec-18-ci-only-checkov-closure-carries-asteval-and-ecdsa-advisories.md) — severity `LOW`, status `documented`, opened 2026-12-02
+- **SEC-19** [Static ReDoS check accepts high-degree polynomial patterns](issues/sec-19-static-redos-check-accepts-high-degree-polynomial-patterns.md) — severity `SEV-3`, status `open`, opened 2026-12-02

@@ -40,7 +40,7 @@ ledger records `open`.
 | R-10 | Parity runner and shared test infrastructure | Yes | Q-8 sub-items; full-set sweeps; schema vectors; BPE fixture | Q-8, WI-9, WI-4, WI-6 | AC-10.1 – 10.12 |
 | R-11 | CI workflow structural-test and deny-proxy residuals | Yes | Q-9 sub-items; Q-2 sub-items; Q-3 sub-items | Q-9, Q-2, Q-3 | AC-11.1 – 11.14 |
 | R-12 | Performance work-items with identical results | No | policy cache (Python); prepared document; linear fragment scan; faster probe test | WI-1, WI-2, WI-3, WI-10, P-2 | AC-12.1 – 12.7 |
-| R-13 | Fewer ReDoS false rejections, same safety | No | delimiter-guarded repeats; catastrophic fixtures still rejected | WI-8, SEC-1 | AC-13.1 – 13.4 |
+| R-13 | Fewer ReDoS false rejections, same safety | No | delimiter-guarded repeats; catastrophic fixtures still rejected; SEC-19 crossing test | WI-8, SEC-1, SEC-19 | AC-13.1 – 13.5 |
 | R-14 | Version, schema ids, migration, hygiene | Yes | `0.2.0`; `decision/2`, `audit/2`; CHANGELOG; test-package rename | WI-5, all breaking items | AC-14.1 – 14.9 |
 | R-15 | README table of contents and how-it-works figures | Yes | TOC with a sync test; request-path figure; figure of the helpers around the LLM call | operator request 2026-12-02 | AC-15.1 – 15.7 |
 
@@ -802,6 +802,12 @@ Q-3 sub-items (live sidecar harnesses, TS and Python):
   In each, the delimiter is optional or the inner repeat can match it.
 - AC-13.4 — SEC-1 record text states the new accepted shapes and stays `documented`. The rule-pack
   subprocess probe stays unchanged.
+- AC-13.5 — SEC-19 (added 2026-12-02 under the operator's rule that new defects close in the
+  current wave): `checkRegexSafety` rejects the patterns of the SEC-19 record in both runtimes. A
+  separator absorbed by an open repeat pins the next repeat only when the separator's set is
+  non-empty and disjoint from the next repeat's set. Every catastrophic fixture stays rejected, every
+  accepted fixture and bundled rule keeps its verdict, and the new vectors are shared and counted by
+  the parity runner.
 
 ### R-14. Version, schema ids, migration, hygiene (WI-5 and all breaking items)
 
@@ -910,6 +916,7 @@ Flip rules.
 | WI-1, WI-2, WI-3, WI-10 | done | R-12 |
 | WI-8 | done | R-13 |
 | SEC-1 | stays `documented`, text updated | AC-13.4 |
+| SEC-19 | mitigated (the variable-width separator gap stays open) | AC-13.5 |
 | P-2 | stays `documented`, text updated if figures change | AC-12.7 |
 | WI-5 | done | AC-14.6 |
 

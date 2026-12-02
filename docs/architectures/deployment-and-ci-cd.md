@@ -40,7 +40,9 @@ The README describes the three topologies.
    and Python across `assets/rules/`.
 5. **Cross-Runtime Parity Gate:** assert TS and Python emit identical `Decision`, code-point spans,
    `AuditRecord` fields, `secrets.cuts`, `checkOutput` findings, `tool_policy` verdicts, and RFC
-   8785 SHA-256 digests on every vector in `corpus/`.
+   8785 SHA-256 digests on every vector in `corpus/`. The job also builds a byte-level BPE fixture
+   and runs the live BPE tests of both runtimes on it (`ts/test/sidecar-bpe.test.mjs`,
+   `python/tests/test_sidecar_bpe.py`, Task 002-22); each test starts its own sidecar on port 0.
 6. **Dependency Advisory Gate:** run `npm audit --audit-level=high` and `pip-audit`, failing on any
    unmitigated `CRITICAL`/`HIGH` advisory.
 7. **Offline Eval (`promptfoo 0.126.0`):** run inside `docker run --network=none` (loopback `lo` up
@@ -62,7 +64,12 @@ The README describes the three topologies.
    from the opt-out. The job generates the image SBOM (below).
 9. **IaC Scan (new):** `checkov` and `trivy config` over `docker/sidecar.Dockerfile` and
    `.github/workflows/ci.yml`.
-10. **arm64 Container Smoke (new):** the same smoke script on `ubuntu-24.04-arm`, native build.
+10. **arm64 Container Smoke (new):** the same smoke script on `ubuntu-24.04-arm`, native build
+   (job `container-arm64`, Task 002-30). The job installs the same hash-locked venv as gate 8 and
+   is pinned step by step. A structural test rejects a `--platform` or `DOCKER_DEFAULT_PLATFORM`
+   override in the script and the Dockerfile, and checks that every pin of both aarch64 locks has
+   a hashed pure or cp312 / abi3 manylinux aarch64 wheel. An unavailable runner label shows as a
+   job that stays queued; `timeout-minutes` does not end a queued job.
 11. **npm SBOM (new):** CycloneDX SBOM of the npm package.
 
 **Hash-locked installs (AD-11).** Every `pip install` in `ci.yml` and
@@ -96,7 +103,14 @@ them.
 
 - `checkov`: installed from `ci/locks/checkov.lock`. Command: `checkov -f docker/sidecar.Dockerfile
   -f .github/workflows/ci.yml --framework dockerfile github_actions --skip-download --compact
-  --quiet`. Any failed check fails the job; open-source checkov assigns no severity.
+  --quiet -o cli -o json --output-file-path console,"$RUNNER_TEMP/checkov-results.json"`, with
+  step env `CKV_SKIP_PACKAGE_UPDATE_CHECK: 'true'`. Any failed check fails the job; open-source
+  checkov assigns no severity.
+- checkov `3.4.7` drops a workflow that fails its bundled GitHub Actions schema without any
+  output, and exits `0` for it (Task 002-27b review, B-1). Two rules guard against it. `ci.yml`
+  keeps `concurrency.cancel-in-progress` a literal boolean: an expression there fails the schema's
+  `oneOf`. A pinned `jq -e` line after checkov requires the JSON report to hold both check types,
+  `dockerfile` and `github_actions`, each with at least one passed or failed check.
 - `trivy`: installed by `scripts/install-trivy.sh` from the release tarball
   `trivy_0.76.2_Linux-64bit.tar.gz`.
   1. The tarball sha256 and the checksum-file sha256 are compared with `ci/tools.sha256`.
@@ -108,8 +122,16 @@ them.
      `--certificate`.
   3. The tarball digest must appear in the verified checksum file.
   4. Command, once for `docker` and once for `.github/workflows`: `trivy config --exit-code 1
-     --severity HIGH,CRITICAL --skip-check-update --skip-version-check --ignorefile
-     .trivyignore.yaml --quiet <path>`. HIGH or CRITICAL fails the job.
+     --severity HIGH,CRITICAL --skip-check-update --skip-version-check --disable-telemetry
+     --cache-dir "$RUNNER_TEMP/trivy-cache" --config "" --ignorefile .trivyignore.yaml --quiet
+     <path>`. HIGH or CRITICAL fails the job. `--config ""` loads no `trivy.yaml` (Trivy `0.76.2`:
+     an empty path disables loading; a missing non-empty path is an error). The cache directory
+     does not exist before the scan, so Trivy uses the checks embedded in the binary; an existing
+     `<cache>/policy/content` would replace them. The
+     step starts with `test ! -e "$RUNNER_TEMP/trivy-cache"`. The `docker` scan also writes
+     `--format json --output "$RUNNER_TEMP/trivy-docker.json"`, and a pinned `jq -e` line requires
+     `MisconfSummary.Successes > 0` for the `sidecar.Dockerfile` target, so a scan that ran no check
+     fails the job. The installer scripts may not create a cache path (structural test).
 - `cosign`: installed by `scripts/install-cosign.sh`, release binary `3.1.6`, sha256 from
   `ci/tools.sha256`. The command is `verify-blob --bundle <file> --certificate-identity <the exact
   Trivy release workflow identity at the tag> --certificate-oidc-issuer
@@ -148,6 +170,11 @@ them.
 - Suppressions: `checkov` uses an inline `#checkov:skip=<id>:<reason>` comment, `trivy` uses
   `.trivyignore.yaml` entries with a `statement`. A test lists every suppression and fails when
   one has no reason.
+- Gate 9 order: the scanner-config absence checks, checkov with the `jq` proof, the `cosign` and
+  `trivy` installers, both Trivy scans, then the installer end-to-end test
+  (`INGUARD_TEST_NETWORK=1`). No repository code runs between the config checks and the scans.
+  The workflow-level `env` keys and the job-level `env` keys are pinned to an allowlist, so a
+  `CKV_*` or `TRIVY_*` variable cannot switch a scanner's checks off.
 - `docs/audit/security-001.md` gains an appended addendum with the first CI scan result; the
   `iac` and `iac-misconfig` slots read `RAN`. Existing sections and the JSON footer stay unchanged.
 - The exact flags are fixed here; the developer confirms each against `--help` of the pinned
@@ -162,10 +189,32 @@ them.
 | `sbom-npm.cdx.json` | `npm sbom --sbom-format cyclonedx --omit=dev` after `npm ci --ignore-scripts` | gate 11 |
 | `sbom-sidecar-image.cdx.json` | `docker save`, then `trivy image --input <tar> --format cyclonedx` plus the flags below | gate 8 |
 
-Image SBOM flags: `--skip-version-check`, and an explicit `--scanners` value that selects no
-vulnerability scanning (the developer takes the accepted spelling from `trivy image --help` of
-`0.76.2`), plus `--skip-db-update --skip-java-db-update`. The check is a run with an empty cache
-directory: it must succeed and download nothing.
+Image SBOM flags: `--skip-version-check`, `--scanners license`, `--skip-db-update
+--skip-java-db-update`, `--disable-telemetry`, an absent `--cache-dir` under `$RUNNER_TEMP`,
+`--config ""`, and `--module-dir "$RUNNER_TEMP/trivy-cache/modules"`.
+`trivy image` `0.76.2` accepts `vuln`, `misconfig`, `secret`, `license` and `crypto` and has no
+`none`; `license` opens no vulnerability database and fetches no checks bundle, and the CycloneDX
+output still lists the OS and Python packages (`onnxruntime` is asserted). The Java DB is opened
+only for a `.jar`, `.war`, `.ear` or `.par` file; the image has none, and such a file would fail the
+run (`--skip-java-db-update` on a first run). The step asserts that the cache directory and
+`trivy.yaml` are absent before the run and that the cache holds only `fanal` after it. The
+explicit `--module-dir` replaces the default module directory under `$HOME/.trivy` (or
+`$XDG_DATA_HOME/.trivy`), so the step reads nothing there. The check is a run with an empty cache
+directory: it must succeed and download nothing (Task 002-28).
+
+Job `container` (gate 8) is pinned step by step: header, `uses` shapes, the venv and advisory
+steps, the build step `bash docker/test-sidecar-container.sh`, the installers, the SBOM step, the
+`jq` assertion and the upload. The structural test rejects any added, removed or changed step.
+Every run step of `ci.yml` is also checked for lexical background forms (a bare `&`, `coproc`,
+`disown`, process substitution, a detached container, the `nohup`, `setsid`, `systemd-run`, `at`
+and `batch` wrappers). The only allowed `&` is the gate 5 sidecar start. An interpreter can still
+spawn a detached child, so for gates 8, 9 and 11 the step pin is the control.
+
+**npm installs (Q-17).** Every `npm ci` in `ci.yml` runs with `--no-audit` under a step
+`timeout-minutes` of 10, or 15 where pip installs and the build share the step. A hung install
+fails its step with a name instead of cancelling the job at the job timeout. Every npm call names
+a canonical subcommand from a closed list (`ci`, `run`, `test`, `audit`, `sbom`), because npm
+resolves aliases and unique prefixes such as `ic` or `install-cl` to a clean install.
 
 **CI workflow structural tests (R-11).** `ts/test/ci-workflow.test.mjs` applies each of five
 mutants to an in-memory copy of `ci.yml` and expects the structural test to fail:
