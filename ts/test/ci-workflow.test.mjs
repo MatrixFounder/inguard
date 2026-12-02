@@ -464,6 +464,11 @@ function checkGate5(jobsObj) {
   for (const v of ['INGUARD_MODEL_DIR', 'INGUARD_MODEL_SHA256', 'INGUARD_TOKENIZER_SHA256', 'INGUARD_SIDECAR_URL']) {
     assert.ok(fixture.run.includes(`${v}=`), `fixture step must export ${v}`);
   }
+  // Task 002-22: the same step also builds the byte-level BPE fixture and exports its three variables.
+  assert.match(fixture.run, /bpe = build_synthetic_model_dir\(bpe_root, "bpe"\)/, 'fixture step must build the BPE fixture with build_synthetic_model_dir(<dir>, "bpe")');
+  for (const v of ['INGUARD_BPE_MODEL_DIR={bpe.model_dir}', 'INGUARD_BPE_MODEL_SHA256={bpe.model_sha256}', 'INGUARD_BPE_TOKENIZER_SHA256={bpe.tokenizer_sha256}']) {
+    assert.ok(fixture.run.includes(`f.write(f"${v}\\n")`), `fixture step must write ${v} to $GITHUB_ENV`);
+  }
   const start = stepNamed(job, /^Start the sidecar/);
   assert.match(start.run, /\.venv\/bin\/python -m inguard\.sidecar --host 127\.0\.0\.1 --port "\$INGUARD_SIDECAR_PORT"/);
   assert.match(start.run, /curl -fsS .*\/healthz/);
@@ -481,6 +486,13 @@ function checkGate5(jobsObj) {
   assert.match(stop.run, /kill -INT/);
   const idx = (s) => indexOfStep(job, s);
   assert.ok(idx(fixture) < idx(start) && idx(start) < idx(gate) && idx(gate) < idx(assertStep) && idx(assertStep) < idx(stop));
+  // Task 002-22 (AC-10.12): the BPE live tests run after the parity gate, against the fixture built above. Each test starts its own sidecar
+  // on port 0 from the test harness, so the step is exactly these two foreground commands (no background job, no condition).
+  const bpe = stepNamed(job, /^Live byte-level BPE tests/);
+  assert.deepEqual(scriptLogical(bpe.run), ['node --test ts/test/sidecar-bpe.test.mjs', '.venv/bin/python -m pytest python/tests/test_sidecar_bpe.py'], 'gate 5 BPE step must be exactly the two pinned test commands');
+  for (const k of ['if', 'continue-on-error', 'env', 'shell']) assert.ok(!(k in bpe), `gate 5 BPE step must not have ${k}`);
+  assert.ok(Number.isFinite(bpe['timeout-minutes']) && bpe['timeout-minutes'] > 0, 'gate 5 BPE step needs a positive timeout');
+  assert.ok(idx(gate) < idx(bpe) && idx(bpe) < idx(stop), 'the BPE step runs after the parity gate and before the sidecar is stopped');
   const summary = stepNamed(job, /^Publish telemetry as job summary/);
   assert.equal(summary.if, 'always()');
   assert.match(summary.run, /GITHUB_STEP_SUMMARY/);
@@ -498,6 +510,29 @@ function checkGate5(jobsObj) {
 
 test('gate 5: parity on Python 3.12 and 3.14 against a live synthetic sidecar, latency telemetry asserted', () => {
   checkGate5(jobs);
+});
+
+test('Task 002-22 mutants (in memory, ci.yml): each damage to the gate 5 BPE fixture or BPE step fails the suite', () => {
+  const STEP = '      - name: Live byte-level BPE tests on the fixture built above (each test starts its own sidecar on port 0)\n        timeout-minutes: 10\n        run: |\n          node --test ts/test/sidecar-bpe.test.mjs\n          .venv/bin/python -m pytest python/tests/test_sidecar_bpe.py\n';
+  assert.ok(text.includes(STEP));
+  const NODE_CMD = '          node --test ts/test/sidecar-bpe.test.mjs\n';
+  const PY_CMD = '          .venv/bin/python -m pytest python/tests/test_sidecar_bpe.py\n';
+  const mutants = [
+    ['step removed', mutate(text, STEP, '')],
+    ['TS test command removed', mutate(text, NODE_CMD, '')],
+    ['Python test command removed', mutate(text, PY_CMD, '')],
+    ['Python test points at another file', mutate(text, 'pytest python/tests/test_sidecar_bpe.py', 'pytest python/tests/test_sidecar_core.py')],
+    ['step conditional', mutate(text, '        timeout-minutes: 10\n        run: |\n          node --test ts/test/sidecar-bpe', "        if: github.event_name == 'push'\n        timeout-minutes: 10\n        run: |\n          node --test ts/test/sidecar-bpe")],
+    ['step failures ignored', mutate(text, '        timeout-minutes: 10\n        run: |\n          node --test ts/test/sidecar-bpe', '        continue-on-error: true\n        timeout-minutes: 10\n        run: |\n          node --test ts/test/sidecar-bpe')],
+    ['step runs before the parity gate', mutate(mutate(text, STEP, ''), '      - name: Parity gate', `${STEP}      - name: Parity gate`)],
+    ['test backgrounded', mutate(text, NODE_CMD, '          node --test ts/test/sidecar-bpe.test.mjs &\n')],
+    ['BPE fixture build removed', mutate(text, '          bpe = build_synthetic_model_dir(bpe_root, "bpe")\n', '          bpe = build_synthetic_model_dir(bpe_root)\n')],
+    ['BPE digest export removed', mutate(text, '              f.write(f"INGUARD_BPE_TOKENIZER_SHA256={bpe.tokenizer_sha256}\\n")\n', '')],
+  ];
+  for (const [name, mutated] of mutants) {
+    assert.notEqual(mutated, text, name);
+    assert.ok(gateProblems(mutated).length > 0, `${name}: not rejected`);
+  }
 });
 
 /** Gate 7 checks on a parsed workflow and the text of `eval/pf-sandbox.sh` (the script is a file: no `eval`, no env-carried script). */

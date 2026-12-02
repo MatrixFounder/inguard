@@ -13,11 +13,13 @@ from dataclasses import dataclass
 import hashlib
 from pathlib import Path
 import struct
+from typing import Literal
 
 from tokenizers import Tokenizer
-from tokenizers.models import WordPiece
+from tokenizers.decoders import ByteLevel as ByteLevelDecoder
+from tokenizers.models import BPE, WordPiece
 from tokenizers.normalizers import Lowercase
-from tokenizers.pre_tokenizers import WhitespaceSplit
+from tokenizers.pre_tokenizers import ByteLevel, WhitespaceSplit
 from tokenizers.processors import TemplateProcessing
 
 # Protobuf wire types
@@ -240,6 +242,43 @@ def _build_synthetic_tokenizer(
     tok.save(str(output_path))
 
 
+# Merges of the byte-level BPE fixture, in rank order. Each merged token must be in the vocabulary;
+# `Ġ` is the byte-level spelling of a space. Kept short: every non-ASCII code point splits into
+# several byte tokens that share one `[cp, cp + 1]` offset, and the last merge joins the last byte
+# of 漢 (0xA2, `¢`) with the first byte of 字 (0xE5, `å`), so that token's pair `[cp, cp + 2]`
+# overlaps both neighbours partially (real byte-level vocabularies merge across code points).
+_BPE_MERGES: tuple[tuple[str, str], ...] = (
+    ("o", "k"),
+    ("Ġ", "d"),
+    ("Ġd", "o"),
+    ("Ġdo", "n"),
+    ("Ġdon", "e"),
+    ("h", "e"),
+    ("he", "l"),
+    ("hel", "l"),
+    ("hell", "o"),
+    ("¢", "å"),
+)
+
+
+def _build_synthetic_bpe_tokenizer(output_path: Path) -> None:
+    """Create a deterministic byte-level BPE `tokenizer.json` (no special tokens).
+
+    The vocabulary is the 256 byte symbols in sorted order (ids 0..255; `ByteLevel.alphabet()` is
+    a set, so it is sorted to make the bytes of the file reproducible) followed by one id per
+    merge result. Every id is far below `2**24`, so the `float32` cast of the ids in the ONNX
+    graph stays exact. There is no post-processor: the special-token overhead is 0.
+    """
+    vocab: dict[str, int] = {symbol: i for i, symbol in enumerate(sorted(ByteLevel.alphabet()))}
+    for left, right in _BPE_MERGES:
+        vocab.setdefault(left + right, len(vocab))
+    assert max(vocab.values()) < 2**24
+    tok = Tokenizer(BPE(vocab=vocab, merges=list(_BPE_MERGES)))
+    tok.pre_tokenizer = ByteLevel(add_prefix_space=False)
+    tok.decoder = ByteLevelDecoder()
+    tok.save(str(output_path))
+
+
 @dataclass(frozen=True)
 class SyntheticModelArtifacts:
     """Paths and SHA-256 digests of a generated synthetic ONNX model directory."""
@@ -254,6 +293,7 @@ class SyntheticModelArtifacts:
 
 def build_synthetic_model_dir(
     tmp_path: Path,
+    tokenizer: Literal["wordpiece", "bpe"] = "wordpiece",
     *,
     truncation_max_length: int | None = None,
     padding: bool = False,
@@ -263,6 +303,9 @@ def build_synthetic_model_dir(
 
     Args:
         tmp_path: Base temporary directory where the synthetic model mirror is created.
+        tokenizer: `"wordpiece"` (default, the output is byte-identical to earlier releases) or
+            `"bpe"` (byte-level BPE `tokenizer.json` next to the same ONNX model; the three
+            options below do not apply to it).
         truncation_max_length: If set, embed a truncation block with this max length in
             `tokenizer.json`.
         padding: If true, embed a padding block (`[PAD]`, id 0) in `tokenizer.json`.
@@ -271,6 +314,10 @@ def build_synthetic_model_dir(
     Returns:
         `SyntheticModelArtifacts` carrying file paths and 64-hex SHA-256 digests.
     """
+    if tokenizer not in ("wordpiece", "bpe"):
+        raise ValueError(f"tokenizer must be 'wordpiece' or 'bpe', got {tokenizer!r}")
+    if tokenizer == "bpe" and (truncation_max_length is not None or padding or bos_only):
+        raise ValueError("truncation_max_length, padding and bos_only apply to 'wordpiece' only")
     model_dir = tmp_path / "synthetic-horizon"
     onnx_dir = model_dir / "onnx"
     onnx_dir.mkdir(parents=True, exist_ok=True)
@@ -281,12 +328,15 @@ def build_synthetic_model_dir(
     model_path.write_bytes(model_bytes)
 
     tokenizer_path = model_dir / "tokenizer.json"
-    _build_synthetic_tokenizer(
-        tokenizer_path,
-        truncation_max_length=truncation_max_length,
-        padding=padding,
-        bos_only=bos_only,
-    )
+    if tokenizer == "bpe":
+        _build_synthetic_bpe_tokenizer(tokenizer_path)
+    else:
+        _build_synthetic_tokenizer(
+            tokenizer_path,
+            truncation_max_length=truncation_max_length,
+            padding=padding,
+            bos_only=bos_only,
+        )
 
     model_sha256 = hashlib.sha256(model_bytes).hexdigest()
     tokenizer_sha256 = hashlib.sha256(tokenizer_path.read_bytes()).hexdigest()

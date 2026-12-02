@@ -7,6 +7,7 @@
 #                         Unicode divergence check across Node and Python
 #   4 lint-rules          lintRulePack in BOTH runtimes over assets/rules/
 #   5 parity              scripts/run-parity.mjs (Task 001-24) + telemetry JSON
+#                         + live byte-level BPE tests (Task 002-22; each starts its own sidecar on port 0)
 #   6 advisories          npm audit, pip-audit (installed sidecar env + docker lock)
 #   7 offline-eval        promptfoo 0.126.0 in `docker run --network=none` + deny proxy
 #   8 container           docker/test-sidecar-container.sh (sidecar image smoke)
@@ -312,6 +313,9 @@ jobs:
           root, env_file = Path(sys.argv[1]), sys.argv[2]
           root.mkdir(parents=True)
           art = build_synthetic_model_dir(root)
+          bpe_root = root.parent / "sidecar-model-bpe"
+          bpe_root.mkdir(parents=True)
+          bpe = build_synthetic_model_dir(bpe_root, "bpe")
           with socket.socket() as s:
               s.bind(("127.0.0.1", 0))
               port = s.getsockname()[1]
@@ -321,6 +325,9 @@ jobs:
               f.write(f"INGUARD_TOKENIZER_SHA256={art.tokenizer_sha256}\n")
               f.write(f"INGUARD_SIDECAR_PORT={port}\n")
               f.write(f"INGUARD_SIDECAR_URL=http://127.0.0.1:{port}\n")
+              f.write(f"INGUARD_BPE_MODEL_DIR={bpe.model_dir}\n")
+              f.write(f"INGUARD_BPE_MODEL_SHA256={bpe.model_sha256}\n")
+              f.write(f"INGUARD_BPE_TOKENIZER_SHA256={bpe.tokenizer_sha256}\n")
           PYEOF
       - name: Start the sidecar on loopback and wait for /healthz
         run: |
@@ -367,6 +374,11 @@ jobs:
           }
           console.log('sidecar latencies_ms (' + l.length + ' windows) published');
           " "$RUNNER_TEMP/parity/parity-output.txt"
+      - name: Live byte-level BPE tests on the fixture built above (each test starts its own sidecar on port 0)
+        timeout-minutes: 10
+        run: |
+          node --test ts/test/sidecar-bpe.test.mjs
+          .venv/bin/python -m pytest python/tests/test_sidecar_bpe.py
       - name: Stop the sidecar
         if: always()
         run: |

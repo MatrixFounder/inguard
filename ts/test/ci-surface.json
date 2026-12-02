@@ -468,6 +468,9 @@
             "<<| root, env_file = Path(sys.argv[1]), sys.argv[2]",
             "<<| root.mkdir(parents=True)",
             "<<| art = build_synthetic_model_dir(root)",
+            "<<| bpe_root = root.parent / \"sidecar-model-bpe\"",
+            "<<| bpe_root.mkdir(parents=True)",
+            "<<| bpe = build_synthetic_model_dir(bpe_root, \"bpe\")",
             "<<| with socket.socket() as s:",
             "<<|     s.bind((\"127.0.0.1\", 0))",
             "<<|     port = s.getsockname()[1]",
@@ -477,6 +480,9 @@
             "<<|     f.write(f\"INGUARD_TOKENIZER_SHA256={art.tokenizer_sha256}\\n\")",
             "<<|     f.write(f\"INGUARD_SIDECAR_PORT={port}\\n\")",
             "<<|     f.write(f\"INGUARD_SIDECAR_URL=http://127.0.0.1:{port}\\n\")",
+            "<<|     f.write(f\"INGUARD_BPE_MODEL_DIR={bpe.model_dir}\\n\")",
+            "<<|     f.write(f\"INGUARD_BPE_MODEL_SHA256={bpe.model_sha256}\\n\")",
+            "<<|     f.write(f\"INGUARD_BPE_TOKENIZER_SHA256={bpe.tokenizer_sha256}\\n\")",
             "<<| PYEOF"
           ]
         },
@@ -539,6 +545,14 @@
             "console.log('sidecar latencies_ms (' + l.length + ' windows) published');",
             "\" \"$RUNNER_TEMP/parity/parity-output.txt\""
           ]
+        },
+        {
+          "name": "Live byte-level BPE tests on the fixture built above (each test starts its own sidecar on port 0)",
+          "run": [
+            "node --test ts/test/sidecar-bpe.test.mjs",
+            ".venv/bin/python -m pytest python/tests/test_sidecar_bpe.py"
+          ],
+          "timeout-minutes": 10
         },
         {
           "if": "always()",
