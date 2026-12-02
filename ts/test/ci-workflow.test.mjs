@@ -52,7 +52,7 @@ const lit = (job, s) => assertLine(linesOf(job), literal(s), s);
 
 test('workflow parses and defines the gate jobs', () => {
   assert.equal(wf.name, 'ci');
-  for (const j of ['schemas-assets', 'typescript', 'python', 'unicode', 'lint-rules', 'parity', 'advisories', 'offline-eval', 'container']) {
+  for (const j of ['schemas-assets', 'typescript', 'python', 'unicode', 'lint-rules', 'parity', 'advisories', 'offline-eval', 'container', 'container-arm64']) {
     assert.ok(jobs[j], `missing job ${j}`);
   }
 });
@@ -1606,6 +1606,7 @@ test('AC-1.2: lock per job (ARCHITECTURE 10.2); the unicode job installs nothing
     parity: ['ci/locks/dev-cp312.lock', 'ci/locks/dev-cp314.lock'],
     advisories: ['ci/locks/pip-audit.lock', 'docker/requirements-sidecar.lock'],
     container: dev312,
+    'container-arm64': dev312,
     unicode: [],
     'schemas-assets': [],
     'offline-eval': [],
@@ -3057,7 +3058,7 @@ test('Task 002-28 AC-1.9 behaviour: the absence and listing lines of the real st
 test('Task 002-28 mutants (in memory, ci.yml and the smoke script): each fails sbomProblems for its intended reason and moves the committed surface', () => {
   const G11_AT = text.indexOf('\n  sbom-npm:\n');
   const G8_AT = text.indexOf('      # Image SBOM (Task 002-28');
-  const G8_END = text.indexOf('\n  # ---- Gate 9');
+  const G8_END = text.indexOf('\n  # ---- Gate 10');
   assert.ok(G11_AT > 0 && G8_AT > 0 && G8_END > G8_AT);
   const inG11 = (from, to) => text.slice(0, G11_AT) + mutate(text.slice(G11_AT), from, to);
   const inG8 = (from, to) => text.slice(0, G8_AT) + mutate(text.slice(G8_AT, G8_END), from, to) + text.slice(G8_END);
@@ -3211,6 +3212,150 @@ test('Task 002-28 mutants (in memory, ci.yml and the smoke script): each fails s
     // an edit of ci.yml also moves the committed surface (an unregenerated fixture fails); the script-only mutants leave ci.yml alone
     if (sh === undefined) assert.ok(surfaceProblems(mutated).length > 0, `mutant must move the committed surface: ${name}`);
   }
+});
+
+// ---- Task 002-30 (AC-2.6, AC-2.7, Q-10): gate 10, the arm64 container smoke ------------------------------------------
+// Job `container-arm64` is gate 8 without the advisory step and the SBOM steps, on the native arm64 runner. Like gate 8 it is pinned step by step
+// (kinds, `uses` shapes, keys, logical lines): the smoke script is the shared docker/test-sidecar-container.sh and nothing else may run in the job.
+const G10_SMOKE_NAME = 'Build and run the hardened sidecar container smoke (native arm64)';
+const G10_SPEC = [
+  G8_PRE[0],
+  G8_PRE[1],
+  G8_PRE[2],
+  { label: G10_SMOKE_NAME, lines: ['bash docker/test-sidecar-container.sh'] },
+];
+/** Job `container-arm64`: header (name, runs-on, timeout, exact key set), the pinned steps, and the rules that keep the tested image the one the smoke builds. */
+function gate10Problems(yamlText) {
+  const out = [];
+  const j = YAML.parse(yamlText).jobs?.['container-arm64'];
+  if (!j) return ['job container-arm64 is missing'];
+  if (j.name !== 'gate 10 - sidecar container smoke (arm64)' || j['runs-on'] !== 'ubuntu-24.04-arm' || j['timeout-minutes'] !== 45 || Object.keys(j).sort().join(',') !== 'name,runs-on,steps,timeout-minutes') out.push(`gate 10 job header must be exactly name, runs-on ubuntu-24.04-arm, timeout-minutes 45, steps; got ${JSON.stringify({ ...j, steps: undefined })}`);
+  const steps = stepsOf(j);
+  out.push(...pinnedStepsProblems(steps, G10_SPEC, 'gate 10'));
+  if (/INGUARD_SIDECAR_IMAGE/.test(yamlText)) out.push('INGUARD_SIDECAR_IMAGE must not appear in ci.yml (the smoke builds its default tag)');
+  for (const s of steps) for (const l of scriptLogical(s.run ?? '')) if (/\bdocker\s+(?:image\s+)?(?:tag|pull|load|import|commit|build|rmi|save)\b/.test(l)) out.push(`gate 10: a docker line outside the smoke script could replace the tested image: ${l}`);
+  return out;
+}
+
+/** Every pin of an aarch64 lock has a hashed pure-Python or cp312 / abi3 manylinux aarch64 wheel (`--hash` line matched by its `# <sha256> <file>` manifest line). */
+function aarch64LockProblems(rel, lock) {
+  const out = [];
+  for (const block of lock.split(/\n(?=[A-Za-z0-9][A-Za-z0-9._-]*==)/).filter((b) => /^[A-Za-z0-9][A-Za-z0-9._-]*==/.test(b))) {
+    const hashes = new Set([...block.matchAll(/--hash=sha256:([0-9a-f]{64})/g)].map((m) => m[1]));
+    const ok = [...block.matchAll(/^# ([0-9a-f]{64}) (\S+\.whl)$/gm)].some(([, h, f]) => hashes.has(h) && (/-none-any\.whl$/.test(f) || /-(?:cp312-cp312|cp3\d+-abi3)-(?:\S+\.)?manylinux[^-]*aarch64\.whl$/.test(f)));
+    if (!ok) out.push(`${rel}: ${block.slice(0, block.indexOf('=='))} has no hashed pure or cp312 / abi3 manylinux aarch64 wheel`);
+  }
+  return out;
+}
+/** AC-2.6 native: the shared script and the Dockerfile build and run for the host platform (gate 8 x86_64, gate 10 arm64). */
+const codeOnly = (t) => t.split('\n').filter((x) => !/^\s*#/.test(x)).join('\n');
+const PLATFORM_RE = /--platform\b|DOCKER_DEFAULT_PLATFORM/;
+const platformProblems = (sh, df) => [['docker/test-sidecar-container.sh', sh], ['docker/sidecar.Dockerfile', df]].filter(([, x]) => PLATFORM_RE.test(codeOnly(x))).map(([rel]) => `${rel}: platform override`);
+
+test('Task 002-30 TC-UNIT-01 (AC-2.6): gate 10 is pinned, installs every lock with --require-hashes and runs the shared smoke script', () => {
+  assert.deepEqual(gate10Problems(text), []);
+  assert.deepEqual(gateProblems(text), []);
+  assert.deepEqual(surfaceProblems(text), []);
+  assert.deepEqual(checkovSchemaProblems(wf), []);
+  const j = jobs['container-arm64'];
+  assert.equal(j['runs-on'], 'ubuntu-24.04-arm');
+  assert.equal(j['continue-on-error'], undefined);
+  const l = linesOf(j);
+  for (const lock of ['scripts/requirements-pip.lock', 'ci/locks/dev-cp312.lock', 'docker/requirements-build.lock']) {
+    assertLine(l, literal(`.venv/bin/python -m pip install --require-hashes --only-binary=:all: -r ${lock}`));
+  }
+  assertLine(l, literal('.venv/bin/python -m pip install --no-deps --no-index --no-build-isolation -e .'));
+  assertLine(l, literal('bash docker/test-sidecar-container.sh'));
+  assert.ok(stepsOf(j).every((s) => s['continue-on-error'] === undefined && s.env === undefined && s.if === undefined), 'no continue-on-error, env or if in gate 10');
+  // the only job on the arm64 label; gate 8 keeps the x86_64 one
+  assert.deepEqual(Object.entries(jobs).filter(([, v]) => v['runs-on'] === 'ubuntu-24.04-arm').map(([k]) => k), ['container-arm64']);
+  assert.equal(jobs.container['runs-on'], 'ubuntu-24.04');
+  // every pin of both aarch64 locks has a hashed pure or cp312 / abi3 manylinux aarch64 wheel (python/tests/test_locks.py checks the manifests offline)
+  for (const rel of ['docker/requirements-sidecar.lock', 'ci/locks/dev-cp312.lock']) assert.deepEqual(aarch64LockProblems(rel, fs.readFileSync(path.join(REPO, rel), 'utf8')), []);
+  // AC-2.6 native build: no platform override in the shared script or the Dockerfile (the QEMU fallback must relax this on purpose)
+  assert.deepEqual(platformProblems(SIDECAR_SH_TEXT, SIDECAR_DF_TEXT), []);
+  const dockerfile = fs.readFileSync(path.join(REPO, 'docker', 'sidecar.Dockerfile'), 'utf8');
+  assert.match(dockerfile, /^ARG PYTHON_IMAGE=python:3\.12-slim@sha256:[0-9a-f]{64}$/m);
+});
+
+test('Task 002-30 mutants (in memory, ci.yml): each fails gate10Problems for its intended reason and moves the committed surface', () => {
+  const G10_AT = text.indexOf('\n  container-arm64:\n');
+  const G10_END = text.indexOf('\n  # ---- Gate 9');
+  assert.ok(G10_AT > 0 && G10_END > G10_AT);
+  const in10 = (from, to) => text.slice(0, G10_AT) + mutate(text.slice(G10_AT, G10_END), from, to) + text.slice(G10_END);
+  const SMOKE10 = `      - name: ${G10_SMOKE_NAME}\n        run: bash docker/test-sidecar-container.sh\n`;
+  const LOCK10 = '          .venv/bin/python -m pip install --require-hashes --only-binary=:all: -r ci/locks/dev-cp312.lock\n';
+  const VENV10_LAST = '          .venv/bin/python -m pip install --no-deps --no-index --no-build-isolation -e .\n';
+  const mutants = [
+    ['dev lock installed without --require-hashes', in10(LOCK10, LOCK10.replace('--require-hashes ', '')), /Python venv \(builds the synthetic ONNX fixture\): lines differ/],
+    ['dev lock installed without --only-binary', in10(LOCK10, LOCK10.replace(' --only-binary=:all:', '')), /lines differ/],
+    ['pip lock installed without --require-hashes', in10('--require-hashes --only-binary=:all: -r scripts/requirements-pip.lock', '--only-binary=:all: -r scripts/requirements-pip.lock'), /lines differ/],
+    ['build lock installed without --require-hashes', in10('--require-hashes --only-binary=:all: -r docker/requirements-build.lock', '--only-binary=:all: -r docker/requirements-build.lock'), /lines differ/],
+    ['build lock install dropped', in10('          .venv/bin/python -m pip install --require-hashes --only-binary=:all: -r docker/requirements-build.lock\n', ''), /lines differ/],
+    ['dev lock install by a plain requirements file', in10(LOCK10, '          .venv/bin/python -m pip install -r ci/locks/dev-cp312.lock\n'), /lines differ/],
+    ['project installed with build isolation and deps', in10('--no-deps --no-index --no-build-isolation -e .', '-e .'), /lines differ/],
+    ['runner label x86_64', in10('runs-on: ubuntu-24.04-arm', 'runs-on: ubuntu-24.04'), /gate 10 job header must be exactly/],
+    ['runner label ubuntu-latest', in10('runs-on: ubuntu-24.04-arm', 'runs-on: ubuntu-latest'), /gate 10 job header must be exactly/],
+    ['runner label of another arm image', in10('runs-on: ubuntu-24.04-arm', 'runs-on: ubuntu-22.04-arm'), /gate 10 job header must be exactly/],
+    ['job timeout 90', in10('timeout-minutes: 45', 'timeout-minutes: 90'), /gate 10 job header must be exactly/],
+    ['job renamed', in10('name: gate 10 - sidecar container smoke (arm64)', 'name: gate 10 - sidecar container smoke'), /gate 10 job header must be exactly/],
+    ['job with an env', in10('    name: gate 10 - sidecar container smoke (arm64)\n', '    name: gate 10 - sidecar container smoke (arm64)\n    env:\n      DOCKER_BUILDKIT: "0"\n'), /gate 10 job header must be exactly/],
+    ['job conditional', in10('    name: gate 10 - sidecar container smoke (arm64)\n', '    name: gate 10 - sidecar container smoke (arm64)\n    if: false\n'), /gate 10 job header must be exactly/],
+    ['job continue-on-error', in10('    name: gate 10 - sidecar container smoke (arm64)\n', '    name: gate 10 - sidecar container smoke (arm64)\n    continue-on-error: true\n'), /gate 10 job header must be exactly/],
+    ['smoke step continue-on-error', in10(SMOKE10, SMOKE10.replace('        run:', '        continue-on-error: true\n        run:')), /continue-on-error is not allowed/],
+    ['smoke step with an env', in10(SMOKE10, SMOKE10.replace('        run:', '        env:\n          INGUARD_PORT: "9090"\n        run:')), /step key env is not allowed/],
+    ['smoke step selects another tag', in10(SMOKE10, SMOKE10.replace('        run:', '        env:\n          INGUARD_SIDECAR_IMAGE: inguard-sidecar:tested\n        run:')), /step key env is not allowed|INGUARD_SIDECAR_IMAGE must not appear/],
+    ['smoke script other than the shared one', in10('run: bash docker/test-sidecar-container.sh', 'run: bash docker/test-sidecar-arm64.sh'), /lines differ/],
+    ['smoke script run with sh', in10('run: bash docker/test-sidecar-container.sh', 'run: sh docker/test-sidecar-container.sh'), /lines differ/],
+    ['smoke script swallowed', in10('run: bash docker/test-sidecar-container.sh', 'run: bash docker/test-sidecar-container.sh || true'), /lines differ|forbidden form/],
+    ['smoke step gets a docker tag line', in10(SMOKE10, SMOKE10.replace('        run: bash docker/test-sidecar-container.sh', '        run: |\n          docker tag busybox inguard-sidecar:smoke\n          bash docker/test-sidecar-container.sh')), /lines differ|a docker line outside the smoke script/],
+    ['smoke step with an eval', in10(SMOKE10, SMOKE10.replace('        run: bash docker/test-sidecar-container.sh', '        run: eval "bash docker/test-sidecar-container.sh"')), /lines differ|forbidden form/],
+    ['smoke step runs under QEMU platform flag', in10('run: bash docker/test-sidecar-container.sh', 'run: DOCKER_DEFAULT_PLATFORM=linux/arm64 bash docker/test-sidecar-container.sh'), /lines differ/],
+    ['a step added after the smoke', in10(SMOKE10, `${SMOKE10}      - run: echo done\n`), /gate 10: expected 4 steps, found 5/],
+    ['a step added before the smoke', in10(SMOKE10, `      - run: echo between\n${SMOKE10}`), /gate 10: expected 4 steps, found 5/],
+    ['an SBOM upload added', in10(SMOKE10, `${SMOKE10}      - uses: ${SBOM_UPLOAD_USES} # v7.0.2\n        with:\n          name: x\n          path: x\n`), /gate 10: expected 4 steps, found 5/],
+    ['a docker save step added', in10(SMOKE10, `${SMOKE10}      - run: docker save inguard-sidecar:smoke -o x.tar\n`), /expected 4 steps|a docker line outside the smoke script/],
+    ['a step added inside the venv step', in10(VENV10_LAST, `${VENV10_LAST}          docker load -i evil.tar\n`), /lines differ|a docker line outside the smoke script/],
+    ['smoke step removed', in10(SMOKE10, ''), /expected 4 steps, found 3|missing step/],
+    ['checkout with persisted credentials', in10('persist-credentials: false', 'persist-credentials: true'), /gate 10: step 0 must be exactly/],
+    ['checkout by a floating tag', in10('actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1', 'actions/checkout@v7'), /gate 10: step 0 must be exactly/],
+    ['setup-python 3.13', in10("python-version: '3.12'", "python-version: '3.13'"), /gate 10: step 1 must be exactly/],
+    ['setup-python by a floating tag', in10('actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0', 'actions/setup-python@v7'), /gate 10: step 1 must be exactly/],
+    ['setup-qemu added as a step (the fallback is not this job)', in10(SMOKE10, `      - uses: docker/setup-qemu-action@c7c53464625b32c7a7e944ae62b3e17d2b600130\n${SMOKE10}`), /expected 4 steps, found 5/],
+    ['job removed (renamed key)', mutate(text, '\n  container-arm64:\n', '\n  container-arm64-renamed:\n'), /job container-arm64 is missing/],
+  ];
+  const EXPECTED_MUTANTS = 36;
+  assert.equal(mutants.length, EXPECTED_MUTANTS, 'the mutant table length is pinned; update it with the table');
+  for (const [name, mutated, re] of mutants) {
+    const problems = gate10Problems(mutated);
+    assert.ok(problems.length > 0, `mutant must fail gate10Problems: ${name}`);
+    assert.match(problems.join('\n'), re, `mutant ${name} must fail for its intended reason; got: ${problems.join(' || ').slice(0, 400)}`);
+    assert.ok(surfaceProblems(mutated).length > 0, `mutant must move the committed surface: ${name}`);
+  }
+  // plants in the shared script and the Dockerfile (not ci.yml, so no surface check): each trips the native-build check
+  const sh = SIDECAR_SH_TEXT;
+  const df = SIDECAR_DF_TEXT;
+  const plants = [
+    ['docker build --platform', mutate(sh, 'docker build -f', 'docker build --platform linux/amd64 -f'), df],
+    ['docker run --platform', mutate(sh, 'docker run -d --name', 'docker run -d --platform=linux/amd64 --name'), df],
+    ['FROM --platform in the Dockerfile', sh, mutate(df, 'FROM ${PYTHON_IMAGE}\nLABEL', 'FROM --platform=linux/amd64 ${PYTHON_IMAGE}\nLABEL')],
+    ['exported DOCKER_DEFAULT_PLATFORM', mutate(sh, 'set -euo pipefail\n', 'set -euo pipefail\nexport DOCKER_DEFAULT_PLATFORM=linux/amd64\n'), df],
+  ];
+  assert.equal(plants.length, 4);
+  for (const [name, s, d] of plants) assert.ok(platformProblems(s, d).length > 0, `plant must trip the native-build check: ${name}`);
+  // plants in a lock: each must give a non-empty aarch64LockProblems
+  const lockRel = 'ci/locks/dev-cp312.lock';
+  const lock = fs.readFileSync(path.join(REPO, lockRel), 'utf8');
+  const lockPlants = [
+    ['onnxruntime aarch64 --hash line deleted', lock.replace(/(onnxruntime==\S+ \\\n(?:    --hash=\S+ \\\n)*)    --hash=sha256:e36c[0-9a-f]+\n/, (m, a) => a.replace(/ \\\n$/, '\n'))],
+    ['rpds-py aarch64 manifest line relabelled x86_64', lock.replace(/^(# [0-9a-f]{64} rpds_py-\S+)aarch64(\.manylinux2014_)aarch64\.whl$/m, '$1x86_64$2x86_64.whl').replace('manylinux_2_17_aarch64.', 'manylinux_2_17_x86_64.')],
+  ];
+  for (const [name, bad] of lockPlants) {
+    assert.notEqual(bad, lock, `plant changed nothing: ${name}`);
+    assert.ok(aarch64LockProblems(lockRel, bad).length > 0, `plant must fail aarch64LockProblems: ${name}`);
+  }
+  // the gate 8 pin and the gate 10 pin are independent: a gate 10 edit leaves gate 8 green
+  assert.deepEqual(sbomProblems(in10('timeout-minutes: 45', 'timeout-minutes: 90')), []);
 });
 
 // ---- Q-17: every `npm ci` of ci.yml carries --no-audit and runs under a step timeout ---------------------------------
