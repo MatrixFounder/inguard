@@ -125,6 +125,38 @@
           "run": [
             "bash docker/test-sidecar-container.sh"
           ]
+        },
+        {
+          "name": "Verified cosign and trivy installers for the image SBOM",
+          "run": [
+            "bash scripts/install-cosign.sh \"$RUNNER_TEMP/bin\"",
+            "bash scripts/install-trivy.sh \"$RUNNER_TEMP/bin\""
+          ]
+        },
+        {
+          "name": "Sidecar image SBOM (CycloneDX; empty cache, no database or checks download)",
+          "run": [
+            "test ! -e \"$RUNNER_TEMP/trivy-cache\"",
+            "test ! -e trivy.yaml",
+            "docker save inguard-sidecar:smoke -o \"$RUNNER_TEMP/sidecar.tar\"",
+            "\"$RUNNER_TEMP/bin/trivy\" image --input \"$RUNNER_TEMP/sidecar.tar\" --format cyclonedx --output sbom-sidecar-image.cdx.json --scanners license --skip-version-check --skip-db-update --skip-java-db-update --disable-telemetry --cache-dir \"$RUNNER_TEMP/trivy-cache\" --config \"\" --module-dir \"$RUNNER_TEMP/trivy-cache/modules\"",
+            "test \"$(ls -A \"$RUNNER_TEMP/trivy-cache\")\" = fanal"
+          ]
+        },
+        {
+          "name": "Assert the image SBOM is CycloneDX, non-empty and names onnxruntime",
+          "run": [
+            "jq -e '.bomFormat == \"CycloneDX\" and (.components | length) > 0 and ([.components[].name] | index(\"onnxruntime\") != null)' sbom-sidecar-image.cdx.json"
+          ]
+        },
+        {
+          "uses": "actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9",
+          "with": {
+            "if-no-files-found": "error",
+            "name": "sbom-sidecar-image",
+            "path": "sbom-sidecar-image.cdx.json",
+            "retention-days": 30
+          }
         }
       ],
       "timeout-minutes": 45
@@ -158,6 +190,7 @@
             "test ! -e .checkov.yaml",
             "test ! -e .checkov.yml",
             "test ! -e \"$HOME/trivy.yaml\"",
+            "test ! -e \"$HOME/.trivy\"",
             "test ! -e \"$HOME/.checkov.yaml\"",
             "test ! -e \"$HOME/.checkov.yml\""
           ]
@@ -191,9 +224,9 @@
           "name": "trivy config (HIGH, CRITICAL; no checks-bundle or database download)",
           "run": [
             "test ! -e \"$RUNNER_TEMP/trivy-cache\"",
-            "\"$RUNNER_TEMP/bin/trivy\" config --exit-code 1 --severity HIGH,CRITICAL --skip-check-update --skip-version-check --disable-telemetry --cache-dir \"$RUNNER_TEMP/trivy-cache\" --ignorefile .trivyignore.yaml --quiet --format json --output \"$RUNNER_TEMP/trivy-docker.json\" docker",
+            "\"$RUNNER_TEMP/bin/trivy\" config --exit-code 1 --severity HIGH,CRITICAL --skip-check-update --skip-version-check --disable-telemetry --cache-dir \"$RUNNER_TEMP/trivy-cache\" --config \"\" --ignorefile .trivyignore.yaml --quiet --format json --output \"$RUNNER_TEMP/trivy-docker.json\" docker",
             "jq -e '[.Results[]? | select(.Target | endswith(\"sidecar.Dockerfile\")) | (.MisconfSummary.Successes // 0)] | add > 0' \"$RUNNER_TEMP/trivy-docker.json\"",
-            "\"$RUNNER_TEMP/bin/trivy\" config --exit-code 1 --severity HIGH,CRITICAL --skip-check-update --skip-version-check --disable-telemetry --cache-dir \"$RUNNER_TEMP/trivy-cache\" --ignorefile .trivyignore.yaml --quiet .github/workflows"
+            "\"$RUNNER_TEMP/bin/trivy\" config --exit-code 1 --severity HIGH,CRITICAL --skip-check-update --skip-version-check --disable-telemetry --cache-dir \"$RUNNER_TEMP/trivy-cache\" --config \"\" --ignorefile .trivyignore.yaml --quiet .github/workflows"
           ]
         },
         {
@@ -232,14 +265,15 @@
         },
         {
           "run": [
-            "npm ci --ignore-scripts",
+            "npm ci --ignore-scripts --no-audit",
             "npm run build",
             "python -m venv .venv",
             ".venv/bin/python -m pip install --require-hashes --only-binary=:all: -r scripts/requirements-pip.lock",
             ".venv/bin/python -m pip install --require-hashes --only-binary=:all: -r ci/locks/core-cp312.lock",
             ".venv/bin/python -m pip install --require-hashes --only-binary=:all: -r docker/requirements-build.lock",
             ".venv/bin/python -m pip install --no-deps --no-index --no-build-isolation -e ."
-          ]
+          ],
+          "timeout-minutes": 15
         },
         {
           "name": "lintRulePack over assets/rules (TypeScript)",
@@ -312,16 +346,18 @@
         },
         {
           "run": [
-            "npm ci --ignore-scripts",
+            "npm ci --ignore-scripts --no-audit",
             "npm run build"
-          ]
+          ],
+          "timeout-minutes": 10
         },
         {
           "name": "Install and patch promptfoo 0.126.0 (no install scripts; patch silences the telemetry-disabled event)",
           "run": [
-            "npm ci --prefix eval --ignore-scripts",
+            "npm ci --prefix eval --ignore-scripts --no-audit",
             "npm --prefix eval run patch"
-          ]
+          ],
+          "timeout-minutes": 10
         },
         {
           "name": "Regression gate (offline runner vs committed baseline)",
@@ -408,7 +444,7 @@
         },
         {
           "run": [
-            "npm ci --ignore-scripts",
+            "npm ci --ignore-scripts --no-audit",
             "npm run build",
             "python -m venv .venv",
             ".venv/bin/python -m pip install --require-hashes --only-binary=:all: -r scripts/requirements-pip.lock",
@@ -416,7 +452,8 @@
             ".venv/bin/python -m pip install --require-hashes --only-binary=:all: -r docker/requirements-build.lock",
             ".venv/bin/python -m pip install --no-deps --no-index --no-build-isolation -e .",
             "echo \"INGUARD_PYTHON=$GITHUB_WORKSPACE/.venv/bin/python\" >> \"$GITHUB_ENV\""
-          ]
+          ],
+          "timeout-minutes": 15
         },
         {
           "name": "Build the synthetic ONNX fixture and expose its digests",
@@ -565,9 +602,10 @@
             ".venv/bin/python -m pip install --require-hashes --only-binary=:all: -r docker/requirements-build.lock",
             ".venv/bin/python -m pip install --no-deps --no-index --no-build-isolation -e .",
             "echo \"INGUARD_PYTHON=$GITHUB_WORKSPACE/.venv/bin/python\" >> \"$GITHUB_ENV\"",
-            "npm ci --ignore-scripts",
+            "npm ci --ignore-scripts --no-audit",
             "npm run build"
-          ]
+          ],
+          "timeout-minutes": 15
         },
         {
           "name": "pytest (unit, parity, synthetic ONNX sidecar)",
@@ -606,6 +644,54 @@
       },
       "timeout-minutes": 40
     },
+    "sbom-npm": {
+      "name": "gate 11 - npm SBOM (CycloneDX)",
+      "runs-on": "ubuntu-24.04",
+      "steps": [
+        {
+          "uses": "actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1",
+          "with": {
+            "persist-credentials": false
+          }
+        },
+        {
+          "uses": "actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1",
+          "with": {
+            "node-version": "24"
+          }
+        },
+        {
+          "name": "Install the locked dependencies without lifecycle scripts",
+          "run": [
+            "npm ci --ignore-scripts --no-audit"
+          ],
+          "timeout-minutes": 10
+        },
+        {
+          "name": "Generate the CycloneDX SBOM (production dependencies only)",
+          "run": [
+            "test ! -e .npmrc",
+            "npm sbom --sbom-format cyclonedx --omit=dev > sbom-npm.cdx.json"
+          ]
+        },
+        {
+          "name": "Assert the npm SBOM is CycloneDX, non-empty and holds no dev dependency",
+          "run": [
+            "jq -e '.bomFormat == \"CycloneDX\" and (.components | length) > 0 and ([.components[].name] | index(\"typescript\") == null)' sbom-npm.cdx.json"
+          ]
+        },
+        {
+          "uses": "actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9",
+          "with": {
+            "if-no-files-found": "error",
+            "name": "sbom-npm",
+            "path": "sbom-npm.cdx.json",
+            "retention-days": 30
+          }
+        }
+      ],
+      "timeout-minutes": 15
+    },
     "schemas-assets": {
       "name": "gate 1 - schemas, asset pins, default-v1",
       "runs-on": "ubuntu-24.04",
@@ -624,8 +710,9 @@
         },
         {
           "run": [
-            "npm ci --ignore-scripts"
-          ]
+            "npm ci --ignore-scripts --no-audit"
+          ],
+          "timeout-minutes": 10
         },
         {
           "run": [
@@ -694,8 +781,9 @@
         },
         {
           "run": [
-            "npm ci --ignore-scripts"
-          ]
+            "npm ci --ignore-scripts --no-audit"
+          ],
+          "timeout-minutes": 10
         },
         {
           "run": [
@@ -705,9 +793,10 @@
         {
           "name": "Install and patch the offline promptfoo harness (tests need eval/node_modules)",
           "run": [
-            "npm ci --prefix eval --ignore-scripts",
+            "npm ci --prefix eval --ignore-scripts --no-audit",
             "npm --prefix eval run patch"
-          ]
+          ],
+          "timeout-minutes": 10
         },
         {
           "name": "npm test (ESM + CJS, sidecar live test, promptfoo patch/empty fixture)",
