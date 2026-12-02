@@ -3,7 +3,8 @@ import fs from 'node:fs';
 import os from 'node:os';
 import { createRequire } from 'node:module';
 import path from 'node:path';
-import test from 'node:test';
+import { spawn } from 'node:child_process';
+import test, { after } from 'node:test';
 import { fileURLToPath } from 'node:url';
 
 const require = createRequire(import.meta.url);
@@ -29,6 +30,160 @@ async function loadModules() {
     ],
     validateSchema: schemas.validateSchema,
   };
+}
+
+// Task 002-34 (WI-10, AC-12.6): the catastrophic fixtures that really reach the subprocess probe (they pass the static
+// gate) are linted by one child process each, all started at once, so the test costs about one probe timeout instead of
+// the sum. Children import the built package exactly like this test (`inguard/rules`, ESM `import()` and CJS `require`).
+// The static-gate fixtures (`expected_reason` without `*`) spawn no catastrophic probe and stay in-process.
+// A child that crashes, prints no JSON line or hangs fails the test with a message (hard kill after CHILD_HARD_KILL_MS).
+const CHILD_HARD_KILL_MS = 240000; // above the slow-budget job's 180 s outer window (Q-14), so only a real hang reaches it
+const POSIX = process.platform !== 'win32';
+const liveChildren = new Set();
+
+function killGroup(child) {
+  try {
+    // POSIX: the child leads its own process group, so the group kill also takes its probe worker (P-4 orphan class).
+    if (POSIX && child.pid !== undefined) process.kill(-child.pid, 'SIGKILL');
+    else child.kill('SIGKILL');
+  } catch {
+    // already gone
+  }
+}
+function killStragglers() {
+  for (const child of liveChildren) killGroup(child);
+  liveChildren.clear();
+}
+process.on('exit', killStragglers);
+// A signal death runs no `exit` handler, and the detached children are outside the terminal's process group.
+for (const sig of ['SIGINT', 'SIGTERM', 'SIGHUP']) {
+  process.once(sig, () => {
+    killStragglers();
+    if (process.listenerCount(sig) === 0) process.kill(process.pid, sig);
+  });
+}
+after(killStragglers);
+
+function childScript(label, pack, opts) {
+  const load =
+    label === 'esm'
+      ? "const mod = await import('inguard/rules');"
+      : "const { createRequire } = await import('node:module'); const mod = createRequire(process.cwd() + '/x.js')('inguard/rules');";
+  return `
+${load}
+const start = performance.timeOrigin + performance.now();
+const result = mod.lintRulePack(${JSON.stringify(pack)}, ${JSON.stringify(opts)});
+const end = performance.timeOrigin + performance.now();
+process.stdout.write(JSON.stringify({ start, end, result }) + '\\n');
+`;
+}
+
+function spawnLintChild(job) {
+  return new Promise((resolve) => {
+    let child;
+    try {
+      child = spawn(process.execPath, ['--input-type=module', '-e', childScript(job.label, job.pack, job.opts)], {
+        cwd: REPO_ROOT,
+        detached: POSIX,
+        stdio: ['ignore', 'pipe', 'pipe'],
+        env: Object.fromEntries(Object.entries(process.env).filter(([k]) => k !== 'NODE_OPTIONS')),
+      });
+    } catch (err) {
+      resolve({ job, error: `spawn failed: ${err}` });
+      return;
+    }
+    liveChildren.add(child);
+    let out = '';
+    let errText = '';
+    let timedOut = false;
+    child.stdout.on('data', (d) => (out += d));
+    child.stderr.on('data', (d) => (errText += d));
+    const timer = setTimeout(() => {
+      timedOut = true;
+      killGroup(child);
+    }, CHILD_HARD_KILL_MS);
+    const finish = (code, signal, spawnErr) => {
+      clearTimeout(timer);
+      let leftover = false;
+      if (POSIX && child.pid !== undefined && !timedOut) {
+        try {
+          process.kill(-child.pid, 0); // signal 0: does the child's process group still have members?
+          leftover = true;
+        } catch {
+          // ESRCH: group empty
+        }
+      }
+      killGroup(child); // a leftover worker of this child's group never outlives the test
+      liveChildren.delete(child);
+      const tag = `${job.label}:${job.id}`;
+      if (spawnErr) return resolve({ job, error: `${tag}: child error: ${spawnErr}` });
+      if (timedOut) return resolve({ job, error: `${tag}: child hung, killed after ${CHILD_HARD_KILL_MS} ms; stderr: ${errText.slice(0, 500)}` });
+      if (code !== 0) return resolve({ job, error: `${tag}: child exited code=${code} signal=${signal}; stderr: ${errText.slice(0, 500)}` });
+      const line = out.split('\n').find((l) => l.trim().startsWith('{'));
+      let parsed;
+      try {
+        parsed = JSON.parse(line ?? '');
+      } catch {
+        return resolve({ job, error: `${tag}: child printed no JSON line; stdout: ${out.slice(0, 300)}; stderr: ${errText.slice(0, 500)}` });
+      }
+      if (typeof parsed.start !== 'number' || typeof parsed.end !== 'number' || parsed.result === undefined) {
+        return resolve({ job, error: `${tag}: child JSON lacks start/end/result: ${line.slice(0, 300)}` });
+      }
+      resolve({ job, start: parsed.start, end: parsed.end, result: parsed.result, pid: child.pid, leftover });
+    };
+    child.on('error', (e) => finish(null, null, e));
+    child.on('close', (code, signal) => finish(code, signal, null));
+  });
+}
+
+let probeChildrenRun;
+// Started once (by whichever of TC-UNIT-02 / TC-UNIT-01 of AC-12.6 runs first); every child starts before any is awaited.
+function probeChildren() {
+  if (probeChildrenRun === undefined) {
+    const jobs = [];
+    for (const label of ['esm', 'cjs']) {
+      for (const item of CORPUS.lint_redos_probe_rules.filter((i) => i.expected_reason.endsWith('*'))) {
+        jobs.push({
+          label,
+          id: item.id,
+          item,
+          opts: { probeMs: 300, startAllowanceMs: 1500 },
+          pack: {
+            schema: 'inguard.rules/1',
+            pack: 'redos-probe-test',
+            lang: item.lang,
+            version: '1.0.0',
+            rules: [
+              { id: 'safe-sibling', family: 'test', pattern: 'hello[ \\t]+world' },
+              { id: item.id, family: 'test', pattern: item.pattern },
+            ],
+          },
+        });
+      }
+      // Child-clock budget overrun path (`redos_probe_exceeded`): the probe takes ~1.5 s, the outer kill window is wide
+      // (180 s, wall-clock, so a host starved by parallel runs must not reach it; Q-14).
+      jobs.push({
+        label,
+        id: 'slow-budget',
+        item: { id: 'slow-budget', expected_reason: 'redos_probe_exceeded' },
+        opts: { probeMs: 50, startAllowanceMs: 180000 },
+        pack: {
+          schema: 'inguard.rules/1',
+          pack: 'redos-budget-test',
+          lang: 'en',
+          version: '1.0.0',
+          rules: [{ id: 'slow-budget', family: 'test', pattern: 'a{0,32}a{0,32}bca{0,32}a{0,32}bca{0,32}a{0,32}bcz' }],
+        },
+      });
+    }
+    // Guard, not a bound: 2 builds x (3 probe fixtures + 1 budget rule) = 8 children, one probe worker each at a time.
+    // The safe sibling's probe has a 1.8 s wall-clock window and all chain children probe it about 2.1 s after start, so
+    // concurrency costs it margin (002-34 review: 1 safe-sibling `redos_probe_timeout` in 47 runs on 4 efficiency cores
+    // with 0-16 extra busy loops, at 6 loops; 0 in 18 runs at 2 loops). More than 12 jobs fails here.
+    assert.ok(jobs.length <= 12, `too many concurrent probe children (${jobs.length}); add a concurrency bound`);
+    probeChildrenRun = Promise.all(jobs.map(spawnLintChild));
+  }
+  return probeChildrenRun;
 }
 
 test('TC-E2E-01: bundled ru-core & en-core pass lintRulePack and match corpus/rules.json + canary + smoke negatives in ESM and CJS', async () => {
@@ -354,9 +509,33 @@ test('TC-UNIT-01: lintRulePack rejects every AC-6.4 forbidden construct and load
 test('TC-UNIT-02: subprocess ReDoS probe aborts catastrophic backtracking within timeout budget and isolates offending rule (AC-6.5)', async () => {
   const { modules } = await loadModules();
 
+  // AC-12.6: the fixtures that reach the probe run concurrently, one child each; every one must be rejected by the
+  // probe itself (`redos_probe_*`), with only the offending rule reported (the safe sibling stays clean).
+  const runs = await probeChildren();
+  for (const run of runs) {
+    const tag = `${run.job.label}:${run.job.id}`;
+    assert.equal(run.error, undefined, run.error);
+    const res = run.result;
+    assert.equal(res.ok, false, `${tag} must fail lint`);
+    assert.equal(res.errors.length, 1, `${tag} only offending rule reported: ${JSON.stringify(res.errors)}`);
+    assert.equal(res.errors[0].ruleId, run.job.id, `${tag} exact ruleId`);
+    const expected = run.job.item.expected_reason;
+    if (expected.endsWith('*')) {
+      assert.ok(res.errors[0].reason.startsWith(expected.slice(0, -1)), `${tag} unexpected reason: ${res.errors[0].reason}`);
+    } else {
+      assert.equal(res.errors[0].reason, expected, `${tag} reason`);
+    }
+  }
+
+  // The child-clock overrun path (not the outer kill) is what the budget rule must hit.
+  const budgetRuns = runs.filter((r) => r.job.id === 'slow-budget');
+  assert.equal(budgetRuns.length, modules.length, 'one budget child per build');
+  // R-14 needle (parity.test.mjs): this test body must keep the literal 'redos_probe_exceeded'.
+  for (const run of budgetRuns) assert.equal(run.result.errors[0].reason, 'redos_probe_exceeded', `${run.job.label}: child-clock overrun caught`);
+
   for (const [label, mod] of modules) {
-    for (const item of CORPUS.lint_redos_probe_rules) {
-      // Mix a clean sibling rule + a static-bypassing backtracking rule to prove per-rule isolation
+    // Static-gate fixtures: the offending rule is rejected by the static gate and never probed; only the safe sibling gets its short probe (one spawnSync each), in-process.
+    for (const item of CORPUS.lint_redos_probe_rules.filter((i) => !i.expected_reason.endsWith('*'))) {
       const pack = {
         schema: 'inguard.rules/1',
         pack: 'redos-probe-test',
@@ -367,25 +546,11 @@ test('TC-UNIT-02: subprocess ReDoS probe aborts catastrophic backtracking within
           { id: item.id, family: 'test', pattern: item.pattern },
         ],
       };
-
-      const t0 = performance.now();
-      // Load-independent: a kill window (~2 s, was 0.4 s) and a child-clock budget (300 ms, was 50 ms) far above the safe sibling's cost
-      // (a starved child must not fail the safe rule) but far below the catastrophic cost of the probe-only chains.
       const res = mod.lintRulePack(pack, { probeMs: 300, startAllowanceMs: 1500 });
-      const elapsed = performance.now() - t0;
-
       assert.equal(res.ok, false, `${label}:${item.id} must fail lint`);
       assert.equal(res.errors.length, 1, `${label}:${item.id} only offending rule reported`);
       assert.equal(res.errors[0].ruleId, item.id, `${label}:${item.id} exact ruleId`);
-      if (item.expected_reason.endsWith('*')) {
-        assert.ok(
-          res.errors[0].reason.startsWith(item.expected_reason.slice(0, -1)),
-          `${label}:${item.id} unexpected reason: ${res.errors[0].reason}`,
-        );
-      } else {
-        assert.equal(res.errors[0].reason, item.expected_reason, `${label}:${item.id} static reason`);
-      }
-      assert.ok(elapsed < 60000, `${label}:${item.id} probe hang guard: ${elapsed.toFixed(0)}ms`);
+      assert.equal(res.errors[0].reason, item.expected_reason, `${label}:${item.id} static reason`);
     }
 
     // Kill path, deterministic under any load: a 1 ms kill window is shorter than any node start, so the
@@ -420,22 +585,22 @@ test('TC-UNIT-02: subprocess ReDoS probe aborts catastrophic backtracking within
       if (savedNodeOptions === undefined) delete process.env.NODE_OPTIONS;
       else process.env.NODE_OPTIONS = savedNodeOptions;
     }
-
-    // Child-clock budget overrun path (`redos_probe_exceeded`) before outer SIGKILL at default 50ms
-    const slowPack = {
-      schema: 'inguard.rules/1',
-      pack: 'redos-budget-test',
-      lang: 'en',
-      version: '1.0.0',
-      rules: [{ id: 'slow-budget', family: 'test', pattern: 'a{0,32}a{0,32}bca{0,32}a{0,32}bca{0,32}a{0,32}bcz' }],
-    };
-    // The probe itself takes ~1.5 s here (more on slow CI runners), so the outer SIGKILL window is
-    // wide (180 s: the outer kill is wall-clock, so a host starved by parallel runs must not reach it; Q-14): the child must finish and report its own clock overrun (> probeMs) deterministically.
-    const slowRes = mod.lintRulePack(slowPack, { probeMs: 50, startAllowanceMs: 180000 });
-    assert.equal(slowRes.ok, false, `${label}: child-clock overrun caught`);
-    assert.equal(slowRes.errors[0].ruleId, 'slow-budget', label);
-    assert.equal(slowRes.errors[0].reason, 'redos_probe_exceeded', label);
   }
+});
+
+test('TC-UNIT-01 (AC-12.6): the ReDoS probe children overlap in time (latest start precedes earliest end) and leave no process behind', async () => {
+  const runs = await probeChildren();
+  for (const run of runs) assert.equal(run.error, undefined, run.error);
+  assert.ok(runs.length >= 2, 'needs at least two probe children to show concurrency');
+  const latestStart = Math.max(...runs.map((r) => r.start));
+  const earliestEnd = Math.min(...runs.map((r) => r.end));
+  // No wall-clock ceiling is asserted (the ~6 s figure of AC-12.6 is a target): only that all probes started before the
+  // first one finished, which a serial run can never satisfy.
+  assert.ok(
+    latestStart < earliestEnd,
+    `children ran one after another: latest start ${latestStart.toFixed(1)} >= earliest end ${earliestEnd.toFixed(1)} (${(latestStart - earliestEnd).toFixed(0)} ms apart)`,
+  );
+  for (const run of runs) assert.equal(run.leftover, false, `${run.job.label}:${run.job.id}: process group still alive after the child exited (orphaned probe worker)`);
 });
 
 // ---- Task 002-16: rule C-15 steps 1 and 3 (raw pre-pass, gap fold, marks on separators) ----
