@@ -302,8 +302,9 @@ character offsets across every package use **Unicode code points**.
     `@` userinfo, `//host`, dangerous schemes, and host spoofing) and optionally runs
     `redactSecrets`. Output: `Finding[]` (`layer: 'output'`, `source: 'output:fragment:<id>' |
     'output:url' | 'output:image' | 'output:secret:<kind>'`, `severity: null`). The encode-variant
-    scan runs one multi-pattern automaton (Aho-Corasick) over all variants of all fragments
-    (rule C-14, AD-9). UC-4.
+    scan uses an Aho-Corasick automaton over the variants of the undecided fragments where it is
+    cheaper than the linear scan, under a hard size cap, and the linear scan otherwise; memory stays
+    within the cap plus one fragment (rule C-14, AD-9, WI-3). UC-4.
   - URL extraction rules (both runtimes, identical results):
     - Inline link and image destinations and titles may span one line ending (CommonMark).
       Code spans, autolinks, and raw HTML take precedence over link brackets. Reference

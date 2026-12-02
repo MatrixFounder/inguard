@@ -844,3 +844,43 @@ orchestrator re-computed on return; the orchestrator ran the regression evidence
   `package.json 0.2.0, PACKAGE_VERSION 0.2.0` on the tarball and git+file paths in ESM and CJS,
   `shellcheck` clean on both smokes; cherry-picked as `53e6a9e`. The Python smoke (gate 3) is verified
   by the next CI run.
+- **CI:** run `46856009734` on `cdbf9cb`: gate 3 Python smoke prints `metadata 0.2.0, PACKAGE_VERSION
+  0.2.0` for the base install and the wheel with the sidecar (3.12 and 3.14). Attempt 1 cancelled gate 7
+  on its job timeout after `npm ci` hung on exit (filed as Q-17, not caused by this change); attempt 2
+  of the job passed; all jobs green.
+
+## 002-33 — encode-variant automaton for `checkOutput` (WI-3) (stream s1, worktree `injection-guard-s1`)
+
+- **Round 1** (worktree fingerprint `b01f25b7a596`, match): REJECTED, critical. The automaton was
+  correct (40 205 TS and 80 205 Python differential cases, 0 diffs) but every call built a trie over
+  all variants of all fragments, about 200–430 times the fragment length: on a 2 KB output with
+  protected fragments the call was 3–10x slower and used 5–15x the memory, and one 10 KB Cyrillic
+  fragment took 2 GB in TS (a fatal out-of-memory at a 256 MB heap). Only a 1 MB output gained.
+  The deviations `Match.index` (UTF-16 in TS, code points in Python; internal, never read by
+  `checkOutput`) and "at most two scans" were accepted.
+- **Operator decision (2026-12-02):** hybrid with a hard cap (instead of cutting WI-3 or caching).
+- **Round 2** (`e315894883a6`): REJECTED, critical. B-1: the cap bounded the automaton but not the
+  collection of variants on the linear path (TS 60 × 10 KB unique fragments: fatal out-of-memory
+  at 256 MB). M-1: the Python constant was copied from TS; the automaton lost to the linear scan at
+  every measured Python shape.
+- **Round 3** (`c377bfdf53c4`): REJECTED, critical. Results equal HEAD on every forced path in both
+  runtimes; Python never slower than HEAD; B-1 remained for near-duplicate fragments: identical
+  fragments added no unique units, so the flush never fired and the pending list grew (TS 600 ×
+  1.4 KB: fatal out-of-memory at 256 MB).
+- **Operator decision (2026-12-02):** one more targeted round past the retry limit.
+- **Round 4, focused** (`f820e7bde18c`): **APPROVED**, not critical. The pending list is gone; the
+  collected fragments are decided from the owner map, and owner entries count against the cap
+  with the unique units. Retained memory stays within the cap plus one fragment for identical,
+  sliding, near-duplicate and 100 000-fragment shapes; all-modes differential against HEAD 0 diffs
+  in both runtimes. MINOR: the TS heap-limit child caught the reviewer's N5 mutant with about 3 %
+  margin at 64 MB; the orchestrator lowered it to 32 MB (the correct code passes from 12 MB; the N5
+  build fails at 32 MB with a fatal out-of-memory, checked on the reviewer's mutant copy).
+- **AC-12.5 / AC-12.7** (median, HEAD → new): TS shape A 15.0 → 14.1 ms, B 128 → 122 ms, C 32 → 29 ms,
+  D (1 MB output) 1055 → 552 ms, E 522 → 346 ms; Python A 31 → 30 ms, B 205 → 202 ms, C 77 → 73 ms,
+  D 2847 → 2702 ms; peak memory equal to HEAD within a constant factor for every shape.
+- **Integration:** rebased onto `cdbf9cb` without conflicts; regression on the combined tree `npm
+  test` 661 (660 pass, 1 opt-in skip), `pytest` 995 passed / 5 skipped, `run-parity` 1488 / 0
+  (1475 corpus items, AC-1.6 134; run separately after the combined run lost its output when the
+  shell moved it to the background), `smoke-install-ts` passes; cherry-picked as `0dca714`.
+  Architecture: the WI-3 bullet of `interfaces-and-contract-rules.md` and `functional-architecture.md`
+  describe the hybrid, the per-runtime constants and the memory bound.

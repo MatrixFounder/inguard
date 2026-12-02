@@ -1373,11 +1373,23 @@ state**, and **Neighbour-rule trace**.
   preparation counter `1`; a four-unit document -> `4`; each unit normalized once per call; a
   derived copy with another document or other options gives the fresh result; a seed whose text
   differs from the unit text is ignored.
-- **Encode-variant automaton (WI-3):** `checkOutput` builds one Aho-Corasick automaton over all
-  encode variants of all fragments (`>= 8` characters each) and scans the text once. Build cost
-  is linear in the total variant length (trusted input). A differential test compares findings
-  and offsets with the retained linear-scan reference over `corpus/output.json` and a seeded random
-  set, and fails on the first difference.
+- **Encode-variant automaton (WI-3, operator decision 2026-12-02: hybrid with a hard cap):**
+  `checkOutput` first lets the N-gram step decide each fragment. The encode variants (`>= 8`
+  characters each) of the undecided fragments are deduplicated, and per output view the code picks
+  one of two scans:
+  - the Aho-Corasick automaton, built once per call, when `uniquePatterns * len(view) > K *
+    (totalUnits + len(view))` and `totalUnits <= CAP`;
+  - otherwise the retained linear scan.
+
+  `K` and `CAP` are measured per runtime: TS `300` / `750 000` UTF-16 units, Python `2500` /
+  `400 000` code points. The choice may differ between the runtimes; the findings may not. The code
+  scans the fragments one at a time, and drops each fragment's variants, in two cases: the output
+  is at most `8 * K` long, or the collected unique units plus owner entries pass `CAP`. Retained
+  memory stays within `CAP` plus one fragment. The no-format-characters view is scanned only when it differs from the
+  raw view and a fragment is still undecided, so a call makes at most two scans. A differential
+  test compares findings with the linear-scan reference over `corpus/output.json`, a seeded random
+  set and every forced path, and fails on the first difference. `Match.index` is internal: UTF-16
+  units in TS, code points in Python; `checkOutput` never reads it.
 - **Windowed norms:** no latency gate (TASK 001 D-10). The PR records before and after timings.
 - **Data-model state:** the cache is process-local and holds compiled policies only; no
   document text, no `args`.

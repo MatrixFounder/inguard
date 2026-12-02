@@ -310,7 +310,7 @@ One item maps one RTM requirement of [TASK.md](TASK.md) §1 to its tasks:
   - Description File: [002-32](tasks/task-002-32-perf-prepared-document.md)
   - Priority: Medium
   - Dependencies: Task 002-07, Task 002-15
-- [ ] [R-12] **Task 002-33** — Encode-variant automaton with differential test
+- [x] [R-12] **Task 002-33** — Encode-variant automaton with differential test
   (`[LOGIC IMPLEMENTATION]`, `tdd-strict`)
   - Use Cases: UC-3
   - Description File: [002-33](tasks/task-002-33-perf-encode-variant-automaton.md)
@@ -432,11 +432,11 @@ The `v0.2.0` tag is an operator action after the merge (TASK §3).
     {"id": "002-30", "title": "arm64 container gate", "stage": "Stage 4 CI supply chain", "est": 3, "deps": ["002-24", "002-28", "002-29"], "status": "not-started"},
     {"id": "002-31", "title": "Tool policy cache", "stage": "Stage 5 Performance", "est": 3, "deps": ["002-07"], "status": "not-started"},
     {"id": "002-32", "title": "Prepared document", "stage": "Stage 5 Performance", "est": 3, "deps": ["002-07", "002-15"], "status": "done"},
-    {"id": "002-33", "title": "Encode-variant automaton", "stage": "Stage 5 Performance", "est": 4, "deps": ["002-07"], "status": "in-progress"},
+    {"id": "002-33", "title": "Encode-variant automaton", "stage": "Stage 5 Performance", "est": 4, "deps": ["002-07"], "status": "done"},
     {"id": "002-34", "title": "Parallel probe test", "stage": "Stage 5 Performance", "est": 2, "deps": ["002-17"], "status": "not-started"},
     {"id": "002-35", "title": "ReDoS delimiter repeats", "stage": "Stage 5 Performance", "est": 3, "deps": ["002-07"], "status": "not-started"},
     {"id": "002-36", "title": "Version 0.2.0", "stage": "Stage 6 Docs release", "est": 2, "deps": ["002-24"], "status": "done"},
-    {"id": "002-37", "title": "README and CHANGELOG", "stage": "Stage 6 Docs release", "est": 4, "deps": ["002-08", "002-09", "002-10", "002-13", "002-15", "002-17", "002-18", "002-23", "002-29", "002-36"], "status": "not-started"},
+    {"id": "002-37", "title": "README and CHANGELOG", "stage": "Stage 6 Docs release", "est": 4, "deps": ["002-08", "002-09", "002-10", "002-13", "002-15", "002-17", "002-18", "002-23", "002-29", "002-36"], "status": "in-progress"},
     {"id": "002-39", "title": "README TOC and figures", "stage": "Stage 6 Docs release", "est": 2, "deps": ["002-37"], "status": "not-started"},
     {"id": "002-38", "title": "Ledger closure, release", "stage": "Stage 6 Docs release", "est": 4, "deps": ["002-20", "002-21", "002-22", "002-30", "002-31", "002-32", "002-33", "002-34", "002-35", "002-37", "002-39"], "status": "not-started"}
   ]
@@ -494,13 +494,13 @@ gantt
     002-30 arm64 container gate:t002x30, 21, 3ms
   section Stage 5 Performance
     002-31 Tool policy cache:t002x31, 3, 3ms
-    002-33 Encode-variant automaton:active, t002x33, 3, 4ms
+    002-33 Encode-variant automaton:done, t002x33, 3, 4ms
     002-35 ReDoS delimiter repeats:t002x35, 3, 3ms
     002-34 Parallel probe test:t002x34, 19, 2ms
     002-32 Prepared document:done, t002x32, 21, 3ms
   section Stage 6 Docs release
     002-36 Version 0.2.0:done, t002x36, 4, 2ms
-    002-37 README and CHANGELOG:crit, t002x37, 21, 4ms
+    002-37 README and CHANGELOG:active, crit, t002x37, 21, 4ms
     002-39 README TOC and figures:crit, t002x39, 25, 2ms
     002-38 Ledger closure, release:crit, t002x38, 27, 4ms
 ```
@@ -509,11 +509,10 @@ Legend: green fill — done · amber fill — in progress · white fill — not 
 
 Ready to start — every dependency done:
 
-- **002-37** README and CHANGELOG — 4 h, critical path
+- **002-37** README and CHANGELOG — 4 h, critical path, in progress
 - **002-27b** IaC scan gate — 3 h, slack 3 h, in progress
 - **002-34** Parallel probe test — 2 h, slack 6 h
 - **002-22** BPE fixture live test — 3 h, slack 18 h
-- **002-33** Encode-variant automaton — 4 h, slack 20 h, in progress
 - **002-31** Tool policy cache — 3 h, slack 21 h
 - **002-35** ReDoS delimiter repeats — 3 h, slack 21 h
 

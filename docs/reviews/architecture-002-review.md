@@ -50,7 +50,7 @@ Every AC-8.4 vector is met: U+2800/U+1680 (step 3), VT/FF/NEL (step 1, before `n
 - **m-23** `detect` only forwards `maxUnits`; state what a non-judge detector does with an invalid value.
 - **m-24** C-12 steps 1–2 happen at construction.
 - **m-25** C-12 / §4.1: `policy_sha256` identifies the rubric only when the judge is built from the policy's rubric.
-- **m-26** `functional-architecture.md:31-32`: split the edited 39-word sentence; rewrap.
+- **m-26** `functional-architecture.md:31-32@44e3ed9`: split the edited 39-word sentence; rewrap.
 - **m-27** index: "ten functional packages" lists eleven.
 - **m-28** chunks skip a heading level (H1 → H3).
 - **m-29** C-15 lint: add precomposed Latin letters and U+2028/U+2029 to `literal_not_in_folded_view`.

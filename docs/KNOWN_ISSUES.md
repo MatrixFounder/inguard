@@ -132,6 +132,7 @@ frontmatter above (body preserved verbatim — never drop a clause); ③ add one
 - **Q-14** [Rule-pack lint fails under heavy load](issues/q-14-rule-pack-lint-fails-under-heavy-load.md) — severity `SEV-4`, status `fixed`, opened 2026-12-01
 - **Q-15** [runGuard B2 CPU-ratio bound too tight on CI runners](issues/q-15-runguard-b2-cpu-ratio-bound-too-tight-on-ci-runners.md) — severity `SEV-4`, status `fixed`, opened 2026-12-01
 - **Q-16** [P-4 orphan tests read zero CPU from an ended child](issues/q-16-p-4-orphan-tests-read-zero-cpu-from-an-ended-child.md) — severity `SEV-4`, status `fixed`, opened 2026-12-02
+- **Q-17** [gate 7 npm ci can hang after it finishes](issues/q-17-gate-7-npm-ci-can-hang-after-it-finishes.md) — severity `SEV-4`, status `open`, opened 2026-12-02
 
 ## security
 
