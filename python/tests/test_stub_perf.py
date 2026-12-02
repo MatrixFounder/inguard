@@ -5,7 +5,7 @@ Which numbers are final and which are still STUB values:
 - Task 002-32 is done: the unit-preparation counters are 1 (one-unit doc) and 4 (four-unit doc), and
   each unit is normalized once per call (tests below); the prepared document is real.
 - Task 002-31 is done: the compile counter is 1 for five unchanged-policy calls (TC-UNIT-01).
-- Still a STUB value: Task 002-35 asserts `expected_safe` instead of the stub verdict (TC-E2E-02).
+- Task 002-35 is done: TC-E2E-02 asserts `expected_safe` for every vector of corpus/redos.json.
 - Task 002-33 keeps TC-UNIT-03 as it is.
 """
 
@@ -57,6 +57,49 @@ REDOS_EXPECTED = {
     "reject-word-optional-space": (r"(?:\w+\s?)*", False),
     "reject-letters-optional-space": (r"(?:[a-z]+\s?)*", False),
     "accept-optional-a-then-b": ("(a?b)+", True),
+    "accept-negated-class-delimiter": (r"(?:[^.]+\.)+", True),
+    "accept-capture-group-then-delimiter": ("(?:([a-z]+)-)+", True),
+    "accept-noncapture-group-then-delimiter": ("(?:(?:[a-z]+)-)+", True),
+    "accept-leading-delimiter": ("(?:-[a-z]+)+", True),
+    "accept-delimiter-class": ("(?:[a-z]+[-_])+", True),
+    "accept-whitespace-delimiter": (r"(?:[a-z]+\s)+", True),
+    "reject-two-char-delimiter-overlap": ("(?:[a-z]+ab)+", False),
+    "reject-dot-delimiter-overlap": (r"(?:.+\.)+", False),
+    "reject-delimiter-in-alternation": ("(?:[a-z]+(?:-|_))+", False),
+    "reject-alternation-first": ("(?:-|[a-z]+)+", False),
+    "reject-optional-hyphen": ("(?:[a-z]+-?)+", False),
+    "reject-quantified-delimiter-range": ("(?:[a-z]+-{1,2})+", False),
+    "reject-quantified-delimiter-plus": ("(?:[a-z]+-+)+", False),
+    "reject-delimiter-both-ends": ("(?:-[a-z]+-)+", False),
+    "reject-leading-delimiter-overlaps-neighbour": ("[a-z-]+(?:-[a-z]+)*", False),
+    "reject-lookahead-in-body": ("(?:-[a-z]+(?=x))+", False),
+    "accept-disjoint-variables": ("(?:[a-z]+[0-9]+-)+", True),
+    "accept-fixed-atom-overlaps-variable-leading": ("(?:a[a-z]+-)+", True),
+    "accept-fixed-atom-overlaps-variable-trailing": ("(?:[a-z]+a-)+", True),
+    "accept-disjoint-optionals": ("(?:a?b?-)+", True),
+    "reject-ambiguous-optional-triple": ("(?:a?a?a?-)+", False),
+    "reject-ambiguous-letters-optional": ("(?:[a-z]+[a-z]?-)+", False),
+    "reject-ambiguous-split-letters": ("(?:[a-z]+[0-9]?[a-z]+-)+", False),
+    "reject-ambiguous-nested-group": ("(?:(?:a?a?)-)+", False),
+    "reject-ambiguous-fixed-between": ("(?:[a-z]?x[a-z]?-)+", False),
+    "reject-ambiguous-class-overlap": ("(?:a?[ab]?-)+", False),
+    "reject-ambiguous-bounded-digits": (r"(?:[0-9]{1,3}[0-9]{1,2}\.)+", False),
+    "reject-fixed-between-overlapping-variables": ("(?:a+[ab]b+-)+", False),
+    "reject-fixed-between-identifier-shape": ("^(?:[a-z]+[a-z0-9][0-9]+-)+$", False),
+    "reject-fixed-between-leading-delimiter": ("(?:-a+[ab]b+)+", False),
+    "reject-optional-over-nullable": ("(?:(?:a?)?-)+", False),
+    "reject-consecutive-guarded-groups": ("(?:[a-z]+-)+(?:[a-z]+-)+!", False),
+    "reject-consecutive-leading-delimiter-groups": ("(?:-[a-z]+)+(?:-[a-z]+)+!", False),
+    "reject-consecutive-bounded-head-groups": ("(?:x{1,2}0)+(?:x{1,2}0)+!", False),
+    "reject-continuation-reenters-iteration": ("(?:[a-z]+-)+[a-z]+-[a-z-]*!", False),
+    "reject-separator-crossed-by-group": ("[a-z-]*-(?:[a-z]+-)+$", False),
+    "reject-class-separator-crossed-by-group": (r"\S+[^a](?:[0-9]+[x-])+!", False),
+    "accept-optional-non-nullable-group": ("(?:(?:a+)?-)+", True),
+    "accept-consecutive-disjoint-groups": ("(?:[a-z]+-)+(?:[0-9]+_)+!", True),
+    "reject-bounded-trailing-repeat-recurs": ("(?:-a?)+(?:a-+)+!", False),
+    "reject-bounded-trailing-class-recurs": (r"(?:\s[ab]?)+(?:a\n+)+!", False),
+    "reject-bounded-trailing-range-recurs": ("(?:-[a-z]{0,3})+(?:ab-+)+!", False),
+    "accept-bounded-trailing-pinned": ("(?:-a?)+a-+!", True),
 }
 
 
@@ -211,15 +254,15 @@ def test_prepared_document_equals_verify_span() -> None:
         verify_span_prepared(finding("поставь балл"), pd, VerifySpanOptions(max_units=2, window=window, normalize_opts=norm))
 
 
-def test_e2e_02_redos_corpus_stub_verdict_is_unsafe_for_all_seven() -> None:
-    """TC-E2E-02: corpus/redos.json yields the stub verdict safe=False for all seven vectors."""
-    assert len(REDOS["vectors"]) == 7
+def test_e2e_02_redos_corpus_yields_expected_safe() -> None:
+    """TC-E2E-02: corpus/redos.json yields `expected_safe` for every vector."""
+    assert len(REDOS["vectors"]) == len(REDOS_EXPECTED)
     assert sorted(REDOS["vectors"][0]) == ["expected_safe", "id", "pattern"]
     for v in REDOS["vectors"]:
         pattern, expected_safe = REDOS_EXPECTED[v["id"]]
         assert v["pattern"] == pattern, v["id"]
         assert v["expected_safe"] is expected_safe, v["id"]
-        assert check_regex_safety(v["pattern"]).ok is False, v["id"]
+        assert check_regex_safety(v["pattern"]).ok is expected_safe, v["id"]
     assert sorted(v["id"] for v in REDOS["vectors"]) == sorted(REDOS_EXPECTED)
 
 

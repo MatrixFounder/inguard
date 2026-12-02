@@ -6,6 +6,14 @@
  * exponential-backtracking rejection (`(a+)+`, `(a?a)+`, `(a?){24}a{24}`,
  * `(a|aa)+`, nullable-body repeats), static polynomial rejection (`a*a*b`, `.*.*=`), and bounded 1024-entry LRU memoization
  * with zero subprocess spawning.
+ *
+ * Delimiter-guarded repeats (rule C-2, AD-13): a quantified group whose body starts or ends with a
+ * required, unquantified single-character atom `D` disjoint from every other body element passes
+ * the nested-quantifier check (`(?:[0-9]{1,3}\.){3}[0-9]{1,3}`, `^[a-z]+(?:-[a-z]+)*$`, `(a?b)+`),
+ * provided one iteration has exactly one parse: the body's variable-length elements (at every
+ * depth) have pairwise disjoint char sets, a fixed-length element between two of them overlaps none,
+ * and no optional quantifier applies to a nullable atom (`(?:a?a?a?-)+`, `(?:a+[ab]b+-)+` and
+ * `(?:(?:a?)?-)+` stay rejected).
  */
 
 import type { Lang } from './_types.js';
@@ -57,6 +65,47 @@ interface AtomInfo {
   readonly tail?: readonly RepeatEntry[];
   /** Union of every char the atom can match. */
   readonly allChars?: readonly Interval[];
+  /** True for a single-character atom (literal, escape, class, `.`, `\s`, `\S`), never a group. */
+  readonly charAtom?: boolean;
+  /** True when the atom is, or contains, a lookahead or lookbehind. */
+  readonly hasLookaround?: boolean;
+  /** Delimiter `D` of a group body (rule C-2, AD-13); set only on a single-branch body that has one. */
+  readonly guard?: DelimiterGuard;
+  /** Variable-length elements of the atom's content (condition 3 of AD-13). */
+  readonly vnodes?: readonly VarNode[];
+  /** An optional quantifier over a nullable atom: two parses of the empty string in Python `re`. */
+  readonly emptyAmbiguous?: boolean;
+  /** Every pair of unrelated nodes in `vnodes` is disjoint (computed bottom-up). */
+  readonly vnodesOk?: boolean;
+}
+
+/** A variable-length element of a group body (condition 3 of AD-13) and the ones nested inside it. */
+interface VarNode {
+  readonly set: readonly Interval[];
+  readonly children: readonly VarNode[];
+  /** A fixed-length element between two variable-length elements of its branch. */
+  readonly fixed?: boolean;
+}
+
+/** Pairwise disjointness of sibling subtrees: a node's set covers its descendants' sets. */
+function rootsDisjoint(roots: readonly VarNode[]): boolean {
+  for (let i = 0; i < roots.length; i += 1) {
+    for (let j = i + 1; j < roots.length; j += 1) {
+      const a = roots[i]!;
+      const b = roots[j]!;
+      if (!(a.fixed === true && b.fixed === true) && intervalsIntersect(a.set, b.set)) return false;
+    }
+  }
+  return true;
+}
+
+/**
+ * Delimiter-guarded repeat (AD-13): the set of a required, unquantified single-character atom `D`
+ * that starts (`lead`) or ends (`trail`) a group body and is disjoint from every other body element.
+ */
+interface DelimiterGuard {
+  readonly lead: readonly Interval[] | null;
+  readonly trail: readonly Interval[] | null;
 }
 
 class ParseRejectError extends Error {
@@ -317,12 +366,16 @@ class PortableRegexParser {
     let maxWidth = 0;
     let hasVariableRepeat = false;
     let hasOverlappingAlt = false;
+    let hasLookaround = false;
+    let emptyAmbiguous = false;
     const allFirst: Interval[] = [];
     const allHead: RepeatEntry[] = [];
     const allTail: RepeatEntry[] = [];
     const allAll: Interval[] = [];
+    const allVnodes: VarNode[] = [];
 
     for (const b of branches) {
+      allVnodes.push(...(b.vnodes ?? []));
       allHead.push(...(b.head ?? []));
       allTail.push(...(b.tail ?? []));
       allAll.push(...(b.allChars ?? b.firstChars));
@@ -330,6 +383,8 @@ class PortableRegexParser {
       maxWidth = Math.max(maxWidth, b.maxWidth);
       if (b.hasVariableRepeat) hasVariableRepeat = true;
       if (b.hasOverlappingAlt) hasOverlappingAlt = true;
+      if (b.hasLookaround) hasLookaround = true;
+      if (b.emptyAmbiguous) emptyAmbiguous = true;
       for (const iv of b.firstChars) {
         allFirst.push(iv);
       }
@@ -373,6 +428,10 @@ class PortableRegexParser {
       head: allHead,
       tail: allTail,
       allChars: mergeIntervals(allAll),
+      hasLookaround,
+      emptyAmbiguous,
+      vnodes: allVnodes,
+      vnodesOk: branches.every((b) => b.vnodesOk !== false) && rootsDisjoint(allVnodes),
     };
   }
 
@@ -395,6 +454,14 @@ class PortableRegexParser {
     let headOpen = true;
     const headAcc: RepeatEntry[] = [];
     const allAcc: Interval[] = [];
+    // Per top-level element: whether it is an unquantified single-character atom, and its char set.
+    const elemIsD: boolean[] = [];
+    const elemSets: Array<readonly Interval[]> = [];
+    let branchLookaround = false;
+    let emptyAmbiguous = false;
+    let innerOk = true;
+    const bodyNodes: VarNode[] = [];
+    const elemNodes: Array<{ variable: boolean; set: Interval[]; content: readonly VarNode[] }> = [];
 
     while (this.pos < this.chars.length) {
       const ch = this.peek();
@@ -412,7 +479,7 @@ class PortableRegexParser {
         }
         const [qMin, qMax] = quant;
         if (qMax > 1) {
-          if (atom.hasVariableRepeat) {
+          if (atom.hasVariableRepeat && atom.guard === undefined) {
             throw new ParseRejectError('nested_quantifier');
           }
           if (atom.minWidth === 0 && qMax === Infinity) {
@@ -452,6 +519,13 @@ class PortableRegexParser {
       let eHead: readonly RepeatEntry[] = atom.head ?? [];
       let eTail: readonly RepeatEntry[] = atom.tail ?? [];
       let eAll: readonly Interval[] = atom.allChars ?? atom.firstChars;
+      // A quantified group with a nested variable repeat is only here because its body has a delimiter.
+      const guardedGroup =
+        quant !== null &&
+        quant[1] > 1 &&
+        atom.hasVariableRepeat &&
+        atom.guard !== undefined &&
+        !atom.isAssertion;
       if (quant !== null && !atom.isAssertion) {
         const [qMin, qMax] = quant;
         if (qMax === 0) {
@@ -469,13 +543,44 @@ class PortableRegexParser {
           eTail = [entry];
         }
       }
+      if (guardedGroup && quant !== null && atom.guard !== undefined) {
+        // Neighbour rule on the group as a whole, with the group's own quantifier: the leading set
+        // (`D` when `D` starts the body, else the body's first chars) both leads the group and can
+        // follow its last iteration; the trailing set is `D` when `D` ends the body, else the body's
+        // own trailing repeats, which recur in every iteration and so take the group's quantifier.
+        const [qMin, qMax] = quant;
+        const open = qMax === Infinity || qMax > OPEN_REPEAT_BOUND;
+        const variable = qMin !== qMax;
+        const at = (set: readonly Interval[]): RepeatEntry => ({
+          set,
+          o: variable && open ? 1 : 0,
+          p: variable && !open ? qMax - qMin + 1 : 1,
+        });
+        const leadEntry = at(atom.guard.lead ?? atom.firstChars);
+        eHead = atom.guard.lead !== null ? [leadEntry] : [leadEntry, ...(atom.head ?? [])];
+        eTail =
+          atom.guard.trail !== null
+            ? [leadEntry, at(atom.guard.trail)]
+            : [
+                leadEntry,
+                ...(atom.tail ?? []).map((t) => ({
+                  set: t.set,
+                  o: Math.max(t.o, leadEntry.o),
+                  p: t.p * leadEntry.p,
+                })),
+              ];
+      }
       let inP = 1;
       let inO = 0;
       let violated = false;
       for (const h of eHead) {
         for (const r of run) {
           if (!intervalsIntersect(r.set, h.set)) continue;
-          if (intervalsIntersect(cross, complementIntervals(mergeIntervals(h.set)))) continue;
+          // A guarded group crosses an absorbed separator unless none of its chars can match it.
+          const pinned = guardedGroup
+            ? cross.length > 0 && !intervalsIntersect(cross, mergeIntervals(eAll))
+            : intervalsIntersect(cross, complementIntervals(mergeIntervals(h.set)));
+          if (pinned) continue;
           inP = Math.max(inP, r.p);
           inO = Math.max(inO, r.o);
           if (h.o + r.o >= 2 || h.p * r.p > REPEAT_PRODUCT_LIMIT) violated = true;
@@ -483,7 +588,8 @@ class PortableRegexParser {
       }
       if (violated && this.exact) {
         // Top-level overlap followed only by nullable elements cannot backtrack (decided below).
-        if (depth > 0) {
+        // A delimiter-guarded group is the exception: its overlap with the preceding repeat rejects.
+        if (depth > 0 || guardedGroup) {
           throw new ParseRejectError('polynomial_backtracking');
         }
         minViolationIdx = Math.min(minViolationIdx, elemIdx);
@@ -513,6 +619,20 @@ class PortableRegexParser {
         if (elem.minWidth > 0) headOpen = false;
       }
       allAcc.push(...eAll);
+      elemIsD.push(quant === null && atom.charAtom === true);
+      elemSets.push(eAll);
+      if (atom.hasLookaround) branchLookaround = true;
+      if (atom.emptyAmbiguous === true || (quant !== null && quant[0] === 0 && quant[1] > 0 && atom.minWidth === 0)) {
+        emptyAmbiguous = true;
+      }
+      if (!(quant !== null && quant[1] === 0)) {
+        if (atom.vnodesOk === false) innerOk = false;
+        elemNodes.push({
+          variable: elem.minWidth !== elem.maxWidth,
+          set: mergeIntervals(eAll),
+          content: atom.vnodes ?? [],
+        });
+      }
 
       minWidth += elem.minWidth;
       maxWidth =
@@ -542,6 +662,54 @@ class PortableRegexParser {
       throw new ParseRejectError('polynomial_backtracking');
     }
 
+    // Rule C-2 (AD-13): `D` starts or ends the body, is an unquantified single-character atom (so it
+    // sits outside every optional quantifier and alternation branch), and its set is disjoint from
+    // the union of every other element's set. A body with a lookaround gets no `D`.
+    const delimiterAt = (idx: number): readonly Interval[] | null => {
+      if (branchLookaround || elemIsD[idx] !== true) return null;
+      const others: Interval[] = [];
+      for (let i = 0; i < elemSets.length; i += 1) {
+        if (i !== idx) others.push(...(elemSets[i] ?? []));
+      }
+      const d = elemSets[idx] ?? [];
+      return intervalsIntersect(d, mergeIntervals(others)) ? null : d;
+    };
+    // Condition 3 (unambiguous iteration). `D` is disjoint from every other element, so it fixes each
+    // iteration's boundaries; one iteration string must also have exactly one parse:
+    // - variable-length elements (at every depth; never an element against its own ancestors or
+    //   descendants) have pairwise disjoint char sets;
+    // - a fixed-length element between two variable-length elements of its branch overlaps no
+    //   variable-length element (`a+[ab]b+` parses `aabb` twice); one before the first or after the
+    //   last variable-length element is anchored by `D` and may overlap anything;
+    // - no optional quantifier applies to a nullable atom (`(?:a?)?` matches the empty string twice
+    //   in Python `re`).
+    // A node's set covers its descendants' sets, so comparing the roots of each level and taking
+    // each child's flag checks every unrelated pair. When it fails the group gets no guard and keeps
+    // the nested-quantifier verdict.
+    let firstVar = -1;
+    let lastVar = -1;
+    elemNodes.forEach((e, i) => {
+      if (e.variable) {
+        if (firstVar < 0) firstVar = i;
+        lastVar = i;
+      }
+    });
+    elemNodes.forEach((e, i) => {
+      if (e.variable) {
+        bodyNodes.push({ set: e.set, children: e.content });
+      } else if (i > firstVar && i < lastVar && e.set.length > 0) {
+        bodyNodes.push({ set: e.set, children: e.content, fixed: true });
+      } else {
+        bodyNodes.push(...e.content);
+      }
+    });
+    const vnodesOk = innerOk && rootsDisjoint(bodyNodes);
+    const unambiguous = !emptyAmbiguous && vnodesOk;
+    const lead = unambiguous && elemSets.length >= 2 ? delimiterAt(0) : null;
+    const trail = unambiguous && elemSets.length >= 2 ? delimiterAt(elemSets.length - 1) : null;
+    const guard: DelimiterGuard | undefined =
+      lead !== null || trail !== null ? { lead, trail } : undefined;
+
     return {
       minWidth,
       maxWidth,
@@ -553,6 +721,11 @@ class PortableRegexParser {
       head: headAcc,
       tail: run,
       allChars: mergeIntervals(allAcc),
+      hasLookaround: branchLookaround,
+      emptyAmbiguous,
+      vnodesOk,
+      vnodes: bodyNodes,
+      ...(guard !== undefined ? { guard } : {}),
     };
   }
 
@@ -586,6 +759,7 @@ class PortableRegexParser {
         firstChars: this.dotSet(),
         pureLiteral: null,
         isAssertion: false,
+        charAtom: true,
       };
     }
     if (ch === '[') {
@@ -598,6 +772,7 @@ class PortableRegexParser {
         firstChars: intervals,
         pureLiteral: null,
         isAssertion: false,
+        charAtom: true,
       };
     }
     if (ch === '(') {
@@ -617,6 +792,7 @@ class PortableRegexParser {
       firstChars: [[cp, cp]],
       pureLiteral: ch,
       isAssertion: false,
+      charAtom: true,
     };
   }
 
@@ -648,6 +824,7 @@ class PortableRegexParser {
         firstChars: [],
         pureLiteral: null,
         isAssertion: true,
+        hasLookaround: true,
       };
     }
 
@@ -667,6 +844,7 @@ class PortableRegexParser {
           firstChars: [],
           pureLiteral: null,
           isAssertion: true,
+          hasLookaround: true,
         };
       }
       throw new ParseRejectError('named_capture_group');
@@ -743,6 +921,7 @@ class PortableRegexParser {
         firstChars: this.wsSet(),
         pureLiteral: null,
         isAssertion: false,
+        charAtom: true,
       };
     }
     if (ch === 'S') {
@@ -755,6 +934,7 @@ class PortableRegexParser {
         firstChars: this.nonWsSet(),
         pureLiteral: null,
         isAssertion: false,
+        charAtom: true,
       };
     }
 
@@ -768,6 +948,7 @@ class PortableRegexParser {
       firstChars: [[cp, cp]],
       pureLiteral: lit,
       isAssertion: false,
+      charAtom: true,
     };
   }
 

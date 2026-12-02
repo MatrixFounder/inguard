@@ -5,6 +5,14 @@ constraints across JS `RegExp(..., 'u')` and Python `re`, exact fixed-width
 lookbehind verification, static exponential-backtracking rejection (`(a+)+`,
 `(a?a)+`, `(a?){24}a{24}`, `(a|aa)+`, nullable-body repeats), and bounded
 1024-entry LRU memoization with zero subprocess spawning.
+
+Delimiter-guarded repeats (rule C-2, AD-13): a quantified group whose body starts or ends with a
+required, unquantified single-character atom `D` disjoint from every other body element passes
+the nested-quantifier check (`(?:[0-9]{1,3}\\.){3}[0-9]{1,3}`, `^[a-z]+(?:-[a-z]+)*$`, `(a?b)+`),
+provided one iteration has exactly one parse: the body's variable-length elements (at every depth)
+have pairwise disjoint char sets, a fixed-length element between two of them overlaps none, and no
+optional quantifier applies to a nullable atom (`(?:a?a?a?-)+`, `(?:a+[ab]b+-)+` and
+`(?:(?:a?)?-)+` stay rejected).
 """
 
 from __future__ import annotations
@@ -61,6 +69,38 @@ class _RepeatEntry:
 
 
 @dataclass(frozen=True)
+class _VarNode:
+    """A variable-length element of a group body (condition 3 of AD-13) and its nested ones."""
+
+    set: tuple[Interval, ...]
+    children: tuple[_VarNode, ...]
+    # A fixed-length element between two variable-length elements of its branch.
+    fixed: bool = False
+
+
+def _roots_disjoint(roots: list[_VarNode] | tuple[_VarNode, ...]) -> bool:
+    """Pairwise disjointness of sibling subtrees: a node's set covers its descendants' sets."""
+    for i in range(len(roots)):
+        for j in range(i + 1, len(roots)):
+            a, b = roots[i], roots[j]
+            if not (a.fixed and b.fixed) and _intervals_intersect(a.set, b.set):
+                return False
+    return True
+
+
+@dataclass(frozen=True)
+class _DelimiterGuard:
+    """Delimiter-guarded repeat (rule C-2, AD-13).
+
+    The set of a required, unquantified single-character atom `D` that starts (`lead`) or ends
+    (`trail`) a group body and is disjoint from every other body element.
+    """
+
+    lead: tuple[Interval, ...] | None
+    trail: tuple[Interval, ...] | None
+
+
+@dataclass(frozen=True)
 class _AtomInfo:
     min_width: int
     max_width: float  # int or math.inf
@@ -74,6 +114,18 @@ class _AtomInfo:
     tail: tuple[_RepeatEntry, ...] = ()
     # Union of every char the atom can match (None -> first_chars).
     all_chars: tuple[Interval, ...] | None = None
+    # True for a single-character atom (literal, escape, class, `.`, `\s`, `\S`), never a group.
+    char_atom: bool = False
+    # True when the atom is, or contains, a lookahead or lookbehind.
+    has_lookaround: bool = False
+    # Delimiter `D` of a single-branch group body that has one.
+    guard: _DelimiterGuard | None = None
+    # Variable-length elements of the atom's content (condition 3 of AD-13).
+    vnodes: tuple[_VarNode, ...] = ()
+    # An optional quantifier over a nullable atom: two parses of the empty string in Python `re`.
+    empty_ambiguous: bool = False
+    # Every pair of unrelated nodes in `vnodes` is disjoint (computed bottom-up).
+    vnodes_ok: bool = True
 
 
 class _ParseRejectError(Exception):
@@ -259,11 +311,15 @@ class _PortableRegexParser:
         max_width = max(b.max_width for b in branches)
         has_variable_repeat = any(b.has_variable_repeat for b in branches)
         has_overlapping_alt = any(b.has_overlapping_alt for b in branches)
+        has_lookaround = any(b.has_lookaround for b in branches)
+        empty_ambiguous = any(b.empty_ambiguous for b in branches)
         all_first: list[Interval] = []
         all_head: list[_RepeatEntry] = []
         all_tail: list[_RepeatEntry] = []
         all_all: list[Interval] = []
+        all_vnodes: list[_VarNode] = []
         for b in branches:
+            all_vnodes.extend(b.vnodes)
             all_first.extend(b.first_chars)
             all_head.extend(b.head)
             all_tail.extend(b.tail)
@@ -300,6 +356,10 @@ class _PortableRegexParser:
             head=tuple(all_head),
             tail=tuple(all_tail),
             all_chars=_merge_intervals(all_all),
+            has_lookaround=has_lookaround,
+            empty_ambiguous=empty_ambiguous,
+            vnodes=tuple(all_vnodes),
+            vnodes_ok=all(b.vnodes_ok for b in branches) and _roots_disjoint(all_vnodes),
         )
 
     def _parse_branch(self, depth: int) -> _AtomInfo:
@@ -321,6 +381,14 @@ class _PortableRegexParser:
         head_open = True
         head_acc: list[_RepeatEntry] = []
         all_acc: list[Interval] = []
+        # Per top-level element: whether it is an unquantified single-character atom, and its set.
+        elem_is_d: list[bool] = []
+        elem_sets: list[tuple[Interval, ...]] = []
+        branch_lookaround = False
+        empty_ambiguous = False
+        inner_ok = True
+        body_nodes: list[_VarNode] = []
+        elem_nodes: list[tuple[bool, tuple[Interval, ...], tuple[_VarNode, ...]]] = []
 
         while self._pos < self._length:
             ch = self._peek()
@@ -336,7 +404,7 @@ class _PortableRegexParser:
                     raise _ParseRejectError("invalid_syntax")
                 q_min, q_max = quant
                 if q_max > 1:
-                    if atom.has_variable_repeat:
+                    if atom.has_variable_repeat and atom.guard is None:
                         raise _ParseRejectError("nested_quantifier")
                     if atom.min_width == 0 and math.isinf(q_max):
                         raise _ParseRejectError("nested_quantifier")
@@ -376,6 +444,15 @@ class _PortableRegexParser:
             e_all: tuple[Interval, ...] = (
                 atom.all_chars if atom.all_chars is not None else atom.first_chars
             )
+            # A quantified group with a nested variable repeat is only here because its body has
+            # a delimiter.
+            guarded_group = (
+                quant is not None
+                and quant[1] > 1
+                and atom.has_variable_repeat
+                and atom.guard is not None
+                and not atom.is_assertion
+            )
             if quant is not None and not atom.is_assertion:
                 qn_min, qn_max = quant
                 if qn_max == 0:
@@ -389,6 +466,36 @@ class _PortableRegexParser:
                     )
                     e_head = (entry,)
                     e_tail = (entry,)
+            if guarded_group and quant is not None and atom.guard is not None:
+                # Neighbour rule on the group as a whole, with the group's own quantifier: the
+                # leading set (`D` when `D` starts the body, else the body's first chars) both leads
+                # the group and can follow its last iteration; the trailing set is `D` when `D` ends
+                # the body, else the body's own trailing repeats, which recur in every iteration
+                # and so take the group's quantifier.
+                g_min, g_max = quant
+                g_open = math.isinf(g_max) or g_max > _OPEN_REPEAT_BOUND
+                g_var = g_min != g_max
+
+                def _at(dset: tuple[Interval, ...]) -> _RepeatEntry:
+                    return _RepeatEntry(
+                        set=tuple(dset),
+                        o=1 if (g_var and g_open) else 0,
+                        p=int(g_max) - g_min + 1 if (g_var and not g_open) else 1,
+                    )
+
+                lead_e = _at(atom.guard.lead if atom.guard.lead is not None else atom.first_chars)
+                e_head = (lead_e,) if atom.guard.lead is not None else (lead_e, *atom.head)
+                e_tail = (
+                    (lead_e, _at(atom.guard.trail))
+                    if atom.guard.trail is not None
+                    else (
+                        lead_e,
+                        *(
+                            _RepeatEntry(set=t.set, o=max(t.o, lead_e.o), p=t.p * lead_e.p)
+                            for t in atom.tail
+                        ),
+                    )
+                )
             in_p = 1
             in_o = 0
             violated = False
@@ -396,15 +503,27 @@ class _PortableRegexParser:
                 for r in run:
                     if not _intervals_intersect(r.set, h.set):
                         continue
-                    if _intervals_intersect(cross, _complement_intervals(_merge_intervals(h.set))):
+                    # A guarded group crosses an absorbed separator unless none of its chars can
+                    # match it.
+                    if guarded_group:
+                        pinned = len(cross) > 0 and not _intervals_intersect(
+                            cross, _merge_intervals(e_all)
+                        )
+                    else:
+                        pinned = _intervals_intersect(
+                            cross, _complement_intervals(_merge_intervals(h.set))
+                        )
+                    if pinned:
                         continue
                     in_p = max(in_p, r.p)
                     in_o = max(in_o, r.o)
                     if h.o + r.o >= 2 or h.p * r.p > _REPEAT_PRODUCT_LIMIT:
                         violated = True
             if violated and self._exact:
-                # Top-level overlap followed only by nullable elements cannot backtrack.
-                if depth > 0:
+                # Top-level overlap followed only by nullable elements cannot backtrack. A
+                # delimiter-guarded group is the exception: its overlap with the preceding repeat
+                # rejects.
+                if depth > 0 or guarded_group:
                     raise _ParseRejectError("polynomial_backtracking")
                 min_violation_idx = min(min_violation_idx, elem_idx)
             e_tail_p = tuple(
@@ -428,6 +547,19 @@ class _PortableRegexParser:
                 if elem.min_width > 0:
                     head_open = False
             all_acc.extend(e_all)
+            elem_is_d.append(quant is None and atom.char_atom)
+            elem_sets.append(e_all)
+            if atom.has_lookaround:
+                branch_lookaround = True
+            if atom.empty_ambiguous or (
+                quant is not None and quant[0] == 0 and quant[1] > 0 and atom.min_width == 0
+            ):
+                empty_ambiguous = True
+            if not (quant is not None and quant[1] == 0):
+                inner_ok = inner_ok and atom.vnodes_ok
+                elem_nodes.append(
+                    (elem.min_width != elem.max_width, _merge_intervals(e_all), atom.vnodes)
+                )
 
             min_width += elem.min_width
             if math.isinf(max_width) or math.isinf(elem.max_width):
@@ -453,6 +585,45 @@ class _PortableRegexParser:
         if min_violation_idx < last_required_idx:
             raise _ParseRejectError("polynomial_backtracking")
 
+        # Rule C-2 (AD-13): `D` starts or ends the body, is an unquantified single-character atom
+        # (so it sits outside every optional quantifier and alternation branch), and its set is
+        # disjoint from the union of every other element's set. A body with a lookaround gets no
+        # `D`.
+        def _delimiter_at(idx: int) -> tuple[Interval, ...] | None:
+            if branch_lookaround or not elem_is_d[idx]:
+                return None
+            others = [iv for i, ivs in enumerate(elem_sets) if i != idx for iv in ivs]
+            dset = elem_sets[idx]
+            return None if _intervals_intersect(dset, _merge_intervals(others)) else dset
+
+        # Condition 3 (unambiguous iteration). `D` is disjoint from every other element, so it fixes
+        # each iteration's boundaries; one iteration string must also have exactly one parse:
+        # - variable-length elements (at every depth; never an element against its own ancestors
+        #   or descendants) have pairwise disjoint char sets;
+        # - a fixed-length element between two variable-length elements of its branch overlaps no
+        #   variable-length element (`a+[ab]b+` parses `aabb` twice); one before the first or
+        #   after the last variable-length element is anchored by `D` and may overlap anything;
+        # - no optional quantifier applies to a nullable atom (`(?:a?)?` matches the empty string
+        #   twice in Python `re`).
+        # A node's set covers its descendants' sets, so comparing the roots of each level and
+        # taking each child's flag checks every unrelated pair. When it fails the group gets no
+        # guard and keeps the nested-quantifier verdict.
+        var_idx = [i for i, e in enumerate(elem_nodes) if e[0]]
+        first_var = var_idx[0] if var_idx else -1
+        last_var = var_idx[-1] if var_idx else -1
+        for i, (variable, eset, content) in enumerate(elem_nodes):
+            if variable:
+                body_nodes.append(_VarNode(eset, content))
+            elif first_var < i < last_var and len(eset) > 0:
+                body_nodes.append(_VarNode(eset, content, fixed=True))
+            else:
+                body_nodes.extend(content)
+        vnodes_ok = inner_ok and _roots_disjoint(body_nodes)
+        unambiguous = not empty_ambiguous and vnodes_ok
+        lead = _delimiter_at(0) if unambiguous and len(elem_sets) >= 2 else None
+        trail = _delimiter_at(len(elem_sets) - 1) if unambiguous and len(elem_sets) >= 2 else None
+        guard = _DelimiterGuard(lead, trail) if (lead is not None or trail is not None) else None
+
         return _AtomInfo(
             min_width=min_width,
             max_width=max_width,
@@ -464,6 +635,11 @@ class _PortableRegexParser:
             head=tuple(head_acc),
             tail=run,
             all_chars=_merge_intervals(all_acc),
+            has_lookaround=branch_lookaround,
+            empty_ambiguous=empty_ambiguous,
+            vnodes_ok=vnodes_ok,
+            guard=guard,
+            vnodes=tuple(body_nodes),
         )
 
     def _parse_atom(self, depth: int) -> _AtomInfo:
@@ -475,10 +651,10 @@ class _PortableRegexParser:
             return _AtomInfo(0, 0, False, False, (), None, True)
         if ch == ".":
             self._pos += 1
-            return _AtomInfo(1, 1, False, False, self._dot_set(), None, False)
+            return _AtomInfo(1, 1, False, False, self._dot_set(), None, False, char_atom=True)
         if ch == "[":
             intervals = self._parse_char_class()
-            return _AtomInfo(1, 1, False, False, intervals, None, False)
+            return _AtomInfo(1, 1, False, False, intervals, None, False, char_atom=True)
         if ch == "(":
             return self._parse_group(depth)
         if ch == "\\":
@@ -486,7 +662,7 @@ class _PortableRegexParser:
 
         self._pos += 1
         cp = ord(ch)
-        return _AtomInfo(1, 1, False, False, ((cp, cp),), ch, False)
+        return _AtomInfo(1, 1, False, False, ((cp, cp),), ch, False, char_atom=True)
 
     def _parse_group(self, depth: int) -> _AtomInfo:
         self._pos += 1  # consume '('
@@ -505,7 +681,7 @@ class _PortableRegexParser:
         if nxt in ("=", "!"):
             self._pos += 1
             self._parse_alternation(depth + 1, expect_close_paren=True)
-            return _AtomInfo(0, 0, False, False, (), None, True)
+            return _AtomInfo(0, 0, False, False, (), None, True, has_lookaround=True)
 
         if nxt == "<":
             after = self._peek(1)
@@ -514,7 +690,7 @@ class _PortableRegexParser:
                 body = self._parse_alternation(depth + 1, expect_close_paren=True)
                 if body.min_width != body.max_width or not math.isfinite(body.max_width):
                     raise _ParseRejectError("variable_width_lookbehind")
-                return _AtomInfo(0, 0, False, False, (), None, True)
+                return _AtomInfo(0, 0, False, False, (), None, True, has_lookaround=True)
             raise _ParseRejectError("named_capture_group")
 
         if nxt == "P":
@@ -556,13 +732,15 @@ class _PortableRegexParser:
             raise _ParseRejectError("named_backreference")
         if ch == "s":
             self._pos += 1
-            return _AtomInfo(1, 1, False, False, self._ws_set(), None, False)
+            return _AtomInfo(1, 1, False, False, self._ws_set(), None, False, char_atom=True)
         if ch == "S":
             self._pos += 1
-            return _AtomInfo(1, 1, False, False, self._non_ws_set(), None, False)
+            return _AtomInfo(
+                1, 1, False, False, self._non_ws_set(), None, False, char_atom=True
+            )
 
         cp = self._consume_single_char_escape(in_char_class=False)
-        return _AtomInfo(1, 1, False, False, ((cp, cp),), chr(cp), False)
+        return _AtomInfo(1, 1, False, False, ((cp, cp),), chr(cp), False, char_atom=True)
 
     def _consume_single_char_escape(self, *, in_char_class: bool) -> int:
         ch = self._peek()

@@ -10,7 +10,7 @@ import * as harness from './_run-guard-harness.mjs';
 //    and each unit is normalized once per call (tests below); the prepared document is real.
 //  - Task 002-31 (operator decision 2026-12-02: the compiled-policy cache is Python-only): TS keeps
 //    compiling on every call, so the compile counter stays 5 for five calls (TC-UNIT-01).
-//  - Still a STUB value: Task 002-35 asserts `expected_safe` instead of the stub verdict (TC-E2E-02).
+//  - Task 002-35 is done: TC-E2E-02 asserts `expected_safe` for every vector of corpus/redos.json.
 //  - Task 002-33 keeps TC-UNIT-03 as it is.
 const require = createRequire(import.meta.url);
 const readJson = (rel) => JSON.parse(fs.readFileSync(new URL(`../../${rel}`, import.meta.url), 'utf8'));
@@ -47,6 +47,49 @@ const REDOS_EXPECTED = {
   'reject-word-optional-space': [String.raw`(?:\w+\s?)*`, false],
   'reject-letters-optional-space': [String.raw`(?:[a-z]+\s?)*`, false],
   'accept-optional-a-then-b': ['(a?b)+', true],
+  'accept-negated-class-delimiter': [String.raw`(?:[^.]+\.)+`, true],
+  'accept-capture-group-then-delimiter': ['(?:([a-z]+)-)+', true],
+  'accept-noncapture-group-then-delimiter': ['(?:(?:[a-z]+)-)+', true],
+  'accept-leading-delimiter': ['(?:-[a-z]+)+', true],
+  'accept-delimiter-class': ['(?:[a-z]+[-_])+', true],
+  'accept-whitespace-delimiter': [String.raw`(?:[a-z]+\s)+`, true],
+  'reject-two-char-delimiter-overlap': ['(?:[a-z]+ab)+', false],
+  'reject-dot-delimiter-overlap': [String.raw`(?:.+\.)+`, false],
+  'reject-delimiter-in-alternation': ['(?:[a-z]+(?:-|_))+', false],
+  'reject-alternation-first': ['(?:-|[a-z]+)+', false],
+  'reject-optional-hyphen': ['(?:[a-z]+-?)+', false],
+  'reject-quantified-delimiter-range': ['(?:[a-z]+-{1,2})+', false],
+  'reject-quantified-delimiter-plus': ['(?:[a-z]+-+)+', false],
+  'reject-delimiter-both-ends': ['(?:-[a-z]+-)+', false],
+  'reject-leading-delimiter-overlaps-neighbour': ['[a-z-]+(?:-[a-z]+)*', false],
+  'reject-lookahead-in-body': ['(?:-[a-z]+(?=x))+', false],
+  'accept-disjoint-variables': ['(?:[a-z]+[0-9]+-)+', true],
+  'accept-fixed-atom-overlaps-variable-leading': ['(?:a[a-z]+-)+', true],
+  'accept-fixed-atom-overlaps-variable-trailing': ['(?:[a-z]+a-)+', true],
+  'accept-disjoint-optionals': ['(?:a?b?-)+', true],
+  'reject-ambiguous-optional-triple': ['(?:a?a?a?-)+', false],
+  'reject-ambiguous-letters-optional': ['(?:[a-z]+[a-z]?-)+', false],
+  'reject-ambiguous-split-letters': ['(?:[a-z]+[0-9]?[a-z]+-)+', false],
+  'reject-ambiguous-nested-group': ['(?:(?:a?a?)-)+', false],
+  'reject-ambiguous-fixed-between': ['(?:[a-z]?x[a-z]?-)+', false],
+  'reject-ambiguous-class-overlap': ['(?:a?[ab]?-)+', false],
+  'reject-ambiguous-bounded-digits': [String.raw`(?:[0-9]{1,3}[0-9]{1,2}\.)+`, false],
+  'reject-fixed-between-overlapping-variables': ['(?:a+[ab]b+-)+', false],
+  'reject-fixed-between-identifier-shape': ['^(?:[a-z]+[a-z0-9][0-9]+-)+$', false],
+  'reject-fixed-between-leading-delimiter': ['(?:-a+[ab]b+)+', false],
+  'reject-optional-over-nullable': ['(?:(?:a?)?-)+', false],
+  'reject-consecutive-guarded-groups': ['(?:[a-z]+-)+(?:[a-z]+-)+!', false],
+  'reject-consecutive-leading-delimiter-groups': ['(?:-[a-z]+)+(?:-[a-z]+)+!', false],
+  'reject-consecutive-bounded-head-groups': ['(?:x{1,2}0)+(?:x{1,2}0)+!', false],
+  'reject-continuation-reenters-iteration': ['(?:[a-z]+-)+[a-z]+-[a-z-]*!', false],
+  'reject-separator-crossed-by-group': ['[a-z-]*-(?:[a-z]+-)+$', false],
+  'reject-class-separator-crossed-by-group': [String.raw`\S+[^a](?:[0-9]+[x-])+!`, false],
+  'accept-optional-non-nullable-group': ['(?:(?:a+)?-)+', true],
+  'accept-consecutive-disjoint-groups': ['(?:[a-z]+-)+(?:[0-9]+_)+!', true],
+  'reject-bounded-trailing-repeat-recurs': ['(?:-a?)+(?:a-+)+!', false],
+  'reject-bounded-trailing-class-recurs': [String.raw`(?:\s[ab]?)+(?:a\n+)+!`, false],
+  'reject-bounded-trailing-range-recurs': ['(?:-[a-z]{0,3})+(?:ab-+)+!', false],
+  'accept-bounded-trailing-pinned': ['(?:-a?)+a-+!', true],
 };
 
 for (const rt of ['esm', 'cjs']) {
@@ -207,14 +250,14 @@ for (const rt of ['esm', 'cjs']) {
     );
   });
 
-  test(`TC-E2E-02 (${rt}): corpus/redos.json yields the stub verdict safe=false for all seven vectors`, () => {
-    assert.equal(REDOS.vectors.length, 7);
+  test(`TC-E2E-02 (${rt}): corpus/redos.json yields expected_safe for all ${Object.keys(REDOS_EXPECTED).length} vectors`, () => {
+    assert.equal(REDOS.vectors.length, Object.keys(REDOS_EXPECTED).length);
     assert.deepEqual(Object.keys(REDOS.vectors[0]).sort(), ['expected_safe', 'id', 'pattern']);
     for (const v of REDOS.vectors) {
       const [pattern, expectedSafe] = REDOS_EXPECTED[v.id];
       assert.equal(v.pattern, pattern, `${v.id} pattern`);
       assert.equal(v.expected_safe, expectedSafe, `${v.id} expected_safe`);
-      assert.equal(redos[rt].checkRegexSafety(v.pattern).ok, false, `${v.id} stub verdict`);
+      assert.equal(redos[rt].checkRegexSafety(v.pattern).ok, expectedSafe, `${v.id} verdict`);
     }
     assert.deepEqual(REDOS.vectors.map((v) => v.id).sort(), Object.keys(REDOS_EXPECTED).sort());
   });
