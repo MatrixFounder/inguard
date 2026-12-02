@@ -48,8 +48,8 @@ and the helpers around the consumer's LLM call.
      stage (AC-15.7).
   3. Figure 2, the helpers around the consumer's own LLM call (AC-15.5): untrusted input; nonce
      fencing; the consumer's LLM call; `checkOutput` on the model output; secret redaction; the
-     tool policy deciding a tool call. The sidecar is drawn as a separate local process that
-     serves the classifier prefilter of figure 1.
+     tool policy deciding a tool call. The sidecar is drawn as a separate process, on the same
+     host or remote, that serves the classifier prefilter of figure 1.
   4. One line per helper of figure 2, each with a link to its README section (AC-15.7).
 - **Figure rules (AC-15.6).** Load the `mermaid-authoring-guidelines` skill before drawing. Each
   figure follows the skill:

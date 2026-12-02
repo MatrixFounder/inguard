@@ -343,7 +343,7 @@ One item maps one RTM requirement of [TASK.md](TASK.md) §1 to its tasks:
   - Priority: High
   - Dependencies: Task 002-08, Task 002-09, Task 002-10, Task 002-13, Task 002-15,
     Task 002-17, Task 002-18, Task 002-23, Task 002-29, Task 002-36
-- [ ] [R-15] **Task 002-39** — README table of contents and how-it-works figures
+- [x] [R-15] **Task 002-39** — README table of contents and how-it-works figures
   (`[DOCUMENTATION]`)
   - Use Cases: UC-1, UC-2
   - Description File: [002-39](tasks/task-002-39-docs-readme-toc-figures.md)
@@ -420,7 +420,7 @@ The `v0.2.0` tag is an operator action after the merge (TASK §3).
     {"id": "002-19", "title": "Rename test fixtures", "stage": "Stage 3 Test infra", "est": 2, "deps": [], "status": "done"},
     {"id": "002-20", "title": "Parity runner residuals", "stage": "Stage 3 Test infra", "est": 3, "deps": [], "status": "done"},
     {"id": "002-21", "title": "Unicode full-set sweeps", "stage": "Stage 3 Test infra", "est": 3, "deps": ["002-17"], "status": "done"},
-    {"id": "002-22", "title": "BPE fixture live test", "stage": "Stage 3 Test infra", "est": 3, "deps": ["002-10", "002-19"], "status": "not-started"},
+    {"id": "002-22", "title": "BPE fixture live test", "stage": "Stage 3 Test infra", "est": 3, "deps": ["002-10", "002-19"], "status": "in-progress"},
     {"id": "002-23", "title": "Deny proxy, harness", "stage": "Stage 3 Test infra", "est": 3, "deps": ["002-10"], "status": "done"},
     {"id": "002-24", "title": "Hash locks and bounds", "stage": "Stage 4 CI supply chain", "est": 4, "deps": [], "status": "done"},
     {"id": "002-25", "title": "Hashed CI installs", "stage": "Stage 4 CI supply chain", "est": 4, "deps": ["002-01", "002-19", "002-24"], "status": "done"},
@@ -437,7 +437,7 @@ The `v0.2.0` tag is an operator action after the merge (TASK §3).
     {"id": "002-35", "title": "ReDoS delimiter repeats", "stage": "Stage 5 Performance", "est": 3, "deps": ["002-07"], "status": "not-started"},
     {"id": "002-36", "title": "Version 0.2.0", "stage": "Stage 6 Docs release", "est": 2, "deps": ["002-24"], "status": "done"},
     {"id": "002-37", "title": "README and CHANGELOG", "stage": "Stage 6 Docs release", "est": 4, "deps": ["002-08", "002-09", "002-10", "002-13", "002-15", "002-17", "002-18", "002-23", "002-29", "002-36"], "status": "done"},
-    {"id": "002-39", "title": "README TOC and figures", "stage": "Stage 6 Docs release", "est": 2, "deps": ["002-37"], "status": "not-started"},
+    {"id": "002-39", "title": "README TOC and figures", "stage": "Stage 6 Docs release", "est": 2, "deps": ["002-37"], "status": "done"},
     {"id": "002-38", "title": "Ledger closure, release", "stage": "Stage 6 Docs release", "est": 4, "deps": ["002-20", "002-21", "002-22", "002-30", "002-31", "002-32", "002-33", "002-34", "002-35", "002-37", "002-39"], "status": "not-started"}
   ]
 }
@@ -480,7 +480,7 @@ gantt
   section Stage 3 Test infra
     002-19 Rename test fixtures:done, t002x19, 0, 2ms
     002-20 Parity runner residuals:done, t002x20, 0, 3ms
-    002-22 BPE fixture live test:t002x22, 6, 3ms
+    002-22 BPE fixture live test:active, t002x22, 6, 3ms
     002-23 Deny proxy, harness:done, t002x23, 6, 3ms
     002-21 Unicode full-set sweeps:done, t002x21, 19, 3ms
   section Stage 4 CI supply chain
@@ -501,7 +501,7 @@ gantt
   section Stage 6 Docs release
     002-36 Version 0.2.0:done, t002x36, 4, 2ms
     002-37 README and CHANGELOG:done, crit, t002x37, 21, 4ms
-    002-39 README TOC and figures:crit, t002x39, 25, 2ms
+    002-39 README TOC and figures:done, crit, t002x39, 25, 2ms
     002-38 Ledger closure, release:crit, t002x38, 27, 4ms
 ```
 
@@ -509,14 +509,13 @@ Legend: green fill — done · amber fill — in progress · white fill — not 
 
 Ready to start — every dependency done:
 
-- **002-39** README TOC and figures — 2 h, critical path
 - **002-27b** IaC scan gate — 3 h, slack 3 h, in progress
 - **002-34** Parallel probe test — 2 h, slack 6 h
-- **002-22** BPE fixture live test — 3 h, slack 18 h
+- **002-22** BPE fixture live test — 3 h, slack 18 h, in progress
 - **002-31** Tool policy cache — 3 h, slack 21 h, in progress
 - **002-35** ReDoS delimiter repeats — 3 h, slack 21 h
 
-Critical path — 31 h by estimates, 7 of 9 tasks done, 13 h remaining: 002-01 → 002-11 → 002-12 → 002-13 → 002-14 → 002-15 → 002-37 → 002-39 → 002-38.
+Critical path — 31 h by estimates, 8 of 9 tasks done, 13 h remaining: 002-01 → 002-11 → 002-12 → 002-13 → 002-14 → 002-15 → 002-37 → 002-39 → 002-38.
 
 <!-- generated:plan-gantt-end -->
 

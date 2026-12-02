@@ -912,3 +912,33 @@ orchestrator re-computed on return; the orchestrator ran the regression evidence
   `smoke-install-ts` passes; register scan of README and CHANGELOG 0 warn; cherry-picked as
   `4f5c2e0`. The pending gate 9 and SBOM amendments of `deployment-and-ci-cd.md` and `security.md`
   were set aside as a patch and reapplied with a 3-way merge after the cherry-pick (clean).
+- **CI:** run `46874153764` on `50755c7`: all jobs green.
+
+## 002-39 — README table of contents and "How it works" figures (stream s3, worktree `injection-guard-s3`)
+
+- **Round 1** (worktree fingerprint `23edfaa4cece`, match): CHANGES_REQUESTED, not critical. The
+  reviewer checked each stage and edge against `runGuard.ts`, `run_guard.py`, `decide.ts` and
+  `output/index.ts`. MAJOR: figure 2's "if not hold" let `stop` through (`stop` ranks above `hold`);
+  figure 2 drew `checkOutput → redactSecrets` as a data flow, but `checkOutput` only finds secrets
+  and returns findings, and the consumer's use of `redactSecrets` is redaction on ingress (UC-3);
+  figure 1 did not say that L1 hits and prefilter scores only mark windows for the judge (their
+  findings carry `severity: null`). 8 MINOR: fail-closed wording ("under the shipped policy",
+  `ALWAYS_HOLD` codes), the A5 critical retry in the text, the Windows stage calls the sidecar,
+  legends as lists naming every border, two explanation links, and three test gaps (Python names at
+  column 0, anchors de-duplicated over all heading levels, the AC-15.3 placement asserted). Outside
+  the diff: the TS quick start forwarded the input on `stop`.
+- **Fix round 1:** the developer verified the reviewer's proposed README against the code
+  (`ALWAYS_HOLD`, `ACTION_RANK`, the schema keys, the `component-normalize` anchor) and took it; the
+  quick start now checks `hold` or `stop`.
+- **Round 2** (`c263aaa58bb8`, match): all round-1 findings closed. MINOR-A: "separate local
+  process" contradicted README Topologies (b) and (c); the sidecar is now "a separate process, on
+  the same host or remote" in 4 places, and AC-15.5 and the task file carry the same wording.
+  MINOR-B: the anchor sample did not pin the `while` loop or `\p{M}`; the sample now has a
+  decomposed `Café` and pre-suffixed collisions. Bounded follow-up verified by the
+  orchestrator (README equal to the reviewer's proposal plus two cosmetic line joins; test mutants
+  T1, T2, T3, T5 killed).
+- **Integration:** regression on `1e6db13` (fingerprint before commit `e15b55c1710f`): `npm test`
+  666 (665 pass, 1 opt-in skip), `pytest` 995 passed / 5 skipped, `run-parity` 1488 / 0,
+  `smoke-install-ts` passes, `lint_mermaid` 0 / 0, register scan 0 warn; fast-forwarded onto
+  `50755c7`. Figures rendered in mermaid 11.17.2 (light and dark) and 10.9.8. TC-E2E-01 (GitHub
+  render on the pull request head) is checked after the push.

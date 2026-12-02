@@ -858,7 +858,8 @@ Added to TASK 002 by the operator on 2026-12-02. It has no ledger record.
   policy.
 - AC-15.5 — figure 2 shows where the helpers act around the consumer's own LLM call: nonce
   fencing of the input, `checkOutput` on the model output, secret redaction, and the tool policy.
-  It shows the sidecar as a separate local process that serves the classifier prefilter.
+  It shows the sidecar as a separate process, on the same host or remote, that serves the
+  classifier prefilter.
 - AC-15.6 — both figures follow the `mermaid-authoring-guidelines` skill: `accTitle` and
   `accDescr`, a legend for every node and edge kind used, and a clean run of `lint_mermaid.py`.
   They carry no colour that a GitHub light or dark theme makes unreadable. Every identifier shown
