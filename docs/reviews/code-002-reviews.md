@@ -884,3 +884,31 @@ orchestrator re-computed on return; the orchestrator ran the regression evidence
   shell moved it to the background), `smoke-install-ts` passes; cherry-picked as `0dca714`.
   Architecture: the WI-3 bullet of `interfaces-and-contract-rules.md` and `functional-architecture.md`
   describe the hybrid, the per-runtime constants and the memory bound.
+- **CI:** run `46867662724` on `913914c` failed gate 3 (Python 3.12 and 3.14) in the two Python
+  memory-child tests: on Linux `ru_maxrss` kept the pre-exec peak of the forked pytest process
+  (333 and 336 MB against 130 and 300) — filed and fixed as Q-18 (`a5e0acb`, `VmHWM`). Run
+  `46869815114` on `a5e0acb`: all jobs green.
+
+## 002-37 — README, CHANGELOG `0.2.0`, ARCHITECTURE check (stream s3, worktree `injection-guard-s3`)
+
+- **Round 1** (worktree fingerprint `3829c29cc22b`, match): CHANGES_REQUESTED, not critical. The
+  reviewer ran every README example verbatim (TS ESM, CJS and Python) against a live loopback
+  sidecar (all exit 0) and probed each CHANGELOG claim against a `0.1.0` build (`git archive
+  a2ba8a7`) and the current code. MAJOR: the `0.1.0` behaviour for static URL defects was described
+  wrongly (remote `http:`, userinfo, `127.1`, `localhost.` and long URLs worked in `0.1.0`); the
+  `allowInsecureHttp` rule was wrong (`false`, `null` and absent are valid); the strict YAML subset
+  list was incomplete; a breaking change was missing (a pattern literal the L1 view never produces,
+  such as `é` in English packs, stops matching and fails lint with `literal_not_in_folded_view`);
+  the `certifi` floor was missing. 13 MINOR accuracy and form items.
+- **Fix round 1:** all corrected. The orchestrator's brief did not carry the reviewer's exact
+  replacement texts for item 7, m-1, m-6 and m-7; the developer wrote them and verified them
+  against the code and the probes.
+- **Round 2** (`0411b624a8e0`, match): all 18 round-1 findings closed; the four developer-written
+  passages are true. Four MINOR text corrections (n-1 corrects the reviewer's own round-1 wording:
+  only `U+1680`, `U+2800` and precomposed letters matched in `0.1.0` and no longer match) were
+  applied by the orchestrator from the reviewer's exact text.
+- **Integration:** rebased onto `a5e0acb` without conflicts; regression on the combined tree `npm
+  test` 661 (660 pass, 1 opt-in skip), `pytest` 995 passed / 5 skipped, `run-parity` 1488 / 0,
+  `smoke-install-ts` passes; register scan of README and CHANGELOG 0 warn; cherry-picked as
+  `4f5c2e0`. The pending gate 9 and SBOM amendments of `deployment-and-ci-cd.md` and `security.md`
+  were set aside as a patch and reapplied with a 3-way merge after the cherry-pick (clean).

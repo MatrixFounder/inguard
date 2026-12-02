@@ -336,7 +336,7 @@ One item maps one RTM requirement of [TASK.md](TASK.md) §1 to its tasks:
   - Description File: [002-36](tasks/task-002-36-release-version-0-2-0.md)
   - Priority: High
   - Dependencies: Task 002-24
-- [ ] [R-03] [R-04] [R-06] [R-07] [R-08] [R-09] [R-10] [R-11] [R-14] **Task 002-37** — README,
+- [x] [R-03] [R-04] [R-06] [R-07] [R-08] [R-09] [R-10] [R-11] [R-14] **Task 002-37** — README,
   CHANGELOG, and the ARCHITECTURE check of the feature tasks (`[DOCUMENTATION]`)
   - Use Cases: UC-1, UC-2
   - Description File: [002-37](tasks/task-002-37-docs-readme-changelog.md)
@@ -430,13 +430,13 @@ The `v0.2.0` tag is an operator action after the merge (TASK §3).
     {"id": "002-28", "title": "SBOM artifacts", "stage": "Stage 4 CI supply chain", "est": 3, "deps": ["002-27b"], "status": "in-progress"},
     {"id": "002-29", "title": "Container port and stop", "stage": "Stage 4 CI supply chain", "est": 3, "deps": ["002-09", "002-10", "002-19", "002-25"], "status": "done"},
     {"id": "002-30", "title": "arm64 container gate", "stage": "Stage 4 CI supply chain", "est": 3, "deps": ["002-24", "002-28", "002-29"], "status": "not-started"},
-    {"id": "002-31", "title": "Tool policy cache", "stage": "Stage 5 Performance", "est": 3, "deps": ["002-07"], "status": "not-started"},
+    {"id": "002-31", "title": "Tool policy cache", "stage": "Stage 5 Performance", "est": 3, "deps": ["002-07"], "status": "in-progress"},
     {"id": "002-32", "title": "Prepared document", "stage": "Stage 5 Performance", "est": 3, "deps": ["002-07", "002-15"], "status": "done"},
     {"id": "002-33", "title": "Encode-variant automaton", "stage": "Stage 5 Performance", "est": 4, "deps": ["002-07"], "status": "done"},
     {"id": "002-34", "title": "Parallel probe test", "stage": "Stage 5 Performance", "est": 2, "deps": ["002-17"], "status": "not-started"},
     {"id": "002-35", "title": "ReDoS delimiter repeats", "stage": "Stage 5 Performance", "est": 3, "deps": ["002-07"], "status": "not-started"},
     {"id": "002-36", "title": "Version 0.2.0", "stage": "Stage 6 Docs release", "est": 2, "deps": ["002-24"], "status": "done"},
-    {"id": "002-37", "title": "README and CHANGELOG", "stage": "Stage 6 Docs release", "est": 4, "deps": ["002-08", "002-09", "002-10", "002-13", "002-15", "002-17", "002-18", "002-23", "002-29", "002-36"], "status": "in-progress"},
+    {"id": "002-37", "title": "README and CHANGELOG", "stage": "Stage 6 Docs release", "est": 4, "deps": ["002-08", "002-09", "002-10", "002-13", "002-15", "002-17", "002-18", "002-23", "002-29", "002-36"], "status": "done"},
     {"id": "002-39", "title": "README TOC and figures", "stage": "Stage 6 Docs release", "est": 2, "deps": ["002-37"], "status": "not-started"},
     {"id": "002-38", "title": "Ledger closure, release", "stage": "Stage 6 Docs release", "est": 4, "deps": ["002-20", "002-21", "002-22", "002-30", "002-31", "002-32", "002-33", "002-34", "002-35", "002-37", "002-39"], "status": "not-started"}
   ]
@@ -493,14 +493,14 @@ gantt
     002-28 SBOM artifacts:active, t002x28, 18, 3ms
     002-30 arm64 container gate:t002x30, 21, 3ms
   section Stage 5 Performance
-    002-31 Tool policy cache:t002x31, 3, 3ms
+    002-31 Tool policy cache:active, t002x31, 3, 3ms
     002-33 Encode-variant automaton:done, t002x33, 3, 4ms
     002-35 ReDoS delimiter repeats:t002x35, 3, 3ms
     002-34 Parallel probe test:t002x34, 19, 2ms
     002-32 Prepared document:done, t002x32, 21, 3ms
   section Stage 6 Docs release
     002-36 Version 0.2.0:done, t002x36, 4, 2ms
-    002-37 README and CHANGELOG:active, crit, t002x37, 21, 4ms
+    002-37 README and CHANGELOG:done, crit, t002x37, 21, 4ms
     002-39 README TOC and figures:crit, t002x39, 25, 2ms
     002-38 Ledger closure, release:crit, t002x38, 27, 4ms
 ```
@@ -509,14 +509,14 @@ Legend: green fill — done · amber fill — in progress · white fill — not 
 
 Ready to start — every dependency done:
 
-- **002-37** README and CHANGELOG — 4 h, critical path, in progress
+- **002-39** README TOC and figures — 2 h, critical path
 - **002-27b** IaC scan gate — 3 h, slack 3 h, in progress
 - **002-34** Parallel probe test — 2 h, slack 6 h
 - **002-22** BPE fixture live test — 3 h, slack 18 h
-- **002-31** Tool policy cache — 3 h, slack 21 h
+- **002-31** Tool policy cache — 3 h, slack 21 h, in progress
 - **002-35** ReDoS delimiter repeats — 3 h, slack 21 h
 
-Critical path — 31 h by estimates, 6 of 9 tasks done, 13 h remaining: 002-01 → 002-11 → 002-12 → 002-13 → 002-14 → 002-15 → 002-37 → 002-39 → 002-38.
+Critical path — 31 h by estimates, 7 of 9 tasks done, 13 h remaining: 002-01 → 002-11 → 002-12 → 002-13 → 002-14 → 002-15 → 002-37 → 002-39 → 002-38.
 
 <!-- generated:plan-gantt-end -->
 
