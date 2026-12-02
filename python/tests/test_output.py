@@ -845,12 +845,25 @@ _CHILD_DUPS = r"""
 import json, resource, sys, tracemalloc
 sys.path.insert(0, sys.argv[1])
 sys.path.insert(0, sys.argv[2])
+# Peak RSS of this child in bytes. On Linux, ru_maxrss keeps the pre-exec peak of the forked parent
+# (the pytest process), so VmHWM of the new address space is read instead (Q-18); macOS ru_maxrss is
+# the child's own peak, in bytes.
+def _peak_rss_bytes():
+    try:
+        with open("/proc/self/status", encoding="ascii") as f:
+            for line in f:
+                if line.startswith("VmHWM:"):
+                    return int(line.split()[1]) * 1024
+    except OSError:
+        pass
+    v = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss
+    return v if sys.platform == "darwin" else v * 1024
 from inguard.output import CheckOutputOptions, ProtectedFragment, check_output
 from test_output import _filler, _random_text
 text = _random_text(900, 750)
 frags = tuple(ProtectedFragment(id=f"d{i}", text=text) for i in range(1000))
 found = len(check_output(_filler(30000), CheckOutputOptions(protected_fragments=frags, secrets=False)))
-rss = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss
+rss = _peak_rss_bytes()
 small = _random_text(900, 400)
 frags = tuple(ProtectedFragment(id=f"d{i}", text=small) for i in range(500))
 tracemalloc.start()
@@ -861,7 +874,6 @@ print(json.dumps({"found": found, "rss": rss, "traced_peak": peak}))
 
 
 def test_memory_1000_identical_fragments_stay_near_the_baseline_in_a_child_process() -> None:
-    import platform
     import subprocess
     import sys
 
@@ -875,7 +887,7 @@ def test_memory_1000_identical_fragments_stay_near_the_baseline_in_a_child_proce
     assert r.returncode == 0, r.stderr[-500:]
     res = json.loads(r.stdout.strip().splitlines()[-1])
     assert res["found"] == 0
-    rss = res["rss"] / 1e6 if platform.system() == "Darwin" else res["rss"] / 1e3
+    rss = res["rss"] / 1e6
     # HEAD and the streamed path stay near 51 MB; keeping a variant list per fragment took 582 MB.
     assert rss < 130, rss
     # Counted (tracemalloc) peak for 500 identical 400-char fragments: about 5 MB; keeping a variant list
@@ -970,6 +982,19 @@ _CHILD = r"""
 import json, resource, sys
 sys.path.insert(0, sys.argv[1])
 sys.path.insert(0, sys.argv[2])
+# Peak RSS of this child in bytes. On Linux, ru_maxrss keeps the pre-exec peak of the forked parent
+# (the pytest process), so VmHWM of the new address space is read instead (Q-18); macOS ru_maxrss is
+# the child's own peak, in bytes.
+def _peak_rss_bytes():
+    try:
+        with open("/proc/self/status", encoding="ascii") as f:
+            for line in f:
+                if line.startswith("VmHWM:"):
+                    return int(line.split()[1]) * 1024
+    except OSError:
+        pass
+    v = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss
+    return v if sys.platform == "darwin" else v * 1024
 from inguard.output import CheckOutputOptions, ProtectedFragment, check_output
 from inguard.output import _aho
 from test_output import _filler, _short_fragments, _one_big_fragment, _random_text, CYR
@@ -977,23 +1002,22 @@ res = {}
 _aho._reset_aho_stats()
 check_output(_filler(2100), CheckOutputOptions(protected_fragments=_one_big_fragment(CYR, 20000), secrets=False))
 res["big"] = _aho._aho_stats()
-res["big_rss"] = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss
+res["big_rss"] = _peak_rss_bytes()
 _aho._reset_aho_stats()
 uniq = tuple(ProtectedFragment(id=f"u{i}", text=_random_text(500 + i, 10000)) for i in range(30))
 check_output(_filler(2000), CheckOutputOptions(protected_fragments=uniq, secrets=False))
 res["uniq"] = _aho._aho_stats()
 res["uniq_peak"] = _aho._peak_live_units()
-res["uniq_rss"] = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss
+res["uniq_rss"] = _peak_rss_bytes()
 _aho._reset_aho_stats()
 check_output(_filler(1000000), CheckOutputOptions(protected_fragments=_short_fragments(), secrets=False))
 res["many"] = _aho._aho_stats()
-res["rss"] = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss
+res["rss"] = _peak_rss_bytes()
 print(json.dumps(res))
 """
 
 
 def test_memory_big_and_unique_fragments_and_short_fragment_shape_peak_rss_in_a_child_process() -> None:
-    import platform
     import subprocess
     import sys
 
@@ -1011,7 +1035,7 @@ def test_memory_big_and_unique_fragments_and_short_fragment_shape_peak_rss_in_a_
     assert res["many"]["builds"] == 1 and res["many"]["scans"] <= 2
 
     def mb(v: int) -> float:
-        return v / 1e6 if platform.system() == "Darwin" else v / 1e3
+        return v / 1e6
 
     # Generous peak-RSS bounds (counted, not timed). The automaton for the 20 KB fragment alone would
     # need over 450 MB; holding the variants of 30 unique 10 KB fragments at once took 443 MB (HEAD 73 MB).
