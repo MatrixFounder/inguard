@@ -824,3 +824,23 @@ orchestrator re-computed on return; the orchestrator ran the regression evidence
   opt-in skip), `pytest` 980 passed / 5 skipped, `run-parity` 1485 / 0, `smoke-install-ts` passes,
   the fixture current, no leftover proxy or sidecar; cherry-picked as `ba742a5`. Gate 7 and the
   parity sidecar wait are verified by the next CI run.
+- **CI:** run `46849403270` on `34103da`: all jobs green, including gate 7 and the parity job's
+  digest-checked sidecar wait; the Q-16 fix runs in gate 2 and gate 3.
+
+## 002-36 — version `0.2.0` in every manifest and constant (stream s3, worktree `injection-guard-s3`)
+
+- **Round 1** (worktree fingerprint `0f5121dd166f`, match): **APPROVED**, not critical. No other
+  version source exists (static `[project] version`, no version in schema ids, `/healthz`, user
+  agents, `exports`/`files`, image labels); the `package-lock.json` diff is exactly the two version
+  lines and an offline rewrite is byte-identical; `npm pack` yields `inguard-0.2.0.tgz` with
+  `PACKAGE_VERSION = '0.2.0'` in both `dist` builds; 22 mutants behave as predicted. MINOR, fixed in
+  a bounded follow-up verified by the orchestrator: the `pyproject.toml` regex is limited to the
+  `[project]` table (a `dynamic` version plus a decoy table no longer passes); the TS smoke compares
+  `PACKAGE_VERSION` with the installed `package.json` in ESM and CJS (it printed the manifest value
+  twice before), and the Python smoke compares it with `importlib.metadata.version("inguard")` in
+  the fresh venv (planted mismatches fail both smokes).
+- **Integration:** the branch was already on `34103da`; regression `npm test` 645 (644 pass, 1
+  opt-in skip), `pytest` 980 passed / 5 skipped, `run-parity` 1485 / 0, `smoke-install-ts` shows
+  `package.json 0.2.0, PACKAGE_VERSION 0.2.0` on the tarball and git+file paths in ESM and CJS,
+  `shellcheck` clean on both smokes; cherry-picked as `53e6a9e`. The Python smoke (gate 3) is verified
+  by the next CI run.
