@@ -40,8 +40,8 @@ LABEL org.opencontainers.image.title="inguard-sidecar" \
       org.opencontainers.image.description="inguard ONNX classifier sidecar (offline, no model weights)" \
       org.opencontainers.image.licenses="Proprietary" \
       org.opencontainers.image.base.name="docker.io/library/python:3.12-slim"
-# INGUARD_PORT feeds the HEALTHCHECK only: an exec-form CMD cannot expand variables, so a changed
-# port must be set in BOTH `--port` (CMD override) and INGUARD_PORT.
+# INGUARD_PORT is the single port source: the server reads it (`resolve_port`, no `--port` in CMD)
+# and the HEALTHCHECK reads it, so `-e INGUARD_PORT=9090` moves both.
 ENV HF_HUB_OFFLINE=1 \
     ORT_DISABLE_TELEMETRY=1 \
     PYTHONDONTWRITEBYTECODE=1 \
@@ -70,4 +70,4 @@ STOPSIGNAL SIGINT
 HEALTHCHECK --interval=5s --timeout=3s --start-period=15s --retries=3 \
     CMD ["python", "-c", "import os,sys,urllib.request; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:' + os.environ.get('INGUARD_PORT', '8080') + '/healthz', timeout=2).status == 200 else 1)"]
 ENTRYPOINT ["python", "-m", "inguard.sidecar"]
-CMD ["--model-dir", "/model", "--host", "0.0.0.0", "--port", "8080"]
+CMD ["--model-dir", "/model", "--host", "0.0.0.0"]
