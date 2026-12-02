@@ -108,7 +108,8 @@ async function orphanRun() {
     for (let i = 0; i < 600 && cpu < 0.3; i++) {
       assert.ok(alive(child), 'probe child must still run before the parent is killed');
       await sleep(50);
-      cpu = cpuSeconds(child) ?? cpu;
+      // CPU time only grows; a reading of an already-ended (zombie) child is 0, so keep the maximum.
+      cpu = Math.max(cpu, cpuSeconds(child) ?? 0);
     }
     assert.ok(cpu >= 0.3, `probe child never reached 0.3 CPU-s (${cpu})`);
     process.kill(parent.pid, 'SIGKILL');
@@ -120,7 +121,8 @@ async function orphanRun() {
     for (;;) {
       if (!alive(child)) break;
       const c = cpuSeconds(child);
-      if (c !== null) last = c;
+      // Max, not last: the child can end between alive() and this read, and a zombie reads 0 CPU-s (Q-16).
+      if (c !== null) last = Math.max(last, c);
       assert.ok(last <= CPU_LIMIT_S + 2, `orphan used ${last} CPU-s, limit N = ${CPU_LIMIT_S}: the child-side limit is missing or too high`);
       assert.ok(Date.now() - t0 < WALL_GUARD_MS, `starved, no verdict: orphan at ${last} CPU-s after ${WALL_GUARD_MS} ms`);
       await sleep(200);

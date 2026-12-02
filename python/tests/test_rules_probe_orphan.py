@@ -96,7 +96,8 @@ def test_probe_child_ends_on_its_own_after_parent_sigkill(ignore_xcpu: bool) -> 
             assert _alive(child), "probe child must still run before the parent is killed"
             time.sleep(0.05)
             c = _cpu_seconds(child)
-            cpu = c if c is not None else cpu
+            # CPU time only grows; a zombie reads 0, so keep the maximum (Q-16).
+            cpu = max(cpu, c) if c is not None else cpu
         assert cpu >= 0.3, f"probe child never reached 0.3 CPU-s ({cpu})"
         os.kill(parent.pid, signal.SIGKILL)
         parent.wait(timeout=30)
@@ -107,7 +108,8 @@ def test_probe_child_ends_on_its_own_after_parent_sigkill(ignore_xcpu: bool) -> 
         while _alive(child):
             c = _cpu_seconds(child)
             if c is not None:
-                last = c
+                # Max, not last: the child can end between _alive() and this read (Q-16).
+                last = max(last, c)
             assert last <= CPU_LIMIT_S + 2, (
                 f"orphan used {last} CPU-s, limit N = {CPU_LIMIT_S}: the child-side limit is missing or too high"
             )
