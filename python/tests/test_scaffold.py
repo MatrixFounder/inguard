@@ -20,7 +20,7 @@ REPO_ROOT = Path(__file__).resolve().parents[2]
 def test_package_metadata_and_root_exports() -> None:
     """TC-E2E-01 (Python): root package exports metadata and resource resolvers."""
     assert inguard.PACKAGE_NAME == "inguard"
-    assert inguard.PACKAGE_VERSION == "0.1.0"
+    assert inguard.PACKAGE_VERSION == "0.2.0"
     assert inguard.get_resource_dir is get_resource_dir
     assert inguard.resolve_resource_path is resolve_resource_path
 

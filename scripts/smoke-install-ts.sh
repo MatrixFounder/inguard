@@ -73,6 +73,9 @@ for (const [name, m] of Object.entries(mods)) {
 const require = createRequire(import.meta.url);
 const pkg = require('inguard/package.json');
 if (pkg.name !== 'inguard') throw new Error('package.json name mismatch');
+if (root.PACKAGE_VERSION !== pkg.version) {
+  throw new Error(`ESM PACKAGE_VERSION ${root.PACKAGE_VERSION} differs from installed package.json ${pkg.version}`);
+}
 
 fenceMod.verifyAssetPins();
 const policyPath = root.resolvePackagePath('assets', 'policies', 'default-v1.yaml');
@@ -84,7 +87,7 @@ const handle = core.loadPolicy(fs.readFileSync(policyPath, 'utf8'));
 if (!handle || typeof handle !== 'object') throw new Error('loadPolicy returned no handle');
 const n = normalizeMod.normalize('He\u200bllo');
 if (n.text !== 'Hello') throw new Error(`normalize mismatch: ${JSON.stringify(n.text)}`);
-console.log(`ESM ok (inguard ${pkg.version})`);
+console.log(`ESM ok (package.json ${pkg.version}, PACKAGE_VERSION ${root.PACKAGE_VERSION})`);
 JS
 
 cat > "$SMOKE_DIR/smoke.cjs" <<'JS'
@@ -99,6 +102,9 @@ for (const s of subpaths) {
 }
 const pkg = require('inguard/package.json');
 if (pkg.name !== 'inguard') throw new Error('package.json name mismatch');
+if (m[''].PACKAGE_VERSION !== pkg.version) {
+  throw new Error(`CJS PACKAGE_VERSION ${m[''].PACKAGE_VERSION} differs from installed package.json ${pkg.version}`);
+}
 
 m['/fence'].verifyAssetPins();
 const policyPath = m[''].resolvePackagePath('assets', 'policies', 'default-v1.yaml');
@@ -110,7 +116,7 @@ const handle = m['/core'].loadPolicy(fs.readFileSync(policyPath, 'utf8'));
 if (!handle || typeof handle !== 'object') throw new Error('loadPolicy returned no handle');
 const n = m['/normalize'].normalize('He\u200bllo');
 if (n.text !== 'Hello') throw new Error(`normalize mismatch: ${JSON.stringify(n.text)}`);
-console.log(`CJS ok (inguard ${pkg.version})`);
+console.log(`CJS ok (package.json ${pkg.version}, PACKAGE_VERSION ${m[''].PACKAGE_VERSION})`);
 JS
 
 # --- per-install checks -------------------------------------------------------------------------

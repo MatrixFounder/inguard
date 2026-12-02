@@ -135,6 +135,7 @@ for name in names:
     importlib.import_module(name)
 
 import inguard
+from importlib.metadata import version as dist_version
 from inguard._resources import get_resource_dir
 from inguard.core import load_policy
 from inguard.fence import verify_asset_pins
@@ -153,6 +154,10 @@ for sub in ("schemas", "assets"):
     if (pkg_dir / "_bundled" / sub) != get_resource_dir(sub).resolve():
         raise SystemExit(f"get_resource_dir({sub!r}) does not point at _bundled/{sub}")
 
+installed_version = dist_version("inguard")
+if installed_version != inguard.PACKAGE_VERSION:
+    raise SystemExit(f"PACKAGE_VERSION {inguard.PACKAGE_VERSION!r} differs from installed metadata {installed_version!r}")
+
 verify_asset_pins()
 policy_path = get_resource_dir("assets") / "policies" / "default-v1.yaml"
 handle = load_policy(policy_path.read_text("utf-8"))
@@ -161,7 +166,7 @@ if handle is None:
 text = normalize("He\u200bllo").text
 if text != "Hello":
     raise SystemExit(f"normalize mismatch: {text!r}")
-print(f"python ok ({'wheel+sidecar' if with_sidecar else 'base'}, {len(names)} modules, inguard {inguard.PACKAGE_VERSION})")
+print(f"python ok ({'wheel+sidecar' if with_sidecar else 'base'}, {len(names)} modules, metadata {installed_version}, PACKAGE_VERSION {inguard.PACKAGE_VERSION})")
 PY
 
 run_venv() {
