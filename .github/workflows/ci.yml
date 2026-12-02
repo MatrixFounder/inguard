@@ -10,6 +10,7 @@
 #   6 advisories          npm audit, pip-audit (installed sidecar env + docker lock)
 #   7 offline-eval        promptfoo 0.126.0 in `docker run --network=none` + deny proxy
 #   8 container           docker/test-sidecar-container.sh (sidecar image smoke)
+#   9 iac-scan            checkov (hash lock) + Trivy (verified installer) over the Dockerfile and ci.yml
 #
 # Python installs (Task 002-25): every `pip install` reads a hash lock (`--require-hashes
 # --only-binary=:all: -r <lock>`; ci/locks, docker/requirements-*.lock, scripts/requirements-pip.lock).
@@ -38,8 +39,11 @@ defaults:
     shell: bash # GitHub runs `bash -eo pipefail`: a failing left side of a pipe fails the step
 
 concurrency:
-  group: ci-${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+  # `cancel-in-progress` is a literal: checkov validates workflows against a bundled JSON schema and silently
+  # drops a workflow that fails it (an expression there matches the schema's oneOf boolean/string twice).
+  # Push runs get a unique group (run id), so only pull_request runs are ever superseded.
+  group: ci-${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
+  cancel-in-progress: true
 
 env:
   CI: 'true'
@@ -499,3 +503,61 @@ jobs:
           fi
       - name: Build and run the hardened sidecar container smoke
         run: bash docker/test-sidecar-container.sh
+
+  # ---- Gate 9: IaC scan (hash-locked checkov, verified Trivy) --------------------------------------
+  # Trivy has no workflow scanner: checkov (github_actions) is the scanner of record for ci.yml; Trivy
+  # scans the Dockerfile directory and reads .github/workflows without findings. No checks bundle and
+  # no database is downloaded at run time (--skip-check-update, --skip-download, --skip-version-check).
+  # checkov drops a workflow that fails its bundled GHA schema without any warning: the jq step proves that
+  # both check types reported results. Trivy gets a fresh --cache-dir: --skip-check-update loads checks from
+  # <cache>/policy/content when it exists and then disables the embedded ones; a missing dir uses the embedded. The step first asserts the cache dir is absent (nothing may have planted
+  # an empty policy/content), and the docker scan's JSON must show passed checks for the Dockerfile (Successes > 0).
+  # Suppressions: an inline checkov skip comment with a reason, or a .trivyignore.yaml entry with a
+  # statement (ts/test/iac-suppressions.test.mjs). Tool binaries follow the 7-day release age (ARCHITECTURE 10.2).
+  iac-scan:
+    name: gate 9 - IaC scan (checkov, trivy)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: '24'
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.12'
+      - name: Scanner config files that could carry suppressions are absent
+        run: |
+          test ! -e trivy.yaml
+          test ! -e .checkov.yaml
+          test ! -e .checkov.yml
+          test ! -e "$HOME/trivy.yaml"
+          test ! -e "$HOME/.checkov.yaml"
+          test ! -e "$HOME/.checkov.yml"
+      - name: Install checkov from the hash lock
+        run: |
+          python -m venv "$RUNNER_TEMP/checkov-env"
+          "$RUNNER_TEMP/checkov-env/bin/python" -m pip install --require-hashes --only-binary=:all: -r scripts/requirements-pip.lock
+          "$RUNNER_TEMP/checkov-env/bin/python" -m pip install --require-hashes --only-binary=:all: -r ci/locks/checkov.lock
+      - name: checkov (dockerfile, github_actions)
+        env:
+          CKV_SKIP_PACKAGE_UPDATE_CHECK: 'true'
+        run: |
+          "$RUNNER_TEMP/checkov-env/bin/checkov" -f docker/sidecar.Dockerfile -f .github/workflows/ci.yml --framework dockerfile github_actions --skip-download --compact --quiet -o cli -o json --output-file-path console,"$RUNNER_TEMP/checkov-results.json"
+          jq -e '[(if type == "array" then .[] else . end) | select((.summary.passed // 0) + (.summary.failed // 0) > 0) | .check_type] | sort == ["dockerfile","github_actions"]' "$RUNNER_TEMP/checkov-results.json"
+      - name: Install cosign and trivy (verified installers)
+        run: |
+          bash scripts/install-cosign.sh "$RUNNER_TEMP/bin"
+          bash scripts/install-trivy.sh "$RUNNER_TEMP/bin"
+      - name: trivy config (HIGH, CRITICAL; no checks-bundle or database download)
+        run: |
+          test ! -e "$RUNNER_TEMP/trivy-cache"
+          "$RUNNER_TEMP/bin/trivy" config --exit-code 1 --severity HIGH,CRITICAL --skip-check-update --skip-version-check --disable-telemetry --cache-dir "$RUNNER_TEMP/trivy-cache" --ignorefile .trivyignore.yaml --quiet --format json --output "$RUNNER_TEMP/trivy-docker.json" docker
+          jq -e '[.Results[]? | select(.Target | endswith("sidecar.Dockerfile")) | (.MisconfSummary.Successes // 0)] | add > 0' "$RUNNER_TEMP/trivy-docker.json"
+          "$RUNNER_TEMP/bin/trivy" config --exit-code 1 --severity HIGH,CRITICAL --skip-check-update --skip-version-check --disable-telemetry --cache-dir "$RUNNER_TEMP/trivy-cache" --ignorefile .trivyignore.yaml --quiet .github/workflows
+      - name: Installer end-to-end test over the real network (opt-in test, set here once per run)
+        env:
+          INGUARD_TEST_NETWORK: '1'
+        run: node --test ts/test/ci-tools.test.mjs
