@@ -786,3 +786,41 @@ orchestrator re-computed on return; the orchestrator ran the regression evidence
 - **CI:** run `46813891353` on `122e2f2`: all jobs green. Gate 8 log: `port 8080 run docker stop exits 0
   in 0s`, `/healthz on port 9090`, `8080 refuses connections when INGUARD_PORT=9090`, `port 9090 run
   docker stop exits 0 in 0s`, `PASS` (AC-2.7, AC-3.6 container part).
+
+## 002-23 — deny-proxy and live-harness residuals of Q-2 and Q-3 (stream s3, worktree `injection-guard-s3`)
+
+- **Round 1** (worktree fingerprint `64fb66f80017`, match): CHANGES_REQUESTED, not critical. The flush
+  at stop is correct (probes: completion racing `stop()`, pipelining, CONNECT tunnels, slowloris,
+  the prepended `data` listener). The IPv6 deviation is accepted: real clients send
+  `CONNECT [::1]:…`, the log contract strips the brackets, and no consumer parses the host. MINOR:
+  the `clientError` and `connect` deletes are load-bearing for half-open clients and were unpinned;
+  per-connection counting unpinned; Python `_wait_ready` could hang past `timeout_s` on a streaming
+  foreign server; the status half and exact digest equality of the readiness rule unpinned; a twin
+  sidecar serving the same deterministic fixture on the picked port passed; the TS error lost the
+  child's stderr. Same class outside the task's files: the `ci.yml` parity sidecar wait and
+  `test_sidecar_tokenizer_digest.py` `_watch` accepted any 200 — routed into the same round.
+- **Fix round 1:** half-open and per-connection tests; a shared `python/tests/_sidecar_ready.py`;
+  ten not-ready cases in both runtimes; the child's own `Uvicorn running on …` line required; the
+  `ci.yml` wait greps the compact JSON digest (`SIDECAR_WAIT_EXIT0`, `checkGate5` and the fixture in
+  lockstep).
+- **Round 2** (`6f2ecab632c9`, match): CHANGES_REQUESTED, not critical. The `ci.yml` grep is accepted
+  (Starlette renders compact JSON; a format change fails closed; only a crafted nested or duplicate
+  key could match, which needs a process that knows the digest on an isolated runner). MINOR-A: the
+  Python probe still hung when a server dripped its headers (h11 per-read timeout; 20 s against a
+  2 s bound, TS 2 s). MINOR-B: the twin defence was unpinned at the two harness call sites. MINOR-C:
+  a stale function name in `.AGENTS.md`.
+- **Fix round 2:** the Python probe is a raw loopback socket with one deadline for connect, headers
+  and body (header and body caps); header- and body-drip tests in both runtimes; twin-plus-stand-in
+  tests at both harness call sites.
+- **Round 3** (`5633eb731304`, match): **APPROVED**, not critical. The header-drip probe returns False
+  after 2 s; the raw client parses a real uvicorn answer the same way httpx did; T11 and P12 are
+  killed; the test hook is neutral when omitted. The orchestrator moved a stray `npm4.log` out of
+  the worktree before the commit (MINOR-D).
+- **Integration:** rebased onto `1cfbaa2` (conflicts: two `.AGENTS.md` bullets — the 002-29
+  `test_sidecar_shutdown.py` bullet kept, the `ci-workflow.test.mjs` bullet merged sentence by
+  sentence with both additions). The first combined regression failed one test outside the task:
+  the P-4 TS orphan test read 0 CPU-s from a child that had just ended — filed and fixed as Q-16
+  (`deaa963`). Rebased onto `deaa963`; regression on the combined tree `npm test` 644 (643 pass, 1
+  opt-in skip), `pytest` 980 passed / 5 skipped, `run-parity` 1485 / 0, `smoke-install-ts` passes,
+  the fixture current, no leftover proxy or sidecar; cherry-picked as `ba742a5`. Gate 7 and the
+  parity sidecar wait are verified by the next CI run.

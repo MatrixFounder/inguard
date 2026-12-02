@@ -241,7 +241,7 @@ One item maps one RTM requirement of [TASK.md](TASK.md) §1 to its tasks:
   - Description File: [002-22](tasks/task-002-22-testing-bpe-fixture-live.md)
   - Priority: Medium
   - Dependencies: Task 002-10, Task 002-19
-- [ ] [R-11] **Task 002-23** — Deny-proxy and live-harness residuals of Q-2 and Q-3
+- [x] [R-11] **Task 002-23** — Deny-proxy and live-harness residuals of Q-2 and Q-3
   (`[TESTING]`)
   - Use Cases: UC-3
   - Description File: [002-23](tasks/task-002-23-testing-deny-proxy-harness.md)
@@ -421,7 +421,7 @@ The `v0.2.0` tag is an operator action after the merge (TASK §3).
     {"id": "002-20", "title": "Parity runner residuals", "stage": "Stage 3 Test infra", "est": 3, "deps": [], "status": "done"},
     {"id": "002-21", "title": "Unicode full-set sweeps", "stage": "Stage 3 Test infra", "est": 3, "deps": ["002-17"], "status": "done"},
     {"id": "002-22", "title": "BPE fixture live test", "stage": "Stage 3 Test infra", "est": 3, "deps": ["002-10", "002-19"], "status": "not-started"},
-    {"id": "002-23", "title": "Deny proxy, harness", "stage": "Stage 3 Test infra", "est": 3, "deps": ["002-10"], "status": "in-progress"},
+    {"id": "002-23", "title": "Deny proxy, harness", "stage": "Stage 3 Test infra", "est": 3, "deps": ["002-10"], "status": "done"},
     {"id": "002-24", "title": "Hash locks and bounds", "stage": "Stage 4 CI supply chain", "est": 4, "deps": [], "status": "done"},
     {"id": "002-25", "title": "Hashed CI installs", "stage": "Stage 4 CI supply chain", "est": 4, "deps": ["002-01", "002-19", "002-24"], "status": "done"},
     {"id": "002-26", "title": "Gate 7 script, CI tests", "stage": "Stage 4 CI supply chain", "est": 4, "deps": ["002-25"], "status": "done"},
@@ -481,7 +481,7 @@ gantt
     002-19 Rename test fixtures:done, t002x19, 0, 2ms
     002-20 Parity runner residuals:done, t002x20, 0, 3ms
     002-22 BPE fixture live test:t002x22, 6, 3ms
-    002-23 Deny proxy, harness:active, t002x23, 6, 3ms
+    002-23 Deny proxy, harness:done, t002x23, 6, 3ms
     002-21 Unicode full-set sweeps:done, t002x21, 19, 3ms
   section Stage 4 CI supply chain
     002-24 Hash locks and bounds:done, t002x24, 0, 4ms
@@ -511,7 +511,6 @@ Ready to start — every dependency done:
 
 - **002-27b** IaC scan gate — 3 h, slack 3 h, in progress
 - **002-34** Parallel probe test — 2 h, slack 6 h
-- **002-23** Deny proxy, harness — 3 h, slack 12 h, in progress
 - **002-36** Version 0.2.0 — 2 h, slack 15 h
 - **002-22** BPE fixture live test — 3 h, slack 18 h
 - **002-33** Encode-variant automaton — 4 h, slack 20 h, in progress
