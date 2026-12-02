@@ -42,6 +42,7 @@ ledger records `open`.
 | R-12 | Performance work-items with identical results | No | policy cache; prepared document; linear fragment scan; faster probe test | WI-1, WI-2, WI-3, WI-10, P-2 | AC-12.1 – 12.7 |
 | R-13 | Fewer ReDoS false rejections, same safety | No | delimiter-guarded repeats; catastrophic fixtures still rejected | WI-8, SEC-1 | AC-13.1 – 13.4 |
 | R-14 | Version, schema ids, migration, hygiene | Yes | `0.2.0`; `decision/2`, `audit/2`; CHANGELOG; test-package rename | WI-5, all breaking items | AC-14.1 – 14.9 |
+| R-15 | README table of contents and how-it-works figures | Yes | TOC with a sync test; request-path figure; figure of the helpers around the LLM call | operator request 2026-12-02 | AC-15.1 – 15.7 |
 
 <!-- contract:problem -->
 
@@ -837,6 +838,34 @@ Q-3 sub-items (live sidecar harnesses, TS and Python):
 - AC-14.8 — release gate: all CI jobs green on the pull request head. The 14 existing jobs and each
   new job are listed in the PR description with run ids.
 - AC-14.9 — no ledger record is flipped before its acceptance criteria pass (§7).
+
+### R-15. README table of contents and how-it-works figures (operator request, 2026-12-02)
+
+Added to TASK 002 by the operator on 2026-12-02. It has no ledger record.
+
+- AC-15.1 — `README.md` has a table of contents directly after the requirements line and before
+  the first `##` section. It lists every `##` and `###` heading outside fenced blocks, in document
+  order, nested by level. Each entry links to the anchor GitHub generates for that heading.
+- AC-15.2 — a test (`ts/test/readme.test.mjs`) derives the heading list and the GitHub anchors
+  from `README.md` and asserts that the table of contents equals that list. A heading added or
+  renamed without its entry fails the test. The test also fails on an entry with no heading.
+- AC-15.3 — `README.md` has a `## How it works` section directly after the table of contents.
+  It holds two Mermaid figures in fenced `mermaid` blocks, which GitHub renders.
+- AC-15.4 — figure 1 shows the request path of `runGuard` / `run_guard`. Its stages and their
+  order are those of `ts/src/core/runGuard.ts` and `python/inguard/core/run_guard.py`. It shows the
+  five actions (`pass`, `audit`, `mark`, `hold`, `stop`), the text-free audit rows, and the
+  fail-closed path: a detector, tokenizer or configuration error ends in `hold` under the shipped
+  policy.
+- AC-15.5 — figure 2 shows where the helpers act around the consumer's own LLM call: nonce
+  fencing of the input, `checkOutput` on the model output, secret redaction, and the tool policy.
+  It shows the sidecar as a separate local process that serves the classifier prefilter.
+- AC-15.6 — both figures follow the `mermaid-authoring-guidelines` skill: `accTitle` and
+  `accDescr`, a legend for every node and edge kind used, and a clean run of `lint_mermaid.py`.
+  They carry no colour that a GitHub light or dark theme makes unreadable. Every identifier shown
+  in code style is exported by `ts/src` or `python/inguard`; a test asserts this.
+- AC-15.7 — each figure is followed by one line per stage or helper, with a link to the README
+  section that documents it. The new text keeps the README line width (AC-11.7). A
+  `scan_register.py README.md` run reports no `warn` for it.
 
 <!-- contract:ledger-closure -->
 

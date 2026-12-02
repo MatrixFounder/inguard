@@ -287,7 +287,7 @@ orchestrator re-computed on return; the orchestrator ran the regression evidence
   files). MINOR: reference forms the needles missed, absolute-path exclusion that could skip every
   file, docstring and test labels, a substring CI assertion, a full `eval/node_modules` walk, no
   static pin of the container-script path, `.AGENTS.md`. The orchestrator pinned
-  `docs/TASK.md:833` to `ci.yml:264@e99f8a2` (m-8). The developer's unidentified first-run TS
+  `docs/TASK.md:833@122e2f2` to `ci.yml:264@e99f8a2` (m-8). The developer's unidentified first-run TS
   failures are not attributable to this diff (only static, synchronous assertions).
 - **Round 2** (worktree fingerprint `3c26468d31e3`, match): **APPROVED**, `has_critical_issues: false`. All
   round-1 findings fixed; every round-1 mutant fails, plus new symlink, `.DS_Store` and `README.md`
@@ -783,3 +783,6 @@ orchestrator re-computed on return; the orchestrator ran the regression evidence
   `smoke-install-ts` passes, `bash -n` and `shellcheck` clean on the container script, the
   `ci.yml` surface fixture current; cherry-picked as `981baf3`. Gate 8 (the container part of
   AC-2.7 and AC-3.6) is verified by the next CI run.
+- **CI:** run `46813891353` on `122e2f2`: all jobs green. Gate 8 log: `port 8080 run docker stop exits 0
+  in 0s`, `/healthz on port 9090`, `8080 refuses connections when INGUARD_PORT=9090`, `port 9090 run
+  docker stop exits 0 in 0s`, `PASS` (AC-2.7, AC-3.6 container part).

@@ -142,6 +142,12 @@ Follow-up when the approval arrives after this task is `done` (N-3):
   output) in the Q-9 resolution note: it closes the "workflow stops triggering" residual of Task
   002-26.
 
+#### Carried from Task 002-27b (SEC-18)
+
+- From 2026-12-08, check whether checkov 3.4.13 or later allows `asteval>=1.0.9`. If it does and
+  the release is at least 7 days old, regenerate `ci/locks/checkov.lock` and close the `asteval`
+  half of SEC-18; otherwise record the check date in SEC-18.
+
 #### Carried from the Task 002-05 code review (m-8)
 
 - After the T2-OQ-4 approval, pin the approved `wi63-v2.{en,ru}.txt` sha256 values as literals in

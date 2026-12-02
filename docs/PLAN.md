@@ -97,6 +97,8 @@ One item maps one RTM requirement of [TASK.md](TASK.md) §1 to its tasks:
   `002-35`, `002-38`
 - [ ] [R-14] Version, schema ids, migration, hygiene — Tasks `002-01`, `002-02`, `002-19`,
   `002-36`, `002-37`, `002-38`
+- [ ] [R-15] README table of contents and how-it-works figures (operator request, 2026-12-02) —
+  Task `002-39`
 
 <!-- contract:sequence -->
 
@@ -341,6 +343,12 @@ One item maps one RTM requirement of [TASK.md](TASK.md) §1 to its tasks:
   - Priority: High
   - Dependencies: Task 002-08, Task 002-09, Task 002-10, Task 002-13, Task 002-15,
     Task 002-17, Task 002-18, Task 002-23, Task 002-29, Task 002-36
+- [ ] [R-15] **Task 002-39** — README table of contents and how-it-works figures
+  (`[DOCUMENTATION]`)
+  - Use Cases: UC-1, UC-2
+  - Description File: [002-39](tasks/task-002-39-docs-readme-toc-figures.md)
+  - Priority: Medium
+  - Dependencies: Task 002-37
 - [ ] [R-01] [R-02] [R-03] [R-04] [R-05] [R-06] [R-07] [R-08] [R-09] [R-10] [R-11] [R-12] [R-13]
   [R-14] **Task 002-38** — Ledger closure, final documentation sweep, release preparation
   (`[RELEASE]`)
@@ -348,7 +356,7 @@ One item maps one RTM requirement of [TASK.md](TASK.md) §1 to its tasks:
   - Description File: [002-38](tasks/task-002-38-release-ledger-closure.md)
   - Priority: Critical
   - Dependencies: Task 002-20, Task 002-21, Task 002-22, Task 002-30, Task 002-31,
-    Task 002-32, Task 002-33, Task 002-34, Task 002-35, Task 002-37
+    Task 002-32, Task 002-33, Task 002-34, Task 002-35, Task 002-37, Task 002-39
 
 ### Release Gate (after Task 002-38)
 
@@ -418,7 +426,7 @@ The `v0.2.0` tag is an operator action after the merge (TASK §3).
     {"id": "002-25", "title": "Hashed CI installs", "stage": "Stage 4 CI supply chain", "est": 4, "deps": ["002-01", "002-19", "002-24"], "status": "done"},
     {"id": "002-26", "title": "Gate 7 script, CI tests", "stage": "Stage 4 CI supply chain", "est": 4, "deps": ["002-25"], "status": "done"},
     {"id": "002-27a", "title": "IaC tool installers", "stage": "Stage 4 CI supply chain", "est": 3, "deps": [], "status": "done"},
-    {"id": "002-27b", "title": "IaC scan gate", "stage": "Stage 4 CI supply chain", "est": 3, "deps": ["002-24", "002-26", "002-27a", "002-29"], "status": "not-started"},
+    {"id": "002-27b", "title": "IaC scan gate", "stage": "Stage 4 CI supply chain", "est": 3, "deps": ["002-24", "002-26", "002-27a", "002-29"], "status": "in-progress"},
     {"id": "002-28", "title": "SBOM artifacts", "stage": "Stage 4 CI supply chain", "est": 3, "deps": ["002-27b"], "status": "not-started"},
     {"id": "002-29", "title": "Container port and stop", "stage": "Stage 4 CI supply chain", "est": 3, "deps": ["002-09", "002-10", "002-19", "002-25"], "status": "done"},
     {"id": "002-30", "title": "arm64 container gate", "stage": "Stage 4 CI supply chain", "est": 3, "deps": ["002-24", "002-28", "002-29"], "status": "not-started"},
@@ -429,7 +437,8 @@ The `v0.2.0` tag is an operator action after the merge (TASK §3).
     {"id": "002-35", "title": "ReDoS delimiter repeats", "stage": "Stage 5 Performance", "est": 3, "deps": ["002-07"], "status": "not-started"},
     {"id": "002-36", "title": "Version 0.2.0", "stage": "Stage 6 Docs release", "est": 2, "deps": ["002-24"], "status": "not-started"},
     {"id": "002-37", "title": "README and CHANGELOG", "stage": "Stage 6 Docs release", "est": 4, "deps": ["002-08", "002-09", "002-10", "002-13", "002-15", "002-17", "002-18", "002-23", "002-29", "002-36"], "status": "not-started"},
-    {"id": "002-38", "title": "Ledger closure, release", "stage": "Stage 6 Docs release", "est": 4, "deps": ["002-20", "002-21", "002-22", "002-30", "002-31", "002-32", "002-33", "002-34", "002-35", "002-37"], "status": "not-started"}
+    {"id": "002-39", "title": "README TOC and figures", "stage": "Stage 6 Docs release", "est": 2, "deps": ["002-37"], "status": "not-started"},
+    {"id": "002-38", "title": "Ledger closure, release", "stage": "Stage 6 Docs release", "est": 4, "deps": ["002-20", "002-21", "002-22", "002-30", "002-31", "002-32", "002-33", "002-34", "002-35", "002-37", "002-39"], "status": "not-started"}
   ]
 }
 ```
@@ -480,7 +489,7 @@ gantt
     002-25 Hashed CI installs:done, t002x25, 4, 4ms
     002-26 Gate 7 script, CI tests:done, t002x26, 8, 4ms
     002-29 Container port and stop:done, t002x29, 12, 3ms
-    002-27b IaC scan gate:t002x27b, 15, 3ms
+    002-27b IaC scan gate:active, t002x27b, 15, 3ms
     002-28 SBOM artifacts:t002x28, 18, 3ms
     002-30 arm64 container gate:t002x30, 21, 3ms
   section Stage 5 Performance
@@ -492,23 +501,24 @@ gantt
   section Stage 6 Docs release
     002-36 Version 0.2.0:t002x36, 4, 2ms
     002-37 README and CHANGELOG:crit, t002x37, 21, 4ms
-    002-38 Ledger closure, release:crit, t002x38, 25, 4ms
+    002-39 README TOC and figures:crit, t002x39, 25, 2ms
+    002-38 Ledger closure, release:crit, t002x38, 27, 4ms
 ```
 
 Legend: green fill — done · amber fill — in progress · white fill — not started · red border — critical path.
 
 Ready to start — every dependency done:
 
-- **002-27b** IaC scan gate — 3 h, slack 1 h
-- **002-34** Parallel probe test — 2 h, slack 4 h
+- **002-27b** IaC scan gate — 3 h, slack 3 h, in progress
+- **002-34** Parallel probe test — 2 h, slack 6 h
 - **002-23** Deny proxy, harness — 3 h, slack 12 h, in progress
 - **002-36** Version 0.2.0 — 2 h, slack 15 h
-- **002-22** BPE fixture live test — 3 h, slack 16 h
-- **002-33** Encode-variant automaton — 4 h, slack 18 h, in progress
-- **002-31** Tool policy cache — 3 h, slack 19 h
-- **002-35** ReDoS delimiter repeats — 3 h, slack 19 h
+- **002-22** BPE fixture live test — 3 h, slack 18 h
+- **002-33** Encode-variant automaton — 4 h, slack 20 h, in progress
+- **002-31** Tool policy cache — 3 h, slack 21 h
+- **002-35** ReDoS delimiter repeats — 3 h, slack 21 h
 
-Critical path — 29 h by estimates, 6 of 8 tasks done, 13 h remaining: 002-01 → 002-11 → 002-12 → 002-13 → 002-14 → 002-15 → 002-37 → 002-38.
+Critical path — 31 h by estimates, 6 of 9 tasks done, 13 h remaining: 002-01 → 002-11 → 002-12 → 002-13 → 002-14 → 002-15 → 002-37 → 002-39 → 002-38.
 
 <!-- generated:plan-gantt-end -->
 
