@@ -319,7 +319,13 @@ state**, and **Neighbour-rule trace**.
   `REDOS_PROBE_MS = 50`, `START_ALLOWANCE_MS = 2000` outer kill). The 50 ms per-rule budget is
   measured as CPU time of the probe child (Node `process.cpuUsage`, Python `time.process_time`),
   so host load cannot reject a clean rule; a catastrophic pattern is CPU-bound and still exceeds
-  it. The outer kill stays wall-clock (Q-14, Task 002-17). It bans `\b`/`\B` on RU,
+  it. The outer kill stays wall-clock (Q-14, Task 002-17). The probe child also limits itself,
+  so it ends even when the linter process is killed while it waits (P-4): it runs under
+  `RLIMIT_CPU` of `N = 2 * ceil(T / 1000) + 1` seconds, where `T` is the outer kill in
+  milliseconds. TS starts it as `/bin/sh -c 'ulimit -t N; exec node -e …'`; Python resets
+  `SIGXCPU` to the default action, unblocks it, and calls `setrlimit(RLIMIT_CPU, (N, N))` in the
+  child. A limit kill maps to `redos_probe_timeout`. On win32, and in TS when `/bin/sh` is not
+  executable, the child is spawned directly and only the outer kill applies. It bans `\b`/`\B` on RU,
   `\p{...}`/`\P{...}`, bare `\w`/`\W`/`\d`/`\D`, inline flags, backreferences, and variable-width
   lookbehinds; `{{WB_L}}`/`{{WB_R}}` expand to portable Unicode character-class lookarounds.
 - **Data-model state:** L1 `Finding` records `{layer: 'L1', source, span, severity: null}`;

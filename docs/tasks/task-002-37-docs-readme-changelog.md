@@ -107,6 +107,15 @@ code.
   construction (`null` / `None`, non-integers and values outside `1..2^31 - 1` throw); `maxBatch` /
   `maxBodyBytes` above `2^53 - 1` and a `model` that is not a valid identifier string throw.
 
+#### Carried from the P-4 fix (`35a89a0`) and SEC-17 (`da3b894`)
+
+- CHANGELOG `Fixed`: the ReDoS probe child of `lintRulePack` / `lint_rule_pack` limits its own CPU
+  time (`RLIMIT_CPU`, `N = 2 * ceil(T / 1000) + 1` s), so it no longer outlives a killed linter.
+  TS starts the probe through `/bin/sh` (`ulimit -t`); on win32, or without an executable
+  `/bin/sh`, only the parent's timeout applies.
+- CHANGELOG `Security` (CI-only): the `eval/` promptfoo harness overrides `ws` under
+  `engine.io-client` to `^8.23.0` (GHSA-37g9-w4hg-h9qr).
+
 ### Component Integration
 
 Release Gate items that live in the PR description (renderings, oid, advisory, timings) are

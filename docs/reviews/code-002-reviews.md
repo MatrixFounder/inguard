@@ -719,3 +719,35 @@ orchestrator re-computed on return; the orchestrator ran the regression evidence
   skipped, `run-parity` 1485 / 0, `smoke-install-ts` passes, `npm audit --prefix eval` 0
   vulnerabilities, host `/tmp` paths untouched; cherry-picked as `8887bd3`. TC-E2E-01 (gates 4 and
   7 in CI) is verified by the next CI run.
+- **CI:** run `46742519254` on `4b54668`: all 14 jobs green, including gate 4 (pack count, real lint)
+  and gate 7 (`eval/pf-sandbox.sh` under `--network=none` with the deny proxy) — TC-E2E-01.
+
+## P-4 — ReDoS probe child outlives a killed linter (stream s3, worktree `injection-guard-s3`)
+
+- **Found:** seven orphaned TS probe workers (PPID 1, 1–8 hours, about 40 % CPU each) on the
+  developer host on 2026-12-01, leaked from test runs in `s1`, `s3` and a reviewer copy; killed by
+  PID; filed as P-4.
+- **Round 1** (worktree fingerprint `b304d5543cca`, match): CHANGES_REQUESTED, critical. B-1: the
+  orphan tests were vacuous — they killed the parent while it was still writing the probe input
+  (76–152 KB, more than one pipe buffer), so the child read truncated JSON and exited on its own;
+  with the limit at 3600 s the TS test stayed green 3 of 3 times. J-1: on macOS a Python worker
+  whose ancestor ignores or blocks `SIGXCPU` is unbounded (68 CPU-s measured). MINOR: CPU time can
+  exceed wall time for node; the `exec` was untested; no `/bin/sh` broke TS lint; zombie and
+  identity handling in the tests; wording. The reviewer killed PID 86922, a probe worker of a
+  parallel run in another worktree, through a command-line match; no failing run was observed
+  afterwards. Every later brief requires PID or process-group identification only.
+- **Fix round 1:** CPU gate (0.3 CPU-s) before the parent kill, child must outlive the parent,
+  CPU-based verdict (N − 1 .. N + 2) with a 300 s starvation guard; `SIGXCPU` reset and unblock,
+  `(N, N)`; `N = 2 * ceil(T / 1000) + 1`; process-group `exec` test; `/bin/sh` fallback; zombie =
+  gone and start-time identity check before a kill.
+- **Round 2** (`279d25c1e54f`, match): **APPROVED**, not critical. M1 (no limit), M2 (3600 s), M3
+  (no `exec`), M5 (1 s), M6 (exit before the regex), M8 (old formula), M9 (shell never used) are
+  red in both runtimes; M7 (no `SIGXCPU` reset) is red in the Python ignored-and-blocked variant on
+  macOS, as designed. The Linux `/proc` parser handles a hostile `comm`. MINOR, fixed in a bounded
+  follow-up verified by the orchestrator: the TS `SIGXCPU`-ignored variant removed (node resets
+  dispositions), explicit test timeouts, `CLK_TCK` read once.
+- **Integration:** rebased onto `4b54668` (conflicts: two `.AGENTS.md` bullets, both kept);
+  regression on the combined tree `npm test` 630 (629 pass, 1 opt-in skip; orphan test about 9.6 s),
+  `pytest` 972 passed / 5 skipped, `run-parity` 1485 / 0 with both packs ok in both runtimes,
+  `smoke-install-ts` passes, the `ci.yml` surface fixture current, no orphan left; cherry-picked as
+  `35a89a0`.

@@ -1,13 +1,23 @@
 ---
 id: P-4
 type: known-issue
-status: open
+status: fixed
 opened_at: 2026-12-01
 category: performance
 severity: SEV-3
 slug: p-4-redos-probe-child-outlives-a-killed-linter
+resolved_at: 2026-12-02
+resolved_by: TASK 002 stream s3 (commit 35a89a0)
 ---
 # P-4: ReDoS probe child outlives a killed linter
+
+> **Resolved 2026-12-02** (`35a89a0`). The probe child limits its own CPU time: TS starts it as
+> `/bin/sh -c 'ulimit -t N; exec node -e …'`, Python resets and unblocks `SIGXCPU` and sets
+> `RLIMIT_CPU` to `(N, N)`, with `N = 2 * ceil(T / 1000) + 1` CPU seconds for the outer timeout `T`.
+> Orphan tests in both runtimes kill the parent only after the child has burned 0.3 CPU-s, require
+> the child to outlive the parent, and judge by the child's CPU time (gone at >= N - 1, red above
+> N + 2); Python also with `SIGXCPU` ignored and blocked by the parent. Gaps: win32, and TS without
+> an executable `/bin/sh`, keep the parent-only timeout (documented).
 
 `lintRulePack` / `lint_rule_pack` run the ReDoS probes of a rule pack in a child process:
 
