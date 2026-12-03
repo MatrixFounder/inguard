@@ -31,6 +31,7 @@ import json
 import os
 import random
 import re
+import statistics
 import subprocess
 import sys
 import tempfile
@@ -64,6 +65,7 @@ STAGE15_N = 128
 STAGE15_KEEP = 8
 STAGE2_KEEP = 4
 STAGE2_START_N = 16
+CONFIRM_RUNS = 4  # extra probes of the deciding n and 2n pair; the median of five counts
 TERMINATORS = ("#", "~", "\x01", "\x02", "Z", "Q")
 
 # Static-ReDoS reasons of `check_regex_safety`; every other reject is a dialect reject.
@@ -904,6 +906,13 @@ def rank_candidates(prober: Prober, cands: list[Candidate]) -> list[Candidate]:
     return [c for _, _, c in rerank[:STAGE2_KEEP]]
 
 
+def run_probe_ms(prober: Prober, cand: Candidate, n: int) -> float:
+    """A fresh probe (no memo); a killed or invalid probe counts as infinite."""
+    prober.count += 1
+    ms, killed = run_probe(prober.runtime, prober.pattern, cand.text(n))
+    return float("inf") if ms is None or killed else ms
+
+
 def stage2(prober: Prober, cand: Candidate) -> dict[str, Any]:
     """Double n from 16 until the 2n probe takes at least 100 ms."""
     max_n = cand.max_n()
@@ -915,6 +924,14 @@ def stage2(prober: Prober, cand: Candidate) -> dict[str, Any]:
         if t_n is None:
             t_n, killed_n = prober.probe(cand, n)
         t_2n, killed_2n = prober.probe(cand, 2 * n)
+        if t_2n >= FLOOR_MS and not killed_2n and not killed_n:
+            # The deciding pair: four more fresh-process probes of each, median of five (a host under
+            # load makes the time bimodal; the minimum would pair a fast n with a slow 2n).
+            ns, n2s = [t_n], [t_2n]
+            for _ in range(CONFIRM_RUNS):
+                ns.append(run_probe_ms(prober, cand, n))
+                n2s.append(run_probe_ms(prober, cand, 2 * n))
+            t_n, t_2n = statistics.median(ns), statistics.median(n2s)
         ratio = t_2n / max(t_n, 1e-3)
         last = {"candidate": cand.kind, "n": n, "t_n_ms": round(t_n, 3), "t_2n_ms": round(t_2n, 3),
                 "ratio": round(ratio, 2), "killed": killed_2n}
