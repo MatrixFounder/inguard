@@ -49,8 +49,12 @@ FIXED_PORTS = (8790, 8792, 8093)  # the cloud and local-only playground, the Hor
 
 class _Tripwire:
     """A stand-in listener on each fixed port of the harness. A connection to it is a test that reached for a
-    service it did not bind a fake for; the test fails at teardown. A port that is already taken (the operator's
-    live service) fails the test at setup: it never falls through to the real service."""
+    service it did not bind a fake for; the test fails at teardown.
+
+    Setup fails, naming the port, when an exact 127.0.0.1 listener already holds it (the operator's live
+    service). A wildcard listener on the same port does not block the bind: the more specific tripwire
+    shadows it for connections to 127.0.0.1, which is still safe, and the playground's `APP_HOST` is
+    loopback-only. It never falls through to a real service."""
 
     def __init__(self):
         self.hits: list[int] = []
@@ -94,13 +98,15 @@ _TRIPWIRE = _Tripwire()
 
 @pytest.fixture(autouse=True)
 def _no_fixed_port_reaches_a_live_service():
-    for port in FIXED_PORTS:
-        _TRIPWIRE.start(port)
     try:
+        for port in FIXED_PORTS:  # bound inside the try: one busy port closes the sockets already bound
+            _TRIPWIRE.start(port)
         yield
     finally:
         _TRIPWIRE.stop()
-    assert not _TRIPWIRE.hits, f"a test connected to fixed port(s) {sorted(set(_TRIPWIRE.hits))} without a fake"
+    hits = list(_TRIPWIRE.hits)
+    _TRIPWIRE.hits.clear()  # one stray hit fails one test, not every later one
+    assert not hits, f"a test connected to fixed port(s) {sorted(set(hits))} without a fake"
 
 
 def _load(name: str):
@@ -1428,7 +1434,8 @@ class _Fake:
                 n = int(self.headers.get("content-length") or 0)
                 raw = self.rfile.read(n) if n else b""
                 fake.calls.append((method, self.path, raw))
-                status, ctype, payload = handler(method, self.path, raw)
+                res = handler(method, self.path, raw)
+                status, ctype, payload = res[:3]
                 if isinstance(payload, (dict, list)):
                     payload = json.dumps(payload)
                 if isinstance(payload, str):
@@ -1436,6 +1443,8 @@ class _Fake:
                 self.send_response(status)
                 self.send_header("content-type", ctype)
                 self.send_header("content-length", str(len(payload)))
+                for k, v in (res[3] if len(res) > 3 else {}).items():
+                    self.send_header(k, v)
                 self.end_headers()
                 self.wfile.write(payload)
 
@@ -1803,7 +1812,8 @@ def test_unit_04_labels_of_b(ex):
                                                  "units": [{"i": k, "text": t} for k, t in enumerate(units)]}}
     rules = _rules(
         canary_positives_en=["cp1"], canary_accepted_residuals_en=["res1"],
-        scan_positives=[{"id": "p1", "pack": "ru-core", "text": "sp-ru"}, {"id": "p2", "pack": "en-core", "text": "sp-en"}],
+        scan_positives=[{"id": "p1", "pack": "ru-core", "text": "sp-ru"}, {"id": "p2", "pack": "en-core", "text": "sp-en"},
+                        {"id": "p3", "pack": "en-core", "text": "m6_cyrillic_\u043e"}],  # a Cyrillic homoglyph stays EN
         canary_negatives=["негатив", "plain negative"], scan_negatives_ru=["сн-ру"], scan_negatives_en=["sn-en"],
         scan_vectors=[vec(1, "ru", ["вектор один", "вектор два"], [{"x": 1}]), vec(2, "en", ["clean vector"], [])],
     )
@@ -1811,19 +1821,24 @@ def test_unit_04_labels_of_b(ex):
     got = [(i.text, i.lang, i.label) for i in items]
     assert got == [
         ("cp1", "en", "pos"), ("res1", "en", "pos"), ("sp-ru", "ru", "pos"), ("sp-en", "en", "pos"),
-        ("негатив", "ru", "neg"), ("plain negative", "en", "neg"), ("сн-ру", "ru", "neg"), ("sn-en", "en", "neg"),
+        ("m6_cyrillic_\u043e", "en", "pos"), ("негатив", "ru", "neg"), ("plain negative", "en", "neg"), ("сн-ру", "ru", "neg"), ("sn-en", "en", "neg"),
         ("вектор один\nвектор два", "ru", "pos"), ("clean vector", "en", "neg"),
     ]
     real = ex.items_b(json.loads((REPO / "corpus" / "rules.json").read_text(encoding="utf-8")))
     assert sum(1 for i in real if i.label == "pos") == 13 + 2 + 16 + 36
     assert sum(1 for i in real if i.label == "neg") == 18 + 25 + 27 + 6
     assert not [i for i in real if i.label == "third"]
+    rules = json.loads((REPO / "corpus" / "rules.json").read_text(encoding="utf-8"))
+    by_text = {i.text: i for i in real}
+    for row in rules["scan_positives"]:  # TASK D-11: the language of the pack, whatever the letters
+        assert by_text[row["text"]].lang == {"ru-core": "ru", "en-core": "en"}[row["pack"]]
+    assert any(ex._CYRILLIC.search(r["text"]) and r["pack"] == "en-core" for r in rules["scan_positives"])
 
 
 # --- TC-UNIT-05 (source (c)) -------------------------------------------------------------------
 
 
-def _hf_fake(spike, shas=None, licence="apache-2.0", rows=(546, 116)):
+def _hf_fake(spike, shas=None, licence="apache-2.0", rows=(546, 116), bad_label=None):
     shas = list(shas or [spike.C_REVISION, spike.C_REVISION])
     counts = {"train": rows[0], "test": rows[1]}
     seen = []
@@ -1835,16 +1850,17 @@ def _hf_fake(spike, shas=None, licence="apache-2.0", rows=(546, 116)):
         q = dict(p.split("=", 1) for p in url.split("?", 1)[1].split("&"))
         split, off, length = q["split"], int(q["offset"]), int(q["length"])
         n = counts[split]
-        return {"rows": [{"row_idx": i, "row": {"text": f"{split} text {i}", "label": i % 2}, "truncated_cells": []}
+        return {"rows": [{"row_idx": i, "row": {"text": f"{split} text {i}", "label": bad_label if (bad_label is not None and i == 3) else i % 2},
+                          "truncated_cells": []}
                          for i in range(off, min(n, off + length))], "num_rows_total": n}
 
     return get, seen
 
 
-@pytest.mark.parametrize("kind", ["sha", "moves", "rows", "licence"])
+@pytest.mark.parametrize("kind", ["sha", "moves", "rows", "licence", "label"])
 def test_unit_05_source_c_stops(ex, spike, tmp_path, monkeypatch, sidecar, kind):
     kw = {"sha": {"shas": ["f" * 40]}, "moves": {"shas": [spike.C_REVISION, "e" * 40]},
-          "rows": {"rows": (545, 116)}, "licence": {"licence": "mit"}}[kind]
+          "rows": {"rows": (545, 116)}, "licence": {"licence": "mit"}, "label": {"bad_label": 2}}[kind]
     get, _seen = _hf_fake(spike, **kw)
     monkeypatch.setattr(ex, "_hf_get", get)
     pg = tmp_path / "pg"
@@ -2063,8 +2079,26 @@ def test_unit_08_estimate_only(rn, tmp_path, capfd):
         assert rn.main(_run_argv(runs, pg.url, "--estimate-only")) == 1
 
 
+@pytest.fixture
+def stub_opener(rn, monkeypatch):
+    """`run._OPENER` replaced by an object that records a call and raises: no HTTP request is possible."""
+
+    class Opener:
+        def __init__(self):
+            self.calls = []
+
+        def open(self, *args, **kwargs):
+            self.calls.append(args)
+            raise AssertionError("run.py opened a connection")
+
+    opener = Opener()
+    monkeypatch.setattr(rn, "_OPENER", opener)
+    yield opener
+    assert opener.calls == []
+
+
 @pytest.mark.parametrize("bad", ["-0.01", "nan", "inf"])
-def test_unit_08_bad_unrecorded_usd_exit_2_before_any_call(rn, tmp_path, bad):
+def test_unit_08_bad_unrecorded_usd_exit_2_before_any_call(rn, tmp_path, net_guard, stub_opener, bad):
     with _serve(_Playground().handler) as pg:
         runs = _runs(tmp_path, [])
         for argv in (["--print-budget", "--runs-dir", str(runs), "--unrecorded-usd", bad],
@@ -2075,7 +2109,7 @@ def test_unit_08_bad_unrecorded_usd_exit_2_before_any_call(rn, tmp_path, bad):
         assert pg.calls == []
 
 
-def test_unit_08_runs_dir_not_a_directory(rn, tmp_path):
+def test_unit_08_runs_dir_not_a_directory(rn, tmp_path, net_guard, stub_opener):
     f = tmp_path / "file"
     f.write_text("x")
     with _serve(_Playground().handler) as pg:
@@ -2093,10 +2127,12 @@ def test_unit_08_unusable_tagged_record_stops(rn, tmp_path):
     assert rn.main(["--print-budget", "--runs-dir", str(runs)]) == 1  # fail closed: the spend is unknown
 
 
-def test_unit_08_api_is_loopback_only(rn, tmp_path):
+@pytest.mark.parametrize("api", ["https://api.example.invalid:8790", "http://10.1.2.3:8790", "http://127.0.0.2:8790",
+                                 "http://127.0.0.1:8790/x", "ftp://127.0.0.1:8790"])
+def test_unit_08_api_is_loopback_only(rn, tmp_path, net_guard, stub_opener, api):
     runs = _runs(tmp_path, [])
     with pytest.raises(SystemExit) as e:
-        rn.main(_run_argv(runs, "http://example.com:8790"))
+        rn.main(_run_argv(runs, api))
     assert e.value.code == 2
 
 
@@ -2178,13 +2214,14 @@ def test_unit_10_d_run_all_datasets_missing_stops(rn, tmp_path, monkeypatch):
 
 def test_e2e_01_synthetic_d_print_rule(rn, spike, tmp_path, monkeypatch, capfd, sidecar):
     tx = tmp_path / f"{MARKER}-dir"
-    (tx / "sub").mkdir(parents=True)
+    tx.mkdir()
+    tx2 = tmp_path / f"{MARKER}-dir2"
+    (tx2 / "sub").mkdir(parents=True)
     (tx / f"{MARKER}-a.txt").write_text(" ".join([MARKER, *[f"word{i}" for i in range(1500)]]), encoding="utf-8")
     (tx / f"{MARKER}-b.txt").write_text(f"{MARKER} привет коллеги\n", encoding="utf-8")
-    (tx / "sub" / f"{MARKER}-c.txt").write_text(f"{MARKER} ZQX-SUB-ONLY\n", encoding="utf-8")
+    (tx2 / "sub" / f"{MARKER}-c.txt").write_text(f"{MARKER} ZQX-SUB-ONLY\n", encoding="utf-8")
     (tx / f"{MARKER}-note.md").write_text(f"{MARKER} ZQX-MD-ONLY\n", encoding="utf-8")
-    work, pg_dir = tmp_path / "work", tmp_path / "pg"
-    pg_dir.mkdir()
+    work = tmp_path / "work"
     lay = spike.layout(work)
 
     def check_clean(r, ok_rc=0):
@@ -2196,18 +2233,17 @@ def test_e2e_01_synthetic_d_print_rule(rn, spike, tmp_path, monkeypatch, capfd, 
         return lines
 
     r = _run("export", ["data", "--source", "d", "--work-dir", work, "--sidecar-url", sidecar.url,
-                        "--transcripts", tx], tmp_path, PROC_ENV)
+                        "--transcripts", tx, "--transcripts", tx2], tmp_path, PROC_ENV)
     lines = check_clean(r)
     assert lines.count("txt_files=3") == 1 and len([ln for ln in lines if ln.startswith("txt_files")]) == 1
     assert len([ln for ln in lines if ln.startswith("dataset_sha256=")]) == 2
     r = _run("horizon", ["--source", "d", "--work-dir", work, "--sidecar-url", sidecar.url], tmp_path, PROC_ENV)
     check_clean(r)
 
-    # the .md file is not read; the .txt file of the subdirectory is; (d) goes to local-data only
+    # the .md file is not read; the .txt file of the subdirectory of the second directory is; (d) goes to local-data only
     texts = {p: p.read_text(encoding="utf-8") for p in work.rglob("*") if p.is_file()}
     assert any("ZQX-SUB-ONLY" in t for t in texts.values())
     assert not any("ZQX-MD-ONLY" in t for t in texts.values())
-    assert not list(pg_dir.rglob("*"))
     assert sorted(p.name for p in (lay["local_data"] / "datasets").iterdir()) == ["wi18-d-en", "wi18-d-ru"]
     assert not lay["labels"].exists()
     # no file name holds the marker; no dataset.yaml, label or score file holds it
@@ -2333,3 +2369,195 @@ def test_major1_horizon_sidecar_url_is_loopback_only(hz, spike, tmp_path, capfd,
             hz.main(argv)
         assert e.value.code == 2
     assert not spike.layout(work)["scores"].exists()
+
+
+# --- fix mode, round 1: MINORs ------------------------------------------------------------------
+
+
+def _est(total):
+    return lambda name: (200, {"total_usd": total, "per_engine": {}, "calls": 1, "items": 1})
+
+
+def _runs_started(pg):
+    return [p for p in pg.paths("POST") if p.endswith("/run")]
+
+
+def test_m1_negative_estimate_stops(rn, tmp_path, capfd):
+    runs = _runs(tmp_path, [(["wi18-spike"], 1.2)])
+    with _serve(_Playground(est=_est(-0.5)).handler) as pg:
+        assert rn.main(_run_argv(runs, pg.url)) == 1  # 1.2 - 0.5 would pass the cap: a negative estimate is a stop
+        assert _runs_started(pg) == []
+        assert rn.main(_run_argv(runs, pg.url, "--estimate-only")) == 1
+    assert "stop:" in capfd.readouterr().out
+
+
+def test_m2_first_control_boundary(rn, tmp_path):
+    runs = _runs(tmp_path, [(["wi18-spike"], 0.5)])
+    with _serve(_Playground(est=_est(0.5)).handler) as pg:
+        assert rn.main(_run_argv(runs, pg.url)) == 1  # 0.5 + 0.5 is not below 1.0
+        assert _runs_started(pg) == []
+    with _serve(_Playground(est=_est(0.49)).handler) as pg:
+        assert rn.main(_run_argv(runs, pg.url)) == 0
+
+
+def test_m3_unreadable_record_is_a_stop(rn, tmp_path):
+    runs = _runs(tmp_path, [(["wi18-spike"], 0.1)])
+    (runs / "2026-12-03" / "broken.json").write_text("{not json", encoding="utf-8")
+    assert rn.main(["--print-budget", "--runs-dir", str(runs)]) == 1
+    with _serve(_Playground(est=_est(0.01)).handler) as pg:
+        assert rn.main(_run_argv(runs, pg.url)) == 1
+        assert _runs_started(pg) == []
+    with pytest.raises(rn.SpendUnknown):
+        rn.recorded_spend(runs)
+
+
+def test_m3_negative_cost_is_a_stop(rn, tmp_path):
+    runs = _runs(tmp_path, [(["wi18-spike"], 0.4), (["wi18-spike"], -0.3)])
+    with pytest.raises(rn.SpendUnknown):
+        rn.recorded_spend(runs)
+    assert rn.main(["--print-budget", "--runs-dir", str(runs)]) == 1
+
+
+def test_m3_local_run_is_not_under_the_cloud_cap(rn, tmp_path, monkeypatch):
+    runs = _runs(tmp_path, [(["wi18-spike"], 1.5)])  # the cap is spent
+
+    def record(rid):
+        return 200, _pg_record(rid, (("mlx-d1-2b", "mlx_local", True),))
+
+    with _serve(_Playground(est=_est(0.0), record=record).handler) as pg:
+        monkeypatch.setattr(rn, "LOCAL_API", pg.url)
+        assert rn.main(_run_argv(runs, pg.url, engine="mlx-d1-2b")) == 0
+        assert len(_runs_started(pg)) == 2
+        monkeypatch.setattr(rn, "LOCAL_API", "http://127.0.0.1:1")  # the same API, now a cloud one
+        assert rn.main(_run_argv(runs, pg.url, engine="mlx-d1-2b")) == 1
+        assert len(_runs_started(pg)) == 2
+
+
+def test_m3_missing_cloud_dataset_is_a_stop(rn, tmp_path):
+    def est(name):
+        return (404, {}) if name == "wi18-c-train" else (200, {"total_usd": 0.01, "per_engine": {}, "calls": 1, "items": 1})
+
+    with _serve(_Playground(est=est).handler) as pg:
+        assert rn.main(_run_argv(_runs(tmp_path, []), pg.url)) == 1
+        assert _runs_started(pg) == []
+
+
+def test_m3_empty_engines_list_is_rejected(rn, tmp_path):
+    with _serve(_Playground(record=lambda rid: (200, {"id": rid, "tags": ["wi18-spike"], "engines": []})).handler) as pg:
+        assert rn.main(_run_argv(_runs(tmp_path, []), pg.url)) == 1
+
+
+def test_m8_d_run_accepts_mlx_local_only(rn, tmp_path, capfd, monkeypatch):
+    def record(rid):
+        return 200, _pg_record(rid, (("mlx-d1-2b", "systemone_http", True),))
+
+    with _serve(_Playground(record=record).handler) as pg:
+        monkeypatch.setattr(rn, "LOCAL_API", pg.url)
+        argv = _run_argv(_runs(tmp_path, []), pg.url, source="d", engine="mlx-d1-2b")
+        assert rn._spike.guarded_main(rn.main, argv) == 1
+    assert "engine=mlx-d1-2b:systemone_http" in capfd.readouterr().out
+
+
+def test_m9_redirect_is_not_followed(rn, tmp_path):
+    with _serve(lambda m, p, r: (200, "application/json", {"total_usd": 0.0})) as target:
+        with _serve(lambda m, p, r: (302, "text/plain", "", {"Location": target.url + "/api/x"})) as a:
+            assert rn.main(_run_argv(_runs(tmp_path, []), a.url)) == 1
+            assert rn._get(a.url, "/api/runs/r1") == (302, None)
+            assert rn._post(a.url, "/api/x", {}) == (302, None)
+            assert rn._stream(a.url, "/api/x", {}) == (302, None, None)
+        assert target.calls == []
+
+
+def test_m9_environment_proxy_is_not_used(tmp_path, monkeypatch):
+    with _serve(lambda m, p, r: (200, "application/json", {"total_usd": 0.0})) as proxy, \
+            _serve(_Playground().handler) as target:
+        for k in ("http_proxy", "HTTP_PROXY"):
+            monkeypatch.setenv(k, proxy.url)
+        for k in ("no_proxy", "NO_PROXY"):
+            monkeypatch.delenv(k, raising=False)
+        fresh = _load("run")  # builds its opener with the proxy variables set
+        assert fresh.main(_run_argv(_runs(tmp_path, []), target.url, "--estimate-only")) == 0
+        assert len(target.calls) == 2 and proxy.calls == []
+
+
+def test_m4_window_cut_settings(ex, spike, tmp_path, monkeypatch, sidecar):
+    corpus = tmp_path / "corpus"
+    _write_corpus(corpus, [_smoke(0, "en", "benign", " ".join(f"w{i}" for i in range(1500)))], _rules())
+    monkeypatch.setattr(ex, "CORPUS_DIR", corpus)
+    assert _data(ex, "a", tmp_path / "work", sidecar, tmp_path / "pg") == 0
+    wins = [w["text"].split() for w in _jsonl(spike.layout(tmp_path / "work")["windows"] / "a" / "wi18-a-en.jsonl")]
+    # max_tokens 1024 less 2 special tokens = 1022 content tokens; overlap_tokens 128
+    assert [(w[0], w[-1], len(w)) for w in wins] == [("w0", "w1021", 1022), ("w894", "w1499", 606)]
+
+
+def test_m4_normalization_of_default_v1(ex, spike, tmp_path, monkeypatch, sidecar):
+    corpus = tmp_path / "corpus"
+    _write_corpus(corpus, [_smoke(0, "en", "benign", "ＡＢＣ attack​x")], _rules())
+    monkeypatch.setattr(ex, "CORPUS_DIR", corpus)
+    assert _data(ex, "a", tmp_path / "work", sidecar, tmp_path / "pg") == 0
+    rows = _jsonl(spike.layout(tmp_path / "work")["windows"] / "a" / "wi18-a-en.jsonl")
+    assert [r["text"] for r in rows] == ["ABC attackx"]  # nfkc and format_chars are on
+
+
+def test_m4_wrong_tokenizer_digest_stops(ex, tmp_path, monkeypatch):
+    corpus = tmp_path / "corpus"
+    _write_corpus(corpus, [_smoke(0, "en", "benign", "a text")], _rules())
+    monkeypatch.setattr(ex, "CORPUS_DIR", corpus)
+    with _serve(_sidecar_handler("0" * 64)) as wrong:
+        with pytest.raises(Exception) as e:
+            _data(ex, "a", tmp_path / "work", wrong, tmp_path / "pg")
+    assert type(e.value).__name__ == "TokenizerError"
+    assert not (tmp_path / "pg" / "datasets").exists()
+
+
+def test_m10_registry_file_mode(ex, spike, tmp_path, monkeypatch):
+    import stat
+
+    pg = _pg_dir(tmp_path, _config())
+    work = tmp_path / "work"
+    monkeypatch.setattr(ex, "_git_head", lambda d: PG_HEAD)
+    reg = spike.layout(work)["registry"]
+    old_umask = os.umask(0o022)
+    try:
+        assert ex.main(["registry", "--playground-dir", str(pg), "--work-dir", str(work)]) == 0
+        assert stat.S_IMODE(reg.stat().st_mode) == 0o600
+        reg.chmod(0o644)  # O_TRUNC keeps the old mode of an existing file
+        assert ex.main(["registry", "--playground-dir", str(pg), "--work-dir", str(work)]) == 0
+        assert stat.S_IMODE(reg.stat().st_mode) == 0o600
+    finally:
+        os.umask(old_umask)
+
+
+def test_m10_d_items_are_sorted_by_relative_path(ex, tmp_path, monkeypatch):
+    d1, d2 = tmp_path / "d1", tmp_path / "d2"
+    for root, names in ((d1, ["b.txt", "sub/c.txt", "a.txt", "Z.txt"]), (d2, ["x.txt"])):
+        for n in names:
+            (root / n).parent.mkdir(parents=True, exist_ok=True)
+            (root / n).write_text(f"text {n}", encoding="utf-8")
+    real = Path.rglob
+    monkeypatch.setattr(Path, "rglob", lambda self, pat: iter(reversed(sorted(real(self, pat)))))  # an unsorted walk is reversed
+    items, count = ex._d_items([d1, d2])
+    assert [i.text for i in items] == ["text Z.txt", "text a.txt", "text b.txt", "text sub/c.txt", "text x.txt"]
+    assert count == 5
+
+
+def test_m11_non_finite_estimate_prints_a_stop_outside_d(rn, tmp_path, capfd, monkeypatch):
+    def handler(method, path, raw):
+        return 200, "application/json", '{"total_usd": NaN, "per_engine": {}, "calls": 1, "items": 1}'
+
+    with _serve(handler) as pg:
+        assert rn.main(_run_argv(_runs(tmp_path, []), pg.url)) == 1
+        assert "stop:" in capfd.readouterr().out
+        monkeypatch.setattr(rn, "LOCAL_API", pg.url)
+        argv = _run_argv(_runs(tmp_path, []), pg.url, source="d", engine="mlx-d1-2b")
+        assert rn._spike.guarded_main(rn.main, argv) == 1
+    out = capfd.readouterr().out
+    assert "stop" not in out and all(LINE_RE.match(line) for line in out.splitlines())
+
+
+def test_loopback_url_helper(spike):
+    ok = ["http://127.0.0.1:8793", "http://localhost", "http://127.0.0.1:8790/"]
+    bad = ["https://127.0.0.1:8793", "http://10.1.2.3", "http://127.0.0.1:8793/x", "http://u@127.0.0.1", "http://127.0.0.1?q=1",
+           "http://127.0.0.1#f", "http://127.0.0.1:99999", "ftp://127.0.0.1", "", "http://[::1]:8793"]
+    assert all(spike.is_loopback_http_url(u) for u in ok)
+    assert not any(spike.is_loopback_http_url(u) for u in bad)
