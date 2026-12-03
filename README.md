@@ -18,6 +18,7 @@ install a pinned git tag or a release artifact.
 
 - [How it works](#how-it-works)
 - [Install](#install)
+- [Upgrading from 0.2.0](#upgrading-from-020)
 - [Upgrading from 0.1.0](#upgrading-from-010)
 - [Quick start: `runGuard`](#quick-start-runguard)
   - [Detector clients: URL rule and options](#detector-clients-url-rule-and-options)
