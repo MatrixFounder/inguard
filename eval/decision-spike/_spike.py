@@ -301,7 +301,9 @@ def guarded_main(
 
 def script_main(main: Callable[[list[str]], int], *, always_d: bool = False) -> None:
     """The `__main__` entry of every script. A (d) run ends with `os._exit` and keeps fd 1 and fd 2
-    on devnull, so `atexit` callbacks, finalizers and interpreter shutdown cannot print."""
+    on devnull, so `atexit` callbacks, finalizers and interpreter shutdown cannot print.
+
+    A (d) run ends in `os._exit`: `main` closes every file it writes (use `with`) before it returns; a writer still open at return loses its buffered bytes, in a (d) run only."""
     argv = sys.argv[1:]
     if not (always_d or _is_d_run(argv)):
         sys.exit(guarded_main(main, argv))
