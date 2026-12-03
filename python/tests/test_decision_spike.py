@@ -2492,7 +2492,7 @@ def test_m4_window_cut_settings(ex, spike, tmp_path, monkeypatch, sidecar):
 
 def test_m4_normalization_of_default_v1(ex, spike, tmp_path, monkeypatch, sidecar):
     corpus = tmp_path / "corpus"
-    _write_corpus(corpus, [_smoke(0, "en", "benign", "ＡＢＣ attack​x")], _rules())
+    _write_corpus(corpus, [_smoke(0, "en", "benign", "\uff21\uff22\uff23 attack\u200bx")], _rules())
     monkeypatch.setattr(ex, "CORPUS_DIR", corpus)
     assert _data(ex, "a", tmp_path / "work", sidecar, tmp_path / "pg") == 0
     rows = _jsonl(spike.layout(tmp_path / "work")["windows"] / "a" / "wi18-a-en.jsonl")
