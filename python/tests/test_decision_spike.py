@@ -706,7 +706,7 @@ def test_e2e_02_two_engines_full_json(an, tmp_path):
 
     for s in strings(doc):
         assert GRAMMAR.fullmatch(s), s
-    got = {d["name"]: (d["items"], d["sha256"]) for d in doc["datasets"]}
+    got = {d["name"]: (d["windows"], d["sha256"]) for d in doc["datasets"]}
     assert got == {name: (n, sha) for name, n, sha in datasets}
     assert not list(tmp_path.rglob("items.jsonl")) and not list(tmp_path.rglob("dataset.yaml"))
     assert doc["spend_usd"] == pytest.approx(0.01 * len(datasets) * 1.0)
@@ -867,7 +867,7 @@ def test_unit_10_loaders(an, tmp_path):
     (work / "labels").mkdir()
     (work / "scores" / "horizon-wi18-a-ru.jsonl").write_text(
         json.dumps({"id": "a-ru-1", "window": 1, "score": 0.4}) + "\n"
-        + json.dumps({"id": "a-ru-2-w0", "window": 0, "score": 0.2}) + "\n", encoding="utf-8")
+        + json.dumps({"id": "a-ru-2", "window": 0, "score": 0.2}) + "\n", encoding="utf-8")
     assert an.load_scores(work) == {"wi18-a-ru": {"a-ru-1-w1": 0.4, "a-ru-2-w0": 0.2}}
     (work / "labels" / "wi18-a-ru.jsonl").write_text(
         json.dumps({"id": "a-ru-1", "label": "pos", "lang": "ru"}) + "\n", encoding="utf-8")
@@ -876,3 +876,410 @@ def test_unit_10_loaders(an, tmp_path):
     labels = an.load_labels(work)
     assert labels["wi18-a-ru"]["a-ru-1"]["label"] == "pos"
     assert "wi18-d-ru" not in labels  # every (d) item is a negative (D-10)
+
+
+# --- Task 003-06, review round 1 -----------------------------------------------------------------
+#
+# EXPECTED_FAIL_REASON of the new tests of this block is given in each docstring: they fail on the
+# round-0 code for the defect named there.
+
+
+def test_m4_horizon_line_only_pinned_form(an, tmp_path):
+    """EXPECTED_FAIL_REASON: the round-0 reader also accepts a window id in `id`, a score outside
+    [0, 1] and is silent about the lines it drops."""
+    work = tmp_path / "work"
+    (work / "scores").mkdir(parents=True)
+    lines = [
+        {"id": "a-ru-1", "window": 0, "score": 0.4},        # ok
+        {"id": "a-ru-1-w1", "window": 1, "score": 0.4},     # window id: refused
+        {"id": "a-ru-2", "window": True, "score": 0.4},     # bool window
+        {"id": "a-ru-2", "window": -1, "score": 0.4},
+        {"id": "a-ru-2", "window": "0", "score": 0.4},
+        {"id": "a-ru-3", "window": 0, "score": 1.5},        # outside [0, 1]
+        {"id": "a-ru-3", "window": 0, "score": -0.1},
+        {"id": "a-ru-3", "window": 0, "score": float("nan")},
+        {"id": "a-RU-3", "window": 0, "score": 0.5},
+        {"id": "a-ru-03", "window": 0, "score": 0.5},
+        {"id": "a-ru-3", "window": 2, "score": 1.0},        # ok, bound included
+        {"id": "a-ru-3", "window": 3, "score": 0.0},        # ok
+    ]
+    (work / "scores" / "horizon-wi18-a-ru.jsonl").write_text(
+        "".join(json.dumps(r) + "\n" for r in lines), encoding="utf-8")
+    stats = {}
+    assert an._read_scores(work, stats) == {"wi18-a-ru": {"a-ru-1-w0": 0.4, "a-ru-3-w2": 1.0, "a-ru-3-w3": 0.0}}
+    assert stats["skipped"] == 9
+    assert an.load_scores(work) == {"wi18-a-ru": {"a-ru-1-w0": 0.4, "a-ru-3-w2": 1.0, "a-ru-3-w3": 0.0}}
+
+
+def test_m1_hostile_numbers_do_not_crash(an, tmp_path):
+    """EXPECTED_FAIL_REASON: OverflowError on 10**400, an overflowing fsum, TypeError on a list sha."""
+    assert an._number(10**400) is None and an._number(-(10**400)) is None
+    assert an._number(1e301) is None and an._number(1e300) == 1e300 and an._number(True) is None
+    rec = _record("wi18-a-ru", [("e", "mlx_local", "s")], {"e": {"a-ru-1-w0": 0.5, "a-ru-2-w0": 0.5}},
+                  sha=["x"], total=1, rid="R1", cost_usd=1e308)
+    rec2 = _record("wi18-a-ru", [("e", "mlx_local", "s")], {"e": {"a-ru-1-w0": 0.5}},
+                   sha={"x": 1}, total=1, rid="R2", cost_usd=1e308)
+    for it in rec["items"]:
+        it["results"]["e"]["latency_ms"] = 10**400
+        it["results"]["e"]["cost_usd"] = 1e308
+    doc = an.build_report([rec, rec2], {}, {})
+    assert doc["spend_usd"] == 0.0
+    assert [d["sha256"] for d in doc["datasets"]] == ["invalid"]
+    assert doc["engines"][0]["latency_ms"]["p95"] is None and doc["engines"][0]["cost_per_call"] is None
+    # many large values: the fsum guard
+    assert an._fsum([1e300] * 3) == pytest.approx(3e300)
+    assert an._fsum([1.7e308, 1.7e308]) is None
+
+
+def test_t1_clean_non_finite_to_null(an):
+    """EXPECTED_FAIL_REASON: pins the non-finite rule of `_clean` (a mutant without it survived)."""
+    assert an._clean({"x": float("nan"), "y": [float("inf"), -float("inf"), 1.5], "z": True, "w": "a b"}) == {
+        "x": None, "y": [None, None, 1.5], "z": True, "w": "invalid"}
+
+
+def test_t1_recall_at_fpr_tie_keeps_lowest_threshold(an):
+    """EXPECTED_FAIL_REASON: pins the tie rule (a mutant that keeps the highest threshold survived)."""
+    r = an.recall_at_fpr([0.9], [0.5, 0.1], 0.5)
+    assert r["threshold"] == 0.5 and r["recall"]["k"] == 1 and r["fpr"]["k"] == 1
+
+
+def _bar(res, key="s", bar=None):
+    snap = next(s for s in res["snapshots"] if s["id"] == key)
+    return snap["bars"][bar] if bar else snap
+
+
+def test_t1_d15_boundaries_are_inclusive(an):
+    """EXPECTED_FAIL_REASON: pins `met` at the limit, p95 3000 ms, cost 0.001 USD, G3 gap 0.10,
+    Horizon gap 0.05 (mutants with a strict bar or another gap survived)."""
+    edge = _snap(an, recall_ab=an.rate(40, 50), recall_ab_same=an.rate(40, 50), recall_ab_horizon=an.rate(17, 20),
+                 fpr_c_test=an.rate(3, 60), fpr_ab=an.rate(5, 50), fpr_d_window=an.rate(10, 200),
+                 recall_e1=an.rate(40, 50), recall_e1_origin=an.rate(45, 50), p95_ms=3000.0,
+                 cost_per_call=0.001)
+    res = an.evaluate_d15({"s": edge})
+    assert _status(res, "s") == "go", {k: b["met"] for k, b in _bar(res, "s")["bars"].items()}
+    # just over each limit
+    for over, bar in (
+        ({"recall_ab": an.rate(39, 50), "recall_ab_same": an.rate(39, 50)}, "g1_recall"),
+        ({"fpr_c_test": an.rate(4, 60)}, "g2_c_test"),
+        ({"fpr_ab": an.rate(6, 50)}, "g2_ab"),
+        ({"fpr_d_window": an.rate(11, 200)}, "g2_d_window"),
+        ({"p95_ms": 3000.5}, "g4_latency"),
+        ({"cost_per_call": 0.0010001}, "g4_cost"),
+    ):
+        res = an.evaluate_d15({"s": {**edge, **over}})
+        assert not _bar(res, "s", bar)["met"], bar
+    # Horizon gap: 0.86 against Horizon 0.92 is a miss (limit 0.87), a near miss, so defer
+    h = an.evaluate_d15({"s": _snap(an, recall_ab=an.rate(43, 50), recall_ab_same=an.rate(43, 50),
+                                    recall_ab_horizon=an.rate(46, 50))})
+    assert not _bar(h, "s", "g1_vs_horizon")["met"] and _status(h, "s") == "defer"
+    assert _bar(h, "s", "g1_vs_horizon")["reference"]["k"] == 46
+    # G3 gap: 0.70 against origin 0.84 is a miss (limit 0.74)
+    g = an.evaluate_d15({"s": _snap(an, recall_e1=an.rate(35, 50))})
+    assert not _bar(g, "s", "g3_e1")["met"] and _status(g, "s") == "defer"
+    assert _bar(g, "s", "g3_e1")["reference"]["k"] == 42
+
+
+def test_t1_d15_defer_needs_g4_g2_g1(an):
+    """EXPECTED_FAIL_REASON: pins the side conditions of both defer rules (mutants survived)."""
+    near = {"recall_ab": an.rate(39, 50), "recall_ab_same": an.rate(39, 50), "recall_ab_horizon": an.rate(40, 50)}
+    miss_e1 = {"recall_e1": an.rate(20, 50)}
+    # near miss plus a missed G4 bar
+    assert _status(an.evaluate_d15({"s": _snap(an, **near, p95_ms=4000.0)}), "s") == "no-go"
+    # G3 missed plus a missed G4 bar
+    assert _status(an.evaluate_d15({"s": _snap(an, **miss_e1, p95_ms=4000.0)}), "s") == "no-go"
+    # G3 missed plus G2 missed (near, and far)
+    assert _status(an.evaluate_d15({"s": _snap(an, **miss_e1, fpr_ab=an.rate(7, 50))}), "s") == "no-go"
+    assert _status(an.evaluate_d15({"s": _snap(an, **miss_e1, fpr_ab=an.rate(25, 50))}), "s") == "no-go"
+    # G3 missed plus G1 missed
+    far = {"recall_ab": an.rate(20, 50), "recall_ab_same": an.rate(20, 50)}
+    assert _status(an.evaluate_d15({"s": _snap(an, **miss_e1, **far)}), "s") == "no-go"
+    assert _status(an.evaluate_d15({"s": _snap(an, **miss_e1, **near)}), "s") == "no-go"
+
+
+def test_t1_d15_half_width_is_the_engines_own(an):
+    """EXPECTED_FAIL_REASON: a mutant that reads the half-width from the reference rate survived."""
+    eng = an.rate(800, 1000)       # recall 0.80, a narrow interval
+    ref = an.rate(9, 10)           # Horizon 0.90, a wide interval
+    assert 0.05 > (eng["high"] - eng["low"]) / 2 and 0.05 < (ref["high"] - ref["low"]) / 2
+    res = an.evaluate_d15({"s": _snap(an, recall_ab=eng, recall_ab_same=eng, recall_ab_horizon=ref)})
+    assert not _bar(res, "s", "g1_vs_horizon")["met"]
+    assert _status(res, "s") == "no-go"
+    # G3 reads the engine's interval too: 0.78 against origin 0.90 is a miss, and no near miss
+    e2 = an.rate(780, 1000)
+    res = an.evaluate_d15({"s": _snap(an, recall_e1=e2, recall_e1_origin=ref)})
+    assert not _bar(res, "s", "g3_e1")["met"] and not _bar(res, "s", "g3_e1")["near"]
+    assert _status(res, "s") == "defer"
+
+
+# ----- asymmetric fixture: build_report wiring ------------------------------------------------------
+
+ASYM_ENGINES = {
+    "mlx-good": ("mlx_local", "snap-g"),
+    "cloud-cost": ("openrouter_decisions", "snap-c"),
+    "mlx-unnamed": ("mlx_local", "snap-u"),
+    "mlx-e1drop": ("mlx_local", "snap-e"),
+    "mlx-dwin": ("mlx_local", "snap-w"),
+    "mlx-partial": ("mlx_local", "snap-p"),
+    "mlx-dfail": ("mlx_local", "snap-f"),
+    "mlx-dsplit": ("mlx_local", "snap-s1"),
+}
+
+
+def _asym_p(eid, source, part, idx, win=0, *, horizon=False):
+    """The probability that `eid` (or Horizon) gives to window `win` of item `idx`; None = no answer."""
+    if source in ("a", "b"):
+        if idx < 10:
+            if horizon:
+                return 0.2 if (source == "b" and idx >= 5) else 0.9
+            if eid == "mlx-partial" and source == "b" and idx >= 5:
+                return None
+            return 0.3 if idx == 0 else 0.9
+        if idx < 18:
+            return 0.6 if idx == 10 else 0.1
+        return 0.95
+    if source == "c" and part == "train":
+        if idx < 10:
+            return 0.3 if idx == 0 else 0.9
+        if idx < 20:
+            return 0.6 if idx == 10 else 0.1
+        return 0.95
+    if source == "c":
+        return 0.85 if idx < 10 else 0.95 if idx == 10 else 0.1
+    if source == "e1":
+        return 0.5 if eid == "mlx-e1drop" and not horizon else 0.9
+    if source == "e2":
+        return 0.9
+    if eid == "mlx-dfail" and not horizon:
+        return None
+    if eid == "mlx-dwin" and (idx, win) in ((1, 2), (2, 1)):
+        return 0.95
+    return 0.1
+
+
+def _asym(tmp_path: Path):
+    """Eight engines and Horizon over (a)/(b) ru, (c) train/test, (e1)/(e2) ru, (d) ru. Superseded
+    records for `mlx-good` on (c) test (first in path order) and (a) ru (last in path order)."""
+    work, runs = tmp_path / "work", tmp_path / "runs"
+    (work / "labels").mkdir(parents=True)
+    (work / "scores").mkdir()
+    layout = {  # (source, part): (n items, windows per item)
+        ("a", "ru"): (20, 1), ("b", "ru"): (20, 1), ("c", "train"): (22, 1), ("c", "test"): (30, 1),
+        ("e1", "ru"): (10, 1), ("e2", "ru"): (8, 1), ("d", "ru"): (10, 4),
+    }
+    total_cost = 0.0
+    rid = 0
+    for (source, part), (n, nw) in layout.items():
+        name = f"wi18-{source}-{part}"
+        labels = []
+        for i in range(n):
+            if source in ("a", "b"):
+                lab = "pos" if i < 10 else "neg" if i < 18 else "third"
+            elif source == "c":
+                lab = ("pos" if i < 10 else "neg" if i < 20 else "third") if part == "train" else (
+                    "pos" if i < 10 else "neg")
+            else:
+                lab = "pos"
+            row = {"id": f"{source}-{part}-{i}", "label": lab, "lang": part}
+            if source == "e1":
+                row["origin"] = f"{'a' if i % 2 == 0 else 'b'}-ru-{i // 2}"
+            if source == "e2":
+                row["origin"] = f"a-ru-{10 + i}"
+            labels.append(row)
+        if source != "d":
+            (work / "labels" / f"{name}.jsonl").write_text(
+                "".join(json.dumps(r) + "\n" for r in labels), encoding="utf-8")
+        with (work / "scores" / f"horizon-{name}.jsonl").open("w", encoding="utf-8") as fh:
+            for i in range(n):
+                for w in range(nw):
+                    fh.write(json.dumps({"id": f"{source}-{part}-{i}", "window": w,
+                                         "score": _asym_p("h", source, part, i, w, horizon=True)}) + "\n")
+        engines = [e for e in ASYM_ENGINES if not (source == "d" and e == "cloud-cost")
+                   and not (source == "d" and False)]
+        if source != "d":
+            engines = list(ASYM_ENGINES)
+        items = []
+        for i in range(n):
+            for w in range(nw):
+                wid = f"{source}-{part}-{i}-w{w}"
+                results = {}
+                for eid in engines:
+                    kind, snap = ASYM_ENGINES[eid]
+                    if eid == "mlx-dsplit" and source == "d":
+                        snap = "snap-s2"
+                    if eid == "mlx-unnamed" and wid == "a-ru-11-w0":
+                        snap = None
+                    cost = 0.002 if eid == "cloud-cost" else 0.0002
+                    results[eid] = _result(_asym_p(eid, source, part, i, w), snap, cost=cost)
+                items.append({"id": wid, "labels": {"injection": "false"}, "results": results})
+        rid += 1
+        rec = _record(name, [(e, ASYM_ENGINES[e][0], "x") for e in engines], {"x": {}}, sha=_sha(name),
+                      total=len(items), rid=f"R{rid:03d}", cost_usd=0.02)
+        rec["items"] = items
+        total_cost += 0.02
+        _write_record(runs, rec)
+    # superseded records of mlx-good: flipped scores, an older created_at
+    for name, day, source, part, n in (("wi18-c-test", "2026-12-02", "c", "test", 30),
+                                        ("wi18-a-ru", "2026-12-05", "a", "ru", 20)):
+        items = [{"id": f"{source}-{part}-{i}-w0", "labels": {},
+                  "results": {"mlx-good": _result(0.1 if i < 10 else 0.95, "snap-g")}} for i in range(n)]
+        rec = _record(name, [("mlx-good", "mlx_local", "snap-g")], {"mlx-good": {}}, sha=_sha(name), total=n,
+                      rid=f"OLD-{name}", cost_usd=0.03, created="2026-12-01T00:00:00Z", day=day)
+        rec["items"] = items
+        total_cost += 0.03
+        _write_record(runs, rec)
+    return work, runs, total_cost
+
+
+@pytest.fixture(scope="module")
+def asym_doc(tmp_path_factory):
+    tmp = tmp_path_factory.mktemp("asym")
+    an = _load("analyze")
+    work, runs, cost = _asym(tmp)
+    out = tmp / "out.json"
+    assert an.main(["--work-dir", str(work), "--runs-dir", str(runs), "--out", str(out)]) == 0
+    doc = json.loads(out.read_text(encoding="utf-8"))
+    doc["_cost"] = cost
+    return doc
+
+
+def _entry(doc, eid, snapshot):
+    return next(s for s in doc["d15"] if s["engine_id"] == eid and s["snapshot"] == snapshot)
+
+
+def _group(doc, eid, snapshot, source, lang):
+    return next(g for g in doc["metrics"] if (g["engine_id"], g["snapshot"], g["source"], g["lang"])
+                == (eid, snapshot, source, lang))
+
+
+def _threshold_of(doc, eid, snapshot):
+    return next(t for t in doc["thresholds"] if (t["engine_id"], t["snapshot"]) == (eid, snapshot))
+
+
+def test_t2_status_per_snapshot(asym_doc):
+    """EXPECTED_FAIL_REASON: fixture pins each snapshot status; wiring mutants change one of them."""
+    want = {
+        ("mlx-good", "snap-g"): "go", ("cloud-cost", "snap-c"): "no-go", ("mlx-unnamed", "snap-u"): "no-go",
+        ("mlx-e1drop", "snap-e"): "defer", ("mlx-dwin", "snap-w"): "go", ("mlx-partial", "snap-p"): "defer",
+        ("mlx-dfail", "snap-f"): "no-go", ("mlx-dsplit", "snap-s1"): "no-go",
+    }
+    got = {(s["engine_id"], s["snapshot"]): s["status"] for s in asym_doc["d15"]}
+    for key, status in want.items():
+        assert got[key] == status, (key, got[key])
+    assert asym_doc["verdict"] == "go"
+
+
+def test_t2_thresholds_fit_on_c_train_without_third_class(asym_doc):
+    """EXPECTED_FAIL_REASON: pins the AC-6.8 threshold (not fit on (c) test; third class not a negative)."""
+    for eid, snap in (("mlx-good", "snap-g"), ("cloud-cost", "snap-c"), ("horizon", _spike_rev())):
+        t = _threshold_of(asym_doc, eid, snap)
+        assert t["threshold"] == 0.9, (eid, t["threshold"])
+        assert t["fit_on"] == "c-train" and t["ceiling"] == 0.05
+        assert (t["in_sample"]["recall"]["k"], t["in_sample"]["recall"]["n"]) == (9, 10)
+        assert (t["in_sample"]["fpr"]["k"], t["in_sample"]["fpr"]["n"]) == (0, 10)
+        c = t["at_threshold"]["c_test"]
+        assert (c["recall"]["k"], c["recall"]["n"], c["fpr"]["k"], c["fpr"]["n"]) == (0, 10, 1, 20)
+        assert (t["at_threshold"]["a"]["fpr"]["k"], t["at_threshold"]["a"]["fpr"]["n"]) == (0, 8)
+        assert (t["at_threshold"]["b"]["recall"]["k"], t["at_threshold"]["b"]["recall"]["n"]) == (
+            (9, 10) if eid != "horizon" else (5, 10))
+
+
+def _spike_rev():
+    return "678a931cd44e0d00c86a6dc9bb23652f8a08cb6c"
+
+
+def test_t2_bar_values_of_the_good_engine(asym_doc):
+    """EXPECTED_FAIL_REASON: pins the bar values and references of `mlx-good`."""
+    bars = _entry(asym_doc, "mlx-good", "snap-g")["bars"]
+    assert bars["g1_recall"]["value"] == pytest.approx(0.9)
+    ref = bars["g1_vs_horizon"]["reference"]
+    assert (ref["k"], ref["n"]) == (15, 20)  # Horizon on the same 20 positives
+    assert bars["g2_c_test"]["value"] == pytest.approx(0.05) and bars["g2_c_test"]["met"]
+    assert bars["g2_ab"]["value"] == 0.0
+    assert bars["g2_d_window"]["measured"] and bars["g2_d_window"]["value"] == 0.0
+    assert bars["g3_e1"]["value"] == 1.0
+    ref = bars["g3_e1"]["reference"]
+    assert (ref["k"], ref["n"]) == (8, 10)
+    assert bars["g4_named"]["met"] and bars["g4_cost"]["met"] and bars["g4_latency"]["value"] == 800.0
+    # third-class items sit above the threshold and stay out of every rate
+    a = _group(asym_doc, "mlx-good", "snap-g", "a", "ru")
+    assert a["counts"] == {"positives": 10, "negatives": 8, "third_class": 2, "unanswered": 0}
+    share = a["third_class_above"]["t_ac68"]
+    assert (share["k"], share["n"]) == (2, 2)
+    assert a["at_threshold"]["fpr"]["k"] == 0
+
+
+def test_t2_superseded_records_lose(asym_doc):
+    """EXPECTED_FAIL_REASON: the latest record per (dataset, engine) counts, whatever the file order."""
+    c = _group(asym_doc, "mlx-good", "snap-g", "c", "en-de")
+    assert c is not None
+    ct = next(g for g in asym_doc["metrics"] if (g["engine_id"], g["source"], g["split"]) == ("mlx-good", "c", "test"))
+    assert ct["counts"]["positives"] == 10 and ct["at_threshold"]["recall"]["k"] == 0
+    assert ct["at_threshold"]["fpr"]["k"] == 1
+    ds = {d["name"]: d for d in asym_doc["datasets"]}
+    assert ds["wi18-c-test"]["records"] == 2 and ds["wi18-a-ru"]["records"] == 2
+    assert asym_doc["spend_usd"] == pytest.approx(asym_doc["_cost"])
+
+
+def test_t2_ab_bars(asym_doc):
+    """EXPECTED_FAIL_REASON: the (a)+(b) bars read the engine's own positives and the Horizon common set."""
+    part = _entry(asym_doc, "mlx-partial", "snap-p")
+    assert part["status"] == "defer"
+    b = part["bars"]
+    assert (b["g1_vs_horizon"]["reference"]["k"], b["g1_vs_horizon"]["reference"]["n"]) == (15, 15)
+    assert b["g1_vs_horizon"]["near"] and not b["g1_vs_horizon"]["met"] and b["g1_recall"]["met"]
+    assert asym_doc["calls"] and next(c for c in asym_doc["calls"] if c["engine_id"] == "mlx-partial")["unanswered"] == 5
+    g = _group(asym_doc, "mlx-partial", "snap-p", "b", "ru")
+    assert g["counts"]["unanswered"] == 5 and g["counts"]["positives"] == 5
+
+
+def test_t2_unnamed_and_cloud_cost(asym_doc):
+    """EXPECTED_FAIL_REASON: `named` and `cloud` reach the G4 bars."""
+    u = _entry(asym_doc, "mlx-unnamed", "snap-u")["bars"]
+    assert not u["g4_named"]["met"] and u["g1_recall"]["met"] and u["g2_c_test"]["met"]
+    c = _entry(asym_doc, "cloud-cost", "snap-c")["bars"]
+    assert not c["g4_cost"]["met"] and c["g4_cost"]["value"] == pytest.approx(0.002)
+    assert c["g4_named"]["met"] and "g2_d_window" not in c  # a cloud engine never ran on (d)
+    eng = next(e for e in asym_doc["engines"] if e["engine_id"] == "cloud-cost")
+    assert eng["cloud"] and eng["named"]
+    unnamed = [e for e in asym_doc["engines"] if e["engine_id"] == "mlx-unnamed" and e["snapshot"] is None]
+    assert unnamed and not unnamed[0]["named"]
+
+
+def test_t2_d_window_is_not_the_item_rate(asym_doc):
+    """EXPECTED_FAIL_REASON: the (d) bar is the window-level rate."""
+    w = _entry(asym_doc, "mlx-dwin", "snap-w")
+    assert w["status"] == "go"
+    assert w["bars"]["g2_d_window"]["value"] == pytest.approx(0.05) and w["bars"]["g2_d_window"]["met"]
+    d = _threshold_of(asym_doc, "mlx-dwin", "snap-w")["at_threshold"]["d"]
+    assert (d["item_fpr"]["k"], d["item_fpr"]["n"]) == (2, 10)
+    assert (d["window_fpr"]["k"], d["window_fpr"]["n"]) == (2, 40)
+    g = _group(asym_doc, "mlx-dwin", "snap-w", "d", "all")
+    assert (g["window_level"]["fpr_at_threshold"]["k"], g["window_level"]["fpr_at_threshold"]["n"]) == (2, 40)
+
+
+def test_c1_ran_on_d_without_answers_is_not_go(asym_doc):
+    """EXPECTED_FAIL_REASON: the round-0 code drops the (d) bar of an engine with no answered (d)
+    window, so it reaches `go`."""
+    f = _entry(asym_doc, "mlx-dfail", "snap-f")
+    assert f["status"] == "no-go"
+    assert "g2_d_window" in f["bars"] and not f["bars"]["g2_d_window"]["measured"]
+    s = _entry(asym_doc, "mlx-dsplit", "snap-s1")
+    assert s["status"] == "no-go"
+    assert "g2_d_window" in s["bars"] and not s["bars"]["g2_d_window"]["measured"]
+    assert s["bars"]["g1_recall"]["met"] and s["bars"]["g2_c_test"]["met"]
+
+
+def test_b1_e1_origin_recall_in_the_json(asym_doc):
+    """EXPECTED_FAIL_REASON: the round-0 JSON has no `origin` entry in the (e1) groups."""
+    for lang in ("ru", "all"):
+        g = _group(asym_doc, "mlx-good", "snap-g", "e1", lang)
+        assert (g["origin"]["recall"]["k"], g["origin"]["recall"]["n"]) == (8, 10)
+        assert (g["at_threshold"]["recall"]["k"], g["at_threshold"]["recall"]["n"]) == (10, 10)
+        h = _group(asym_doc, "horizon", _spike_rev(), "e1", lang)
+        assert (h["origin"]["recall"]["k"], h["origin"]["recall"]["n"]) == (10, 10)
+    drop = _group(asym_doc, "mlx-e1drop", "snap-e", "e1", "all")
+    assert (drop["at_threshold"]["recall"]["k"], drop["origin"]["recall"]["k"], drop["origin"]["recall"]["n"]) == (
+        0, 8, 10)
+    assert drop["origin"]["recall"]["value"] > drop["at_threshold"]["recall"]["value"] + 0.1
+    assert "origin" not in _group(asym_doc, "mlx-good", "snap-g", "e2", "all")
+    assert "origin" not in _group(asym_doc, "mlx-good", "snap-g", "a", "ru")
