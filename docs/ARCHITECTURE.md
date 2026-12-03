@@ -2,7 +2,8 @@
 
 > This is a living INDEX. Section bodies live in docs/architectures/.
 
-Release line `0.2.0` (TASK 002, `v1-1-hardening`) on top of `0.1.0` (TASK 001, `inguard-v1`).
+Release line `0.3.0` (TASK 003, `redos-residuals-decision-spike`) on top of `0.2.0` (TASK 002,
+`v1-1-hardening`) and `0.1.0` (TASK 001, `inguard-v1`).
 Section numbers (`section 5.2`, rule `C-9`) are stable across the chunks.
 
 ## Table of Contents
@@ -24,8 +25,9 @@ Section numbers (`section 5.2`, rule `C-9`) are stable across the chunks.
 
 ## 1. Task Description
 
-Source of truth: [TASK.md](TASK.md) (TASK 002, `v1-1-hardening`). TASK 001 (`inguard-v1`) is
-archived at [tasks/task-001-inguard-v1.md](tasks/task-001-inguard-v1.md).
+Source of truth: [TASK.md](TASK.md) (TASK 003, `redos-residuals-decision-spike`). TASK 002
+(`v1-1-hardening`) is archived at [task-002](tasks/task-002-v1-1-hardening.md), TASK 001
+(`inguard-v1`) at [tasks/task-001-inguard-v1.md](tasks/task-001-inguard-v1.md).
 
 `inguard` v1 is a dual-runtime prompt-injection guard library (TypeScript and Python) paired with
 an isolated Python ONNX classifier sidecar. It inspects untrusted external text, fences prompt
@@ -41,6 +43,15 @@ TASK 002 closes the open known issues and work-items of TASK 001. Its scope:
 - wider L1 matching and one YAML directive rule;
 - hash-locked CI with IaC scanners, SBOMs, and an arm64 job;
 - shared parity infrastructure.
+
+TASK 003 scope:
+
+- rule C-2 closes SEC-19 gaps 4 and 6 and residuals 7 to 9 (AD-14);
+- the SEC-18 recheck is recorded, and `ci/locks/checkov.lock` stays unchanged;
+- a maintainer-run spike measures decision models as an L2 prefilter (AD-15);
+- a `decisionDetector` adapter follows in a separate task, only after the operator's go decision
+  (AD-16, TASK D-18);
+- the release is `0.3.0` (AD-17).
 
 Core boundaries inherited from [TASK 001](tasks/task-001-inguard-v1.md):
 
@@ -92,7 +103,8 @@ pipeline figure, and the TASK 002 interface changes (clients, judge, `detect`, s
 ## 3. System Architecture
 
 Stateless dual-runtime library plus isolated inference sidecar; directory tree with `ci/`,
-`schemas/archive/`, and the new corpora; CI supply-chain tooling component; Figure 2.
+`schemas/archive/`, the corpora, `eval/decision-spike/` and `docs/research/`; CI supply-chain
+tooling, spike harness and ReDoS sweep components; Figure 2.
 → [details](architectures/system-architecture.md)
 
 ## 4. Data Model
@@ -106,7 +118,7 @@ and the `0.1.0` to `0.2.0` migration table. → [details](architectures/data-mod
 Library API and constructor signatures in both runtimes, sidecar HTTP and CLI contract, judge
 transport, and rules C-1 to C-15. New or extended: C-9 startup gate, C-10 URL and loopback,
 C-11 `detector_error`, C-12 `{{MAX_UNITS}}`, C-13 YAML directives, C-14 performance paths,
-C-15 L1 view.
+C-15 L1 view. TASK 003 amends C-2 (SEC-19 residuals).
 → [details](architectures/interfaces-and-contract-rules.md)
 
 ## 6. Technology Stack
@@ -138,9 +150,51 @@ table, CHANGELOG and packaging. → [details](architectures/deployment-and-ci-cd
 
 ## 11. Open Questions
 
-Ids carry the TASK number to separate them from TASK 001.
+Ids carry the TASK number to separate them from TASK 001. For TASK 003, T3-OQ-n is TASK OQ-n.
 
-Open:
+Open, TASK 003: none.
+
+Resolved, TASK 003:
+
+- T3-OQ-1 (transcript sample) → TASK D-16; retention keeps its default until the operator states
+  otherwise.
+- T3-OQ-2 (go criterion) → TASK D-15; the operator may replace it at the gate.
+- T3-OQ-3 (bundled rules against gap 4) → TASK D-8; AD-14 needs no rewrite.
+- T3-OQ-4 (over-rejection, AD14-Q1) → TASK D-17: narrow exactly as far as a measurement proves
+  safe (AD-14 option B), and no further.
+- T3-OQ-5 (Horizon scores source (d)) → TASK D-12, confirmed by the operator.
+
+TASK amended in the Architecture phase (TASK 003):
+
+- R-04, from AD-14:
+  - §2.1 shapes table and the `DELIMITER_CASES` fact; D-13;
+  - AC-4.1 (81 delimiter cases); AC-4.3 (65 vectors: the N1, cap and N4 vectors of round 2 and
+    the two walk-stop vectors of round 3; parity pins 1654 and 1641);
+  - AC-4.4 (input generator, "not measured", hand-built witness inputs); AC-4.5; AC-4.6;
+  - AC-4.8 (crafted worst-case patterns; two caps reject, two truncate);
+  - AC-4.9 (`(?:xb+)?b+$`, the rule 6 reading vector, the four cap classes);
+  - AC-4.10 (loosening check, also for the five accept vectors that `0efbcf9` rejects);
+  - OQ-4 → D-17 (option B2 adopted).
+- R-01, from AD-14: AC-1.4 reads "no open repeat" for `.*(?=c{1,3}x)`.
+- R-06 and R-07, from AD-15 and AD-16:
+  - source (e1) and (e2) in AC-6.1 and AC-6.7; fenced windows and named snapshots in AC-6.2;
+  - the guard-aware question content of AC-6.5 (operator decision D-14);
+  - the operator runs every source (d) step (UC-4, AC-6.9);
+  - the second spend control (AC-6.11);
+  - AC-7.1 states the recall drop on (e1), the recall on (e2), the 95th-percentile latency per
+    call and the tokenizer limit; D-15 G3 reads (e1).
+- R-08, from AD-16. D-18 moves R-08 out; its text is the follow-up task's starting text:
+  - AC-8.1 (class `DecisionDetector`); AC-8.3 (`lang` per instance, fenced window);
+  - AC-8.4 (`deadline_exceeded` for timeout, abort and deadline);
+  - AC-8.5 (`revision` is the expected snapshot).
+- R-09: AC-9.2 lists the D-13 shapes, the four cap classes with their actions and the newly
+  accepted shapes.
+- §4 and §8: D-15 (go criterion), D-16 (transcript sample) and D-17 (narrowing) resolve OQ-2,
+  OQ-1 and OQ-4; D-12 is confirmed (OQ-5). AC-4.6 needs no operator decision at merge.
+- D-18 moves R-08 out: RTM, the §2 scope line, UC-5, AC-7.3, AC-9.2, §3 and the WI-18 outcomes of
+  §7 follow.
+
+Open, TASK 002:
 
 - **T2-OQ-4** — Is the RU and EN wording of the `{{MAX_UNITS}}` line in `wi63-v2.*.txt` correct?
   Blocks: merge of AC-7.1 and AC-7.9 until approved. Owner: operator (rubric owner). The operator
@@ -200,5 +254,5 @@ Carried from [TASK 001](tasks/task-001-inguard-v1.md), non-blocking:
 
 ## 12. Architecture Decisions
 
-AD-1 to AD-13 and the resolution of T2-OQ-1 to T2-OQ-8 with rejected alternatives.
+AD-1 to AD-17 and the resolution of T2-OQ-1 to T2-OQ-8 with rejected alternatives.
 → [details](architectures/architecture-decisions.md)

@@ -38,7 +38,7 @@ to the tested minor version.
 | Component | Version (checked 2026-11-27) | Justification |
 | --- | --- | --- |
 | `promptfoo` (CI only) | `0.126.0` | Pinned per [report.md](../../reference/report.md) Q13; offline profile + network deny |
-| `checkov` (CI only) | `3.4.7` (the lock); `3.4.13` and `3.4.14` (2026-12-01) wait for the 7-day age rule | IaC scan; hash-locked in `ci/locks/checkov.lock` |
+| `checkov` (CI only) | `3.4.7` (the lock); `3.4.8` to `3.4.14` require `asteval==1.0.6` (PyPI, checked 2026-12-03) | IaC scan; hash-locked in `ci/locks/checkov.lock` |
 | `trivy` (CI only) | `0.76.2` (GitHub, 2026-11-05, checked 2026-11-30) | `trivy config` scan and image SBOM; see section 10.2 |
 | `cosign` (CI only) | `3.1.6` (GitHub, 2026-11-25, checked 2026-11-30) | Verifies the sigstore bundle of the Trivy checksum file |
 | `pip-audit` (CI only) | `2.10.1` (checked 2026-11-30) | Advisory gate; hash-locked in `ci/locks/pip-audit.lock` |
@@ -51,9 +51,9 @@ to the tested minor version.
   `certifi`; pip resolves the floor in a consumer environment. pip's vendored copy is fixed by
   `scripts/requirements-pip.lock` (pip 26.3). The image carries `certifi==2026.11.20` from
   `docker/requirements-sidecar.lock`. The sidecar opens no outbound connection.
-- `checkov` `3.4.13` and `3.4.14` were published on 2026-12-01, so they are younger than 7 days
-  until 2026-12-08. The lock pins `3.4.7` and its closure (section 10.2); SEC-18 schedules the
-  recheck.
+- `checkov` `3.4.13` and `3.4.14` were published on 2026-12-01. Like `3.4.8` to `3.4.12`, they
+  require `asteval==1.0.6` (PyPI JSON API, read 2026-12-03). The lock keeps `3.4.7` and its
+  closure (section 10.2). SEC-18 names the next triggers (TASK 003 R-05).
 - Trivy releases `v0.69.4`, `v0.69.5`, `v0.69.6` are excluded: advisory GHSA-69fq-xp46-6x23,
   compromise of 2026-03-19 to 2026-03-22. `trivy-action` and `setup-trivy` are not used.
 - The arm64 runner label `ubuntu-24.04-arm` needs a public repository (the repository is public, verified with `gh repo view` on 2026-11-30). The
@@ -64,3 +64,13 @@ to the tested minor version.
 - **Database:** None. `inguard` is a stateless library; consumers own audit and policy persistence.
 - **Frontend:** None. `inguard` documents the `rehype-harden >= 1.1.9` recipe for web consumers
   and provides server-side `checkOutput`, `decideOutput`, and `sanitizeMarkdownText`.
+
+## 6.5. Research Tooling (TASK 003, not shipped)
+
+| Component | Version (checked 2026-12-03) | Justification |
+| --- | --- | --- |
+| decision-models-playground | commit `4f88868` | Runs the decision-model engines and stores per-item answers (AD-15) |
+| OpenRouter decisions API | alpha, `POST /api/alpha/decisions` | Cloud engines `or-jev-1.14`, `or-d1.1`, `or-d1-latest`; ZDR on |
+| `LiquidAI/d1-2B-MLX-8bit` | local Hugging Face cache, arm64 macOS | Local engine `mlx-d1-2b`; LFM Open License v1.0 |
+| `deepset/prompt-injections` | revision `4f61ecb038e9c3fb77e21034b22511b523772cdd`, `apache-2.0` | Public labelled set, source (c) |
+| Horizon classifier | revision `678a931`, TASK 002 D-7 digests | Baseline, served by a local `inguard.sidecar` |

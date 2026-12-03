@@ -3,7 +3,7 @@
 - **Date:** 2026-11-30
 - **Reviewer:** Architecture Reviewer (read-only subagent)
 - **Artifacts:** `docs/ARCHITECTURE.md` (Index Mode, 188 lines) and the ten chunks in `docs/architectures/`
-- **Basis:** [TASK 002](../TASK.md), [task-002-review.md](task-002-review.md)
+- **Basis:** [TASK 002](../tasks/task-002-v1-1-hardening.md), [task-002-review.md](task-002-review.md)
 - **Tree fingerprint (quoted):** `7fc0ad064a15`, re-computed by the orchestrator on return: `7fc0ad064a15` (match)
 - **Verdict:** **APPROVED WITH COMMENTS**, `has_critical_issues: false` — 0 BLOCKING, 1 MAJOR, 33 MINOR.
 

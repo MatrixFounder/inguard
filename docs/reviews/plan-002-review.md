@@ -3,7 +3,7 @@
 - **Date:** 2026-11-30
 - **Reviewer:** Plan Reviewer (read-only subagent)
 - **Artifacts:** `docs/PLAN.md` (618 lines) and 38 task files `docs/tasks/task-002-01-*.md` … `task-002-38-*.md`
-- **Basis:** [TASK 002](../TASK.md), [ARCHITECTURE](../ARCHITECTURE.md), [task-002-review.md](task-002-review.md), [architecture-002-review.md](architecture-002-review.md)
+- **Basis:** [TASK 002](../tasks/task-002-v1-1-hardening.md), [ARCHITECTURE](../ARCHITECTURE.md), [task-002-review.md](task-002-review.md), [architecture-002-review.md](architecture-002-review.md)
 - **Tree fingerprint (quoted):** `94e45e38c024`, re-computed by the orchestrator on return: `94e45e38c024` (match)
 - **Verdict:** **CHANGES_REQUESTED**, `has_critical_issues: true` — 0 BLOCKING, 11 MAJOR, 19 MINOR.
 

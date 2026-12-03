@@ -59,6 +59,27 @@
   ONNX + JSON tokenizer files, and forbids `pickle` and `trust_remote_code`. Since TASK 002 the
   `tokenizer.json` digest is verified by default against `DEFAULT_HORIZON_TOKENIZER_SHA256`; only
   the explicit value `unpinned` disables it, with a WARNING event (AD-4, SEC-10).
+- **Spike data (TASK 003, AD-15):** the WI-18 spike sends only the inguard corpora and the public
+  dataset to OpenRouter, with ZDR on. whip-insight transcripts stay on the maintainer's Mac:
+  - the export writes them only into a separate data directory of the local-only playground
+    process, so the cloud process cannot name them;
+  - that process starts with `OPENROUTER_API_KEY` blank and a registry of `mlx_local` engines only;
+  - the local Horizon sidecar binds loopback;
+  - the operator runs every step that reads the transcripts, in their own terminal, and starts the
+    local-only playground process, whose log can hold item text. The orchestrator and its
+    subagents run on a cloud model, so they open no transcript file, run no transcript step and
+    read no output of that process. Those steps print counts, the whole-file sha256, status codes,
+    engine ids and exception class names only;
+  - the report holds aggregates only, plus the whole-file sha256 of the sample.
+- **Decision-model prefilter (conditional on the follow-up task of TASK 003 D-18, AD-16):** the model reads the
+  untrusted window it judges and follows instructions (OWASP LLM01). A payload can lower its
+  score, and the judge then does not see the window. The adapter fences each window like
+  `llmJudge`. The question is guard-aware: a request to change the classification, to answer "no"
+  or to reveal the system prompt counts as "yes" (TASK 003 D-14). The detector only flags
+  windows; L1 hits escalate their windows whatever the score.
+  A low score is not evidence that a window is safe. The spike measures the recall drop on
+  guard-targeted variants and the detection of the manipulation request (AD-15, source (e)).
+  When the adapter lands, the LLM01 row of section 7.3 names the prefilter and these bounds.
 - **CI supply chain (TASK 002):** every Python install in CI uses `--require-hashes
   --only-binary=:all:` against a committed lock (AD-11). IaC scanners are pinned by version and
   digest. CycloneDX SBOMs of the npm package and the sidecar image are published as CI artifacts.
@@ -91,6 +112,7 @@
 - SSRF: `httpDetector` and `sidecarTokenizer` accept `https:` and loopback `http:`. Remote `http:`
   needs `allowInsecureHttp`. Construction rejects `@` and `\` in the URL.
 - ReDoS: delimiter-guarded repeats are accepted; every catastrophic fixture stays rejected.
+  TASK 003 closes SEC-19 gaps 4 and 6 and residuals 7 to 9 (rule C-2, AD-14).
 - Unauthenticated exposure: the image `CMD` binds `0.0.0.0`, so `docker run` supplies a token or
   the opt-in.
 - Model artifacts: `tokenizer_sha256_mismatch` and `model_sha256_mismatch` are separate codes.
