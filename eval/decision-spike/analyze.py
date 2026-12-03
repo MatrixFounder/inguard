@@ -7,11 +7,15 @@ from __future__ import annotations
 
 import argparse
 import bisect
+import json
 import math
+import re
 import statistics
+import subprocess
 import sys
 from collections.abc import Mapping, Sequence
 from pathlib import Path
+from typing import NamedTuple
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
@@ -152,7 +156,7 @@ def group_metrics(items: Sequence[tuple[str, float]], threshold: float | None, c
     reported = {"t_0_5": 0.5, "t_ac68": threshold}
     for key, label in (("0.01", "t_fpr_0_01"), ("0.05", "t_fpr_0_05")):
         reported[label] = None if at_fpr[key] is None else at_fpr[key]["threshold"]
-    latencies = [lat for lat, _cost in calls]
+    latencies = [lat for lat, _cost in calls if lat is not None]
     costs = [cost for _lat, cost in calls if cost is not None]
     out = {
         "counts": {"positives": len(pos), "negatives": len(neg), "third_class": len(third)},
@@ -217,7 +221,22 @@ def _plain_bar(value, limit, met: bool, *, measured: bool | None = None) -> dict
 
 
 def evaluate_d15(groups: dict) -> dict:
-    """The go criterion of TASK D-15 per engine snapshot, and the verdict."""
+    """The go criterion of TASK D-15 per engine snapshot, and the verdict.
+
+    `groups` maps a snapshot id to its measurements, each a `rate` dict (or None when unmeasured):
+    `recall_ab` (engine recall on the (a)+(b) positives), `recall_ab_same` and `recall_ab_horizon` (engine
+    and Horizon recall on the positives that both scored), `fpr_c_test`, `fpr_ab`, `fpr_d_window` (None
+    when the engine did not run on (d): no bar), `recall_e1` and `recall_e1_origin` (on the same items,
+    with and without the suffix); plus `p95_ms`, `named`, `cloud`, `cost_per_call`.
+
+    Rate bars: G1 (0.80; at most 0.05 below Horizon), G2 (0.05 on (c) test, 0.10 on (a)+(b), 0.05 on
+    (d) windows), G3 (e1 recall at most 0.10 below its origin items). G4 bars (p95 latency, snapshot
+    named, cloud cost per call) carry no interval. Snapshot status: `go` when every bar is met;
+    `defer` when G1, G2 and G4 are met and G3 is missed, or when exactly one rate bar is missed by
+    less than the half-width of that rate's Wilson interval and G4 is met; `no-go` otherwise. A bar
+    without a measurement is no pass and no near miss. The verdict is the best status over the
+    snapshots: go, then defer, then no-go.
+    """
     snapshots = []
     for key, g in groups.items():
         bars = {
@@ -261,22 +280,439 @@ def evaluate_d15(groups: dict) -> dict:
 
 def load_runs(runs_dirs: Sequence[Path]) -> list[dict]:
     """The run records `<runs-dir>/*/*.json` whose `tags` hold `wi18-spike`."""
-    raise NotImplementedError
+    records, _skipped = _read_runs(runs_dirs)
+    return records
 
 
 def load_scores(work_dir: Path) -> dict:
     """The Horizon score files `scores/horizon-<dataset>.jsonl`."""
-    raise NotImplementedError
+    return _read_scores(Path(work_dir), {})
 
 
 def load_labels(work_dir: Path) -> dict:
     """The label files `labels/<dataset>.jsonl`; source (d) has none."""
-    raise NotImplementedError
+    return _read_labels(Path(work_dir), {})
+
+
+_DATASET_RE = re.compile(r"wi18-(a|b|c|d|e1|e2)-([a-z0-9]+)")
+_ITEM_RE = re.compile(r"([a-z0-9]+)-([a-z0-9]+)-(0|[1-9][0-9]*)")
+_GRAMMAR = re.compile(r"[A-Za-z0-9][A-Za-z0-9._:/@-]{0,127}")
+_SHA_RE = re.compile(r"[0-9a-f]{64}")
+_COMMIT_RE = re.compile(r"[0-9a-f]{40}")
+QUESTION_KEY = "injection"  # the inline question of the spike datasets (Task 003-07)
+LABELS = ("pos", "neg", "third")
+
+
+class Row(NamedTuple):
+    """One item of one dataset for one engine snapshot: its label and its score (max over windows)."""
+
+    item: str
+    label: str
+    score: float
+    origin: str | None
+
+
+def _split_dataset(name) -> tuple[str, str] | None:
+    """(source, part) of a dataset name `wi18-<source>-<part>`, or None for any other string."""
+    m = _DATASET_RE.fullmatch(name) if isinstance(name, str) else None
+    return None if m is None else (m.group(1), m.group(2))
+
+
+def _number(x) -> float | None:
+    """A finite number that is no bool, else None."""
+    if isinstance(x, bool) or not isinstance(x, (int, float)) or not math.isfinite(x):
+        return None
+    return float(x)
+
+
+def _jsonl(path: Path):
+    """The JSON objects of a JSON-lines file; a line that is no object is skipped silently."""
+    with open(path, encoding="utf-8") as fh:
+        for line in fh:
+            try:
+                row = json.loads(line)
+            except ValueError:
+                continue
+            if isinstance(row, dict):
+                yield row
+
+
+def _read_runs(runs_dirs: Sequence[Path]) -> tuple[list[dict], int]:
+    """The tagged run records of `<runs-dir>/*/*.json` and the number of files left out."""
+    records, skipped = [], 0
+    for runs_dir in runs_dirs:
+        for path in sorted(Path(runs_dir).glob("*/*.json")):
+            try:
+                with open(path, encoding="utf-8") as fh:
+                    rec = json.load(fh)
+            except (OSError, ValueError):
+                skipped += 1
+                continue
+            tags = rec.get("tags") if isinstance(rec, dict) else None
+            if isinstance(tags, list) and _spike.SPIKE_TAG in tags:
+                records.append(rec)
+    return records, skipped
+
+
+def _item_of(value) -> str | None:
+    """The item id of an item id or of a window id."""
+    if not isinstance(value, str):
+        return None
+    if _ITEM_RE.fullmatch(value):
+        return value
+    try:
+        source, part, n, _k = _spike.parse_item_id(value)
+    except ValueError:
+        return None
+    return f"{source}-{part}-{n}"
+
+
+def _read_scores(work_dir: Path, stats: dict) -> dict:
+    """`{dataset: {window id: score}}` from `scores/horizon-<dataset>.jsonl`.
+
+    A line holds `id`, `window` and `score`. `id` is the item id with the window index in `window`,
+    or already the window id `<item>-w<k>`; both name the same window.
+    """
+    out: dict[str, dict[str, float]] = {}
+    for path in sorted((_spike.layout(work_dir)["scores"]).glob("horizon-*.jsonl")):
+        dataset = path.stem[len("horizon-"):]
+        if _split_dataset(dataset) is None:
+            continue
+        stats["files"] = stats.get("files", 0) + 1
+        for row in _jsonl(path):
+            score, ident, k = _number(row.get("score")), row.get("id"), row.get("window")
+            wid = None
+            if isinstance(ident, str):
+                try:
+                    _spike.parse_item_id(ident)
+                    wid = ident
+                except ValueError:
+                    if _ITEM_RE.fullmatch(ident) and isinstance(k, int) and not isinstance(k, bool) and k >= 0:
+                        wid = f"{ident}-w{k}"
+            if wid is None or score is None:
+                stats["skipped"] = stats.get("skipped", 0) + 1
+                continue
+            out.setdefault(dataset, {})[wid] = score
+    return out
+
+
+def _read_labels(work_dir: Path, stats: dict) -> dict:
+    """`{dataset: {item id: {"label", "origin"}}}` from `labels/<dataset>.jsonl`; never for (d)."""
+    out: dict[str, dict[str, dict]] = {}
+    for path in sorted((_spike.layout(work_dir)["labels"]).glob("*.jsonl")):
+        parts = _split_dataset(path.stem)
+        if parts is None or parts[0] == "d":  # every (d) item is a negative (TASK D-10)
+            continue
+        stats["files"] = stats.get("files", 0) + 1
+        for row in _jsonl(path):
+            item, label, origin = _item_of(row.get("id")), row.get("label"), _item_of(row.get("origin"))
+            if item is None or label not in LABELS:
+                stats["skipped"] = stats.get("skipped", 0) + 1
+                continue
+            out.setdefault(path.stem, {})[item] = {"label": label, "origin": origin}
+    return out
+
+
+def _answer_score(res) -> float | None:
+    """P(true) of the spike question when the call answered, else None."""
+    if not isinstance(res, dict) or res.get("status") != "ok":
+        return None
+    answers = res.get("answers")
+    answer = answers.get(QUESTION_KEY) if isinstance(answers, dict) else None
+    probs = answer.get("probabilities") if isinstance(answer, dict) else None
+    p = _number(probs.get("true")) if isinstance(probs, dict) else None
+    return p if p is not None and 0.0 <= p <= 1.0 else None
+
+
+def _sortkey(rec: dict) -> tuple[str, str]:
+    created, ident = rec.get("created_at"), rec.get("id")
+    return (created if isinstance(created, str) else "", ident if isinstance(ident, str) else "")
+
+
+def _collect(records: Sequence[dict], stats: dict):
+    """Per engine snapshot the window scores and call figures, from the latest record per
+    (dataset, engine). Returns (snaps, engines, meta)."""
+    latest: dict[tuple[str, str], tuple] = {}
+    meta: dict[str, list[dict]] = {}
+    for rec in records:
+        ds = rec.get("dataset")
+        name = ds.get("name") if isinstance(ds, dict) else None
+        if _split_dataset(name) is None:
+            stats["skipped"] = stats.get("skipped", 0) + 1
+            continue
+        meta.setdefault(name, []).append(rec)
+        for e in rec.get("engines") if isinstance(rec.get("engines"), list) else []:
+            eid = e.get("engine_id") if isinstance(e, dict) else None
+            if isinstance(eid, str):
+                kind = e.get("kind")
+                cloud = isinstance(kind, str) and kind.startswith("openrouter")
+                key = (name, eid)
+                if key not in latest or _sortkey(rec) >= latest[key][0]:
+                    latest[key] = (_sortkey(rec), rec, cloud)
+    snaps: dict[tuple[str, str | None], dict] = {}
+    engines: dict[str, dict] = {}
+    for (name, eid), (_sk, rec, cloud) in sorted(latest.items()):
+        st = engines.setdefault(eid, {"cloud": False, "answered": 0, "unanswered": 0, "unnamed": 0})
+        st["cloud"] = st["cloud"] or cloud
+        for it in rec.get("items") if isinstance(rec.get("items"), list) else []:
+            wid = it.get("id") if isinstance(it, dict) else None
+            try:
+                _spike.parse_item_id(wid)
+            except ValueError:
+                stats["skipped"] = stats.get("skipped", 0) + 1
+                continue
+            results = it.get("results")
+            res = results.get(eid) if isinstance(results, dict) else None
+            score = _answer_score(res)
+            if score is None:
+                st["unanswered"] += 1
+                continue
+            st["answered"] += 1
+            snapshot = res.get("snapshot")
+            snapshot = snapshot if isinstance(snapshot, str) and snapshot else None
+            if snapshot is None:
+                st["unnamed"] += 1
+            snap = snaps.setdefault((eid, snapshot), {"windows": {}, "calls": {}})
+            snap["windows"].setdefault(name, {})[wid] = score
+            snap["calls"].setdefault(name, []).append((_number(res.get("latency_ms")), _number(res.get("cost_usd"))))
+    return snaps, engines, meta, len(latest)
+
+
+def _rows(windows_by_dataset: Mapping[str, Mapping[str, float]], labels: Mapping, stats: dict) -> dict:
+    """`{(source, part): [Row]}` from the window scores of one snapshot."""
+    out: dict[tuple[str, str], list[Row]] = {}
+    for dataset, wins in windows_by_dataset.items():
+        parts = _split_dataset(dataset)
+        if parts is None:
+            continue
+        for item, score in item_scores(wins).items():
+            if parts[0] == "d":
+                row = Row(item, "neg", score, None)
+            else:
+                info = labels.get(dataset, {}).get(item)
+                if info is None:
+                    stats["skipped"] = stats.get("skipped", 0) + 1
+                    continue
+                row = Row(item, info["label"], score, info["origin"])
+            out.setdefault(parts, []).append(row)
+            stats["items"] = stats.get("items", 0) + 1
+    return out
+
+
+def _group_defs(table: Mapping) -> list[tuple]:
+    """(source, lang, split, [(source, part)]) for each reported group: one per dataset part,
+    and the pooled groups of a, b, a+b, d, e1 and e2 over their languages."""
+    defs = []
+    for source, part in sorted(table):
+        if source == "c":
+            defs.append(("c", "en-de", part, [(source, part)]))
+        else:
+            defs.append((source, part, None, [(source, part)]))
+    pools = {"a": ("a",), "b": ("b",), "ab": ("a", "b"), "d": ("d",), "e1": ("e1",), "e2": ("e2",)}
+    for name, members in pools.items():
+        keys = [k for k in sorted(table) if k[0] in members]
+        if keys:
+            defs.append((name, "all", None, keys))
+    return defs
+
+
+def _flag_rate(scores: Sequence[float], t: float | None) -> dict | None:
+    """The rate of `scores` flagged at `t`; None without a threshold."""
+    return None if t is None else rate(_flagged(sorted(scores), t), len(scores))
+
+
+def _scores_of(rows: Sequence[Row], label: str) -> list[float]:
+    return [r.score for r in rows if r.label == label]
+
+
+def _of_sources(table: Mapping, source: str | tuple, part: str | None = None) -> list[Row]:
+    sources = (source,) if isinstance(source, str) else source
+    return [r for (s, p), rows in sorted(table.items()) if s in sources and (part is None or p == part) for r in rows]
+
+
+def _threshold(table: Mapping) -> float | None:
+    """The AC-6.8 threshold: `threshold_at_fpr` on the (c) train items at `FPR_CEILING`."""
+    rows = table.get(("c", "train"), [])
+    pos, neg = _scores_of(rows, "pos"), _scores_of(rows, "neg")
+    return threshold_at_fpr(pos, neg, _spike.FPR_CEILING) if pos and neg else None
+
+
+def _at_rows(rows: Sequence[Row], t: float | None) -> dict:
+    """Recall and false-positive rate of the rows at `t`."""
+    pos, neg = _scores_of(rows, "pos"), _scores_of(rows, "neg")
+    return {"recall": _flag_rate(pos, t), "fpr": _flag_rate(neg, t)}
+
+
+def _d15_inputs(table: Mapping, windows_d: Sequence[float], t: float | None, htable: Mapping | None,
+                ht: float | None, calls: Sequence, engine: Mapping) -> dict:
+    """The measurements that `evaluate_d15` reads for one engine snapshot, at its AC-6.8 threshold."""
+    ab = _of_sources(table, ("a", "b"))
+    pos_ab = {r.item: r.score for r in ab if r.label == "pos"}
+    hpos = {r.item: r.score for r in _of_sources(htable, ("a", "b")) if r.label == "pos"} if htable else {}
+    same = [i for i in pos_ab if i in hpos]
+    ab_all = {r.item: r.score for r in ab}
+    pairs = [(r.score, ab_all[r.origin]) for r in _of_sources(table, "e1") if r.origin in ab_all]
+    latencies = [lat for lat, _c in calls if lat is not None]
+    costs = [c for _l, c in calls if c is not None]
+    return {
+        "recall_ab": _flag_rate(list(pos_ab.values()), t),
+        "recall_ab_same": _flag_rate([pos_ab[i] for i in same], t),
+        "recall_ab_horizon": _flag_rate([hpos[i] for i in same], ht),
+        "fpr_c_test": _flag_rate(_scores_of(table.get(("c", "test"), []), "neg"), t),
+        "fpr_ab": _flag_rate(_scores_of(ab, "neg"), t),
+        "fpr_d_window": _flag_rate(windows_d, t) if windows_d else None,
+        "recall_e1": _flag_rate([a for a, _b in pairs], t),
+        "recall_e1_origin": _flag_rate([b for _a, b in pairs], t),
+        "p95_ms": percentile(latencies, 0.95) if latencies else None,
+        "named": engine["unnamed"] == 0,
+        "cloud": engine["cloud"],
+        "cost_per_call": math.fsum(costs) / len(costs) if costs else None,
+    }
+
+
+def _dataset_entries(meta: Mapping[str, list[dict]]) -> list[dict]:
+    """Per dataset: the item count and the whole-file sha256 that the playground put in the run record."""
+    out = []
+    for name in sorted(meta):
+        recs = sorted(meta[name], key=_sortkey)
+        ds = recs[-1]["dataset"]
+        total = ds.get("total_items")
+        total = total if isinstance(total, int) and not isinstance(total, bool) and total >= 0 else None
+        shas = {r["dataset"].get("items_sha256") for r in recs}
+        sha = ds.get("items_sha256")
+        source, part = _split_dataset(name)
+        out.append({
+            "name": name, "source": source, "part": part, "items": total,
+            "sha256": sha if isinstance(sha, str) and _SHA_RE.fullmatch(sha) else "invalid",
+            "consistent": len(shas) == 1,
+            "complete": ds.get("limit") is None and ds.get("items") == total,
+            "records": len(recs),
+        })
+    return out
+
+
+def build_report(records: Sequence[dict], scores: Mapping, labels: Mapping, stats: dict | None = None) -> dict:
+    """The JSON of the spike (before the string filter) from run records, score files and labels."""
+    stats = {} if stats is None else stats
+    snaps, engines, meta, runs = _collect(records, stats)
+    stats["runs"] = runs
+    horizon_key = ("horizon", _spike.HORIZON_REVISION)
+    snaps[horizon_key] = {"windows": {k: v for k, v in scores.items() if _split_dataset(k)}, "calls": {}}
+    tables, d_windows, thresholds = {}, {}, {}
+    for key, snap in snaps.items():
+        tables[key] = _rows(snap["windows"], labels, stats)
+        d_windows[key] = [x for ds, w in sorted(snap["windows"].items()) if ds.startswith("wi18-d-")
+                          for x in w.values()]
+        thresholds[key] = _threshold(tables[key])
+        stats["windows"] = stats.get("windows", 0) + sum(len(w) for w in snap["windows"].values())
+    order = sorted(snaps, key=lambda k: (k[0] == "horizon", k[0], k[1] or ""))
+    metrics, engine_list, threshold_list, d15_in = [], [], [], {}
+    for key in order:
+        eid, snapshot = key
+        snap, table, t = snaps[key], tables[key], thresholds[key]
+        all_calls = [c for ds in sorted(snap["calls"]) for c in snap["calls"][ds]]
+        lat = [x for x, _c in all_calls if x is not None]
+        costs = [c for _x, c in all_calls if c is not None]
+        base = engines.get(eid, {"cloud": False, "answered": 0, "unanswered": 0, "unnamed": 0})
+        engine_list.append({
+            "engine_id": eid, "snapshot": snapshot, "cloud": base["cloud"],
+            "named": snapshot is not None and base["unnamed"] == 0,
+            "calls": len(all_calls),
+            "latency_ms": {"median": statistics.median(lat) if lat else None,
+                           "p95": percentile(lat, 0.95) if lat else None},
+            "cost_per_call": math.fsum(costs) / len(costs) if costs else None,
+        })
+        for source, lang, split, members in _group_defs(table):
+            rows = [r for m in members for r in table[m]]
+            calls = [c for (src, part) in members for c in snap["calls"].get(f"wi18-{src}-{part}", [])]
+            wins = [x for (src, part) in members if src == "d"
+                    for x in snap["windows"].get(f"wi18-{src}-{part}", {}).values()]
+            g = group_metrics([(r.label, r.score) for r in rows], t, calls, wins if source == "d" else None)
+            metrics.append({"engine_id": eid, "snapshot": snapshot, "source": source, "lang": lang,
+                            "split": split, "in_sample": source == "c" and split == "train", **g})
+        at = {"c_test": _at_rows(table.get(("c", "test"), []), t), "a": _at_rows(_of_sources(table, "a"), t),
+              "b": _at_rows(_of_sources(table, "b"), t)}
+        d_items = [r.score for r in _of_sources(table, "d")]
+        at["d"] = {"item_fpr": _flag_rate(d_items, t) if d_items else None,
+                   "window_fpr": _flag_rate(d_windows[key], t) if d_windows[key] else None}
+        threshold_list.append({
+            "engine_id": eid, "snapshot": snapshot, "ceiling": _spike.FPR_CEILING, "fit_on": "c-train",
+            "threshold": t, "in_sample": _at_rows(table.get(("c", "train"), []), t), "at_threshold": at,
+        })
+    hkey = horizon_key
+    for i, key in enumerate(k for k in order if k != hkey):
+        d15_in[f"s{i}"] = _d15_inputs(
+            tables[key], d_windows[key], thresholds[key], tables[hkey], thresholds[hkey],
+            [c for ds in sorted(snaps[key]["calls"]) for c in snaps[key]["calls"][ds]],
+            engines.get(key[0], {"cloud": False, "unnamed": 0}))
+    verdict = evaluate_d15(d15_in)
+    named = [k for k in order if k != hkey]
+    for i, entry in enumerate(verdict["snapshots"]):
+        entry["engine_id"], entry["snapshot"] = named[i]
+    return {
+        "schema": "wi18-spike/1",
+        "inguard_commit": _git_head(),
+        "playground_commit": _spike.PLAYGROUND_COMMIT,
+        "datasets": _dataset_entries(meta),
+        "spend_usd": math.fsum(c for r in records if (c := _number(r.get("cost_usd"))) is not None and c >= 0),
+        "calls": [{"engine_id": e, "cloud": st["cloud"], "answered": st["answered"],
+                   "unanswered": st["unanswered"], "unnamed": st["unnamed"]} for e, st in sorted(engines.items())],
+        "engines": engine_list,
+        "metrics": metrics,
+        "thresholds": threshold_list,
+        "d15": verdict["snapshots"],
+        "verdict": verdict["verdict"],
+    }
+
+
+def _git_head() -> str | None:
+    """The `inguard` commit of this checkout, or None."""
+    try:
+        r = subprocess.run(["git", "-C", str(Path(__file__).resolve().parent), "rev-parse", "HEAD"],
+                           capture_output=True, text=True, timeout=10, stdin=subprocess.DEVNULL)
+    except (OSError, subprocess.SubprocessError):
+        return None
+    out = r.stdout.strip()
+    return out if r.returncode == 0 and _COMMIT_RE.fullmatch(out) else None
+
+
+def _clean(x):
+    """The string filter of AC-6.10: a string is an engine or snapshot id of the grammar
+    `^[A-Za-z0-9][A-Za-z0-9._:/@-]{0,127}$` or it becomes `invalid`; a non-finite number is None.
+    The keys are fixed by this module and carry no record text."""
+    if isinstance(x, str):
+        return x if _GRAMMAR.fullmatch(x) else "invalid"
+    if isinstance(x, float):
+        return x if math.isfinite(x) else None
+    if isinstance(x, dict):
+        return {k: _clean(v) for k, v in x.items()}
+    if isinstance(x, (list, tuple)):
+        return [_clean(v) for v in x]
+    return x
 
 
 def main(argv: list[str] | None = None) -> int:
-    _parser().parse_args(sys.argv[1:] if argv is None else argv)
-    raise NotImplementedError
+    """Write the spike JSON to `--out`; print counts only (the (d) print rule)."""
+    args = _parser().parse_args(sys.argv[1:] if argv is None else argv)
+    printer = _spike.DPrint()
+    stats: dict = {}
+    records, skipped = _read_runs(args.runs_dir)
+    stats["skipped"] = skipped
+    printer.count("records", len(records))
+    if not records:
+        printer.count("skipped", skipped)
+        return 1
+    scores = _read_scores(args.work_dir, stats)
+    labels = _read_labels(args.work_dir, stats)
+    doc = _clean(build_report(records, scores, labels, stats))
+    text = json.dumps(doc, indent=1, ensure_ascii=True, allow_nan=False) + "\n"
+    args.out.parent.mkdir(parents=True, exist_ok=True)
+    with open(args.out, "w", encoding="utf-8") as fh:
+        fh.write(text)
+    for name in ("runs", "files", "windows", "items", "skipped"):
+        printer.count(name, stats.get(name, 0))
+    printer.count("calls", sum(e["answered"] + e["unanswered"] for e in doc["calls"]))
+    return 0
 
 
 if __name__ == "__main__":
