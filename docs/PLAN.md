@@ -368,16 +368,16 @@ One item maps one RTM requirement of [TASK.md](TASK.md) §1 to its tasks:
 
 The orchestrator runs these steps after Task 002-38 is `done`. Every item blocks the merge.
 
-- [ ] [R-14] Local regression on the pull request head:
+- [x] [R-14] Local regression on the pull request head:
   - `npm run build && CI=true npm test`
   - `.venv/bin/python -m pytest python/tests`
   - `node scripts/run-parity.mjs`
   - `bash scripts/smoke-install-ts.sh`
   - The Python install smoke is CI-only (rule 7); the gate 3 run ids of Python 3.12 and 3.14
     prove the wheel and sdist install paths.
-- [ ] [R-14] AC-14.8: all 17 CI jobs pass on the pull request head. The PR description lists
+- [x] [R-14] AC-14.8: all 17 CI jobs pass on the pull request head. The PR description lists
   the 14 existing jobs and gates 9, 10, 11, each with its run id.
-- [ ] [R-07] T2-OQ-4, AC-7.9: the operator's approval of the `wi63-v2` RU and EN
+- [x] [R-07] T2-OQ-4, AC-7.9: the operator's approval of the `wi63-v2` RU and EN
   `{{MAX_UNITS}}` line exists in the PR.
   - The executor of Task 002-05 requested it in the draft PR right after 002-05 landed.
   - The approval names the sha256 of `assets/rubrics/wi63-v2.ru.txt` and
@@ -386,14 +386,20 @@ The orchestrator runs these steps after Task 002-38 is `done`. Every item blocks
     voids the approval (re-run scope in Task 002-05).
   - An approval that arrives after Task 002-38 is `done` triggers the L-2 follow-up of Task
     002-38 first; the Release Gate checks then run again.
-- [ ] [R-04] AC-4.8: the PR description lists the Hugging Face API oid and the
+- [x] [R-04] AC-4.8: the PR description lists the Hugging Face API oid and the
   `shasum -a 256` of `tokenizer.json` at revision `678a931cd44e0d00c86a6dc9bb23652f8a08cb6c`.
-- [ ] [R-02] AC-2.2: the PR description cites advisory GHSA-69fq-xp46-6x23 and names the
+- [x] [R-02] AC-2.2: the PR description cites advisory GHSA-69fq-xp46-6x23 and names the
   excluded Trivy releases `v0.69.4`, `v0.69.5`, `v0.69.6`.
-- [ ] [R-12] AC-12.5, only if R-12 landed: the PR description holds the before and after
+- [x] [R-12] AC-12.5, only if R-12 landed: the PR description holds the before and after
   timings of WI-1 (with the per-call digest cost), WI-2, and WI-3.
-- [ ] [R-14] AC-14.9: every record flipped in Task 002-38 names the criteria that passed; L-2
+- [x] [R-14] AC-14.9: every record flipped in Task 002-38 names the criteria that passed; L-2
   flipped only after the approval above.
+
+Release Gate result, 2026-12-03: every item met. Local regression on `896c8ff` (`npm test` 694, 693
+pass, 1 opt-in skip; `pytest` 1175 passed / 5 skipped; `run-parity` 1589 / 0; `smoke-install-ts`
+passes); CI run `47039923819` on the pull request head `ba9d5cb`: all 17 jobs green, including the
+gate 3 Python install smokes of 3.12 and 3.14. The `wi63-v2` digests at the head equal the approved
+ones. The pull request is ready for the operator's merge.
 
 The `v0.2.0` tag is an operator action after the merge (TASK §3).
 
