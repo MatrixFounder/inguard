@@ -552,7 +552,7 @@ runtimes return `ok: true`.
   The duplicate entry of the TS list (§2.1) is removed, so each runtime lists 81.
 - AC-4.2 — Each of the 108 vectors of `corpus/redos.json` at `0efbcf9` keeps its expected verdict.
 - AC-4.3 — New vectors.
-  - `corpus/redos.json` gains 68 vectors. The total is 176.
+  - `corpus/redos.json` gains 69 vectors. The total is 177.
     - 26 new rejects:
       - the 16 patterns of the SEC-19 table of §2.1 and the 5 shapes of D-13;
       - the rule 9 example `(?:[ab-]b+)?b+!` of AD-14;
@@ -564,11 +564,13 @@ runtimes return `ok: true`.
         pinning element 17th in the prefix walk;
       - the rule 6 reading vector `(?:-a*){1,3}a{1,3}-(?:-*a)+!` (AD-14, N4 point 6);
       - the quadratic `(?:xb+)?b+$` of C-2 rule 9.
-    - 5 guard rejects, rejected at `0efbcf9` and after the change:
+    - 6 guard rejects, rejected at `0efbcf9` and after the change:
       - the 2 patterns of AC-3.5;
       - `[ab]*b(?:ab)+!` (AD-14, rule 1 compares whole sets);
       - the absorbed-cap vector of C-2 rule 10 with `Z` as the 33rd element;
-      - `a*(?:a?b{0,5}|z)b+!` (AD-14, N4 point 5).
+      - `a*(?:a?b{0,5}|z)b+!` (AD-14, N4 point 5);
+      - `(?:-(?:a+a)b+)+b+!`: rule 7 inlining must keep the delimiter guard of the second pass
+        (code review of Task 003-03, round 2).
     - 31 accepts:
       - the 10 of AC-1.4, AC-2.2 and AC-3.3;
       - the AC-3.4 consequence `(^.*)(?:password|secret).*$`. The rule 7 mutant of AC-4.7 rejects
@@ -592,7 +594,7 @@ runtimes return `ok: true`.
   - Each of the 32 new and false-rejection reject vectors returns `ok: true` at `0efbcf9` in both
     runtimes. In each runtime a test commit shows this before the fix lands.
   - `run-parity` reports 0 diffs. `ts/test/parity.test.mjs` pins the run totals `compared` and
-    `corpus-items`: 1657 and 1644 (1589 and 1576 at `0efbcf9`, plus 68).
+    `corpus-items`: 1658 and 1645 (1589 and 1576 at `0efbcf9`, plus 69).
 - AC-4.4 — Timing bar. A pattern meets the bar when doubling its input from `n` to `2n` multiplies
   its match time by at least 6, in at least one runtime.
   - Each probe runs in its own child process with a kill timeout of 10 s.

@@ -64,7 +64,7 @@ injection-guard/
     detector_options.json      # construction-check vectors of the detector options (rule C-11)
     schemas.json               # {schema, document, valid} vectors for the nine runtime schemas
     yaml_directives.json       # directive reject/accept vectors for policies and rule packs
-    redos.json                 # checkRegexSafety accept/reject vectors (AD-13, AD-14; 176 after TASK 003)
+    redos.json                 # checkRegexSafety accept/reject vectors (AD-13, AD-14; 177 after TASK 003)
     smoke_dataset.jsonl        # byte-identical copy of reference/probe/dataset.jsonl
   ts/
     src/                       # _canonical, _ids, _loopback, _redos, _yaml_gate, core,

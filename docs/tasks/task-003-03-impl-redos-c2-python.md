@@ -65,7 +65,7 @@ developer. The implementation follows the C-2 text; the prototype only shows one
 
 #### File: `python/tests/test_canonical_redos.py`
 
-1. `T3_CASES: list[tuple[str, str, str | None]]` — `(vector id, pattern, reason)` for the 68
+1. `T3_CASES: list[tuple[str, str, str | None]]` — `(vector id, pattern, reason)` for the 69
    vectors of AC-4.3 listed below. `reason` is `"polynomial_backtracking"` for a reject and `None`
    for an accept. Task 003-04 copies the ids and patterns into `corpus/redos.json`.
 2. `C2_EXAMPLES: list[tuple[str, str | None]]` — every pattern that the Rejected and Accepted
@@ -76,7 +76,7 @@ developer. The implementation follows the C-2 text; the prototype only shows one
 4. Tests:
    - `test_unit_t3_cases` (parametrized over `T3_CASES`): `ok` and `reason`.
    - `test_unit_t3_class_counts`: 26 ids start with `reject-t3-sec19-`, 6 with
-     `reject-t3-sec1-false-`, 5 with `reject-t3-guard-`, 31 with `accept-t3-`.
+     `reject-t3-sec1-false-`, 6 with `reject-t3-guard-`, 31 with `accept-t3-`.
    - `test_unit_c2_examples` (parametrized over `C2_EXAMPLES`).
    - `test_unit_group_wrap_invariance` (AC-3.4): for every split `X`, `Y` of the elements, with
      `X` and `Y` non-empty and neither a lone assertion, the forms `X(Y)`, `X(?:Y)`, `(X)Y`,
@@ -122,6 +122,7 @@ reject-t3-guard-group-wrapped-head             false  false  (.*secret).*$
 reject-t3-guard-noncapture-wrapped-head        false  false  (?:.*secret).*$
 reject-t3-guard-whole-set-pin                  false  false  [ab]*b(?:ab)+!
 reject-t3-guard-trailing-count                 false  false  a*(?:a?b{0,5}|z)b+!
+reject-t3-guard-b1-inner-group-trailing        false  false  (?:-(?:a+a)b+)+b+!
 accept-t3-ac14-disjoint-bounded-separator      true   true   [a-z]+[0-9]{1,3}[a-z]+!
 accept-t3-ac14-end-guard-lookahead             true   true   .*(?:password|secret).*(?=\s|$)
 accept-t3-ac14-anchored-pair                   true   true   ^.*(?:password|secret).*$
@@ -172,8 +173,8 @@ accept-t3-cap-absorbed-32nd-pin            true   false  ".*" + "0123456789ABCDE
 accept-t3-cap-walk-15                      true   true   ".*(?:" + "a"*15 + "-a*x|z)!"
 ```
 
-Counts: 26 `reject-t3-sec19-`, 6 `reject-t3-sec1-false-`, 5 `reject-t3-guard-`, 31 `accept-t3-`;
-68 in total. Red rows: 32 rejects with `base` true and 5 accepts with `base` false (AC-4.3).
+Counts: 26 `reject-t3-sec19-`, 6 `reject-t3-sec1-false-`, 6 `reject-t3-guard-`, 31 `accept-t3-`;
+69 in total. Red rows: 32 rejects with `base` true and 5 accepts with `base` false (AC-4.3).
 
 A construction above that differs from the C-2 rule 10 text is a defect of this file. The C-2 text
 governs, and the hand-back names the difference.
@@ -224,7 +225,7 @@ placeholder matchers (rules C-7, C-8), and `lint_rule_pack`. The 23 bundled rule
 
 ### End-to-end Tests
 
-1. **TC-E2E-01 (AC-1.1 to AC-3.3, AC-3.5, AC-4.3):** `test_unit_t3_cases` → 68 of 68 pass;
+1. **TC-E2E-01 (AC-1.1 to AC-3.3, AC-3.5, AC-4.3):** `test_unit_t3_cases` → 69 of 69 pass;
    fails when one rule of 1 to 10 is removed (step 5).
 2. **TC-E2E-02 (AC-1.3):** `node scripts/run-parity.mjs` → the dual `lintRulePack` accepts the 23
    bundled rules; fails when a rule is rejected.

@@ -1,4 +1,4 @@
-# Task 003-04: Rule C-2 in TS, 68 Shared Vectors, Parity Pins
+# Task 003-04: Rule C-2 in TS, 69 Shared Vectors, Parity Pins
 
 ## Use Case Connection
 
@@ -12,8 +12,8 @@
 
 ## Task Goal
 
-Port rules 1 to 10 of rule C-2 to `ts/src/_redos.ts` and add the 68 vectors of AC-4.3 to
-`corpus/redos.json` so that both runtimes give the same verdict on 176 shared vectors.
+Port rules 1 to 10 of rule C-2 to `ts/src/_redos.ts` and add the 69 vectors of AC-4.3 to
+`corpus/redos.json` so that both runtimes give the same verdict on 177 shared vectors.
 
 <!-- contract:changes -->
 
@@ -33,16 +33,19 @@ stops the task (PLAN rule 11).
   - rules 1 to 6, 8 and 9, in the order of rule 2;
   - rule 10: `CHAIN_CAP = 32`, `PATH_CAP = 64`, `ABSORBED_CAP = 32`, `WALK_CAP = 16`, and the
     three per-check tables;
-  - the fixes of the Task 003-03 code review: the nested and overlap checks and condition 3 of
-    AD-13 belong to the first pass only (B1), and absorbed-list membership is a set of structure
-    ids (M1).
+  - the fixes of the Task 003-03 code review:
+    - the nested-quantifier, overlapping-alternation and nullable-body checks and condition 3 of
+      AD-13 belong to the first pass only (B1);
+    - absorbed-list membership is a set of structure ids (M1);
+    - the prefix walk is computed once per element and prefix; the paths and lookahead bodies of
+      one element share it (round 2, MAJOR-2).
 - Every reject of rules 1 to 10 returns `polynomial_backtracking`. The public surface of
   `checkRegexSafety` does not change.
 
 #### File: `corpus/redos.json`
 
-- Append the 68 vectors of the two blocks of Task 003-03, with the same ids and patterns.
-  `expected_safe` is the `safe` column. The file then holds 176 vectors.
+- Append the 69 vectors of the two blocks of Task 003-03, with the same ids and patterns.
+  `expected_safe` is the `safe` column. The file then holds 177 vectors.
 - No new vector repeats the pattern of an existing vector.
 
 #### File: `ts/test/canonical-redos.test.mjs`
@@ -64,17 +67,17 @@ stops the task (PLAN rule 11).
 
 #### File: `ts/test/stub-perf.test.mjs`, `python/tests/test_stub_perf.py`
 
-- `REDOS_EXPECTED` gains the 68 entries. It is written from the two blocks of Task 003-03, not
-  read from the corpus. It then holds 176 entries.
+- `REDOS_EXPECTED` gains the 69 entries. It is written from the two blocks of Task 003-03, not
+  read from the corpus. It then holds 177 entries.
 
 #### File: `ts/test/parity.test.mjs`
 
-- The pins read `compared=1657` and `corpus-items=1644`. The comment above them names 1644
+- The pins read `compared=1658` and `corpus-items=1645`. The comment above them names 1645
   corpus items.
 
 #### File: `ts/src/.AGENTS.md`, `ts/test/.AGENTS.md`, `python/tests/.AGENTS.md`
 
-- Describe the TS rules 1 to 10, the 176 vectors, the new test lists, the removed duplicate and
+- Describe the TS rules 1 to 10, the 177 vectors, the new test lists, the removed duplicate and
   the pins.
 
 ### Component Integration
@@ -95,7 +98,7 @@ parity runner evaluates `corpus/redos.json` in both runtimes (`{safe}` per vecto
    - `.venv/bin/python -m pytest python/tests` passes.
    - A red row that passes stops the task for analysis.
 3. **Commits 2 to n, TS port.** Each commit keeps the existing TS tests passing.
-4. **Green run:** all three regression commands pass. Parity reports 1657 compared and 0 diffs.
+4. **Green run:** all three regression commands pass. Parity reports 1658 compared and 0 diffs.
 5. **Mutants (AC-4.7):** M-R01, M-R02 and M-R03 of Task 003-03, ported to TS. Each is a local
    patch, run, recorded and reverted.
 6. Update the three `.AGENTS.md` files.
@@ -109,9 +112,9 @@ Python on a shared vector also stops the task when the C-2 text does not settle 
 
 ### End-to-end Tests
 
-1. **TC-E2E-01 (AC-4.3):** `node scripts/run-parity.mjs` → `files=15 compared=1657 diffs=0` and
-   `corpus-items=1644`; fails on one runtime diff or a pin mismatch.
-2. **TC-E2E-02 (AC-1.1 to AC-3.5):** the TS `T3_CASES` test in ESM and CJS → 68 of 68 pass.
+1. **TC-E2E-01 (AC-4.3):** `node scripts/run-parity.mjs` → `files=15 compared=1658 diffs=0` and
+   `corpus-items=1645`; fails on one runtime diff or a pin mismatch.
+2. **TC-E2E-02 (AC-1.1 to AC-3.5):** the TS `T3_CASES` test in ESM and CJS → 69 of 69 pass.
 3. **TC-E2E-03 (AC-1.3):** the dual `lintRulePack` of `run-parity` accepts the 23
    bundled rules.
 
@@ -138,8 +141,8 @@ Python on a shared vector also stops the task when the C-2 text does not settle 
 - [ ] AC-1.1 to AC-3.5: both runtimes give the verdicts of the two blocks of Task 003-03.
 - [ ] AC-4.1: the TS duplicate is removed; each runtime lists 81 delimiter cases.
 - [ ] AC-4.2: the 108 vectors keep their verdicts.
-- [ ] AC-4.3: `corpus/redos.json` holds 176 vectors; the red run shows the 37 red rows in TS; the
-  pins read 1657 and 1644; parity reports 0 diffs.
+- [ ] AC-4.3: `corpus/redos.json` holds 177 vectors; the red run shows the 37 red rows in TS; the
+  pins read 1658 and 1645; parity reports 0 diffs.
 - [ ] AC-4.7, TS part: each mutant fails at least one row.
 - [ ] Full regression passes; `.AGENTS.md` files updated.
 
