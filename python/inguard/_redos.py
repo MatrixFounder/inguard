@@ -14,10 +14,11 @@ have pairwise disjoint char sets, a fixed-length element between two of them ove
 optional quantifier applies to a nullable atom (`(?:a?a?a?-)+`, `(?:a+[ab]b+-)+` and
 `(?:(?:a?)?-)+` stay rejected).
 
-Neighbour rule (rule C-2, SEC-19, Task 002-40): a separator absorbed by an open repeat pins the
-next repeat only when the crossed set is non-empty and disjoint from every char the next repeat
-can match; a required fixed-width element of any width that overlaps the open repeat is absorbed
-like single-char separators (`[a-z]*[a-z]{2}[a-z]*!`); a zero-width assertion after an overlapping
+Neighbour rule (rule C-2, SEC-19, Tasks 002-40 and 003-03): a repeat is pinned against a later
+repeat `B` when it has absorbed a required element that `B` cannot cross, that is, an element that
+does not fit the whole set of `B` (rule 1; only elements after the repeat count, and a union of
+absorbed characters no longer decides); a required element of any width, variable width included,
+is absorbed by every chain entry that crosses it (rule 2; `[a-z]*[a-z]{2}[a-z]*!`); a zero-width assertion after an overlapping
 pair counts as a required element (`a+a+$`), except that a top-level `^` branch may hold one open
 pair of degree 2 before only assertions (`^.*password.*$`);
 a pair before an assertion counts unless the later repeat cannot match a class every iteration of the
@@ -170,9 +171,10 @@ class _AtomInfo:
     vnodes: tuple[_VarNode, ...] = ()
     has_assertion: bool = False
     req_sets: tuple[tuple[Interval, ...], ...] = ()
-    # P2: (prefix sets, entry) - repeats reachable from the atom's start through fixed-width elements
+    # Rule 8: paths `(prefix, entry, required-after)` of repeats reachable from the atom's start
+    # through required elements. The prefix lists `(structure, variable-width flag)` per element.
     reach: tuple = ()
-    # P2: (prefix sets, entry) - repeats of lookarounds reachable along the atom's fixed prefix
+    # Rule 5: paths `(prefix, entry)` of repeats inside lookarounds, with the same prefix form.
     look_paths: tuple = ()
     # P3/N1: lookahead kind ('=' or '!'), its body's first chars and min width, and, when every
     # branch is one char class or `$`, the union of those classes and whether a `$` branch exists.
@@ -591,13 +593,13 @@ class _PortableRegexParser:
         n_viol = 0
         min_strict_idx = math.inf
         branch_assertion = False
-        lp_prefix: list[tuple[Interval, ...]] | None = []
+        # Prefix of the paths of this branch: (structure, variable-width flag) of each required
+        # element so far.
+        lp_prefix: list[tuple[tuple, bool]] = []
         prev_open_char: tuple[Interval, ...] | None = None
         reach_acc: list = []
         look_acc: list = []
         req_acc: list[tuple[Interval, ...]] = []
-        # Chars of required elements absorbed by the open run; a later overlapping repeat is only
-        # ambiguous when it can also cross them (`.*a.*`, but not `[ \t>]*>[ \t]*`).
         head_open = True
         head_acc: list[_RepeatEntry] = []
         all_acc: list[Interval] = []
@@ -791,12 +793,11 @@ class _PortableRegexParser:
                             continue
                         if (h.o + r.o >= 2 or h.p * r.p > _REPEAT_PRODUCT_LIMIT) and self._exact:
                             raise _ParseRejectError("polynomial_backtracking")
-            if lp_prefix is not None:
-                pre = tuple(lp_prefix)
-                reach_acc.extend((pre + pf, h, ra0, elem_idx) for pf, h, ra0 in elem_reach)
-                look_acc.extend((pre + pf, h) for pf, h in elem_look)
-                if elem.min_width > 0 and exs is not None:
-                    lp_prefix.append((exs, var_width))
+            pre = tuple(lp_prefix)
+            reach_acc.extend((pre + pf, h, ra0, elem_idx) for pf, h, ra0 in elem_reach)
+            look_acc.extend((pre + pf, h) for pf, h in elem_look)
+            if elem.min_width > 0 and exs is not None:
+                lp_prefix.append((exs, var_width))
             viol_ra = False
             for pf, h, ra in elem_reach:
                 eff_run = self._chain.walk(run, pf) if pf else run
@@ -853,9 +854,6 @@ class _PortableRegexParser:
             if elem.min_width > 0:
                 run_set = _merge_intervals([iv for r in run for iv in r.set])
                 inter = _intersect_intervals(tuple(e_all), run_set)
-                # SEC-19 rule 2: a required element of fixed width (any width: `[a-z]{2}`,
-                # `(?:ab)`) whose chars overlap the open run is absorbed like a run of single-char
-                # separators; rule 1 then decides whether it pins the next repeat.
                 # Rule 2: the chain after a required element; a variable-width one carries only
                 # own-open entries, a group number keeps its whole group.
                 kept = self._chain.cross_step(run, exs, var_width) if len(inter) > 0 else ()
