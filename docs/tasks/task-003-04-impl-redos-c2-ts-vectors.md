@@ -138,13 +138,13 @@ Python on a shared vector also stops the task when the C-2 text does not settle 
 
 ## Acceptance Criteria
 
-- [ ] AC-1.1 to AC-3.5: both runtimes give the verdicts of the two blocks of Task 003-03.
-- [ ] AC-4.1: the TS duplicate is removed; each runtime lists 81 delimiter cases.
-- [ ] AC-4.2: the 108 vectors keep their verdicts.
-- [ ] AC-4.3: `corpus/redos.json` holds 177 vectors; the red run shows the 37 red rows in TS; the
+- [x] AC-1.1 to AC-3.5: both runtimes give the verdicts of the two blocks of Task 003-03.
+- [x] AC-4.1: the TS duplicate is removed; each runtime lists 81 delimiter cases.
+- [x] AC-4.2: the 108 vectors keep their verdicts.
+- [x] AC-4.3: `corpus/redos.json` holds 177 vectors; the red run shows the 37 red rows in TS; the
   pins read 1658 and 1645; parity reports 0 diffs.
-- [ ] AC-4.7, TS part: each mutant fails at least one row.
-- [ ] Full regression passes; `.AGENTS.md` files updated.
+- [x] AC-4.7, TS part: each mutant fails at least one row.
+- [x] Full regression passes; `.AGENTS.md` files updated.
 
 ## Hand-back Evidence
 

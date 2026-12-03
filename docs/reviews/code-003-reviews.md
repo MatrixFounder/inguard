@@ -250,6 +250,24 @@ commits move onto the task branch when each task closes.
   - MINOR-3: the `Chain.identity` comment gave the wrong reason; the memo kept an unread `head`.
   - Note: `inlineGroups` takes and returns code-point arrays, not `string`; no behaviour
     difference.
+  - Fixes: `3a507da` (test: the memo-key test `MEMO_KEY_CASES` in TS, ESM and CJS, and Python,
+    outside `T3_CASES` and the corpus; row-collecting TS twins; task-file labels), `a2f240f`
+    (refactor: the memo drops `head`; `identTab` pins the objects), `d21f812` (docs).
+- **Round 2** (fingerprint `2acbe88e32c8`, match; `HEAD` `116a02d`): **APPROVED**,
+  `has_critical_issues: false`.
+  - Verified:
+    - MEMO-16 fails only the new test, in ESM, CJS and Python; HEAD passes;
+    - the refactor keeps every verdict: 0 differences on 242,092 patterns (cap-edge, memo, walk,
+      chain, paths, absorbed, guarded groups, random); the TS verdict files equal round 1;
+    - the lists of both runtimes are equal; npm 700 of 701 (1 skipped), pytest 1429 passed,
+      5 skipped, parity `compared=1658 diffs=0`;
+    - speed after the refactor: S1 15.7 ms, W1 to W10 6.2 to 6.7 ms in TS.
+  - R2-MINOR-1: the TS twins asserted once per build inside the build loop, so a flip in both
+    builds was listed for ESM only.
+  - Follow-up (retry-limit rule; no re-review): `d787bd6` asserts once after the loop. Planted
+    `CHAIN_CAP = 33` and MEMO-16 in both dists list `esm:` and `cjs:` rows. npm 700 of 701
+    (1 skipped), parity `compared=1658 diffs=0`; the orchestrator's run of
+    `canonical-redos.test.mjs`: 15 of 15 pass.
 
 ## 003-06 — spike `analyze.py`: metrics, thresholds, D-15
 

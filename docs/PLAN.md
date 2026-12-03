@@ -183,7 +183,7 @@ One item maps one RTM requirement of [TASK.md](TASK.md) §1 to its tasks:
   - Description File: [003-03](tasks/task-003-03-impl-redos-c2-python.md)
   - Priority: Critical
   - Dependencies: none
-- [ ] [R-01] [R-02] [R-03] [R-04] **Task 003-04** — Rule C-2 in TS, 69 shared vectors, parity
+- [x] [R-01] [R-02] [R-03] [R-04] **Task 003-04** — Rule C-2 in TS, 69 shared vectors, parity
   pins (`[LOGIC IMPLEMENTATION]`, `tdd-strict`)
   - Use Cases: UC-1, UC-2
   - Description File: [003-04](tasks/task-003-04-impl-redos-c2-ts-vectors.md)
@@ -267,8 +267,8 @@ The `v0.3.0` tag is an operator action after the merge (TASK §3).
     {"id": "003-01", "title": "ReDoS sweep tool", "stage": "Stage 1 Tools and stubs", "est": 4, "deps": [], "status": "done"},
     {"id": "003-02", "title": "Stub spike harness", "stage": "Stage 1 Tools and stubs", "est": 3, "deps": [], "status": "done"},
     {"id": "003-03", "title": "C-2 rules in Python", "stage": "Stage 2 Rule C-2", "est": 4, "deps": [], "status": "done"},
-    {"id": "003-04", "title": "C-2 in TS, vectors", "stage": "Stage 2 Rule C-2", "est": 4, "deps": ["003-03"], "status": "in-progress"},
-    {"id": "003-05", "title": "SEC-19 evidence run", "stage": "Stage 2 Rule C-2", "est": 3, "deps": ["003-01", "003-04"], "status": "not-started"},
+    {"id": "003-04", "title": "C-2 in TS, vectors", "stage": "Stage 2 Rule C-2", "est": 4, "deps": ["003-03"], "status": "done"},
+    {"id": "003-05", "title": "SEC-19 evidence run", "stage": "Stage 2 Rule C-2", "est": 3, "deps": ["003-01", "003-04"], "status": "in-progress"},
     {"id": "003-06", "title": "Spike analyze.py", "stage": "Stage 3 Spike", "est": 3, "deps": ["003-02"], "status": "done"},
     {"id": "003-07", "title": "Spike export, run", "stage": "Stage 3 Spike", "est": 4, "deps": ["003-02"], "status": "done"},
     {"id": "003-08", "title": "Spike runs, report", "stage": "Stage 3 Spike", "est": 4, "deps": ["003-06", "003-07"], "status": "not-started"},
@@ -297,8 +297,8 @@ gantt
     003-02 Stub spike harness:done, t003x02, 0, 3ms
   section Stage 2 Rule C-2
     003-03 C-2 rules in Python:done, crit, t003x03, 0, 4ms
-    003-04 C-2 in TS, vectors:active, crit, t003x04, 4, 4ms
-    003-05 SEC-19 evidence run:crit, t003x05, 8, 3ms
+    003-04 C-2 in TS, vectors:done, crit, t003x04, 4, 4ms
+    003-05 SEC-19 evidence run:active, crit, t003x05, 8, 3ms
   section Stage 3 Spike
     003-06 Spike analyze.py:done, t003x06, 3, 3ms
     003-07 Spike export, run:done, t003x07, 3, 4ms
@@ -313,10 +313,10 @@ Legend: green fill — done · amber fill — in progress · white fill — not 
 
 Ready to start — every dependency done:
 
-- **003-04** C-2 in TS, vectors — 4 h, critical path, in progress
+- **003-05** SEC-19 evidence run — 3 h, critical path, in progress
 - **003-08** Spike runs, report — 4 h, slack 2 h
 
-Critical path — 18 h by estimates, 1 of 5 tasks done, 14 h remaining: 003-03 → 003-04 → 003-05 → 003-10 → 003-11.
+Critical path — 18 h by estimates, 2 of 5 tasks done, 10 h remaining: 003-03 → 003-04 → 003-05 → 003-10 → 003-11.
 
 <!-- generated:plan-gantt-end -->
 
