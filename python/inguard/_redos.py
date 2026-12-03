@@ -18,11 +18,11 @@ Neighbour rule (rule C-2, SEC-19, Tasks 002-40 and 003-03): a repeat is pinned a
 repeat `B` when it has absorbed a required element that `B` cannot cross, that is, an element that
 does not fit the whole set of `B` (rule 1; only elements after the repeat count, and a union of
 absorbed characters no longer decides); a required element of any width, variable width included,
-is absorbed by every chain entry that crosses it (rule 2; `[a-z]*[a-z]{2}[a-z]*!`); a zero-width assertion after an overlapping
-pair counts as a required element (`a+a+$`), except that a top-level `^` branch may hold one open
-pair of degree 2 before only assertions (`^.*password.*$`);
-a pair before an assertion counts unless the later repeat cannot match a class every iteration of the
-earlier one must contain (`req`), and a lookahead body that overlaps the open run before it is
+is absorbed by every chain entry that crosses it (rule 2; `[a-z]*[a-z]{2}[a-z]*!`); a zero-width
+assertion after an overlapping pair counts as a required element (`a+a+$`), except that a
+top-level `^` branch may hold one open pair of degree 2 before only assertions
+(`^.*password.*$`); a pair before an assertion counts unless the later repeat cannot match a class
+every iteration of the earlier one must contain (`req`), and a lookahead body that overlaps the open run before it is
 rejected (`.*(?=.*x)`, `.*(?=b.*x)`, `(?:a(?=.*x))*!`); a lookahead that holds wherever the
 repeat before it must stop does not count (`.*secret.*(?=\\s|$)`).
 
