@@ -18,9 +18,9 @@ Subcommands:
 The timing bar (AC-4.4): doubling the input from `n` to `2n` multiplies the match time by at
 least 6 in at least one runtime; the `n` of the verdict is chosen so that the `2n` probe takes at
 least 100 ms; a `2n` probe killed by the timeout meets the bar only when the `n` probe took at
-most 1.6 s; the input cap is 65,536 code points. Outcomes: `meets`, `miss` (a candidate reached
-100 ms and none meets the bar) and `not_measured` (every `2n` probe stays under 100 ms at the
-cap). A fourth outcome, `error`, means the pattern does not compile in that runtime (or a probe
+most 1.6 s; a kill at n = 16 meets the bar and skips the 2n probe; the input cap is 65,536 code
+points. Outcomes: `meets`, `miss` (a candidate reached 100 ms and none meets the bar) and
+`not_measured` (every `2n` probe stays under 100 ms at the cap). A fourth outcome, `error`, means the pattern does not compile in that runtime (or a probe
 child failed); it counts neither as a meet nor as a miss.
 """
 
@@ -939,6 +939,10 @@ def stage2(prober: Prober, cand: Candidate) -> dict[str, Any]:
     while 2 * n <= max_n:
         if t_n is None:
             t_n, killed_n = prober.probe(cand, n)
+            if killed_n and n == STAGE2_START_N:
+                # A probe killed at the smallest n meets the bar (AC-4.4); the 2n probe is skipped.
+                return {"candidate": cand.kind, "n": n, "t_n_ms": KILL_MS, "t_2n_ms": None, "ratio": None,
+                        "killed": True, "reached_floor": True, "meets": True}
         t_2n, killed_2n = prober.probe(cand, 2 * n)
         if t_2n >= FLOOR_MS and not killed_2n and not killed_n:
             # The deciding pair: four more fresh-process probes of each, median of five (a host under
