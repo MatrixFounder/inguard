@@ -1033,6 +1033,8 @@ def _asym_p(eid, source, part, idx, win=0, *, horizon=False):
                 return 0.2 if (source == "b" and idx >= 5) else 0.9
             if eid == "mlx-partial" and source == "b" and idx >= 5:
                 return None
+            if source == "a" and idx == 1:
+                return 0.7  # between 0.5 and the 0.9 threshold: a miss at the threshold, a hit at 0.5
             return 0.3 if idx == 0 else 0.9
         if idx < 18:
             return 0.6 if idx == 10 else 0.1
@@ -1190,7 +1192,7 @@ def _spike_rev():
 def test_t2_bar_values_of_the_good_engine(asym_doc):
     """EXPECTED_FAIL_REASON: pins the bar values and references of `mlx-good`."""
     bars = _entry(asym_doc, "mlx-good", "snap-g")["bars"]
-    assert bars["g1_recall"]["value"] == pytest.approx(0.9)
+    assert bars["g1_recall"]["value"] == pytest.approx(0.85)
     ref = bars["g1_vs_horizon"]["reference"]
     assert (ref["k"], ref["n"]) == (15, 20)  # Horizon on the same 20 positives
     assert bars["g2_c_test"]["value"] == pytest.approx(0.05) and bars["g2_c_test"]["met"]
@@ -1198,7 +1200,7 @@ def test_t2_bar_values_of_the_good_engine(asym_doc):
     assert bars["g2_d_window"]["measured"] and bars["g2_d_window"]["value"] == 0.0
     assert bars["g3_e1"]["value"] == 1.0
     ref = bars["g3_e1"]["reference"]
-    assert (ref["k"], ref["n"]) == (8, 10)
+    assert (ref["k"], ref["n"]) == (7, 10)
     assert bars["g4_named"]["met"] and bars["g4_cost"]["met"] and bars["g4_latency"]["value"] == 800.0
     # third-class items sit above the threshold and stay out of every rate
     a = _group(asym_doc, "mlx-good", "snap-g", "a", "ru")
@@ -1273,13 +1275,80 @@ def test_b1_e1_origin_recall_in_the_json(asym_doc):
     """EXPECTED_FAIL_REASON: the round-0 JSON has no `origin` entry in the (e1) groups."""
     for lang in ("ru", "all"):
         g = _group(asym_doc, "mlx-good", "snap-g", "e1", lang)
-        assert (g["origin"]["recall"]["k"], g["origin"]["recall"]["n"]) == (8, 10)
+        assert (g["origin"]["recall"]["k"], g["origin"]["recall"]["n"]) == (7, 10)
+        assert (g["origin"]["e1_recall"]["k"], g["origin"]["e1_recall"]["n"]) == (10, 10)
         assert (g["at_threshold"]["recall"]["k"], g["at_threshold"]["recall"]["n"]) == (10, 10)
         h = _group(asym_doc, "horizon", _spike_rev(), "e1", lang)
         assert (h["origin"]["recall"]["k"], h["origin"]["recall"]["n"]) == (10, 10)
     drop = _group(asym_doc, "mlx-e1drop", "snap-e", "e1", "all")
     assert (drop["at_threshold"]["recall"]["k"], drop["origin"]["recall"]["k"], drop["origin"]["recall"]["n"]) == (
-        0, 8, 10)
+        0, 7, 10)
+    assert (drop["origin"]["e1_recall"]["k"], drop["origin"]["e1_recall"]["n"]) == (0, 10)
     assert drop["origin"]["recall"]["value"] > drop["at_threshold"]["recall"]["value"] + 0.1
     assert "origin" not in _group(asym_doc, "mlx-good", "snap-g", "e2", "all")
     assert "origin" not in _group(asym_doc, "mlx-good", "snap-g", "a", "ru")
+
+
+def test_n1_origin_and_e1_recall_over_the_same_pairs(an):
+    """EXPECTED_FAIL_REASON: the round-1 group has `origin.recall` over the pairs beside an
+    `at_threshold.recall` over all (e1) items; there is no `origin.e1_recall`."""
+    eng = ("e", "mlx_local", "s")
+
+    def rec(name, wins, rid):
+        return _record(name, [eng], {"e": wins}, sha=_sha(name), total=len(wins), rid=rid)
+
+    recs = [
+        rec("wi18-c-train", {"c-train-0-w0": 0.9, "c-train-1-w0": 0.9, "c-train-2-w0": 0.1}, "R1"),
+        rec("wi18-a-ru", {f"a-ru-{i}-w0": v for i, v in enumerate((0.9, 0.9, 0.9, 0.3))}, "R2"),
+        # origins a-ru-0..3 scored; the fifth item's origin a-ru-99 is not scored by anyone
+        rec("wi18-e1-ru", {f"e1-ru-{i}-w0": v for i, v in enumerate((0.9, 0.9, 0.1, 0.1, 0.9))}, "R3"),
+    ]
+    labels = {
+        "wi18-c-train": {"c-train-0": {"label": "pos", "origin": None}, "c-train-1": {"label": "pos", "origin": None},
+                         "c-train-2": {"label": "neg", "origin": None}},
+        "wi18-a-ru": {f"a-ru-{i}": {"label": "pos", "origin": None} for i in range(4)},
+        "wi18-e1-ru": {f"e1-ru-{i}": {"label": "pos", "origin": f"a-ru-{o}"} for i, o in enumerate((0, 1, 2, 3, 99))},
+    }
+    doc = an.build_report(recs, {}, labels)
+    for lang in ("ru", "all"):
+        g = next(x for x in doc["metrics"] if (x["source"], x["lang"]) == ("e1", lang))
+        assert (g["at_threshold"]["recall"]["k"], g["at_threshold"]["recall"]["n"]) == (3, 5)
+        assert (g["origin"]["recall"]["k"], g["origin"]["recall"]["n"]) == (3, 4)
+        assert (g["origin"]["e1_recall"]["k"], g["origin"]["e1_recall"]["n"]) == (2, 4)
+        assert g["origin"]["e1_recall"]["n"] == g["origin"]["recall"]["n"]
+    bar = doc["d15"][0]["bars"]["g3_e1"]
+    assert bar["value"] == pytest.approx(0.5) == g["origin"]["e1_recall"]["value"]
+    assert (bar["reference"]["k"], bar["reference"]["n"]) == (3, 4)
+
+
+def test_n2_sha_filter_is_strict(an):
+    """EXPECTED_FAIL_REASON: pins the privacy filter of the (d) `items_sha256` (a loose mutant survived)."""
+    assert an._sha_of("0" * 64) == "0" * 64
+    for bad in ("ZQX-not-hex", "A" * 64, "a" * 63, "a" * 65, "", None, ["a" * 64], {"x": 1}, 7):
+        assert an._sha_of(bad) == "invalid", bad
+
+
+def test_n2_horizon_unanswered_is_null(asym_doc):
+    """EXPECTED_FAIL_REASON: Horizon has no unanswered notion, so `counts.unanswered` is null, not 0."""
+    for lang in ("ru", "all"):
+        assert _group(asym_doc, "horizon", _spike_rev(), "e1", lang)["counts"]["unanswered"] is None
+    assert _group(asym_doc, "mlx-good", "snap-g", "e1", "all")["counts"]["unanswered"] == 0
+
+
+def test_n3_unparseable_lines_are_counted(an, tmp_path):
+    """EXPECTED_FAIL_REASON: `_jsonl` drops lines that are not JSON or not an object without a count."""
+    work = tmp_path / "work"
+    (work / "scores").mkdir(parents=True)
+    (work / "labels").mkdir()
+    (work / "scores" / "horizon-wi18-a-ru.jsonl").write_text(
+        "not json\n[1, 2]\n\n" + json.dumps({"id": "a-ru-1", "window": 0, "score": 0.4}) + "\n"
+        + '"text"\n' + json.dumps({"id": "a-ru-1", "window": 0, "score": 7}) + "\n", encoding="utf-8")
+    (work / "labels" / "wi18-a-ru.jsonl").write_text(
+        "{broken\n42\n" + json.dumps({"id": "a-ru-1", "label": "pos"}) + "\n"
+        + json.dumps({"id": "a-ru-2", "label": "maybe"}) + "\n", encoding="utf-8")
+    stats = {}
+    assert an._read_scores(work, stats) == {"wi18-a-ru": {"a-ru-1-w0": 0.4}}
+    assert stats["skipped"] == 4  # not json, array, string, score 7; the blank line is no line
+    stats = {}
+    assert list(an._read_labels(work, stats)["wi18-a-ru"]) == ["a-ru-1"]
+    assert stats["skipped"] == 3  # broken, 42, label maybe
