@@ -399,3 +399,86 @@ commits move onto the task branch when each task closes.
   - Closed on the task branch: the 14 commits `fb7aef5..c0f6d89` cherry-picked as `c689480` to
     `03544e4`; `eval/` and the spike test file equal `task-003-spike`. Combined-tree run at
     `d21f812`: npm 700 of 701 (1 skipped), pytest 1429 passed, 5 skipped, parity 1658, 0 diffs.
+
+## 003-10 — version `0.3.0`, CHANGELOG `0.3.0`, README upgrade section
+
+- **Round 1** (fingerprint `7336495a94b1`, match; `HEAD` `3d880bd`): REJECTED,
+  `has_critical_issues: true`.
+  - Verified:
+    - the version commit `5b47c39` touches 9 files, version lines only; `git grep 0.2.0` outside
+      the CHANGELOG and docs finds only the intended README lines;
+    - step 3 of the task file: 11 reject examples print `False` with `reject-t3-sec19-*` ids,
+      6 rewrite examples print `True` with `accept-t3-*` ids; `0.2.0` Python accepts the 11 and
+      rejects the 4 loosened samples, `HEAD` the opposite; TS and Python agree on 52 patterns;
+    - bundled rules: `git diff v0.2.0..HEAD -- assets/` is empty, both packs stay at `1.2.0`;
+    - npm 700 of 701 (1 skipped), parity `compared=1658 diffs=0`, targeted pytest 284 passed;
+      plants: pyproject `0.3.1` fails `version.test.mjs`, a missing TOC entry fails
+      `readme.test.mjs`.
+  - BLOCKING-1: "A group wrapper such as `.*(secret.*)$` is accepted when `-` separates the
+    repeats" is false. `.` matches `-`; `.*(-secret.*)$` and three other placements are rejected
+    in both runtimes. The bound action fixes the pair: `.{0,32}(secret.*)$` is accepted,
+    `.{0,33}(secret.*)$` rejected.
+  - MAJOR-1: the CHANGELOG and README told consumers to run each custom pattern through
+    `checkRegexSafety`. The npm package does not export it, and Python does not list
+    `check_regex_safety` in `__all__`. The gap is older: `0.2.0` item 13 names it.
+    Operator decision, 2026-12-03: documentation only. `7d50d95` amends the task file: the
+    action names the public paths and the section corrects item 13 of `0.2.0`.
+  - MINOR-1: the lead of item 1 omits the premise "two unbounded repeats that can match the same
+    characters"; without it the group shapes read too broadly.
+  - MINOR-2: "(a lookahead ends the pattern)" gives the wrong reason;
+    `.*(?:password|secret).*(?=\s)` is rejected.
+  - MINOR-3: the bound action had no example although `accept-t3-near-bounded-word-run` depends on
+    the bound at 32.
+  - MINOR-4: the G3 shape text says "neither is in a group" and its sample shows both pairs in
+    parentheses.
+  - MINOR-5: the G4 clause "a lookahead or an optional element sits near them" has no source in
+    the evidence.
+  - MINOR-6: README "rejected at construction" does not hold for tool-policy `check` and
+    `redactSecrets`, which check per call.
+  - Fixes: `d132468` (CHANGELOG and README: B1 sentence replaced; the three public paths in item 1
+    and the README; m1 to m6). The developer checked each action sentence in Python and each
+    public path in both runtimes with `(?:ab)+a(?:ba)+!`. npm 700 of 701 (1 skipped), parity
+    `compared=1658 diffs=0`, pytest 1291 passed, 5 skipped, without `test_decision_spike.py`
+    (its ports were held by the spike processes). `d489d09` (orchestrator): reflows one line of
+    109 characters; no word change.
+- **Round 2** (fingerprint `ff481195b735`, match; `HEAD` `d489d09`): REJECTED,
+  `has_critical_issues: true`.
+  - Verified:
+    - B1, M1 and m1 to m6 fixed in the text; the three public paths behave as item 1 states in
+      both runtimes (pattern `.*(secret.*)$`, in-process); `checkRegexSafety` is not exported;
+    - `git diff --stat 3d880bd..d489d09` is empty for the sources, `assets`, `schemas`,
+      `corpus` and the manifests; step 3 prints 11 `False` and the rewrite examples `True`;
+    - `readme.test.mjs` passes; no full regression (the spike processes held the ports and a
+      local model run was in progress).
+  - BLOCKING-1: the round-1 replacement sentence "A group does not change the verdict: rewrite
+    the pattern as if its parentheses were absent" holds for a plain group only (rule 7). For a
+    group with a quantifier or several branches the rewrite changes the verdict and the matched
+    input: `(?:ab)+a(?:ba)+!` is rejected, `ab+aba+!` accepted. The reviewer had suggested the
+    sentence in round 1. Orchestrator: the three pairs are confirmed in Python.
+  - MINOR-1: "in one of two ways" is followed by three sub-bullets.
+  - MINOR-2: `[a-z]+(-[0-9]+)` shows no separator at work; `[a-z]+([0-9]+)` is accepted too.
+  - MINOR-3: the tool-policy path names only `matches`; a JSON Schema `pattern` key in the
+    policy gives `policy_invalid` too.
+  - Fixes: `1c733c3` (CHANGELOG: the "two ways" list ends after the bound item; a sibling bullet
+    states the plain-group rule, with `a+(?:-a)[ab]*x!` (`accept-t3-near-inlined-separator`) as
+    the separator example; the tool-policy path names `matches` and the JSON Schema `pattern` /
+    `patternProperties` keys, each checked in both runtimes). The bullet does not quote
+    `.*secret.*$`, a corpus reject outside the `reject-t3-sec19-*` set, so step 3 prints `False`
+    for the 11 examples only.
+- **Round 3** (fingerprint `fcc21debb172`, match; `HEAD` `1c733c3`): **APPROVED**,
+  `has_critical_issues: false`.
+  - Verified:
+    - N-B1 and N-m1 to N-m3 fixed; `a+(?:-a)[ab]*x!` accepted and `a+(?:a)[ab]*x!` rejected in
+      both runtimes; `pattern` and `patternProperties` under `args_schema` and `args_schema_not`
+      give `deny` / `policy_invalid` in both runtimes;
+    - the judgement call holds: `.*(secret.*)$` and `.*secret.*$` are both rejected;
+    - step 3 prints `False` for the 11 `reject-t3-sec19-*` examples only; no line over 100
+      characters; the register scan gives 0 warnings in the changed hunks.
+  - R3-MINOR-1: "A plain group … does not change the verdict" is too general. Rule 7 inlines a
+    plain group for the overlap rule only; a plain group around the delimiter of a repeated group
+    gives `nested_quantifier` (AD-13): `^[a-z]+(?:-[a-z]+)*$` is accepted,
+    `^[a-z]+(?:(?:-)[a-z]+)*$` rejected. The reviewer had suggested the clause in round 2.
+    Orchestrator: the three pairs are confirmed in Python.
+  - Follow-up (retry-limit rule; no re-review): the orchestrator scopes the clause to the overlap
+    rule: "does not hide two overlapping repeats". Step 3 re-run, line lengths and register scan
+    checked.

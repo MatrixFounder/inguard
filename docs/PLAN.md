@@ -223,7 +223,7 @@ One item maps one RTM requirement of [TASK.md](TASK.md) §1 to its tasks:
 
 ### Stage 4: Release
 
-- [ ] [R-04] [R-09] **Task 003-10** — Version `0.3.0`, CHANGELOG `0.3.0`, README link
+- [x] [R-04] [R-09] **Task 003-10** — Version `0.3.0`, CHANGELOG `0.3.0`, README link
   (`[DOCUMENTATION]`)
   - Use Cases: UC-1, UC-2
   - Description File: [003-10](tasks/task-003-10-release-version-changelog.md)

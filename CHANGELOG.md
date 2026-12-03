@@ -43,10 +43,10 @@ Release line `redos-residuals-decision-spike` (TASK 003) on top of `0.2.0`.
        becomes `(?:ab)+c(?:ba)+!`.
      - Bound one of the two repeats to at most 32. A finite bound above 32 counts as unbounded.
        `[ \t]*[^\n]{0,30}(?:word|words)[^\n]*!` is accepted; with `{0,33}` it is rejected.
-   - A plain group (one branch, no quantifier, not a lookaround) does not change the verdict: the
-     check reads `.*(secret.*)$` as the same pattern without the parentheses. `.` matches every
-     character except a line break, so `-` does not separate a `.*` pair. Bound one of the
-     repeats, or use a form of the next item. A separator works when the repeats leave its
+   - A plain group (one branch, no quantifier, not a lookaround) does not hide two overlapping
+     repeats: the check reads `.*(secret.*)$` as the same pattern without the parentheses. `.`
+     matches every character except a line break, so `-` does not separate a `.*` pair. Bound one
+     of the repeats, or use a form of the next item. A separator works when the repeats leave its
      character out: `a+(?:-a)[ab]*x!` is accepted, and without the `-` it is rejected.
    - These forms stay accepted: `.*(?:password|secret).*(?=\s|$)` (`(?=\s|$)` holds wherever `.*`
      must stop), `^.*(?:password|secret).*$` (the `^` anchor), and `.*(?=c{1,3}x)` (the lookahead

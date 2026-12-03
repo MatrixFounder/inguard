@@ -128,12 +128,12 @@ A `## 0.3.0` section above `## 0.2.0`. Header: release line `redos-residuals-dec
 
 ## Acceptance Criteria
 
-- [ ] AC-9.1: `package.json`, `package-lock.json` and `pyproject.toml` read `0.3.0`; the version
+- [x] AC-9.1: `package.json`, `package-lock.json` and `pyproject.toml` read `0.3.0`; the version
   test passes.
-- [ ] AC-9.2: the `0.3.0` section holds both breaking items, the loosened shapes, the bundled-rule
+- [x] AC-9.2: the `0.3.0` section holds both breaking items, the loosened shapes, the bundled-rule
   statement; every rewrite example is an `accept-t3-*` vector.
-- [ ] AC-9.5: the README links the `0.3.0` section.
-- [ ] Full regression passes; both `.AGENTS.md` files updated.
+- [x] AC-9.5: the README links the `0.3.0` section.
+- [x] Full regression passes; both `.AGENTS.md` files updated.
 
 ## Hand-back Evidence
 
