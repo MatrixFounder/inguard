@@ -252,16 +252,16 @@ placeholder matchers (rules C-7, C-8), and `lint_rule_pack`. The 23 bundled rule
 
 ## Acceptance Criteria
 
-- [ ] AC-1.1, AC-1.2, AC-2.1, AC-3.1, AC-3.2: the rejects of `T3_CASES` reject in Python with
+- [x] AC-1.1, AC-1.2, AC-2.1, AC-3.1, AC-3.2: the rejects of `T3_CASES` reject in Python with
   `polynomial_backtracking`.
-- [ ] AC-1.4, AC-2.2, AC-2.3, AC-3.3: the accepts are accepted in Python.
-- [ ] AC-1.3: the 23 bundled rules stay accepted; the dual `lintRulePack` of `run-parity`
+- [x] AC-1.4, AC-2.2, AC-2.3, AC-3.3: the accepts are accepted in Python.
+- [x] AC-1.3: the 23 bundled rules stay accepted; the dual `lintRulePack` of `run-parity`
   accepts the 23 rules; gate 4 is confirmed by the 003-11 run.
-- [ ] AC-3.4, AC-3.5: TC-UNIT-02 passes; the two guards stay rejected.
-- [ ] AC-4.1, AC-4.2: TC-UNIT-03 and TC-UNIT-04 pass.
-- [ ] AC-4.3, Python part: the red run shows the 37 red rows at `0efbcf9`.
-- [ ] AC-4.7, Python part: each mutant fails at least one `T3_CASES` row.
-- [ ] Full regression passes; `.AGENTS.md` files updated.
+- [x] AC-3.4, AC-3.5: TC-UNIT-02 passes; the two guards stay rejected.
+- [x] AC-4.1, AC-4.2: TC-UNIT-03 and TC-UNIT-04 pass.
+- [x] AC-4.3, Python part: the red run shows the 37 red rows at `0efbcf9`.
+- [x] AC-4.7, Python part: each mutant fails at least one `T3_CASES` row.
+- [x] Full regression passes; `.AGENTS.md` files updated.
 
 ## Hand-back Evidence
 

@@ -638,13 +638,13 @@ state**, and **Neighbour-rule trace**.
        tests an entry at most 3 times (2 table lookups, 1 id-set lookup). One element costs at most
        `32 * 3 + 64 * (16 * 32 * 3 + 32 * 32) = 163,936` tests. The path counts of all elements of
        a pattern add up to at most 8,320. A repeat takes 2 code points and a group level 4, so the
-       sum is at most `(256 - 2d)(d + 1)` for nesting depth `d`. A pattern of 512 code points therefore costs at
-       most 21.4 million tests and 0.6 million structure-node visits (`512 * 1,024` pairs of node
-       and set, plus one hash per element and level). No crafted pattern approaches that bound.
-       The slowest crafted pattern of AD-14 takes 12.7 ms in CPython (W10, round 2 of the Task
-       003-03 code review), and AC-4.8 sets 100 ms for each of them in each runtime. Neighbours:
-       no cap or table changes a verdict in the bundled rules, the vectors of AC-4.3 or the
-       samples of AD-14, except the vectors at the caps above.
+       sum is at most `(256 - 2d)(d + 1)` for nesting depth `d`. A pattern of 512 code points
+       therefore costs at most 21.4 million tests and 0.6 million structure-node visits
+       (`512 * 1,024` pairs of node and set, plus one hash per element and level). No crafted
+       pattern approaches that bound. The slowest crafted pattern of AD-14 takes 43 ms in CPython
+       (S1, round 3 of the Task 003-03 code review), and AC-4.8 sets 100 ms for each of them in
+       each runtime. Neighbours: no cap or table changes a verdict in the bundled rules, the
+       vectors of AC-4.3 or the samples of AD-14, except the vectors at the caps above.
 
   No known open SEC-19 shapes after TASK 003. Shapes that the rules reject without a measured
   cubic time go to the SEC-1 list of false rejections. One is `(?:xb+)?b+$`: it is quadratic,

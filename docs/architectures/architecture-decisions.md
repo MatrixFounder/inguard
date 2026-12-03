@@ -321,6 +321,10 @@ Open-question ids below carry the prefix `T2-` to separate them from TASK 001 OQ
     took 100 and 126 ms. One element now walks each distinct prefix once (C-2 rule 10). The
     verdicts do not change on the 87,585 samples, and every crafted pattern of the table takes at
     most 12.7 ms in the library.
+- Revision, 2026-12-03 (code review of Task 003-03, round 3): a bounded grid of 77 patterns in
+  which each path has its own prefix peaks at S1 below, 43 ms. The walk sharing does not apply
+  there. The margin to the AC-4.8 ceiling is a factor 2.3. One crossing step looks up the
+  structure id once (C-2 rule 10).
 - Prototype: a copy of `python/inguard/_redos.py` at `0efbcf9` with the ten rules and option B,
   outside the work tree (`_redos_fin4.py`). It is a design aid, not the implementation of record. TS
   was not prototyped; the TS and Python verdicts of `0efbcf9` agree on every vector below.
@@ -601,16 +605,20 @@ Open-question ids below carry the prefix `T2-` to separate them from TASK 001 OQ
 | W6: W1 with 31 literals and `U` 16 times in each group | 511 | 4.5 ms | n/m | 178 ms | 9.5 ms |
 | W8: W1 with 16 literals | 496 | 4.1 ms | n/m | 100 ms | 10.9 ms |
 | W10: `.?` 29 times, 12 literals, three groups `(?:` 16 letters, `a*b*c*x` 18 times `)?`, `x` | 512 | 4.5 ms | n/m | 126 ms | 12.7 ms |
+| S1: `.?` 23 times, 16 literals, eight groups `(?:` of `a*` and a letter 17 times (17 distinct letters) `)?`, `x` | 511 | 4.0 ms | n/m | n/m | 43 ms |
 | review candidate: `.*` 31 times, `(?:`, `a` 200 times, `\|z)`, `y`, `(?=`, `[^y]*\|` 36 times, `[^y]*)` | 494 | 3 ms | 38 ms | 39 ms | 4 ms |
 
-  - W1, W3 and W6 come from round 1 of the code review of Task 003-03, W8 and W10 from round 2.
+  - W1, W3 and W6 come from round 1 of the code review of Task 003-03, W8 and W10 from round 2,
+    S1 from round 3.
     Their "Caps" column is the library before the fix of that round: with the caps and the three
     tables, without the id set of M1 (W1, W3, W6) or without the walk sharing (W8, W10). Their
     last column is the library with both. With the id set only, W1, W3 and W6 took 25 to 29 ms.
+    The last column of S1 is the library at the end of Task 003-03.
     "n/m" marks a value not measured.
   - Library at the end of Task 003-03, CPython, best of five: the first eight rows take 8.1, 7.2,
     5.2, 8.3, 4.7, 2.7, 4.3 and 1.8 ms. The review candidate takes 4.5 ms.
-    The slowest crafted pattern is W10 at 12.7 ms. In the prototype, the slowest with the design
+    The slowest crafted pattern is S1 at 43 ms. The slowest pattern that the walk sharing
+    targets is W10 at 12.7 ms. In the prototype, the slowest with the design
     of rule 10 took 21 ms. Without the tables the review candidate takes 39 ms (239,134
     structure-node visits against 406 with them). The earlier figures of 15 ms (C-2) and 28 ms
     (hill-climb) came from the previous prototype `_redos_fin.py`; this table and the
@@ -620,9 +628,9 @@ Open-question ids below carry the prefix `T2-` to separate them from TASK 001 OQ
     candidate itself: 39 ms without the tables and 4.4 ms with them. The grid varies the leading
     `.*` (8 to 31), the `a` (50 to 200) and the branches (16 to 64), at most 512 code points.
   - Proposed AC-4.8 ceiling for each crafted pattern: 100 ms in each runtime. The measured margin
-    is a factor 7.9 for the slowest pattern of the library (W10, 12.7 ms) and 2.5 without the
-    tables (39 ms, prototype). The TS ceiling is the same figure, since TS was not prototyped. A TS pattern above it is a defect of
-    the port.
+    is a factor 2.3 for the slowest pattern of the library (S1, 43 ms) and 2.5 without the tables
+    (39 ms, prototype). The TS ceiling is the same figure, since TS was not prototyped. A TS
+    pattern above it is a defect of the port.
 - Resolved Question — AD14-Q1 (was: keep rules 1 to 9, or narrow them). Resolved by TASK D-17 on
   2026-12-03: option B2 adopted. Owner: operator. SEC-1 lists the remaining false rejections.
 

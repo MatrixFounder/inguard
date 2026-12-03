@@ -73,8 +73,8 @@ Run each step with `.venv/bin/python scripts/redos_sweep.py`. Probes run one at 
    - Per runtime, the whole sample takes at most twice its time at `0efbcf9`.
    - Per runtime, the 511-code-point SEC-19 pattern takes under 50 ms.
    - Per runtime, each crafted pattern of the AD-14 check-speed table takes under 100 ms. The
-     table includes W1, W3, W6, W8 and W10 of the Task 003-03 code review (M1, round 2
-     MAJOR-2).
+     table includes W1, W3, W6, W8, W10 and S1 of the Task 003-03 code review (M1, round 2
+     MAJOR-2, round 3).
    - The cap vectors of AC-4.3 give the rule 10 verdicts on both sides of each cap. The parity run
      of Task 003-04 shows it; the hand-back quotes the ids.
 5. **Defects.** For each defect of steps 2 to 4, `tdd-strict`:

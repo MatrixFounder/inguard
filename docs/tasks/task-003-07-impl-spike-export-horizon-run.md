@@ -129,7 +129,8 @@ Runs from the project `.venv`. Each subcommand runs under `guarded_main` of `_sp
 - `--source {a,b,c,d,e} --work-dir DIR --sidecar-url URL`.
 - For each windows file of the source: builds `Window` objects from the stored texts and scores
   them with `HttpDetector(url, model, expected_model_sha256=<D-7 model digest>)`.
-- Writes `scores/horizon-<dataset>.jsonl` with the keys `id`, `window` and `score` only. Prints the
+- Writes `scores/horizon-<dataset>.jsonl` with the keys `id`, `window` and `score` only. `id` is
+  the item id without `-w<k>`, as in the label file; `window` is the window index `<k>`. Prints the
   window count, the error codes and the score-file sha256.
 
 #### File: `eval/decision-spike/run.py`

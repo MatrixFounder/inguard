@@ -137,3 +137,33 @@ commits move onto the task branch when each task closes.
       - AD-14 has the round 2 revision, W8 and W10, and library timings with a margin of 7.9;
       - ARCHITECTURE names the B1 vectors.
     - Orchestrator check: the review candidate takes 4.5 ms in the library.
+- **Round 3** (fingerprint `6ab7e4f9ee53`, match; `HEAD` `6e5bb3d`): **APPROVED**,
+  `has_critical_issues: false`. This round is within the retry limit (two retries).
+  - Verified:
+    - with `:958` reverted on its own, exactly the new guard row fails;
+    - the memo gives 0 differences on 87,585 samples and a 39,924-pattern memo stress set;
+    - the memo key covers everything that `walk` reads (`pf[:17]`), the memo holds the keyed
+      structures, and `run` is fixed per element;
+    - the cost-bound arithmetic is correct;
+    - `pytest python/tests` 1318 passed, 5 skipped; `npm test` 693; `run-parity` 1589, 0 diffs;
+      gate 4 23 rules, 0 bad; AD-14 harness `FAILS 0`.
+  - Bounded probe: a grid of 77 patterns in which each path has its own prefix peaks at S1, 43 ms
+    (4.0 ms at `0efbcf9`, the same verdict). That is under the AC-4.8 ceiling of 100 ms.
+  - MINOR (review-retry-limit policy: fixed in this wave, no re-review):
+    - MINOR-1: the docs named W10 at 12.7 ms as the slowest crafted pattern. AD-14 adds S1, and
+      AD-14 and C-2 state 43 ms with a margin factor of 2.3; Task 003-05 times S1.
+    - MINOR-2: one crossing step looked up the structure id twice (4 tests, C-2 says 3).
+    - MINOR-3: one docstring line of 117 characters.
+    - MINOR-4: one plural in `python/tests/.AGENTS.md`.
+  - Follow-up:
+    - `ea700ee` (refactor): one structure id lookup per crossing step (`absorb(r, xs, k)`).
+      W10 12.3 ms, S1 41.2 ms.
+    - `06f2eda` (docs): MINOR-1 (AGENTS), MINOR-3, MINOR-4.
+    - Orchestrator docs: S1 in AD-14 and C-2, margin 2.3, Task 003-05 times S1.
+- **Evidence (orchestrator):**
+  - `6e5bb3d` against `ea700ee`: 0 differences on 87,585 samples and on the 39,924-pattern stress
+    set.
+  - `test_canonical_redos.py` 269 passed.
+  - Developer run: `pytest python/tests` 1318 passed, 5 skipped; `npm test` 693; `run-parity`
+    1589, 0 diffs; AD-14 harness `FAILS 0`.
+- **CI:** covered by the Task 003-11 run.
