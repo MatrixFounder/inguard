@@ -112,15 +112,15 @@ Only when step 5 changes a file:
 
 ## Acceptance Criteria
 
-- [ ] AC-4.5: the timings of the 26 new rejects and the growth of the 6 false-rejection rejects
+- [x] AC-4.5: the timings of the 26 new rejects and the growth of the 6 false-rejection rejects
   are in the hand-back.
-- [ ] AC-4.6: the sample, the runtime diff, the over-rejected list and its timed counts are in the
+- [x] AC-4.6: the sample, the runtime diff, the over-rejected list and its timed counts are in the
   hand-back.
-- [ ] AC-4.8: the four speed checks pass in both runtimes.
-- [ ] AC-4.10: the loosened list, its timed counts and the five accept vectors are in the
+- [x] AC-4.8: the four speed checks pass in both runtimes.
+- [x] AC-4.10: the loosened list, its timed counts and the five accept vectors are in the
   hand-back; no timed pattern meets the bar.
-- [ ] AC-4.9 input: the SEC-1 shape list is in the hand-back.
-- [ ] Every defect of step 5 is fixed, with its vector and the PR note of PLAN rule 10.
+- [x] AC-4.9 input: the SEC-1 shape list is in the hand-back.
+- [x] Every defect of step 5 is fixed, with its vector and the PR note of PLAN rule 10.
 
 ## Hand-back Evidence
 
@@ -136,3 +136,5 @@ Only when step 5 changes a file:
 
 `[EVIDENCE]`, single task (PLAN rule 1). It can take hours of wall time: each probe has a 10 s
 kill, and probes run one at a time. The orchestrator may run it in the background.
+
+The hand-back is `docs/reviews/evidence-003-05-sec19.md`.

@@ -189,7 +189,7 @@ One item maps one RTM requirement of [TASK.md](TASK.md) §1 to its tasks:
   - Description File: [003-04](tasks/task-003-04-impl-redos-c2-ts-vectors.md)
   - Priority: Critical
   - Dependencies: Task 003-03
-- [ ] [R-04] **Task 003-05** — SEC-19 evidence: timing of the new rejects, sample sweep,
+- [x] [R-04] **Task 003-05** — SEC-19 evidence: timing of the new rejects, sample sweep,
   loosening check, check speed (`[EVIDENCE]`)
   - Use Cases: UC-2
   - Description File: [003-05](tasks/task-003-05-evidence-redos-sweep.md)
@@ -268,7 +268,7 @@ The `v0.3.0` tag is an operator action after the merge (TASK §3).
     {"id": "003-02", "title": "Stub spike harness", "stage": "Stage 1 Tools and stubs", "est": 3, "deps": [], "status": "done"},
     {"id": "003-03", "title": "C-2 rules in Python", "stage": "Stage 2 Rule C-2", "est": 4, "deps": [], "status": "done"},
     {"id": "003-04", "title": "C-2 in TS, vectors", "stage": "Stage 2 Rule C-2", "est": 4, "deps": ["003-03"], "status": "done"},
-    {"id": "003-05", "title": "SEC-19 evidence run", "stage": "Stage 2 Rule C-2", "est": 3, "deps": ["003-01", "003-04"], "status": "in-progress"},
+    {"id": "003-05", "title": "SEC-19 evidence run", "stage": "Stage 2 Rule C-2", "est": 3, "deps": ["003-01", "003-04"], "status": "done"},
     {"id": "003-06", "title": "Spike analyze.py", "stage": "Stage 3 Spike", "est": 3, "deps": ["003-02"], "status": "done"},
     {"id": "003-07", "title": "Spike export, run", "stage": "Stage 3 Spike", "est": 4, "deps": ["003-02"], "status": "done"},
     {"id": "003-08", "title": "Spike runs, report", "stage": "Stage 3 Spike", "est": 4, "deps": ["003-06", "003-07"], "status": "not-started"},
@@ -298,7 +298,7 @@ gantt
   section Stage 2 Rule C-2
     003-03 C-2 rules in Python:done, crit, t003x03, 0, 4ms
     003-04 C-2 in TS, vectors:done, crit, t003x04, 4, 4ms
-    003-05 SEC-19 evidence run:active, crit, t003x05, 8, 3ms
+    003-05 SEC-19 evidence run:done, crit, t003x05, 8, 3ms
   section Stage 3 Spike
     003-06 Spike analyze.py:done, t003x06, 3, 3ms
     003-07 Spike export, run:done, t003x07, 3, 4ms
@@ -309,14 +309,14 @@ gantt
     003-11 Ledger, SEC-18, release:crit, t003x11, 14, 4ms
 ```
 
-Legend: green fill — done · amber fill — in progress · white fill — not started · red border — critical path.
+Legend: green fill — done · white fill — not started · red border — critical path.
 
 Ready to start — every dependency done:
 
-- **003-05** SEC-19 evidence run — 3 h, critical path, in progress
+- **003-10** Version, CHANGELOG — 3 h, critical path
 - **003-08** Spike runs, report — 4 h, slack 2 h
 
-Critical path — 18 h by estimates, 2 of 5 tasks done, 10 h remaining: 003-03 → 003-04 → 003-05 → 003-10 → 003-11.
+Critical path — 18 h by estimates, 3 of 5 tasks done, 9 h remaining: 003-03 → 003-04 → 003-05 → 003-10 → 003-11.
 
 <!-- generated:plan-gantt-end -->
 

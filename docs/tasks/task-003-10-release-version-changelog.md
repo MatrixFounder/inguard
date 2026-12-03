@@ -20,7 +20,7 @@ a consumer of `0.2.0` finds each newly rejected shape with its action before the
 ## Changes Description
 
 Inputs: rule C-2 rules 1 to 10; ARCHITECTURE AD-14 and AD-17; the vector table of Task 003-03;
-the loosened shapes of Task 003-05.
+the loosened shapes of Task 003-05 (`docs/reviews/evidence-003-05-sec19.md`).
 
 ### Changes in Existing Files
 

@@ -63,6 +63,7 @@ gate.
   the five shapes of TASK D-13. Each names its vectors, the AC-4.5 timings of Task 003-05, the
   mutants of Tasks 003-03 and 003-04, and the CI run id.
 - A pattern of AC-4.5 that missed the bar is listed with its timings (Task 003-05, step 1).
+- The evidence of Task 003-05 is `docs/reviews/evidence-003-05-sec19.md`.
 
 #### File: `docs/issues/sec-1-static-redos-check-for-custom-regexes-is-a-heuristic.md`
 

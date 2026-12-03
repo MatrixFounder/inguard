@@ -269,6 +269,19 @@ commits move onto the task branch when each task closes.
     (1 skipped), parity `compared=1658 diffs=0`; the orchestrator's run of
     `canonical-redos.test.mjs`: 15 of 15 pass.
 
+## 003-05 — SEC-19 evidence run (no code change)
+
+- No code review: the task changes no file. The orchestrator checked the raw outputs against the
+  hand-back; the evidence is in `docs/reviews/evidence-003-05-sec19.md`.
+- Defect stop in step 3: loosened pattern 19852 `(.+ax?|(?:x)|(?:b))-*a` met the bar in V8 at
+  6.02 on a loaded host (a Bluetooth daemon at 98 % of one core, a virtual machine at 75 %).
+  - The orchestrator's analysis: the pattern is `.+ a x? -* a`, quadratic.
+  - The operator stopped the load. Three re-timings in both runtimes: miss, ratios 3.89 to 4.12.
+  - No defect; 0 of 72 loosened patterns meet the bar.
+- The 16 borderline patterns of steps 1 and 2 (a ratio from 5.0 to 7.0) were re-timed on the
+  unloaded host: 16 of 16 meet, as in the loaded run.
+- Step 4 ran on the unloaded host: every check passes in both runtimes.
+
 ## 003-06 — spike `analyze.py`: metrics, thresholds, D-15
 
 - **Round 1** (fingerprint `7acd50f067e3`, match; `HEAD` `731a640` in the worktree):
