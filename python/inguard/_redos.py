@@ -33,7 +33,12 @@ and the `^` exception; 5 lookahead paths whose prefix crosses variable-width ele
 (`.*(?=c{1,3}.*x)`); 6 rotated copies of group entries and option B (`(?:ab)+a(?:ba)+!` rejects,
 `(?:[ab]b)+a*!` passes); 7 `_inline_groups` rewrites unquantified single-branch groups before the
 second pass (`.*(secret.*)$` equals `.*secret.*$`); 8 paths of alternation and optional groups
-(`a*(?:a*b|c)`); 9 trailing repeats of optional groups (`(?:[ab]b+)?b+$`).
+(`a*(?:a*b|c)`); 9 trailing repeats of optional groups (`(?:[ab]b+)?b+$`); 10 four caps and three
+tables. Chain of more than 32 entries (`_CHAIN_CAP`) and more than 64 paths after a non-empty chain
+(`_PATH_CAP`) reject. An entry stops absorbing after 32 distinct elements (`_ABSORBED_CAP`) and a
+path prefix walk stops after 16 elements (`_WALK_CAP`, every group entry then becomes its rotated
+copy); both only lose pins. The tables (`fits`, first set, structure id) are per check and change no
+verdict.
 """
 
 from __future__ import annotations
@@ -60,6 +65,14 @@ _OPEN_REPEAT_BOUND = 32
 _REPEAT_PRODUCT_LIMIT = 10_000
 
 Interval = tuple[int, int]
+
+# Caps of the chain analysis (rule C-2 rule 10). The chain and path caps reject with
+# `polynomial_backtracking`; the absorbed and walk caps truncate (fewer pins, so only more rejects).
+_CHAIN_CAP = 32
+_PATH_CAP = 64
+_ABSORBED_CAP = 32
+_WALK_CAP = 16
+
 
 @dataclass(frozen=True)
 class RegexSafetyOptions:
@@ -270,6 +283,8 @@ class _Chain:
         k = self.sid(xs)
         if any(self.sid(b) == k for b in r.blk):
             return r
+        if len(r.blk) >= _ABSORBED_CAP:
+            return r
         return _RepeatEntry(set=r.set, o=r.o, p=r.p, all=r.all, req=r.req, grp=r.grp, oo=r.oo,
                             blk=(*r.blk, xs))
 
@@ -299,6 +314,9 @@ class _Chain:
         n = 0
         for xs, var in prefix:
             if not members:
+                break
+            if n >= _WALK_CAP:
+                members = tuple(_advance(r) for r in members)
                 break
             n += 1
             members = self.cross_step(members, xs, var)
@@ -746,6 +764,9 @@ class _PortableRegexParser:
                 # An optional group (`(?:x.*)?`) is transparent too: its paths are reachable.
                 elem_reach = elem_reach + tuple(x for x in atom.reach if x[0])
             elem_look = () if (quant is not None and quant[1] == 0) else atom.look_paths
+            if run and self._exact and len(elem_reach) + len(elem_look) > _PATH_CAP:
+                # Rule 10: more than 64 paths after a non-empty chain reject.
+                raise _ParseRejectError("polynomial_backtracking")
             # P2/R1: a lookaround inside a repeated group is tried in every iteration and can scan
             # the chars of the later ones.
             if quant is not None and quant[1] > 1 and elem_look and self._exact:
@@ -836,6 +857,8 @@ class _PortableRegexParser:
                 run = (*kept, *e_tail_p)
             else:
                 run = (*run, *e_tail_p, *adv_new)
+            if self._exact and len(run) > _CHAIN_CAP:
+                raise _ParseRejectError("polynomial_backtracking")
             if head_open:
                 head_acc.extend(e_head)
                 if elem.min_width > 0:
