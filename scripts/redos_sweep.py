@@ -20,7 +20,8 @@ least 6 in at least one runtime; the `n` of the verdict is chosen so that the `2
 least 100 ms; a `2n` probe killed by the timeout meets the bar only when the `n` probe took at
 most 1.6 s; the input cap is 65,536 code points. Outcomes: `meets`, `miss` (a candidate reached
 100 ms and none meets the bar) and `not_measured` (every `2n` probe stays under 100 ms at the
-cap).
+cap). A fourth outcome, `error`, means the pattern does not compile in that runtime (or a probe
+child failed); it counts neither as a meet nor as a miss.
 """
 
 from __future__ import annotations
@@ -102,7 +103,7 @@ sys.stdout.write('\n'.join(out) + ('\n' if out else ''))
 # Child program of one Python timing probe: compile with `compile_portable_ecma_regex` of the work
 # tree, run one unanchored search; the time is the child CPU time of compile plus search.
 PY_PROBE_CODE = r"""
-import json, sys, time, types
+import json, re, sys, time, types
 root = sys.argv[1]
 sys.path.insert(0, root + '/python')
 stub = types.ModuleType('inguard')
@@ -111,7 +112,11 @@ sys.modules['inguard'] = stub
 from inguard._redos import compile_portable_ecma_regex
 req = json.loads(sys.stdin.read())
 t0 = time.process_time()
-rx = compile_portable_ecma_regex(req['pattern'])
+try:
+    rx = compile_portable_ecma_regex(req['pattern'])
+except (re.error, OverflowError):
+    sys.stdout.write(json.dumps({'error': 'invalid_syntax'}))
+    sys.exit(0)
 rx.search(req['text'])
 sys.stdout.write(json.dumps({'ms': (time.process_time() - t0) * 1000.0}))
 """
@@ -830,6 +835,10 @@ WITNESSES: dict[str, list[tuple[str, str, str]]] = {
 # ---------------------------------------------------------------------------------------------
 
 
+class ProbeError(RuntimeError):
+    """A probe child crashed or printed no result (apart from a compile failure)."""
+
+
 def run_probe(runtime: str, pattern: str, text: str) -> tuple[float | None, bool]:
     """One child process, 10 s kill. Returns (ms, killed); ms is None for an invalid pattern."""
     payload = json.dumps({"pattern": pattern, "text": text})
@@ -837,20 +846,24 @@ def run_probe(runtime: str, pattern: str, text: str) -> tuple[float | None, bool
         cmd = [sys.executable, "-I", "-c", PY_PROBE_CODE, str(REPO)]
         env = None
     else:
-        cmd = ["node", "-e", NODE_PROBE_CODE]
+        # V8 runs the first `exec` of a RegExp in the interpreter on a subject under 1000 characters
+        # and compiles to native code on a longer one (Node 24). A pair that straddles 1000 characters
+        # compares interpreted time with native time and hides the growth (factor 1.5 instead of 7).
+        # `--no-regexp-tier-up` keeps one tier for every size.
+        cmd = ["node", "--no-regexp-tier-up", "-e", NODE_PROBE_CODE]
         env = {k: v for k, v in os.environ.items() if k != "NODE_OPTIONS"}
     try:
         res = subprocess.run(cmd, input=payload, capture_output=True, text=True, timeout=KILL_S, env=env)
     except subprocess.TimeoutExpired:
         return KILL_MS, True
-    if res.returncode != 0:
-        return None, False
     try:
         out = json.loads(res.stdout)
     except json.JSONDecodeError:
+        out = {}
+    if "error" in out:  # the child reports a compile failure itself
         return None, False
-    if "ms" not in out:
-        return None, False
+    if res.returncode != 0 or "ms" not in out:
+        raise ProbeError("%s probe child failed (exit %s): %s" % (runtime, res.returncode, res.stderr[-300:]))
     return float(out["ms"]), False
 
 
@@ -906,11 +919,14 @@ def rank_candidates(prober: Prober, cands: list[Candidate]) -> list[Candidate]:
     return [c for _, _, c in rerank[:STAGE2_KEEP]]
 
 
-def run_probe_ms(prober: Prober, cand: Candidate, n: int) -> float:
-    """A fresh probe (no memo); a killed or invalid probe counts as infinite."""
+def run_probe_ms(prober: Prober, cand: Candidate, n: int) -> tuple[float, bool]:
+    """A fresh probe (no memo). A kill is `(KILL_MS, True)`; an invalid pattern marks the prober."""
     prober.count += 1
     ms, killed = run_probe(prober.runtime, prober.pattern, cand.text(n))
-    return float("inf") if ms is None or killed else ms
+    if ms is None:
+        prober.invalid = True
+        return 0.0, False
+    return ms, killed
 
 
 def stage2(prober: Prober, cand: Candidate) -> dict[str, Any]:
@@ -929,9 +945,11 @@ def stage2(prober: Prober, cand: Candidate) -> dict[str, Any]:
             # load makes the time bimodal; the minimum would pair a fast n with a slow 2n).
             ns, n2s = [t_n], [t_2n]
             for _ in range(CONFIRM_RUNS):
-                ns.append(run_probe_ms(prober, cand, n))
-                n2s.append(run_probe_ms(prober, cand, 2 * n))
+                ns.append(run_probe_ms(prober, cand, n)[0])
+                n2s.append(run_probe_ms(prober, cand, 2 * n)[0])
+            # a kill counts as KILL_MS; a median at KILL_MS is a kill, so the 1.6 s rule applies
             t_n, t_2n = statistics.median(ns), statistics.median(n2s)
+            killed_n, killed_2n = t_n >= KILL_MS, t_2n >= KILL_MS
         ratio = t_2n / max(t_n, 1e-3)
         last = {"candidate": cand.kind, "n": n, "t_n_ms": round(t_n, 3), "t_2n_ms": round(t_2n, 3),
                 "ratio": round(ratio, 2), "killed": killed_2n}
@@ -950,6 +968,13 @@ def stage2(prober: Prober, cand: Candidate) -> dict[str, Any]:
 
 def time_runtime(runtime: str, pattern: str, cands: list[Candidate]) -> dict[str, Any]:
     prober = Prober(runtime, pattern)
+    try:
+        return _time_runtime(prober, runtime, pattern, cands)
+    except ProbeError as exc:
+        return {"outcome": "error", "error": str(exc)}
+
+
+def _time_runtime(prober: Prober, runtime: str, pattern: str, cands: list[Candidate]) -> dict[str, Any]:
     top = rank_candidates(prober, cands)
     if prober.invalid:
         return {"outcome": "error", "error": "pattern does not compile in %s" % runtime}
