@@ -218,9 +218,15 @@ The archived `/1` copies of the decision and audit schemas are not runtime schem
 ## Upgrading from 0.2.0
 
 The [CHANGELOG `0.3.0` section](CHANGELOG.md#030) lists every breaking change with the action to
-take. A custom pattern that `0.2.0` accepted can be rejected at construction, with the reason
-`polynomial_backtracking`. Run each custom pattern through `checkRegexSafety` /
-`check_regex_safety` before you upgrade.
+take. A custom pattern that `0.2.0` accepted can be rejected where the library checks it, with
+the reason `polynomial_backtracking`. Before you upgrade, check each custom pattern on a public
+path that runs the check:
+
+- a rule pack that holds it fails `loadRulePack` / `load_rule_pack` (`RangeError` / `ValueError`);
+- `redactSecrets` / `redact_secrets` with it throws;
+- tool-policy `check` returns `deny` with `policy_invalid`.
+
+The packages do not export `checkRegexSafety` / `check_regex_safety`.
 
 ## Upgrading from 0.1.0
 

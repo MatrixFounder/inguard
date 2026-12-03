@@ -10,9 +10,10 @@ Release line `redos-residuals-decision-spike` (TASK 003) on top of `0.2.0`.
 ### Breaking changes
 
 1. **Static ReDoS check: more shapes rejected (SEC-19).**
-   - `checkRegexSafety` / `check_regex_safety` now rejects with `polynomial_backtracking` the
-     shapes below. `0.2.0` accepted them; on a long input each takes cubic time. The reason code is
-     unchanged. Rule C-2 in `docs/architectures/interfaces-and-contract-rules.md` states the rules.
+   - The static ReDoS check now rejects with `polynomial_backtracking` two unbounded repeats that
+     can match the same characters, in the shapes below. `0.2.0` accepted them; on a long input
+     each takes cubic time. The reason code is unchanged. Rule C-2 in
+     `docs/architectures/interfaces-and-contract-rules.md` states the rules.
    - Variable-width elements between two repeats no longer hide the overlap. This covers a bounded
      repeat such as `{1,3}`, a group, an alternation, and the body of a lookahead. Examples:
      `[ab-]*[-b]{1,3}(?:a-b)+!`, `.*(?:password|secret).*$`, `.*(?=c{1,3}.*x)`.
@@ -26,15 +27,28 @@ Release line `redos-residuals-decision-spike` (TASK 003) on top of `0.2.0`.
      - an optional group holds a repeat: `.*(?:secret.*)?$`;
      - an optional group ends in a repeat that meets a later repeat: `(?:[ab]b+)?b+$`;
      - a group rotates by more than one character: `(?:abc)+ab(?:cab)+!`.
-   - **Action.** Before the upgrade, run every custom pattern through `checkRegexSafety` /
-     `check_regex_safety`, as entry 13 of `0.2.0` says. Rewrite a rejected pattern in one of two
-     ways:
+   - **Action.** Before the upgrade, check each custom pattern on a public path that runs the
+     check:
+     - a rule pack that holds the pattern fails `loadRulePack` / `load_rule_pack` with the reason
+       (`RangeError` in TypeScript, `ValueError` in Python);
+     - `redactSecrets` / `redact_secrets` with the pattern in `extraPatterns` / `extra_patterns` or
+       `excludePatterns` / `exclude_patterns` throws the same error;
+     - tool-policy `check` returns `deny` with `policy_invalid` when a `matches` pattern is
+       rejected.
+   - The packages do not export `checkRegexSafety` / `check_regex_safety`. This corrects entry 13
+     of `0.2.0`, which names the function as the check.
+   - Rewrite a rejected pattern in one of two ways:
      - Separate the two repeats with a required character that neither repeat can match.
        `[ab-]*[-b]{1,3}(?:a-b)+!` becomes `[ab-]*[-b]{1,3}x(?:a-b)+!`, and `(?:ab)+a(?:ba)+!`
-       becomes `(?:ab)+c(?:ba)+!`. A group wrapper such as `.*(secret.*)$` is accepted when `-`
-       separates the repeats, as in `[a-z]+(-[0-9]+)`.
+       becomes `(?:ab)+c(?:ba)+!`.
      - Bound one of the two repeats to at most 32. A finite bound above 32 counts as unbounded.
-   - These forms stay accepted: `.*(?:password|secret).*(?=\s|$)` (a lookahead ends the pattern),
+       `[ \t]*[^\n]{0,30}(?:word|words)[^\n]*!` is accepted; with `{0,33}` it is rejected.
+     - A group does not change the verdict: rewrite the pattern as if its parentheses were absent.
+       `.` matches every character except a line break, so `-` does not separate a `.*` pair, as
+       in `.*(secret.*)$`. Bound one of the repeats (the second way), or use a form of the next
+       item. A separator works when the repeats leave its character out, as in
+       `[a-z]+(-[0-9]+)`.
+   - These forms stay accepted: `.*(?:password|secret).*(?=\s|$)` (`(?=\s|$)` holds wherever `.*` must stop),
      `^.*(?:password|secret).*$` (the `^` anchor), and `.*(?=c{1,3}x)` (the lookahead body holds no
      open repeat).
 
@@ -70,9 +84,8 @@ Release line `redos-residuals-decision-spike` (TASK 003) on top of `0.2.0`.
   - A repeated group whose characters the other repeat absorbs. Sample pattern:
     `[a-]{4,}x(?:x*(?:[^a]?x*b?|\sb?(-)+x))`.
   - Two unbounded repeats match the same characters and neither is in a group. Sample pattern:
-    `[ab]{16,19}|(?:-+[^a]+)|x-+?(?:-)+`.
-  - Fewer than two unbounded repeats overlap, and a lookahead or an optional element sits near
-    them. Sample pattern: `-*-x?x(?=x-|-*)!`.
+    `x.{1,}baa+?!`.
+  - Fewer than two unbounded repeats overlap. Sample pattern: `-*-x?x(?=x-|-*)!`.
 - Bundled rules: no rule changed, and no rule pack `version` changed.
 - Version: `0.3.0` in `package.json`, `package-lock.json`, `pyproject.toml`, and the version
   constant. The version test asserts that the values are equal.
