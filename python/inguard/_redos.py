@@ -621,7 +621,9 @@ class _PortableRegexParser:
                 if atom.is_assertion:
                     raise _ParseRejectError("invalid_syntax")
                 q_min, q_max = quant
-                if q_max > 1:
+                # The nested and overlap checks belong to the first pass: rule 7 flattens inner
+                # groups, which can break condition 3 of AD-13 in the flat text.
+                if q_max > 1 and not self._exact:
                     if atom.has_variable_repeat and atom.guard is None:
                         raise _ParseRejectError("nested_quantifier")
                     if atom.min_width == 0 and math.isinf(q_max):
@@ -951,7 +953,8 @@ class _PortableRegexParser:
             else:
                 body_nodes.extend(content)
         vnodes_ok = inner_ok and _roots_disjoint(body_nodes)
-        unambiguous = not empty_ambiguous and vnodes_ok
+        # The second pass keeps the delimiter guard; the first pass already decided condition 3.
+        unambiguous = self._exact or (not empty_ambiguous and vnodes_ok)
         lead = _delimiter_at(0) if unambiguous and len(elem_sets) >= 2 else None
         trail = _delimiter_at(len(elem_sets) - 1) if unambiguous and len(elem_sets) >= 2 else None
         guard = _DelimiterGuard(lead, trail) if (lead is not None or trail is not None) else None
