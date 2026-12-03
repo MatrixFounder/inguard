@@ -663,8 +663,8 @@ _LET = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ"
 
 
 def _groups_n(n: int) -> str:
-    """`n` optional groups `(?:xy*)?` with distinct letters, then `!`."""
-    return "".join(f"(?:{_LET[2 * i]}{_LET[2 * i + 1]}*)?" for i in range(n)) + "!"
+    """`n` optional groups `(?:xy*)?` with distinct letters."""
+    return "".join(f"(?:{_LET[2 * i]}{_LET[2 * i + 1]}*)?" for i in range(n))
 
 
 T3_CASES: list[tuple[str, str, str | None]] = [
@@ -709,6 +709,8 @@ T3_CASES: list[tuple[str, str, str | None]] = [
     ("accept-t3-ac14-end-guard-lookahead", r".*(?:password|secret).*(?=\s|$)", None),
     ("accept-t3-ac14-anchored-pair", "^.*(?:password|secret).*$", None),
     ("accept-t3-ac34-anchor-in-leading-group", "(^.*)(?:password|secret).*$", None),
+    ("accept-t3-b1-guard-inner-group", "(?:-(?:a+a)b+)+", None),
+    ("accept-t3-b1-guard-inner-groups-dollar", "(?:(?:[ab]*a)c+(?:c)-)+$", None),
     ("accept-t3-ac14-lookahead-no-open-repeat", ".*(?=c{1,3}x)", None),
     ("accept-t3-ac22-separator-outside-group", "(?:ab)+c(?:ba)+!", None),
     ("accept-t3-ac22-separator-not-iteration-start", "(?:ab)+b(?:ba)+!", None),
@@ -757,13 +759,13 @@ def test_unit_t3_cases(vec_id: str, pattern: str, reason: str | None) -> None:
 
 
 def test_unit_t3_class_counts() -> None:
-    """AC-4.3 (003-03), EXPECTED_FAIL_REASON: 66 ids, unique, in four classes."""
+    """AC-4.3 (003-03), EXPECTED_FAIL_REASON: 68 ids, unique, in four classes."""
     ids = [c[0] for c in T3_CASES]
-    assert len(ids) == len(set(ids)) == 66
+    assert len(ids) == len(set(ids)) == 68
     assert sum(i.startswith("reject-t3-sec19-") for i in ids) == 26
     assert sum(i.startswith("reject-t3-sec1-false-") for i in ids) == 6
     assert sum(i.startswith("reject-t3-guard-") for i in ids) == 5
-    assert sum(i.startswith("accept-t3-") for i in ids) == 29
+    assert sum(i.startswith("accept-t3-") for i in ids) == 31
     # the cap vectors are built from 32 and 33 distinct characters
     assert len(set(L32)) == 32 and len(set(L33)) == 33
 
@@ -780,6 +782,7 @@ C2_EXAMPLES: list[tuple[str, str | None]] = [
     # rule 2 (neighbour)
     ("^[ab-]*[-b]{1,3}(?:a-b)+!", PB),
     # rule 3
+    ("a*a*b", PB),
     ("a+a+$", PB),
     ("a+a+(?:x|$)", PB),
     ("(?:[a-z0-9-]+\\.)+[a-z]{2,}$", None),
@@ -808,6 +811,8 @@ C2_EXAMPLES: list[tuple[str, str | None]] = [
     ("(?:abc)+b(?:cab)+!", None),
     (r"(?:[0-9]{1,3}\.){3}[0-9]{1,3}", None),
     ("^[a-z]+(?:-[a-z]+)*$", None),
+    # rule 7 (trace)
+    (".*secret", None),
     # rule 8
     (".*(?:secret.*|zzz)$", PB),
     (".*(?:b.*x|y)x", PB),
@@ -884,10 +889,11 @@ def _wrap_splits() -> list[tuple[str, str, str]]:
 
 def test_unit_group_wrap_invariance() -> None:
     """TC-UNIT-02 (AC-3.4, 003-03), EXPECTED_FAIL_REASON: group wrapping keeps the verdict."""
-    splits = _wrap_splits()
+    wrapped = _wrap_splits()
     assert len(WRAP_ELEMENTS) == 26
-    assert len(splits) == 215
-    for pattern, form, rewritten in splits:
+    # 215 wrapped forms: 43 splits of the 26 patterns, five forms each (AD-14 counts the forms).
+    assert len(wrapped) == 215 == 43 * 5
+    for pattern, form, rewritten in wrapped:
         base = _verdict(pattern)
         got = _verdict(rewritten)
         assert (got.ok, got.reason) == (base.ok, base.reason), (form, rewritten, pattern)
