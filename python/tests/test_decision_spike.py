@@ -54,11 +54,13 @@ class _Tripwire:
     Setup fails, naming the port, when an exact 127.0.0.1 listener already holds it (the operator's live
     service). A wildcard listener on the same port does not block the bind: the more specific tripwire
     shadows it for connections to 127.0.0.1, which is still safe, and the playground's `APP_HOST` is
-    loopback-only. It never falls through to a real service."""
+    loopback-only. It never falls through to a real service. `release` joins the accept thread before it closes
+    the socket (see `test_guard_tripwire_release_leaves_no_accept_in_flight`)."""
 
     def __init__(self):
         self.hits: list[int] = []
         self.socks: dict[int, socket.socket] = {}
+        self.threads: dict[int, threading.Thread] = {}
 
     def start(self, port):
         sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
@@ -81,10 +83,14 @@ class _Tripwire:
                 self.hits.append(port)
                 conn.close()
 
-        threading.Thread(target=loop, daemon=True).start()
+        self.threads[port] = threading.Thread(target=loop, daemon=True)
+        self.threads[port].start()
 
     def release(self, port):
         sock = self.socks.pop(port, None)
+        thread = self.threads.pop(port, None)
+        if thread is not None:
+            thread.join()  # Linux: close() does not wake an accept in flight, and the port stays bound until it returns
         if sock is not None:
             sock.close()
 
@@ -2305,6 +2311,26 @@ def test_guard_fixed_port_fake_fails_when_the_port_is_taken():
         with pytest.raises(pytest.fail.Exception, match="port 8792 in use"):
             with _serve_fixed(_Playground().handler, 8792):
                 pass  # pragma: no cover
+
+
+def test_guard_tripwire_release_leaves_no_accept_in_flight():
+    """Linux keeps a closed listening socket bound while another thread still sits in `accept()`: closing the fd
+    does not wake that thread. A tripwire whose accept thread outlives `release` or `stop` holds the port for up
+    to its accept timeout, so the next bind of the port fails (CI run 47203784886: 68 setup errors, 2 failures).
+    OS-independent form of the condition: no accept thread is alive once `release` or `stop` returns."""
+    before = set(threading.enumerate())  # the autouse tripwire already runs one accept thread per fixed port
+    _TRIPWIRE.release(8792)
+    assert len(before - set(threading.enumerate())) == 1, "an accept thread outlived release()"
+    _TRIPWIRE.stop()
+    loops = {t for t in before if t.name.endswith("(loop)")}
+    assert len(loops) == 3
+    assert not (loops & set(threading.enumerate())), "an accept thread outlived stop()"
+    for _ in range(5):  # the rebind that fails on Linux while an accept is in flight
+        _TRIPWIRE.start(8792)
+        _TRIPWIRE.release(8792)
+    for port in FIXED_PORTS:  # leave the fixture's teardown a consistent state
+        if port not in _TRIPWIRE.socks:
+            _TRIPWIRE.start(port)
 
 
 # --- Task 003-07 fix mode, round 1 ----------------------------------------------------------------
