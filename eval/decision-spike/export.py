@@ -429,6 +429,8 @@ def main(argv: list[str] | None = None) -> int:
             p.error("--playground-dir is refused with --source d")
         if args.source == "d" and not args.transcripts:
             p.error("--source d needs --transcripts")
+        if not _spike.is_loopback_http_url(args.sidecar_url):
+            p.error("--sidecar-url is a loopback http URL")
         if args.source != "d" and args.playground_dir is None:
             p.error("--playground-dir is required for sources a, b, c and e")
     try:

@@ -15,6 +15,7 @@ import logging
 import os
 import re
 import sys
+import urllib.parse
 import warnings
 from collections.abc import Callable
 from pathlib import Path
@@ -75,6 +76,25 @@ _CLASS_NAME_RE = re.compile(r"[A-Za-z_][A-Za-z0-9_]{0,63}")
 
 # The only stream `DPrint` writes to during a (d) run: a dup of the original fd 1.
 _OUT = None
+
+
+def is_loopback_http_url(url: str) -> bool:
+    """True for `http://127.0.0.1[:port]` or `http://localhost[:port]` with an empty or `/` path and no
+    userinfo, query or fragment. Every URL a spike script is given (`--api`, `--sidecar-url`) passes this
+    before any connection: nothing leaves the machine (AD-15)."""
+    try:
+        parts = urllib.parse.urlsplit(url)
+        parts.port  # noqa: B018 - a bad port raises ValueError
+    except (ValueError, AttributeError):
+        return False
+    return (
+        parts.scheme == "http"
+        and parts.hostname in ("127.0.0.1", "localhost")
+        and parts.username is None
+        and parts.path in ("", "/")
+        and not parts.query
+        and not parts.fragment
+    )
 
 
 def default_work_dir() -> Path:

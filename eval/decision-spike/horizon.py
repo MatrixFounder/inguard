@@ -41,7 +41,10 @@ async def _score(texts: list[str], url: str) -> tuple[dict[int, float], list[str
 
 
 def main(argv: list[str] | None = None) -> int:
-    args = _parser().parse_args(sys.argv[1:] if argv is None else argv)
+    p = _parser()
+    args = p.parse_args(sys.argv[1:] if argv is None else argv)
+    if not _spike.is_loopback_http_url(args.sidecar_url):
+        p.error("--sidecar-url is a loopback http URL")
     d = args.source == "d"
     lay = _spike.layout(args.work_dir)
     printer = _spike.DPrint()

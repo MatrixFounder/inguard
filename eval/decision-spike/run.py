@@ -17,7 +17,6 @@ import math
 import re
 import sys
 import urllib.error
-import urllib.parse
 import urllib.request
 from pathlib import Path
 
@@ -246,8 +245,7 @@ def _main(p: argparse.ArgumentParser, args: argparse.Namespace) -> int:
     if args.source == "d":
         if any(e != _spike.D_ENGINE for e in args.engine) or args.api != LOCAL_API:
             p.error("source d runs the local engine on the local API only")
-    parts = urllib.parse.urlsplit(args.api)
-    if parts.scheme != "http" or parts.hostname not in ("127.0.0.1", "localhost") or parts.path not in ("", "/"):
+    if not _spike.is_loopback_http_url(args.api):
         p.error("--api is a loopback http URL")
     args.api = args.api.rstrip("/")
     printer = _spike.DPrint()
