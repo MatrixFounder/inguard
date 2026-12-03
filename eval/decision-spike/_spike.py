@@ -10,10 +10,9 @@ entry point that runs it.
 
 from __future__ import annotations
 
-import contextlib
 import hashlib
-import io
 import logging
+import os
 import re
 import sys
 import warnings
@@ -46,8 +45,8 @@ SOURCES = ("a", "b", "c", "d", "e")
 D_ENGINE = "mlx-d1-2b"
 D_API = f"http://127.0.0.1:{LOCAL_PORT}"
 
-# The fixed labels a `DPrint` line may carry. Any other name raises ValueError.
-PRINT_NAMES = frozenset(
+# The fixed labels a `DPrint` line may carry, bound to the method that prints them.
+COUNT_NAMES = frozenset(
     {
         "txt_files",
         "items",
@@ -62,20 +61,20 @@ PRINT_NAMES = frozenset(
         "skipped",
         "runs",
         "calls",
-        "dataset_sha256",
-        "scores_sha256",
-        "http_status",
-        "run_status",
-        "sidecar_status",
-        "playground_status",
-        "engine",
     }
 )
+SHA256_NAMES = frozenset({"dataset_sha256", "scores_sha256"})
+STATUS_NAMES = frozenset({"http_status", "run_status", "sidecar_status", "playground_status"})
+PRINT_NAMES = COUNT_NAMES | SHA256_NAMES | STATUS_NAMES
 
-_ENGINE_RE = re.compile(r"^[a-z0-9][a-z0-9._-]{0,63}$")
-_SHA_RE = re.compile(r"^[0-9a-f]{64}$")
-_ID_PART_RE = re.compile(r"^[a-z0-9]+$")
-_ITEM_ID_RE = re.compile(r"^([a-z0-9]+)-([a-z0-9]+)-(0|[1-9][0-9]*)-w(0|[1-9][0-9]*)$")
+_ENGINE_RE = re.compile(r"[a-z0-9][a-z0-9._-]{0,63}")
+_SHA_RE = re.compile(r"[0-9a-f]{64}")
+_ID_PART_RE = re.compile(r"[a-z0-9]+")
+_ITEM_ID_RE = re.compile(r"([a-z0-9]+)-([a-z0-9]+)-(0|[1-9][0-9]*)-w(0|[1-9][0-9]*)")
+_CLASS_NAME_RE = re.compile(r"[A-Za-z_][A-Za-z0-9_]{0,63}")
+
+# The only stream `DPrint` writes to during a (d) run: a dup of the original fd 1.
+_OUT = None
 
 
 def default_work_dir() -> Path:
@@ -97,7 +96,7 @@ def layout(work_dir: Path) -> dict[str, Path]:
 
 
 def _check_part(value: str, what: str) -> str:
-    if not isinstance(value, str) or not _ID_PART_RE.match(value):
+    if not isinstance(value, str) or not _ID_PART_RE.fullmatch(value):
         raise ValueError(f"{what} is lowercase letters and digits")
     return value
 
@@ -119,7 +118,7 @@ def item_id(source: str, part: str, n: int, k: int) -> str:
 
 def parse_item_id(value: str) -> tuple[str, str, int, int]:
     """Inverse of `item_id`."""
-    m = _ITEM_ID_RE.match(value) if isinstance(value, str) else None
+    m = _ITEM_ID_RE.fullmatch(value) if isinstance(value, str) else None
     if m is None:
         raise ValueError("not an item id")
     return m.group(1), m.group(2), int(m.group(3)), int(m.group(4))
@@ -137,38 +136,42 @@ def sha256_file(path: Path) -> str:
 class DPrint:
     """The print rule of AC-6.9: one `key=value` line per call, values from closed grammars."""
 
-    def _name(self, name: str) -> str:
-        if name not in PRINT_NAMES:
+    @staticmethod
+    def _name(name: str, allowed: frozenset) -> str:
+        if name not in allowed:
             raise ValueError("unknown print name")
         return name
 
-    def _line(self, key: str, value: str) -> None:
-        sys.stdout.write(f"{key}={value}\n")
-        sys.stdout.flush()
+    @staticmethod
+    def _line(key: str, value: str) -> None:
+        stream = _OUT if _OUT is not None else sys.stdout
+        stream.write(f"{key}={value}\n")
+        stream.flush()
 
     def count(self, name: str, value: int) -> None:
-        name = self._name(name)
+        name = self._name(name, COUNT_NAMES)
         if isinstance(value, bool) or not isinstance(value, int) or value < 0:
             raise ValueError("a count is a non-negative integer")
         self._line(name, str(value))
 
     def sha256(self, name: str, hexdigest: str) -> None:
-        name = self._name(name)
-        ok = isinstance(hexdigest, str) and _SHA_RE.match(hexdigest) is not None
+        name = self._name(name, SHA256_NAMES)
+        ok = isinstance(hexdigest, str) and _SHA_RE.fullmatch(hexdigest) is not None
         self._line(name, hexdigest if ok else "invalid")
 
     def status(self, name: str, code: int) -> None:
-        name = self._name(name)
+        name = self._name(name, STATUS_NAMES)
         if isinstance(code, bool) or not isinstance(code, int) or not 100 <= code <= 599:
             raise ValueError("an HTTP status code is 100 to 599")
         self._line(name, str(code))
 
     def engine(self, engine_id: str, kind: str) -> None:
-        ok = all(isinstance(v, str) and _ENGINE_RE.match(v) is not None for v in (engine_id, kind))
+        ok = all(isinstance(v, str) and _ENGINE_RE.fullmatch(v) is not None for v in (engine_id, kind))
         self._line("engine", f"{engine_id}:{kind}" if ok else "invalid")
 
     def error(self, exc: BaseException) -> None:
-        self._line("error", type(exc).__name__)
+        name = type(exc).__name__
+        self._line("error", name if _CLASS_NAME_RE.fullmatch(name) else "invalid")
 
 
 class UsageError(Exception):
@@ -184,41 +187,124 @@ def _is_d_run(argv: list[str]) -> bool:
     return False
 
 
+def _report(printer: DPrint, exc: BaseException, code: int) -> int:
+    """Print the class name of `exc`; a printer failure never leaves the (d) path."""
+    try:
+        printer.error(exc)
+    except BaseException:  # noqa: BLE001 - nothing may leave the (d) path
+        pass
+    return code
+
+
+def _silence() -> tuple:
+    """Flush, keep a dup of fd 1 for `DPrint`, and point fd 1, fd 2, stdout and stderr at devnull."""
+    global _OUT
+    for stream in (sys.stdout, sys.stderr):
+        try:
+            stream.flush()
+        except BaseException:  # noqa: BLE001
+            pass
+    saved1, saved2 = os.dup(1), os.dup(2)
+    out = os.fdopen(os.dup(1), "w", encoding="utf-8")
+    null = os.open(os.devnull, os.O_RDWR)
+    try:
+        os.dup2(null, 1)
+        os.dup2(null, 2)
+    finally:
+        os.close(null)
+    state = (saved1, saved2, out, sys.stdout, sys.stderr)
+    sys.stdout = open(os.devnull, "w", encoding="utf-8")
+    sys.stderr = open(os.devnull, "w", encoding="utf-8")
+    _OUT = out
+    return state
+
+
+def _restore(state: tuple) -> None:
+    """Give fd 1, fd 2, stdout and stderr back (in-process callers only)."""
+    global _OUT
+    saved1, saved2, out, old_out, old_err = state
+    _OUT = None
+    for stream in (sys.stdout, sys.stderr):
+        try:
+            stream.close()
+        except BaseException:  # noqa: BLE001
+            pass
+    sys.stdout, sys.stderr = old_out, old_err
+    for saved, fd in ((saved1, 1), (saved2, 2)):
+        try:
+            os.dup2(saved, fd)
+        finally:
+            os.close(saved)
+    try:
+        out.close()
+    except BaseException:  # noqa: BLE001
+        pass
+
+
+def _run_d(main: Callable[[list[str]], int], argv: list[str], *, restore: bool) -> int:
+    """Run `main` under the print rule; no exception and no stray byte leaves this function."""
+    printer = DPrint()
+    previous_disable = logging.root.manager.disable
+    state = None
+    try:
+        state = _silence()
+        logging.disable(10**6)  # above every level, level 60 included
+        with warnings.catch_warnings():
+            warnings.simplefilter("ignore")
+            try:
+                return main(argv)
+            except NotImplementedError as exc:
+                return _report(printer, exc, 3)
+            except SystemExit as exc:
+                code = 0 if exc.code is None else exc.code if isinstance(exc.code, int) else 1
+                if code != 0:
+                    return _report(printer, UsageError() if code == 2 else exc, code)
+                return 0
+            except BaseException as exc:  # noqa: BLE001 - the print rule covers every failure
+                return _report(printer, exc, 1)
+    except BaseException:  # noqa: BLE001 - setup failure: stay silent
+        return 1
+    finally:
+        try:
+            logging.disable(previous_disable)
+        except BaseException:  # noqa: BLE001
+            pass
+        if restore and state is not None:
+            try:
+                _restore(state)
+            except BaseException:  # noqa: BLE001
+                pass
+
+
 def guarded_main(
     main: Callable[[list[str]], int], argv: list[str], *, always_d: bool = False
 ) -> int:
     """Run `main`; map `NotImplementedError` to exit 3.
 
-    For a `--source d` run, catch every exception, print its class name only and return 1,
-    silence `logging` and `warnings`, and swallow standard error (argparse messages included), so
-    no traceback or message reaches the terminal. `always_d` applies that rule to every run:
-    `analyze.py` has no `--source` and may read the (d) run records.
+    For a `--source d` run (or `always_d`: `analyze.py` has no `--source` and may read the (d) run
+    records) every exception is caught and only its class name is printed. File descriptors 1 and
+    2 point at devnull during the run and are restored afterwards, for in-process callers. Real
+    scripts use `script_main`, which never restores them.
     """
-    d_run = always_d or _is_d_run(argv)
-    if not d_run:
+    if not (always_d or _is_d_run(argv)):
         try:
             return main(argv)
         except NotImplementedError as exc:
             DPrint().error(exc)
             return 3
-    printer = DPrint()
-    previous_disable = logging.root.manager.disable
-    logging.disable(logging.CRITICAL)
+    return _run_d(main, argv, restore=True)
+
+
+def script_main(main: Callable[[list[str]], int], *, always_d: bool = False) -> None:
+    """The `__main__` entry of every script. A (d) run ends with `os._exit` and keeps fd 1 and fd 2
+    on devnull, so `atexit` callbacks, finalizers and interpreter shutdown cannot print."""
+    argv = sys.argv[1:]
+    if not (always_d or _is_d_run(argv)):
+        sys.exit(guarded_main(main, argv))
+    rc = _run_d(main, argv, restore=False)
     try:
-        with warnings.catch_warnings(), contextlib.redirect_stderr(io.StringIO()):
-            warnings.simplefilter("ignore")
-            try:
-                return main(argv)
-            except NotImplementedError as exc:
-                printer.error(exc)
-                return 3
-            except SystemExit as exc:
-                code = exc.code if isinstance(exc.code, int) else 1
-                if code != 0:
-                    printer.error(UsageError() if code == 2 else exc)
-                return code
-            except BaseException as exc:  # noqa: BLE001 - the print rule covers every failure
-                printer.error(exc)
-                return 1
-    finally:
-        logging.disable(previous_disable)
+        if _OUT is not None:
+            _OUT.flush()
+    except BaseException:  # noqa: BLE001
+        pass
+    os._exit(rc if 0 <= rc <= 255 else 1)

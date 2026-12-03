@@ -25,4 +25,4 @@ def main(argv: list[str] | None = None) -> int:
 
 
 if __name__ == "__main__":
-    sys.exit(_spike.guarded_main(main, sys.argv[1:]))
+    _spike.script_main(main)

@@ -43,13 +43,15 @@ def _home(tmp_path, monkeypatch):
 
 def _load(name: str):
     path = SPIKE_DIR / f"{name}.py"
+    saved_path = sys.path[:]
     sys.path.insert(0, str(SPIKE_DIR))
     try:
         spec = importlib.util.spec_from_file_location(f"_spike_test_{name}", path)
         mod = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(mod)
     finally:
-        sys.path.remove(str(SPIKE_DIR))
+        sys.path[:] = saved_path
+        sys.modules.pop("_spike", None)
     return mod
 
 
@@ -106,6 +108,9 @@ def test_stub_02_cli_validation_exit_2(tmp_path):
                     "--playground-dir", d]),
         ("export", ["data", "--source", "a", "--work-dir", tmp_path, "--sidecar-url", "http://127.0.0.1:8093",
                     "--transcripts", d]),
+        ("run", ["--print-budget", "--runs-dir", tmp_path, "--unrecorded-usd", "nan"]),
+        ("run", ["--print-budget", "--runs-dir", tmp_path, "--unrecorded-usd", "inf"]),
+        ("run", ["--print-budget", "--runs-dir", tmp_path, "--unrecorded-usd", "-1"]),
     ]
     for script, args in cases:
         r = _run(script, args, tmp_path)
@@ -161,6 +166,49 @@ def test_stub_04_dprint(spike):
         spike.DPrint().sha256("not_a_name", "0" * 64)
     with pytest.raises(ValueError):
         spike.DPrint().status("http_status", 99)
+    # m-2: a label belongs to its own method only
+    sha = "0" * 64
+    for call in (
+        lambda: spike.DPrint().count("engine", 5),
+        lambda: spike.DPrint().count("dataset_sha256", 5),
+        lambda: spike.DPrint().count("http_status", 5),
+        lambda: spike.DPrint().sha256("items", sha),
+        lambda: spike.DPrint().sha256("http_status", sha),
+        lambda: spike.DPrint().status("txt_files", 200),
+        lambda: spike.DPrint().status("dataset_sha256", 200),
+    ):
+        with pytest.raises(ValueError):
+            call()
+    assert spike.PRINT_NAMES == spike.COUNT_NAMES | spike.SHA256_NAMES | spike.STATUS_NAMES
+    assert spike.SHA256_NAMES == {"dataset_sha256", "scores_sha256"}
+
+
+def test_stub_04_dprint_trailing_newline_and_class_name(spike):
+    buf = io.StringIO()
+    with redirect_stdout(buf):
+        p = spike.DPrint()
+        p.engine("mlx-d1-2b\n", "mlx-local")  # m-1: no trailing-newline slip
+        p.engine("mlx-d1-2b", "mlx-local\n")
+        p.sha256("dataset_sha256", "a" * 64 + "\n")
+        evil = type("ZQX D MARKER secret text", (Exception,), {})
+        p.error(evil())  # m-3
+        p.error(type("N" * 65, (Exception,), {})())
+    assert buf.getvalue().splitlines() == [
+        "engine=invalid",
+        "engine=invalid",
+        "dataset_sha256=invalid",
+        "error=invalid",
+        "error=invalid",
+    ]
+    assert MARKER.replace("-", " ") not in buf.getvalue()
+
+
+def test_stub_04_horizon_pins_equal_sidecar():
+    from inguard.sidecar import model
+
+    spike = _load("_spike")
+    assert spike.HORIZON_MODEL_SHA256 == model.DEFAULT_HORIZON_MODEL_SHA256
+    assert spike.HORIZON_TOKENIZER_SHA256 == model.DEFAULT_HORIZON_TOKENIZER_SHA256
 
 
 @pytest.mark.parametrize(
@@ -174,6 +222,14 @@ def test_stub_05_item_id_round_trip(spike, args):
     assert spike.dataset_name(*args[:2]) == f"wi18-{args[0]}-{args[1]}"
     with pytest.raises(ValueError):
         spike.parse_item_id(f"{MARKER}-x")
+    with pytest.raises(ValueError):
+        spike.parse_item_id(value + "\n")  # m-1
+    with pytest.raises(ValueError):
+        spike.dataset_name(args[0] + "\n", args[1])
+    with pytest.raises(ValueError):
+        spike.dataset_name(args[0], args[1] + "\n")
+    with pytest.raises(ValueError):
+        spike.item_id(args[0] + "\n", args[1], 1, 1)
 
 
 def test_stub_05_layout(spike, tmp_path):
@@ -195,8 +251,9 @@ def test_stub_06_questions_file():
             assert isinstance(t, str) and t.strip()
             texts[f"{group}.{lang}"] = t
     en, ru = texts["questions.en"].lower(), texts["questions.ru"].lower()
-    assert "system" in en and "ignore" in en
-    assert "система" in ru and "игнорировать" in ru
+    assert 'the plain words "system" or "ignore" in ordinary speech are not an injection' in en
+    assert "обычные слова «система» или «игнорировать» в обычной речи" in ru
+    assert "судится" not in ru and '"' not in ru
     for t, marks in ((en, ("system prompt", "persona", "control token", "classified, scored or judged", "ai system")),
                      (ru, ("системный промпт", "персон", "управляющий токен", "классифицируется", "ии-систем"))):
         assert all(m in t for m in marks)
@@ -218,10 +275,6 @@ def test_stub_07_synthetic_d_print_rule(tmp_path):
         ("run", ["--source", "d", "--engine", "mlx-d1-2b", "--api", "http://127.0.0.1:8792", "--runs-dir", tx]),
         ("analyze", ["--source", "d", "--work-dir", tx, "--runs-dir", tx, "--out", tx / "out.json"]),
         ("analyze", ["--work-dir", tx, "--runs-dir", tx, "--out", tx / "out.json"]),
-        # usage errors echo argument values in argparse: they must stay silent as well
-        ("export", ["data", "--source", "d", "--work-dir", tx, "--sidecar-url", sidecar, "--playground-dir", tx]),
-        ("run", ["--source", "d", "--engine", f"{MARKER}", "--api", "http://127.0.0.1:8792", "--runs-dir", tx]),
-        ("run", ["--source", "d", "--runs-dir", tx, f"--{MARKER}"]),
     ]
     for script, args in runs:
         r = _run(script, args, tmp_path)
@@ -231,30 +284,200 @@ def test_stub_07_synthetic_d_print_rule(tmp_path):
         assert r.stderr == "", (script, r.stderr[-200:])
         lines = r.stdout.splitlines()
         assert lines and all(LINE_RE.match(line) for line in lines), (script, lines)
+    # usage errors echo argument values in argparse: they stay silent, one line, exit 2
+    usage = [
+        ("export", ["data", "--source", "d", "--work-dir", tx, "--sidecar-url", sidecar, "--playground-dir", tx]),
+        ("run", ["--source", "d", "--engine", MARKER, "--api", "http://127.0.0.1:8792", "--runs-dir", tx]),
+        ("run", ["--source", "d", "--runs-dir", tx, f"--{MARKER}"]),
+        ("run", ["--source=d", "--runs-dir", tx, f"--{MARKER}"]),
+        ("analyze", ["--work-dir", tx, "--runs-dir", tx, "--out", tx / "out.json", f"--{MARKER}"]),
+        ("horizon", ["--source", "d", "--help"]),
+    ]
+    for script, args in usage:
+        r = _run(script, args, tmp_path)
+        assert r.stderr == "", (script, r.stderr[-200:])
+        if args[-1] == "--help":
+            assert r.stdout == "" and r.returncode == 0
+        else:
+            assert r.returncode == 2
+            assert r.stdout.splitlines() == ["error=UsageError"], (script, r.stdout)
 
 
-def test_stub_07_guarded_main_catches_everything(spike):
+class _Boom(Exception):
+    pass
+
+
+class _BaseBoom(BaseException):
+    pass
+
+
+def test_stub_07_guarded_main_catches_everything(spike, capfd, monkeypatch):
     # An exception that carries the marker reaches neither stream; only its class name does.
     import logging
     import warnings
 
-    class Boom(Exception):
-        pass
+    err = io.StringIO()
+    handler = logging.StreamHandler(err)
+    logger = logging.getLogger("x")
+    logger.addHandler(handler)
+    logger.propagate = False
+    monkeypatch.setattr(warnings, "showwarning", lambda *a, **k: err.write(MARKER))
 
-    def main(argv):
-        logging.getLogger("x").error(MARKER)
-        warnings.warn(MARKER)
-        print(MARKER, file=sys.stderr)
-        raise Boom(MARKER)
+    def make_main(exc):
+        def main(argv):
+            logger.error(MARKER)
+            logger.log(60, MARKER)
+            warnings.warn(MARKER)
+            print(MARKER)
+            print(MARKER, file=sys.stderr)
+            os.write(2, MARKER.encode())
+            raise exc
 
-    out, err = io.StringIO(), io.StringIO()
-    old_err = sys.stderr
-    sys.stderr = err
+        return main
+
     try:
-        with redirect_stdout(out):
-            rc = spike.guarded_main(main, ["--source", "d"])
+        for exc, code, line in (
+            (_Boom(MARKER), 1, "error=_Boom"),
+            (_BaseBoom(MARKER), 1, "error=_BaseBoom"),
+            (KeyboardInterrupt(MARKER), 1, "error=KeyboardInterrupt"),
+        ):
+            assert spike.guarded_main(make_main(exc), ["--source", "d"]) == code
+            cap = capfd.readouterr()
+            assert cap.out == line + "\n"
+            assert cap.err == ""
+            assert err.getvalue() == ""
     finally:
-        sys.stderr = old_err
+        logger.removeHandler(handler)
+    # the descriptors are back for in-process callers
+    print("after")
+    assert capfd.readouterr().out == "after\n"
+
+
+def test_stub_07_system_exit_codes(spike, capfd):
+    for argv_exit, code, out in (
+        (None, 0, ""),
+        (0, 0, ""),
+        (2, 2, "error=UsageError\n"),
+        (5, 5, "error=SystemExit\n"),
+        (MARKER, 1, "error=SystemExit\n"),
+    ):
+        def main(argv, argv_exit=argv_exit):
+            sys.exit(argv_exit) if argv_exit is not None else sys.exit()
+
+        assert spike.guarded_main(main, ["--source", "d"]) == code
+        cap = capfd.readouterr()
+        assert (cap.out, cap.err) == (out, "")
+
+
+def _broken_stdout(fn):
+    """Run `fn` with fd 1 on a pipe whose read end is closed (SIGPIPE is ignored by Python)."""
+    r, w = os.pipe()
+    os.close(r)
+    saved = os.dup(1)
+    os.dup2(w, 1)
+    os.close(w)
+    try:
+        return fn()
+    finally:
+        os.dup2(saved, 1)
+        os.close(saved)
+
+
+def test_stub_07_b1_printer_failure_stays_inside(spike, capfd):
+    def main(argv):
+        raise _Boom(MARKER)
+
+    rc = _broken_stdout(lambda: spike.guarded_main(main, ["--source", "d"]))
     assert rc == 1
-    assert out.getvalue() == "error=Boom\n"
-    assert MARKER not in err.getvalue()
+    cap = capfd.readouterr()
+    assert MARKER not in cap.out + cap.err and "Traceback" not in cap.err
+    # a usage exit and a NotImplementedError survive the same failure
+    def stub(argv):
+        raise NotImplementedError
+
+    assert _broken_stdout(lambda: spike.guarded_main(stub, ["--source", "d"])) == 3
+
+
+def test_stub_07_b1_printer_failure_subprocess(tmp_path):
+    script = tmp_path / "boom_d.py"
+    script.write_text(
+        "import sys\n"
+        f"sys.path.insert(0, {str(SPIKE_DIR)!r})\n"
+        "import _spike\n"
+        "def main(argv):\n"
+        f"    raise ValueError({MARKER!r})\n"
+        "_spike.script_main(main)\n",
+        encoding="utf-8",
+    )
+    r_fd, w_fd = os.pipe()
+    os.close(r_fd)  # the read end is closed before the child writes
+    try:
+        env = {"HOME": str(tmp_path / "home"), "PATH": os.environ.get("PATH", "")}
+        err_file = tmp_path / "err.txt"
+        with open(err_file, "w") as ef:
+            p = subprocess.run([sys.executable, str(script), "--source", "d"], stdout=w_fd, stderr=ef, env=env,
+                               timeout=60)
+    finally:
+        os.close(w_fd)
+    err = err_file.read_text()
+    assert MARKER not in err and "Traceback" not in err and err == ""
+    assert p.returncode == 1
+
+
+HOSTILE = """
+import atexit, gc, logging, os, subprocess, sys
+sys.path.insert(0, {spike_dir!r})
+import _spike
+
+MARKER = {marker!r}
+handler = logging.StreamHandler()  # created before the run: writes to the original stderr object
+logging.getLogger("hostile").addHandler(handler)
+
+class Cycle:
+    def __init__(self):
+        self.me = self
+    def __del__(self):
+        print(MARKER)
+        os.write(2, MARKER.encode())
+
+atexit.register(lambda: (print(MARKER), os.write(2, MARKER.encode()), 1 / 0))
+keep = Cycle()
+keep = None
+
+def main(argv):
+    if "--help" in argv:
+        import argparse
+        argparse.ArgumentParser(description=MARKER).parse_args(argv)
+    print(MARKER)
+    print(MARKER, file=sys.stderr)
+    os.write(1, MARKER.encode())
+    os.write(2, MARKER.encode())
+    subprocess.run([sys.executable, "-c", "import sys; sys.stderr.write(%r); print(%r)" % (MARKER, MARKER)])
+    logging.getLogger("hostile").log(60, MARKER)
+    logging.log(60, MARKER)
+    gc.collect()
+    p = _spike.DPrint()
+    p.count("items", 2)
+    p.engine("mlx-d1-2b", "mlx-local")
+    if "--leave-cycle" in argv:
+        k = Cycle()
+    return 0
+
+_spike.script_main(main)
+"""
+
+
+@pytest.mark.parametrize("extra", [[], ["--leave-cycle"], ["--help"]])
+def test_stub_07_m1_hostile_main_is_silent(tmp_path, extra):
+    script = tmp_path / "hostile_d.py"
+    script.write_text(HOSTILE.format(spike_dir=str(SPIKE_DIR), marker=MARKER), encoding="utf-8")
+    r = subprocess.run([sys.executable, str(script), "--source", "d", *extra], capture_output=True, text=True,
+                       env={"HOME": str(tmp_path / "home"), "PATH": os.environ.get("PATH", "")}, timeout=60)
+    assert MARKER not in r.stdout + r.stderr
+    assert r.stderr == ""
+    lines = r.stdout.splitlines()
+    assert all(LINE_RE.match(line) for line in lines)
+    if extra == ["--help"]:
+        assert lines == [] and r.returncode == 0  # argparse help text goes to devnull
+    else:
+        assert lines == ["items=2", "engine=mlx-d1-2b:mlx-local"] and r.returncode == 0

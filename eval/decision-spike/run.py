@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import math
 import sys
 from pathlib import Path
 
@@ -26,8 +27,8 @@ def _parser() -> argparse.ArgumentParser:
 def main(argv: list[str] | None = None) -> int:
     p = _parser()
     args = p.parse_args(sys.argv[1:] if argv is None else argv)
-    if args.unrecorded_usd < 0:
-        p.error("--unrecorded-usd is not negative")
+    if not math.isfinite(args.unrecorded_usd) or args.unrecorded_usd < 0:
+        p.error("--unrecorded-usd is a finite non-negative number")
     if args.print_budget:
         if args.source or args.engine or args.api or args.estimate_only:
             p.error("--print-budget takes no run options")
@@ -41,4 +42,4 @@ def main(argv: list[str] | None = None) -> int:
 
 
 if __name__ == "__main__":
-    sys.exit(_spike.guarded_main(main, sys.argv[1:]))
+    _spike.script_main(main)
