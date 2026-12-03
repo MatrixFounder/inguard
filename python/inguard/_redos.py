@@ -22,9 +22,9 @@ is absorbed by every chain entry that crosses it (rule 2; `[a-z]*[a-z]{2}[a-z]*!
 assertion after an overlapping pair counts as a required element (`a+a+$`), except that a
 top-level `^` branch may hold one open pair of degree 2 before only assertions
 (`^.*password.*$`); a pair before an assertion counts unless the later repeat cannot match a class
-every iteration of the earlier one must contain (`req`), and a lookahead body that overlaps the open run before it is
-rejected (`.*(?=.*x)`, `.*(?=b.*x)`, `(?:a(?=.*x))*!`); a lookahead that holds wherever the
-repeat before it must stop does not count (`.*secret.*(?=\\s|$)`).
+every iteration of the earlier one must contain (`req`), and a lookahead body that overlaps the
+open run before it is rejected (`.*(?=.*x)`, `.*(?=b.*x)`, `(?:a(?=.*x))*!`); a lookahead that
+holds wherever the repeat before it must stop does not count (`.*secret.*(?=\\s|$)`).
 
 Rules 1 to 10 of rule C-2 (Task 003-03, AD-14; every reject is `polynomial_backtracking`): 1 pin by
 an absorbed element that the later repeat cannot cross (`blk`); 2 carry through required elements,
@@ -38,8 +38,8 @@ second pass (`.*(secret.*)$` equals `.*secret.*$`); 8 paths of alternation and o
 tables. Chain of more than 32 entries (`_CHAIN_CAP`) and more than 64 paths after a non-empty chain
 (`_PATH_CAP`) reject. An entry stops absorbing after 32 distinct elements (`_ABSORBED_CAP`) and a
 path prefix walk stops after 16 elements (`_WALK_CAP`, every group entry then becomes its rotated
-copy); both only lose pins. The tables (`fits`, first set, structure id) are per check and change no
-verdict.
+copy); both only lose pins. The tables (`fits`, first set, structure id) are per check and
+change no verdict.
 """
 
 from __future__ import annotations
