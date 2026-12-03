@@ -194,11 +194,11 @@ Stub-first (PLAN rule 1):
 
 ## Acceptance Criteria
 
-- [ ] The five modules and `questions.json` exist with the CLIs above.
-- [ ] AC-6.9, test part: TC-STUB-07 passes, and it fails when `guarded_main` is bypassed.
-- [ ] AC-6.5, file part: the orchestrator checks `questions.json` against AC-6.5 and TASK D-14
+- [x] The five modules and `questions.json` exist with the CLIs above.
+- [x] AC-6.9, test part: TC-STUB-07 passes, and it fails when `guarded_main` is bypassed.
+- [x] AC-6.5, file part: the orchestrator checks `questions.json` against AC-6.5 and TASK D-14
   and records the result in the hand-back.
-- [ ] TC-STUB-01 to TC-STUB-07 pass. Full regression passes. Both `.AGENTS.md` files updated.
+- [x] TC-STUB-01 to TC-STUB-07 pass. Full regression passes. Both `.AGENTS.md` files updated.
 
 ## Hand-back Evidence
 

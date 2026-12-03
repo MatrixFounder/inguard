@@ -168,7 +168,7 @@ One item maps one RTM requirement of [TASK.md](TASK.md) §1 to its tasks:
   - Description File: [003-01](tasks/task-003-01-tool-redos-sweep.md)
   - Priority: High
   - Dependencies: none
-- [ ] [R-06] **Task 003-02** — Spike harness stubs: CLIs, print rule, questions, stub tests
+- [x] [R-06] **Task 003-02** — Spike harness stubs: CLIs, print rule, questions, stub tests
   (`[STUB CREATION]`)
   - Use Cases: UC-4
   - Description File: [003-02](tasks/task-003-02-stub-decision-spike-harness.md)
@@ -265,11 +265,11 @@ The `v0.3.0` tag is an operator action after the merge (TASK §3).
   "schema": "plan-schedule/v1",
   "tasks": [
     {"id": "003-01", "title": "ReDoS sweep tool", "stage": "Stage 1 Tools and stubs", "est": 4, "deps": [], "status": "not-started"},
-    {"id": "003-02", "title": "Stub spike harness", "stage": "Stage 1 Tools and stubs", "est": 3, "deps": [], "status": "in-progress"},
+    {"id": "003-02", "title": "Stub spike harness", "stage": "Stage 1 Tools and stubs", "est": 3, "deps": [], "status": "done"},
     {"id": "003-03", "title": "C-2 rules in Python", "stage": "Stage 2 Rule C-2", "est": 4, "deps": [], "status": "in-progress"},
     {"id": "003-04", "title": "C-2 in TS, vectors", "stage": "Stage 2 Rule C-2", "est": 4, "deps": ["003-03"], "status": "not-started"},
     {"id": "003-05", "title": "SEC-19 evidence run", "stage": "Stage 2 Rule C-2", "est": 3, "deps": ["003-01", "003-04"], "status": "not-started"},
-    {"id": "003-06", "title": "Spike analyze.py", "stage": "Stage 3 Spike", "est": 3, "deps": ["003-02"], "status": "not-started"},
+    {"id": "003-06", "title": "Spike analyze.py", "stage": "Stage 3 Spike", "est": 3, "deps": ["003-02"], "status": "in-progress"},
     {"id": "003-07", "title": "Spike export, run", "stage": "Stage 3 Spike", "est": 4, "deps": ["003-02"], "status": "not-started"},
     {"id": "003-08", "title": "Spike runs, report", "stage": "Stage 3 Spike", "est": 4, "deps": ["003-06", "003-07"], "status": "not-started"},
     {"id": "003-09", "title": "Go/no-go decision", "stage": "Stage 3 Spike", "est": 1, "deps": ["003-08"], "status": "not-started"},
@@ -294,13 +294,13 @@ gantt
   todayMarker off
   section Stage 1 Tools and stubs
     003-01 ReDoS sweep tool:t003x01, 0, 4ms
-    003-02 Stub spike harness:active, t003x02, 0, 3ms
+    003-02 Stub spike harness:done, t003x02, 0, 3ms
   section Stage 2 Rule C-2
     003-03 C-2 rules in Python:active, crit, t003x03, 0, 4ms
     003-04 C-2 in TS, vectors:crit, t003x04, 4, 4ms
     003-05 SEC-19 evidence run:crit, t003x05, 8, 3ms
   section Stage 3 Spike
-    003-06 Spike analyze.py:t003x06, 3, 3ms
+    003-06 Spike analyze.py:active, t003x06, 3, 3ms
     003-07 Spike export, run:t003x07, 3, 4ms
     003-08 Spike runs, report:t003x08, 7, 4ms
     003-09 Go/no-go decision:t003x09, 11, 1ms
@@ -309,12 +309,13 @@ gantt
     003-11 Ledger, SEC-18, release:crit, t003x11, 14, 4ms
 ```
 
-Legend: amber fill — in progress · white fill — not started · red border — critical path.
+Legend: green fill — done · amber fill — in progress · white fill — not started · red border — critical path.
 
 Ready to start — every dependency done:
 
 - **003-03** C-2 rules in Python — 4 h, critical path, in progress
-- **003-02** Stub spike harness — 3 h, slack 2 h, in progress
+- **003-07** Spike export, run — 4 h, slack 2 h
+- **003-06** Spike analyze.py — 3 h, slack 3 h, in progress
 - **003-01** ReDoS sweep tool — 4 h, slack 4 h
 
 Critical path — 18 h by estimates, 0 of 5 tasks done, 18 h remaining: 003-03 → 003-04 → 003-05 → 003-10 → 003-11.
