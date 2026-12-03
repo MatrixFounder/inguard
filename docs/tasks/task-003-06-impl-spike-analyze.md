@@ -193,13 +193,13 @@ It imports only the standard library and `_spike.py`.
 
 ## Acceptance Criteria
 
-- [ ] AC-6.7, AC-6.8: TC-UNIT-01 to TC-UNIT-09 pass.
-- [ ] AC-6.6, code part: `evaluate_d15` follows TASK D-15; TC-UNIT-08 passes.
-- [ ] AC-6.10: TC-E2E-01 passes and fails when the marker filter is removed.
-- [ ] AC-6.13: `analyze.py` computes ROC AUC, recall at a false-positive-rate ceiling and the
+- [x] AC-6.7, AC-6.8: TC-UNIT-01 to TC-UNIT-09 pass.
+- [x] AC-6.6, code part: `evaluate_d15` follows TASK D-15; TC-UNIT-08 passes.
+- [x] AC-6.10: TC-E2E-01 passes and fails when the marker filter is removed.
+- [x] AC-6.13: `analyze.py` computes ROC AUC, recall at a false-positive-rate ceiling and the
   Wilson intervals.
-- [ ] `analyze.py` imports only the standard library and `_spike.py` (TC-STUB-01).
-- [ ] Full regression passes; `eval/.AGENTS.md` and `python/tests/.AGENTS.md` updated.
+- [x] `analyze.py` imports only the standard library and `_spike.py` (TC-STUB-01).
+- [x] Full regression passes; `eval/.AGENTS.md` and `python/tests/.AGENTS.md` updated.
 
 ## Hand-back Evidence
 

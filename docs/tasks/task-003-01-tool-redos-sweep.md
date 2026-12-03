@@ -83,7 +83,10 @@ Command: `.venv/bin/python scripts/redos_sweep.py time --patterns FILE [--subset
    - one child process per probe, one probe at a time, never in parallel;
    - kill timeout 10 s;
    - CPython: `python -I` compiles with `compile_portable_ecma_regex` of the work tree;
-   - V8: `node` compiles the pattern as the `lintRulePack` probe of `ts/src/rules/index.ts` does.
+   - V8: `node --no-regexp-tier-up` compiles the pattern as the `lintRulePack` probe of
+     `ts/src/rules/index.ts` does. The flag keeps both probes of a pair in native code: without
+     it, V8 interprets the first match of a subject under 1,000 characters (code review of this
+     task, round 1).
 6. Bar: the `2n` time divided by the `n` time is at least 6 in one runtime. A killed `2n` probe
    meets the bar only when the `n` probe took at most 1.6 s.
 7. Outcomes per pattern: `meets`, `miss` (a candidate reached 100 ms, none meets) and

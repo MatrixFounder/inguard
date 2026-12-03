@@ -7,6 +7,33 @@ rounds use the tree fingerprint, re-computed by the reviewer at start and end.
 Track B (Tasks 003-02, 003-06, 003-07) runs in a git worktree on branch `task-003-spike`; its
 commits move onto the task branch when each task closes.
 
+## 003-01 — ReDoS Sweep Tool (`scripts/redos_sweep.py`, `scripts/redos-verdicts.mjs`)
+
+- **Round 1** (fingerprint `6475e0a2418c`, match; `HEAD` `cb65b54`): CHANGES_REQUESTED,
+  `has_critical_issues: true`.
+  - The developer first worked in the track B worktree. Its first commit was cherry-picked to the
+    task branch as `3af34c4` and dropped from `task-003-spike`; every result was re-run in the main
+    checkout.
+  - Verified:
+    - the AC-4.4 constants and boundaries on a fake prober;
+    - the ranking stages;
+    - the seven witnesses;
+    - `sample` determinism (sha256 `a5b92640…`) and its building blocks;
+    - the 15 crafted rows and their code-point counts;
+    - the `--dist` loading and the warm-up of the verdict runner;
+    - no orphan process after a kill;
+    - no temp dir left behind.
+  - BLOCKER-1:
+    - V8 interprets the first match of a subject under 1,000 characters and compiles a longer one
+      to native code. A deciding pair across that length divided native time by interpreter time:
+      ratios 1.5 to 1.6 where `--no-regexp-tier-up` gives 6.8 to 7.0.
+    - The 7 V8 misses of TC-E2E-03 were this artefact. The bias goes toward `miss`, so AC-4.10 could
+      clear a pattern that is cubic only in V8.
+  - MINOR-1: killed confirm probes gave `Infinity` and `killed: false`, which bypassed the 1.6 s
+    rule.
+  - MINOR-2: the fourth outcome `error` was not documented.
+  - Orchestrator docs: system-architecture §3.3 and the task file name the V8 flag.
+
 ## 003-02 — decision-spike harness stubs (`eval/decision-spike/`)
 
 - **Round 1** (`HEAD` `378b64f`, clean tree): CHANGES_REQUESTED, `has_critical_issues: true`.
@@ -167,3 +194,65 @@ commits move onto the task branch when each task closes.
   - Developer run: `pytest python/tests` 1318 passed, 5 skipped; `npm test` 693; `run-parity`
     1589, 0 diffs; AD-14 harness `FAILS 0`.
 - **CI:** covered by the Task 003-11 run.
+
+## 003-06 — spike `analyze.py`: metrics, thresholds, D-15
+
+- **Round 1** (fingerprint `7acd50f067e3`, match; `HEAD` `731a640` in the worktree):
+  CHANGES_REQUESTED, `has_critical_issues: true`.
+  - Verified:
+    - the red run of 12 tests fails with `NotImplementedError`;
+    - hand checks of `roc_auc`, `wilson`, `threshold_at_fpr`, `recall_at_fpr`, `percentile` and
+      `brier`;
+    - the D-15 boundaries;
+    - the AD-15 read set, with an audit hook and decoy (d) files never opened;
+    - hostile records: markers in keys, ids and values never reach stdout or the JSON.
+  - B-1: the JSON lacked the (e1) recall on the origin items, and Horizon had no (e1) drop at all
+    (task file, AC-6.7, AC-7.1).
+  - C-1 (MAJOR): an engine that ran on (d) without an answered (d) window lost the (d) bar of G2
+    and could reach `go`.
+  - T-1 and T-2 (MAJOR): 23 of 39 planted mutants survived:
+    - 11 in the D-15 rules;
+    - 10 in the `build_report` wiring, among them the threshold fit, the G3 pairing, the latest
+      record and the third-class exclusion.
+  - MINOR:
+    - M-1: hostile numbers raised `OverflowError` or `TypeError`;
+    - M-2: `datasets[].items` held the window count;
+    - M-3: Horizon scores were not range-checked, and per-group coverage was not reported;
+    - M-4: the Horizon score `id` form. Task 003-07 now pins it (orchestrator, `77f3b2b`).
+  - Developer interpretations checked:
+    - the defer reading;
+    - missing data gives `no-go`;
+    - the cloud cost rule;
+    - `spend_usd` without unrecorded charges, which AC-6.11 and Task 003-08 add apart.
+  - The orchestrator rebased the worktree branch onto the task branch after `77f3b2b`, so the
+    commits became `7afa5fe..6723f94` with content equal to `731a640`.
+- **Round 2** (fingerprint `34187d5b097b`, match; `HEAD` `992fcff`): **APPROVED**,
+  `has_critical_issues: false`.
+  - Round-1 fixes: `a84845c` (test), `692f53f` (fix), `992fcff` (docs).
+  - Red run of `a84845c` on the round-0 code: 10 failed, 47 passed. Green: 57 passed.
+  - Every round-1 finding is closed:
+    - a hand-computed case matches the `origin` and `reference` values, Horizon included;
+    - the (d) cases A and B give `no-go`;
+    - hostile numbers and Horizon lines exit 0 without a marker in the output;
+    - 21 of the 21 non-equivalent round-1 mutants now fail. The survivors `near_le` (a
+      measure-zero tie) and `raf_first` (an equivalent mutant) were accepted in round 1.
+  - MINOR (review-retry-limit policy: fixed in this wave, no re-review):
+    - N-1: an (e1) group showed its recall over all (e1) items beside the origin recall over the
+      paired items, so a subtraction understated the drop.
+    - N-2: three mutants survived: a loose sha filter, the origin recall at 0.5, and Horizon
+      `unanswered` set to 0.
+    - N-3: two `eval/.AGENTS.md` sentences, one on `total_items` and one on uncounted non-object
+      lines.
+  - Follow-up:
+    - `4b83377` (test): red on N-1 and N-3b (3 failed, 58 passed).
+    - `8045422` (fix): `origin.e1_recall` over the same pairs as `origin.recall`; non-object score
+      and label lines are counted as skipped.
+    - `fb7aef5` (docs).
+    - Developer plantings: the 3 N-2 mutants and the N-1 and N-3b reverts each fail.
+- **Move to the task branch:** `77f3b2b..fb7aef5` cherry-picked; the files equal `fb7aef5`.
+- **Evidence (orchestrator):**
+  - The fix commit touches only `analyze.py`.
+  - `test_decision_spike.py` 61 passed.
+  - With `sha_of_loose` planted in a copy: 1 failed, 60 passed.
+  - Developer run: `pytest python/tests` 1349 passed, 5 skipped; `npm test` 693; `run-parity` 1589,
+    0 diffs.

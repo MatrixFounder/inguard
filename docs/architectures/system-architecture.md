@@ -223,7 +223,9 @@ injection-guard/
   - TS verdicts of the work tree through `scripts/redos-verdicts.mjs` over `dist/`;
   - the list of patterns that the base accepts and the work tree rejects, and the runtime diff;
   - a timing mode: one child process per probe, a kill timeout of 10 s, the AC-4.4 bar. Probes run
-    one after another, never in parallel, because CPU contention distorts the ratio.
+    one after another, never in parallel, because CPU contention distorts the ratio. V8 probes run
+    with `--no-regexp-tier-up`, so both probes of a pair run in native code. Without the flag, V8
+    interprets the first match of a subject under 1,000 characters.
   - an input generator for the timing mode, modelled on `buildPatternProbes` of
     `ts/src/rules/index.ts` (`lintRulePack`):
     - It parses the pattern and takes, for each repeat with an upper bound above 1, a **pump unit**:
