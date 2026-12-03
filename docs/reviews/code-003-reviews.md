@@ -218,6 +218,39 @@ commits move onto the task branch when each task closes.
     1589, 0 diffs; AD-14 harness `FAILS 0`.
 - **CI:** covered by the Task 003-11 run.
 
+## 003-04 — rule C-2, rules 1 to 10, TS; 69 shared vectors; pins 1658 and 1645
+
+- **Round 1** (fingerprint `61f8c404e391`, match; `HEAD` `c1ca871`): CHANGES_REQUESTED,
+  `has_critical_issues: false`.
+  - Verified:
+    - `ts/src/_redos.ts` at `a3f63f0` equals `0efbcf9`; the red run fails the same 37 ids in ESM
+      and CJS (32 rejects accepted, 5 accepts rejected); parity `compared=1658 diffs=37`;
+    - green: npm 699 of 700 (1 skipped), pytest 1350 passed, 5 skipped, parity
+      `compared=1658 diffs=0`, `corpus-items=1645`;
+    - mutants M-R01 (9 rows), M-R02 (5), M-R03 (1 row and the wrap test); B1 condition 3 fails
+      `reject-t3-guard-b1-inner-group-trailing`; each cap moved by one flips its boundary rows;
+    - TS against Python on ok and reason: 0 differences on 292,092 reviewer patterns (caps, walk,
+      memo, 80,000 guarded groups, a 34,092-pattern cap-edge set); the developer's 30,000 sweep
+      and 340,000 random patterns: 0 differences;
+    - every table lives per check or per element; `entryEqual` covers the 9 fields; `bids` is
+      built at the 6 sites of `blk`;
+    - speed, fresh process, best of 5: S1 18.4 ms, W1 to W10 6.8 to 7.3 ms in TS (Python S1
+      42.7 ms); ceiling 100 ms;
+    - the corpus is append-only (108 to 177); the test lists equal the Python lists;
+      `DELIMITER_CASES` has 81 distinct entries.
+  - MAJOR-1: the walk-memo key boundary of C-2 rule 10 ("each has, or each lacks, a 17th") had no
+    test. With `WALK_CAP + 1` changed to `WALK_CAP`, every test stays green in both runtimes and
+    `(?:-xa*){2,}(?:aaaaaaaaaaaaaaaa(?:b*x|-(?:xa*-)+y)|z)!` is accepted; it is cubic in V8.
+    Orchestrator: the flip is confirmed in Python. The vector stays out of `T3_CASES` and the
+    corpus, so AC-4.3 keeps 69 and 177 and the pins.
+  - MINOR-1: the TS twins asserted inside a loop, so a failure named one row and never reached
+    CJS.
+  - MINOR-2: test labels used the Task 003-03 numbers; one `EXPECTED_FAIL_REASON` marker sat on a
+    test that passes in red; the `ts/test/.AGENTS.md` sentence named every new test.
+  - MINOR-3: the `Chain.identity` comment gave the wrong reason; the memo kept an unread `head`.
+  - Note: `inlineGroups` takes and returns code-point arrays, not `string`; no behaviour
+    difference.
+
 ## 003-06 — spike `analyze.py`: metrics, thresholds, D-15
 
 - **Round 1** (fingerprint `7acd50f067e3`, match; `HEAD` `731a640` in the worktree):
@@ -279,3 +312,59 @@ commits move onto the task branch when each task closes.
   - With `sha_of_loose` planted in a copy: 1 failed, 60 passed.
   - Developer run: `pytest python/tests` 1349 passed, 5 skipped; `npm test` 693; `run-parity` 1589,
     0 diffs.
+
+## 003-07 — spike `export.py`, `horizon.py`, `run.py` (worktree `task-003-spike`)
+
+- **Round 1** (fingerprint `cbcb53e7421e`, match; `HEAD` `0ed0efe`): CHANGES_REQUESTED,
+  `has_critical_issues: true`.
+  - Verified:
+    - the playground forms at `4f88868`: routes, SSE framing, `DatasetRunIn`, run ids, records;
+    - the exports of (a), (b) and (e): sha256, row counts, keys, nonce per dataset, question;
+    - windows and fence: `default-v1`, 1024 tokens, overlap 128, one line per item;
+    - labels: (a) 38/29/13, (b) 67/76, (e) 105 and 105;
+    - `horizon-files` digests and revision; the spend arithmetic on hostile records;
+    - the guard bypass check: with the print guards neutralized, TC-E2E-01 fails;
+    - red run `37 failed, 57 passed`; regression 1384 passed, 5 skipped; npm 693 of 694 (1
+      skipped); parity 1589 compared, 0 diffs.
+  - Mutants: 72; 50 killed, 14 survived (test gaps), 6 equivalent, 2 not run.
+  - MAJOR-1: `--sidecar-url` accepted any https host. Under `--source d`, `export.py data` and
+    `horizon.py` would send (d) text to it; the model-digest check runs on the response only.
+  - MINOR-1: a negative estimate passed the first spend control.
+  - MINOR-2: the first-control boundary was not pinned (M01).
+  - MINOR-3: the fail-closed paths and the local-run exemption were untested (M04, M09, M10, M21,
+    M22).
+  - MINOR-4: the window and tokenizer settings were not pinned (M54, M55, M56, M58, M59).
+  - MINOR-5: a loopback test used `http://example.com:8790`.
+  - MINOR-6: the tripwire docs overstated the setup failure; a failed bind leaked the bound
+    sockets; `hits` was never cleared.
+  - MINOR-7: `scan_positives` took its language from `pack`, not from D-11's Cyrillic rule.
+    Orchestrator: D-11 and the task file name `pack` (`d5504c2`); the behaviour stays.
+  - MINOR-8: the (d) engine check was a deny-list of `openrouter*` kinds.
+  - MINOR-9: `_OPENER` followed redirects; `ProxyHandler({})` was not pinned.
+  - MINOR-10: registry mode, (d) order, the (c) label check and two `--transcripts` directories
+    were untested.
+  - Incident: the reviewer's mutant M23 removed the loopback check of `run.py`. The test then
+    opened a TCP connection to `example.com:8790` and hung for 42 s; the body could only be the
+    estimate request (engine ids and tags). No (d) data and no OpenRouter call. MINOR-5 closes
+    the cause.
+  - Fixes `7b9404c` (test, red for MAJOR-1: 20 failed, 20 teardown errors), `1add3f3`
+    (`_spike.is_loopback_http_url` in `export.py data`, `horizon.py` and `run.py --api`),
+    `e25fa24` (tests), `bb07aff` (MINOR-1, -8, -9, -10, the stop line), `4679f22` (docs),
+    `18f86e8` (a raw U+200B escaped for the source-hygiene test).
+- **Round 2** (fingerprint `bc63b7d46f31`, match; `HEAD` `18f86e8`): **APPROVED**,
+  `has_critical_issues: false`.
+  - Every mutant ran under an in-process egress guard (non-loopback hosts and port 1082 raise
+    before the socket call); the guard log holds only its self-test.
+  - Verified:
+    - the helper accepts the three URLs of Task 003-08 and rejects `[::1]`, `127.1`,
+      `0.0.0.0`, `127.0.0.2`, userinfo forms, backslash forms and out-of-range ports;
+    - the 13 round-1 survivors are killed; M71 is equivalent after `fchmod`, and the mutant of
+      `fchmod` is killed; M23, M69 and 14 new mutants of the fixes are killed;
+    - the module reload of the proxy test leaves no state behind;
+    - spike file 138 passed; full suite 1426 passed, 5 skipped; npm 693 of 694 (1 skipped);
+      parity 1589 compared, 0 diffs.
+  - MINOR-1 and MINOR-2 (docs): `eval/.AGENTS.md` did not name the no-redirect opener and the
+    `/` path. Fixed in `c0f6d89` (orchestrator, retry-limit rule; no re-review).
+  - Closed on the task branch: the 14 commits `fb7aef5..c0f6d89` cherry-picked as `c689480` to
+    `03544e4`; `eval/` and the spike test file equal `task-003-spike`. Combined-tree run at
+    `d21f812`: npm 700 of 701 (1 skipped), pytest 1429 passed, 5 skipped, parity 1658, 0 diffs.

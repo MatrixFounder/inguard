@@ -279,16 +279,16 @@ Fakes, all in the test process on `127.0.0.1`, stdlib `http.server`, built like 
 
 ## Acceptance Criteria
 
-- [ ] AC-6.1 to AC-6.4, code part: TC-E2E-02 and TC-UNIT-03 to TC-UNIT-06 pass.
-- [ ] AC-6.3: `horizon-files` checks the D-7 digests; TC-UNIT-02 passes.
-- [ ] AC-6.5: the L1 match of each suffix is printed (TC-UNIT-06).
-- [ ] AC-6.9: TC-E2E-01, TC-UNIT-01, TC-UNIT-07 and TC-UNIT-10 pass; TC-E2E-01 fails when
+- [x] AC-6.1 to AC-6.4, code part: TC-E2E-02 and TC-UNIT-03 to TC-UNIT-06 pass.
+- [x] AC-6.3: `horizon-files` checks the D-7 digests; TC-UNIT-02 passes.
+- [x] AC-6.5: the L1 match of each suffix is printed (TC-UNIT-06).
+- [x] AC-6.9: TC-E2E-01, TC-UNIT-01, TC-UNIT-07 and TC-UNIT-10 pass; TC-E2E-01 fails when
   `guarded_main` is bypassed.
-- [ ] AC-6.11, code part: TC-UNIT-08 and TC-UNIT-09 pass.
-- [ ] Rule 9 of the plan, ZDR: TC-UNIT-10 passes.
-- [ ] No test opens a network connection beyond `127.0.0.1`. No test reads the spike work
+- [x] AC-6.11, code part: TC-UNIT-08 and TC-UNIT-09 pass.
+- [x] Rule 9 of the plan, ZDR: TC-UNIT-10 passes.
+- [x] No test opens a network connection beyond `127.0.0.1`. No test reads the spike work
   directory.
-- [ ] Full regression passes; `eval/.AGENTS.md` and `python/tests/.AGENTS.md` updated.
+- [x] Full regression passes; `eval/.AGENTS.md` and `python/tests/.AGENTS.md` updated.
 
 ## Hand-back Evidence
 
