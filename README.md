@@ -214,6 +214,13 @@ The packages bundle nine runtime schemas in `schemas/`:
 
 The archived `/1` copies of the decision and audit schemas are not runtime schemas.
 
+## Upgrading from 0.2.0
+
+The [CHANGELOG `0.3.0` section](CHANGELOG.md#030) lists every breaking change with the action to
+take. A custom pattern that `0.2.0` accepted can be rejected at construction, with the reason
+`polynomial_backtracking`. Run each custom pattern through `checkRegexSafety` /
+`check_regex_safety` before you upgrade.
+
 ## Upgrading from 0.1.0
 
 The [CHANGELOG `0.2.0` section](CHANGELOG.md#020) lists every breaking change with the action to

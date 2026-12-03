@@ -3,6 +3,89 @@
 All notable changes to `inguard` are listed here, newest release first. Each release names its
 breaking changes first, and each breaking change names the action a consumer takes.
 
+## 0.3.0
+
+Release line `redos-residuals-decision-spike` (TASK 003) on top of `0.2.0`.
+
+### Breaking changes
+
+1. **Static ReDoS check: more shapes rejected (SEC-19).**
+   - `checkRegexSafety` / `check_regex_safety` now rejects with `polynomial_backtracking` the
+     shapes below. `0.2.0` accepted them; on a long input each takes cubic time. The reason code is
+     unchanged. Rule C-2 in `docs/architectures/interfaces-and-contract-rules.md` states the rules.
+   - Variable-width elements between two repeats no longer hide the overlap. This covers a bounded
+     repeat such as `{1,3}`, a group, an alternation, and the body of a lookahead. Examples:
+     `[ab-]*[-b]{1,3}(?:a-b)+!`, `.*(?:password|secret).*$`, `.*(?=c{1,3}.*x)`.
+   - A repeated group that is entered in the middle of an iteration counts as overlapping a later
+     repeat. Example: `(?:ab)+a(?:ba)+!`.
+   - A plain group, a group with several branches, or an optional group no longer hides its repeats
+     from the neighbouring repeat. Examples: `.*(secret.*)$`, `[a-z]*([a-z]{2}[a-z]*)!`.
+   - Five more shapes:
+     - an element that the first repeat absorbs sits before the pair: `.*x[a]*[a]*!`;
+     - a group with several branches holds a repeat: `a*(?:a*b|c)`;
+     - an optional group holds a repeat: `.*(?:secret.*)?$`;
+     - an optional group ends in a repeat that meets a later repeat: `(?:[ab]b+)?b+$`;
+     - a group rotates by more than one character: `(?:abc)+ab(?:cab)+!`.
+   - **Action.** Before the upgrade, run every custom pattern through `checkRegexSafety` /
+     `check_regex_safety`, as entry 13 of `0.2.0` says. Rewrite a rejected pattern in one of two
+     ways:
+     - Separate the two repeats with a required character that neither repeat can match.
+       `[ab-]*[-b]{1,3}(?:a-b)+!` becomes `[ab-]*[-b]{1,3}x(?:a-b)+!`, and `(?:ab)+a(?:ba)+!`
+       becomes `(?:ab)+c(?:ba)+!`. A group wrapper such as `.*(secret.*)$` is accepted when `-`
+       separates the repeats, as in `[a-z]+(-[0-9]+)`.
+     - Bound one of the two repeats to at most 32. A finite bound above 32 counts as unbounded.
+   - These forms stay accepted: `.*(?:password|secret).*(?=\s|$)` (a lookahead ends the pattern),
+     `^.*(?:password|secret).*$` (the `^` anchor), and `.*(?=c{1,3}x)` (the lookahead body holds no
+     open repeat).
+
+2. **Static ReDoS check: four caps on the cost of the check.**
+   - Rule C-2 rule 10 limits the work of the check. A pattern that is safe can reach a cap and be
+     rejected with `polynomial_backtracking`. No slow input is known for these patterns. The four
+     classes, each with its action:
+     - **A chain of more than 32 entries**, such as 33 optional elements in a row, or 17 optional
+       groups that each end in a repeat. Action: split the rule at the long run, or drop optional
+       elements that the rule does not need.
+     - **More than 64 paths after a repeat**, such as 65 branches that each hold a repeat. Action:
+       split the alternation into rules of at most 64 branches, or move the repeats out of the
+       branches.
+     - **A pinning element after 32 distinct required elements** that follow an open repeat.
+       Action: put it before the long run of literals, or split the rule after 32 elements.
+     - **A pinning element that is the 17th or later** in a group or a lookahead. Action: move it to
+       the front of the group, or split the group.
+   - The 23 bundled rules stay accepted.
+
+### Added
+
+- Scripts: `scripts/redos_sweep.py` and `scripts/redos-verdicts.mjs`, the sweep and verdict tools
+  for the static ReDoS check. Neither ships in a package.
+- Spike harness: `eval/decision-spike/`, which measures decision models for the TASK 003 spike. It
+  does not ship in a package.
+
+### Changed
+
+- Static ReDoS check, patterns that `0.2.0` rejects and `0.3.0` accepts. A seeded sample of 30,000
+  patterns held 72 of them. Both runtimes timed the 72, and none grew in cubic time. The shapes,
+  each with one sample pattern (a sample pattern, not a corpus vector):
+  - One of the two repeats is a group or sits inside a group. Sample pattern: `(\S*[a-])b+-`.
+  - A repeated group whose characters the other repeat absorbs. Sample pattern:
+    `[a-]{4,}x(?:x*(?:[^a]?x*b?|\sb?(-)+x))`.
+  - Two unbounded repeats match the same characters and neither is in a group. Sample pattern:
+    `[ab]{16,19}|(?:-+[^a]+)|x-+?(?:-)+`.
+  - Fewer than two unbounded repeats overlap, and a lookahead or an optional element sits near
+    them. Sample pattern: `-*-x?x(?=x-|-*)!`.
+- Bundled rules: no rule changed, and no rule pack `version` changed.
+- Version: `0.3.0` in `package.json`, `package-lock.json`, `pyproject.toml`, and the version
+  constant. The version test asserts that the values are equal.
+
+### Fixed
+
+- TypeScript canonical test: the delimiter list held one case twice. Each runtime now lists 81
+  distinct cases.
+
+### Security
+
+- SEC-19: gap 4, gap 6, and residuals 7 to 9 are closed by rule C-2.
+
 ## 0.2.0
 
 Release line `v1-1-hardening` (TASK 002) on top of `0.1.0`. Released on 2026-12-03: tag `v0.2.0`
