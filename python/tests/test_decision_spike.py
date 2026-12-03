@@ -320,7 +320,7 @@ def test_stub_07_guarded_main_catches_everything(spike, capfd, monkeypatch):
     handler = logging.StreamHandler(err)
     logger = logging.getLogger("x")
     logger.addHandler(handler)
-    logger.propagate = False
+    monkeypatch.setattr(logger, "propagate", False)
     monkeypatch.setattr(warnings, "showwarning", lambda *a, **k: err.write(MARKER))
 
     def make_main(exc):
@@ -481,3 +481,43 @@ def test_stub_07_m1_hostile_main_is_silent(tmp_path, extra):
         assert lines == [] and r.returncode == 0  # argparse help text goes to devnull
     else:
         assert lines == ["items=2", "engine=mlx-d1-2b:mlx-local"] and r.returncode == 0
+
+
+def test_r2_nested_guarded_main_keeps_outer_output(spike, capfd):
+    def inner(argv):
+        spike.DPrint().count("rows", 2)
+        return 0
+
+    def outer(argv):
+        spike.DPrint().count("items", 1)
+        spike.guarded_main(inner, ["--source", "d"])
+        spike.DPrint().count("files", 3)
+        raise _Boom(MARKER)
+
+    assert spike.guarded_main(outer, ["--source", "d"]) == 1
+    assert capfd.readouterr() == ("items=1\nrows=2\nfiles=3\nerror=_Boom\n", "")
+
+
+def test_r2_main_returning_none_exits_0(tmp_path):
+    script = tmp_path / "none_d.py"
+    script.write_text(f"import sys\nsys.path.insert(0, {str(SPIKE_DIR)!r})\nimport _spike\n"
+                      "def main(argv):\n    _spike.DPrint().count('items', 1)\n_spike.script_main(main)\n", encoding="utf-8")
+    r = subprocess.run([sys.executable, str(script), "--source", "d"], capture_output=True, text=True, timeout=60)
+    assert (r.returncode, r.stdout, r.stderr) == (0, "items=1\n", "")
+
+
+def test_r2_closed_stdout_stays_silent(tmp_path):
+    r = subprocess.run(["/bin/sh", "-c", 'exec "$0" "$@" >&-', sys.executable, str(SPIKE_DIR / "run.py"), "--source", "d",
+                        "--engine", "mlx-d1-2b", "--api", "http://127.0.0.1:8792", "--runs-dir", str(tmp_path)],
+                       stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, timeout=60,
+                       env={"HOME": str(tmp_path / "home"), "PATH": os.environ.get("PATH", "")})
+    assert (r.returncode, r.stderr) == (1, "")
+
+
+def test_r2_every_script_enters_through_script_main():
+    for name in SCRIPTS:
+        tree = ast.parse((SPIKE_DIR / f"{name}.py").read_text(encoding="utf-8"))
+        guard = [n for n in tree.body if isinstance(n, ast.If) and ast.unparse(n.test) == "__name__ == '__main__'"]
+        assert len(guard) == 1 and len(guard[0].body) == 1, name
+        want = "_spike.script_main(main, always_d=True)" if name == "analyze" else "_spike.script_main(main)"
+        assert ast.unparse(guard[0].body[0]) == want, name
