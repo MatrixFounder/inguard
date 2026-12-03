@@ -118,6 +118,7 @@ def registry(playground_dir: Path, work_dir: Path) -> int:
     text = yaml.safe_dump(out, allow_unicode=True, sort_keys=False)
     fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
     with os.fdopen(fd, "w", encoding="utf-8") as fh:
+        os.fchmod(fh.fileno(), 0o600)  # O_TRUNC keeps the mode of an existing file
         fh.write(text)
     printer = _spike.DPrint()
     for e in local:

@@ -36,7 +36,12 @@ DATASETS = {
 }
 TIMEOUT_S = 900  # one read of a stream or a response
 _RUN_ID_RE = re.compile(r"[A-Za-z0-9_.-]{1,100}")
-_OPENER = urllib.request.build_opener(urllib.request.ProxyHandler({}))  # loopback only: no proxy
+class _NoRedirect(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, *args, **kwargs):
+        return None  # a redirect is an HTTPError with its status code, never a second request
+
+
+_OPENER = urllib.request.build_opener(urllib.request.ProxyHandler({}), _NoRedirect)  # loopback only: no proxy
 
 
 def _number(value) -> float | None:
@@ -144,7 +149,9 @@ def _check_record(printer: _spike.DPrint, record: object, d: bool) -> bool:
         printer.engine(eid if isinstance(eid, str) else "", kind if isinstance(kind, str) else "")
         if not isinstance(kind, str):
             ok = False
-        elif kind.startswith("openrouter") and (d or e.get("zdr") is not True):
+        elif d:
+            ok = ok and kind == "mlx_local"  # an allow-list: (d) runs on the local engine only
+        elif kind.startswith("openrouter") and e.get("zdr") is not True:
             ok = False
     return ok
 
@@ -164,7 +171,8 @@ def _run_source(args: argparse.Namespace, printer: _spike.DPrint, state: dict) -
         if status == 404 and d:
             continue  # a language that the transcripts do not have: no dataset was exported
         total = _number(est.get("total_usd")) if status == 200 and isinstance(est, dict) else None
-        if total is None:
+        if total is None or total < 0:
+            _say(f"stop: the estimate of {name} gave status {status} and no finite non-negative total_usd", d)
             return 1
         seen += 1
         total_estimate += total
