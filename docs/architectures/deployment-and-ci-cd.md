@@ -153,8 +153,8 @@ them.
   `3.1.6` was published on 2026-11-25 22:06 UTC and qualifies from 2026-12-02 22:06 UTC; `trivy`
   `0.76.2` was published on 2026-11-05 (Task 002-27a review, m-7).
 - Minimum release age: every PyPI release in a lock, including the whole checkov closure, is at
-  least 7 days old at lock time, or the previous release is pinned. `checkov` `3.4.12` was
-  published on 2026-11-30, so the lock takes an earlier release unless the age rule is met by then.
+  least 7 days old at lock time, or the previous release is pinned. The checkov lock pins `3.4.7`;
+  `3.4.13` and `3.4.14` (2026-12-01) meet the rule on 2026-12-08 (SEC-18 schedules the recheck).
 - Fallback if the checkov closure has a package without a wheel: pin a checkov release whose
   closure is binary-only. If none exists, the exception is recorded for that one package with the
   sdist hash and its build requirements in the lock; AC-1.2 then names the exception.
@@ -182,11 +182,12 @@ them.
 
 **SBOMs (AD-11).** Both are CycloneDX JSON artifacts. Each job asserts with `jq` that
 `.bomFormat == "CycloneDX"` and `.components` is non-empty; the image SBOM also asserts that
-`onnxruntime` is among `.components[].name`.
+`onnxruntime` is among `.components[].name`, and the npm SBOM asserts that the dev dependency
+`typescript` is not.
 
 | Artifact | Command | Job |
 | --- | --- | --- |
-| `sbom-npm.cdx.json` | `npm sbom --sbom-format cyclonedx --omit=dev` after `npm ci --ignore-scripts` | gate 11 |
+| `sbom-npm.cdx.json` | `npm sbom --sbom-format cyclonedx --omit=dev` after `npm ci --ignore-scripts --no-audit` | gate 11 |
 | `sbom-sidecar-image.cdx.json` | `docker save`, then `trivy image --input <tar> --format cyclonedx` plus the flags below | gate 8 |
 
 Image SBOM flags: `--skip-version-check`, `--scanners license`, `--skip-db-update
@@ -234,10 +235,9 @@ The gate 7 script moves from the `PF_SCRIPT` variable (`bash -c 'eval "$PF_SCRIP
 - The C-1 test fails on `"$PY" -m build --no-isolation`.
 - The sdist smoke takes `hatchling` from `docker/requirements-build.lock`.
 
-**Job inventory.** 14 jobs exist today: gate 1, gate 2 (2 Node versions), gate 3 python (2), gate 3
-unicode (3), gate 4, gate 5 (2), gate 6, gate 7, gate 8. TASK 002 adds gate 9, gate 10, gate 11.
-All 17 are green on the pull request head before merge; the PR description lists each with its
-run id.
+**Job inventory.** The workflow has 17 jobs. They are gate 1, gate 2 (2 Node versions), gate 3
+python (2), gate 3 unicode (3), gate 4, gate 5 (2), and gates 6 to 11. All 17 are green on the
+pull request head before merge. The PR description lists each with its run id.
 
 ## 10.3. Configuration
 
@@ -310,7 +310,10 @@ non-loopback needs a token or the opt-in), `--port` (read as a string, validated
   - stricter construction errors and the new "malformed result" errors;
   - the `ValueError` move from `judge_error` to `judge_invalid`; every `ValueError` a transport
     raises is now `judge_invalid`, including a non-parse error;
-  - widened L1 matching, which can raise judge calls.
+  - widened and narrowed L1 matching, which can raise judge calls;
+  - Python tool policy: one value per key (`tool_policy.check`, `verify_approval`);
+  - static ReDoS check: delimiter-guarded repeats and the neighbour rule (Task 002-35);
+  - static ReDoS check: cubic patterns rejected (SEC-19, Task 002-40).
 
   README links to the section and states the `0.1.0` -> `0.2.0` rule for stored documents
   (section 4.3). Outside "Breaking changes", the section records the `model_load_failed` detail

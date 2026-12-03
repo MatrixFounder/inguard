@@ -24,7 +24,7 @@ Root `package.json` and root `pyproject.toml` allow direct installation from git
 
 ```text
 injection-guard/
-  package.json                 # npm "inguard" 0.2.0: files=[dist,schemas,assets,!schemas/archive], prepare=build
+  package.json                 # npm "inguard" 0.2.0: files=[dist,!dist/**/*.map,schemas,!schemas/archive,assets], prepare=build
   pyproject.toml               # hatchling 0.2.0: packages=[python/inguard], force-include
   CHANGELOG.md                 # 0.2.0 section: breaking changes with the consumer action
   .trivyignore.yaml            # trivy suppressions, each with a `statement` (reason)
@@ -48,6 +48,7 @@ injection-guard/
     policies/                  # default-v1.yaml (mark/mark/audit/pass, no stop; rubric wi63-v2)
     rubrics/                   # wi63-v1.{ru,en}.txt (kept), wi63-v2.{ru,en}.txt + rubrics.sha256
     unicode/                   # divergent-codepoints.json (Unicode-version parity list)
+    html/                      # entities.json (HTML5 character references for `checkOutput`)
   corpus/                      # Shared golden test vectors run by TS and Python
     canonical_hash.json        # RFC 8785 floats, control escapes, Cyrillic, astral keys
     normalize.json             # Cc/Cf/Zl/Zp, VS, U+E0041, ß, İ, ﬁ offsets
@@ -60,25 +61,29 @@ injection-guard/
     run_guard.json             # precedence, A5 retry, A6 overrides, policy_missing, audit,
                                # detector_error, max_units 1/2/3 rubric text
     detector_urls.json         # URL -> allowed|rejected, --host -> loopback|non-loopback
+    detector_options.json      # construction-check vectors of the detector options (rule C-11)
     schemas.json               # {schema, document, valid} vectors for the nine runtime schemas
     yaml_directives.json       # directive reject/accept vectors for policies and rule packs
     redos.json                 # checkRegexSafety accept/reject vectors (delimiter-guarded repeats)
     smoke_dataset.jsonl        # byte-identical copy of reference/probe/dataset.jsonl
   ts/
-    src/                       # _canonical, _redos, core, normalize, rules, secrets,
-                               # fence, detectors, span, output, tool_policy, eval-kit
-    scripts/                   # emit-pkg-markers.mjs (package.json + _pkgRootShim shims)
+    src/                       # _canonical, _ids, _loopback, _redos, _yaml_gate, core,
+                               # normalize, rules, secrets, fence, detectors, span, output,
+                               # tool_policy, eval-kit
+    scripts/                   # emit-pkg-markers.mjs (package.json + _pkgRootShim shims),
+                               # run-tests.mjs, unicode-divergence.mjs
     test/                      # node --test unit + golden corpus parity suites
   python/
-    inguard/                   # _canonical, _redos, _resources, core, normalize, rules,
-                               # secrets, fence, detectors, span, output, tool_policy,
-                               # eval_kit, sidecar
+    inguard/                   # _canonical, _ids, _loopback, _redos, _resources, _unicode_sets,
+                               # _yaml_gate, core, normalize, rules, secrets, fence, detectors,
+                               # span, output, tool_policy, eval_kit, sidecar
     tests/                     # pytest unit, parity, synthetic ONNX, opt-in mirror
       synthetic/               # fixture builders (renamed from `fixtures`, AD-10): WordPiece + BPE
   eval/                        # offline promptfoo 0.126.0 config, provider, baseline.json,
                                # stop-eval-policy.yaml, deny-proxy.mjs (loopback deny proxy),
                                # pf-sandbox.sh (gate 7 sandbox script, no `eval` in workflows)
-  scripts/                     # run-parity.mjs, smoke-install-ts.sh, smoke-install-py.sh,
+  scripts/                     # run-parity.mjs, parity-env.mjs, smoke-install-ts.sh,
+                               # smoke-install-py.sh, check_wheel_metadata.py,
                                # requirements-pip.lock, install-trivy.sh, install-cosign.sh
   ci/
     locks/                     # hash-locked CI closures (AD-11): dev-cp312, dev-cp314,
@@ -111,7 +116,7 @@ injection-guard/
   and target-specific `dist/esm/_pkgRootShim.js` (`import.meta.url`) and
   `dist/cjs/_pkgRootShim.js` (`__dirname`) shims with shared `_pkgRootShim.d.ts` (avoiding
   `TS1343`). `package.json` lists
-  `"files": ["dist", "schemas", "assets", "!schemas/archive"]`, `"prepare": "npm run build"`, and subpath `exports`
+  `"files": ["dist", "!dist/**/*.map", "schemas", "!schemas/archive", "assets"]`, `"prepare": "npm run build"`, and subpath `exports`
   with `"types"` nested inside EACH `"import"` and `"require"` condition (avoiding `TS1479`). A
   small loader unwraps CJS/ESM default exports for `ajv/dist/2020`.
 - **Interfaces:**
@@ -179,9 +184,9 @@ injection-guard/
 - **Implemented Functions:** `docker/generate-locks.py` (lock emitter), `scripts/install-trivy.sh`
   and `scripts/install-cosign.sh` (digest- and signature-verified installers), gate 9 (IaC
   scan), gate 10 (arm64 container), gate 11 (npm SBOM), the SBOM step of gate 8.
-- **Technologies:** `checkov` `3.4.12` (PyPI, checked 2026-11-30), `trivy` `0.76.2` (GitHub
-  release, checked 2026-11-30), `cosign` `3.1.6` (GitHub release, checked 2026-11-30),
-  `npm sbom` (CycloneDX). Versions are re-checked when the locks are regenerated.
+- **Technologies:** `checkov` `3.4.7` (the lock; newer releases are under the age rule, SEC-18),
+  `trivy` `0.76.2` (GitHub release, checked 2026-11-30), `cosign` `3.1.6` (GitHub release, checked
+  2026-11-30), `npm sbom` (CycloneDX). Versions are re-checked when the locks are regenerated.
 - **Interfaces:**
   - Inbound: CI workflow trigger.
   - Outbound: PyPI and GitHub release downloads during install steps only. No scanner downloads a

@@ -38,7 +38,7 @@ to the tested minor version.
 | Component | Version (checked 2026-11-27) | Justification |
 | --- | --- | --- |
 | `promptfoo` (CI only) | `0.126.0` | Pinned per [report.md](../../reference/report.md) Q13; offline profile + network deny |
-| `checkov` (CI only) | latest `3.4.12` (PyPI, 2026-11-30); pin per the 7-day age rule | IaC scan; hash-locked in `ci/locks/checkov.lock` |
+| `checkov` (CI only) | `3.4.7` (the lock); `3.4.13` and `3.4.14` (2026-12-01) wait for the 7-day age rule | IaC scan; hash-locked in `ci/locks/checkov.lock` |
 | `trivy` (CI only) | `0.76.2` (GitHub, 2026-11-05, checked 2026-11-30) | `trivy config` scan and image SBOM; see section 10.2 |
 | `cosign` (CI only) | `3.1.6` (GitHub, 2026-11-25, checked 2026-11-30) | Verifies the sigstore bundle of the Trivy checksum file |
 | `pip-audit` (CI only) | `2.10.1` (checked 2026-11-30) | Advisory gate; hash-locked in `ci/locks/pip-audit.lock` |
@@ -51,9 +51,9 @@ to the tested minor version.
   `certifi`; pip resolves the floor in a consumer environment. pip's vendored copy is fixed by
   `scripts/requirements-pip.lock` (pip 26.3). The image carries `certifi==2026.11.20` from
   `docker/requirements-sidecar.lock`. The sidecar opens no outbound connection.
-- `checkov` `3.4.12` was published on the check date, so it is younger than 7 days. The lock
-  pins the newest release (and closure) at least 7 days old at lock time; the developer records
-  the release dates (section 10.2).
+- `checkov` `3.4.13` and `3.4.14` were published on 2026-12-01, so they are younger than 7 days
+  until 2026-12-08. The lock pins `3.4.7` and its closure (section 10.2); SEC-18 schedules the
+  recheck.
 - Trivy releases `v0.69.4`, `v0.69.5`, `v0.69.6` are excluded: advisory GHSA-69fq-xp46-6x23,
   compromise of 2026-03-19 to 2026-03-22. `trivy-action` and `setup-trivy` are not used.
 - The arm64 runner label `ubuntu-24.04-arm` needs a public repository (the repository is public, verified with `gh repo view` on 2026-11-30). The

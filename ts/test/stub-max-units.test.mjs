@@ -15,6 +15,11 @@ const V1_PINS = {
   en: '1c4492d33bb718786e13a8aafc4df467068ab237deffcc58577411e5f889ad90',
   ru: '9805b7f85cb453243aead32910575db51610f40a763a5a51b7595db67b1c1a04',
 };
+// Operator-approved wi63-v2 bytes (T2-OQ-4, PR #1 comment 7356071053, 2026-12-02).
+const V2_PINS = {
+  en: '729b4dd7c2541723572792a90489f3db310a42a9eba90bb453c029e3395c0e1e',
+  ru: 'a0b349bef7cc09be9433809ad3e13b5e46712469e7b9f8971402842dd185530f',
+};
 
 function lines(rev, lang) {
   return fs.readFileSync(path.join(RUBRICS, `wi63-${rev}.${lang}.txt`), 'utf8').split('\n');
@@ -43,7 +48,7 @@ test('TC-UNIT-01: wi63-v2 differs from wi63-v1 in exactly line 1 and the quote-l
   }
 });
 
-test('TC-UNIT-02: rubrics.sha256 pins four files; v1 pins equal the a2ba8a7 digests', async () => {
+test('TC-UNIT-02: rubrics.sha256 pins four files; v1 pins equal a2ba8a7, v2 the approved digests', async () => {
   const manifest = fs.readFileSync(path.join(RUBRICS, 'rubrics.sha256'), 'utf8').trim().split('\n');
   assert.equal(manifest.length, 4);
   assert.ok(manifest.includes(`${V1_PINS.en}  wi63-v1.en.txt`));
@@ -52,7 +57,8 @@ test('TC-UNIT-02: rubrics.sha256 pins four files; v1 pins equal the a2ba8a7 dige
     const digest = createHash('sha256')
       .update(fs.readFileSync(path.join(RUBRICS, `wi63-v2.${lang}.txt`)))
       .digest('hex');
-    assert.ok(manifest.includes(`${digest}  wi63-v2.${lang}.txt`), `${lang}: v2 pin`);
+    assert.equal(digest, V2_PINS[lang], `${lang}: v2 file bytes equal the approved digest`);
+    assert.ok(manifest.includes(`${V2_PINS[lang]}  wi63-v2.${lang}.txt`), `${lang}: v2 pin`);
   }
   for (const [label, mod] of [
     ['esm', await import('inguard/fence')],

@@ -1,7 +1,7 @@
 ---
 id: SEC-19
 type: known-issue
-status: open
+status: mitigated
 opened_at: 2026-12-02
 category: security
 severity: SEV-3
@@ -85,3 +85,10 @@ impact is a CPU denial of service through a mistaken custom pattern on a long un
 Task 002-40 implements rules 1 to 5. They close gaps 1, 2, 3 and 5 and the seven bypasses above
 for the shapes the rules describe. Gaps 4 and 6 and residuals 7 to 9 (found in the final Task
 002-40 review, also accepted by `0.1.0`) stay open. Status after Task 002-38: `mitigated`.
+
+> **Note 2026-12-03 (TASK 002), status `mitigated`.** AC-13.5. Task 002-40 closes gaps 1, 2, 3 and 5
+> and the seven bypasses of the first implementations, for the shapes that rules 1 to 5 of rule C-2
+> describe. Gaps 4 and 6 and residuals 7 to 9 stay open. The 109 rejected and 37 accepted
+> `canonical-redos` fixtures, the 82 delimiter cases and the 23 bundled rules keep their verdicts,
+> and 108 shared redos vectors pass in parity (1589 compared, 0 diffs). CI run 46981773960 on
+> `80a61a5`, all 17 jobs green.

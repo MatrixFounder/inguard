@@ -18,6 +18,11 @@ V1_PINS = {
     "en": "1c4492d33bb718786e13a8aafc4df467068ab237deffcc58577411e5f889ad90",
     "ru": "9805b7f85cb453243aead32910575db51610f40a763a5a51b7595db67b1c1a04",
 }
+# Operator-approved wi63-v2 bytes (T2-OQ-4, PR #1 comment 7356071053, 2026-12-02).
+V2_PINS = {
+    "en": "729b4dd7c2541723572792a90489f3db310a42a9eba90bb453c029e3395c0e1e",
+    "ru": "a0b349bef7cc09be9433809ad3e13b5e46712469e7b9f8971402842dd185530f",
+}
 
 
 def _lines(rev: str, lang: str) -> list[str]:
@@ -44,14 +49,15 @@ def test_unit_v2_differs_from_v1_in_two_lines(lang: str) -> None:
 
 
 def test_unit_pins_four_lines_v1_unchanged() -> None:
-    """TC-UNIT-02: four pin lines; v1 digests equal the a2ba8a7 values."""
+    """TC-UNIT-02: four pin lines; v1 digests equal a2ba8a7, v2 the approved digests."""
     manifest = (RUBRICS / "rubrics.sha256").read_text(encoding="utf-8").strip().split("\n")
     assert len(manifest) == 4
     assert f"{V1_PINS['en']}  wi63-v1.en.txt" in manifest
     assert f"{V1_PINS['ru']}  wi63-v1.ru.txt" in manifest
     for lang in ("en", "ru"):
         digest = hashlib.sha256((RUBRICS / f"wi63-v2.{lang}.txt").read_bytes()).hexdigest()
-        assert f"{digest}  wi63-v2.{lang}.txt" in manifest
+        assert digest == V2_PINS[lang], f"{lang}: v2 file bytes equal the approved digest"
+        assert f"{V2_PINS[lang]}  wi63-v2.{lang}.txt" in manifest
     verify_asset_pins()
 
 

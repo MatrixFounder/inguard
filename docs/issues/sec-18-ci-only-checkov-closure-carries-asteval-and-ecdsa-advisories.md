@@ -19,3 +19,6 @@ Rationale for accepting both: checkov runs only in gate 9, against two repositor
 Gate 6 does not audit the tool locks (`ci/locks/checkov.lock`, `ci/locks/pip-audit.lock`): auditing them would turn gate 6 red on these two findings for a tool that never sees untrusted input. The decision is recorded in `ci/locks/.AGENTS.md`.
 
 Revisit: from 2026-12-08, check whether checkov 3.4.13 or later allows `asteval>=1.0.9`; if it does, regenerate `ci/locks/checkov.lock` under the minimum-release-age rule and close the `asteval` half of this record.
+
+> 2026-12-03: recheck not yet due (checkov 3.4.13 released 2026-12-01 is under the 7-day age rule
+> until 2026-12-08); the lock stays at checkov 3.4.7.

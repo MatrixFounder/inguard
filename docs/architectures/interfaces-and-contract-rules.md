@@ -69,12 +69,12 @@ export interface LlmJudgeOptions {
 class SidecarTokenizer:
     def __init__(self, url: str, timeout_ms: int = 5000, auth_token: str | None = None,
                  max_batch: int = 256, max_body_bytes: int = 2_000_000, *,
-                 allow_insecure_http: object = False,
+                 allow_insecure_http: bool | None = False,
                  expected_model_sha256: str | None = None) -> None: ...
 class HttpDetector:
     def __init__(self, url: str, model: str, timeout_ms: int = 5000, auth_token: str | None = None,
                  max_batch: int = 128, revision: str | None = None, max_tokens: int = 1024,
-                 max_body_bytes: int = 2_000_000, *, allow_insecure_http: object = False,
+                 max_body_bytes: int = 2_000_000, *, allow_insecure_http: bool | None = False,
                  expected_model_sha256: str | None = None) -> None: ...
 class LlmJudge:
     def __init__(self, transport, rubric: str, lang: Lang, detector_id: str | None = None,
