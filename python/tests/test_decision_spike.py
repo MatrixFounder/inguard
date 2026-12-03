@@ -17,6 +17,7 @@ import socket
 import subprocess
 import sys
 import threading
+import urllib.request
 from contextlib import redirect_stdout
 from pathlib import Path
 
@@ -2268,3 +2269,67 @@ def test_guard_fixed_port_fake_fails_when_the_port_is_taken():
         with pytest.raises(pytest.fail.Exception, match="port 8792 in use"):
             with _serve_fixed(_Playground().handler, 8792):
                 pass  # pragma: no cover
+
+
+# --- Task 003-07 fix mode, round 1 ----------------------------------------------------------------
+
+
+@pytest.fixture
+def net_guard(monkeypatch):
+    """Every way out of the process is a stand-in that records the call and raises: a regression of a
+    loopback check fails the test and never reaches the network. Fakes bound by the test still work (they
+    only accept)."""
+    calls = []
+
+    def stub(*args, **kwargs):
+        calls.append(args[:2])
+        raise AssertionError("a test reached for the network")
+
+    monkeypatch.setattr(socket, "getaddrinfo", stub)
+    monkeypatch.setattr(socket.socket, "connect", stub)
+    monkeypatch.setattr(socket, "create_connection", stub)
+    monkeypatch.setattr(urllib.request, "urlopen", stub)
+    for name in ("SidecarTokenizer", "HttpDetector"):
+        import inguard.detectors as det
+
+        monkeypatch.setattr(det, name, stub)
+    yield calls
+    assert calls == [], f"network stand-in called: {calls}"
+
+
+BAD_SIDECAR_URLS = ["https://sidecar.example.invalid", "http://10.1.2.3:8093", "http://127.0.0.1:8093/v1/x",
+                    "http://127.0.0.2:8093", "ftp://127.0.0.1:8093"]
+
+
+@pytest.mark.parametrize("url", BAD_SIDECAR_URLS)
+@pytest.mark.parametrize("source", ["d", "a"])
+def test_major1_export_sidecar_url_is_loopback_only(ex, tmp_path, capfd, net_guard, url, source):
+    tx = tmp_path / "tx"
+    tx.mkdir()
+    (tx / "a.txt").write_text("some text", encoding="utf-8")
+    extra = ["--transcripts", str(tx)] if source == "d" else ["--playground-dir", str(tmp_path / "pg")]
+    argv = ["data", "--source", source, "--work-dir", str(tmp_path / "work"), "--sidecar-url", url, *extra]
+    if source == "d":
+        assert ex._spike.guarded_main(ex.main, argv) == 2
+        assert capfd.readouterr() == ("error=UsageError\n", "")
+    else:
+        with pytest.raises(SystemExit) as e:
+            ex.main(argv)
+        assert e.value.code == 2
+    assert not (tmp_path / "work").exists()
+
+
+@pytest.mark.parametrize("url", BAD_SIDECAR_URLS)
+@pytest.mark.parametrize("source", ["d", "a"])
+def test_major1_horizon_sidecar_url_is_loopback_only(hz, spike, tmp_path, capfd, net_guard, url, source):
+    work = tmp_path / "work"
+    _write_windows(spike, work, source, f"wi18-{source}-ru", [(f"{source}-ru-0-w0", "text")])
+    argv = ["--source", source, "--work-dir", str(work), "--sidecar-url", url]
+    if source == "d":
+        assert hz._spike.guarded_main(hz.main, argv) == 2
+        assert capfd.readouterr() == ("error=UsageError\n", "")
+    else:
+        with pytest.raises(SystemExit) as e:
+            hz.main(argv)
+        assert e.value.code == 2
+    assert not spike.layout(work)["scores"].exists()
