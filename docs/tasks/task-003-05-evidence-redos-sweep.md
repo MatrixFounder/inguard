@@ -22,7 +22,7 @@ lists of AC-4.5, AC-4.6, AC-4.8 and AC-4.10.
 
 - `scripts/redos_sweep.py` and `scripts/redos-verdicts.mjs` (Task 003-01).
 - The branch after Task 003-04: both runtimes carry rules 1 to 10, and `corpus/redos.json` holds
-  173 vectors.
+  174 vectors.
 - A `0efbcf9` build in a git worktree outside the repository, for the base TS times of AC-4.8.
 
 ### Files

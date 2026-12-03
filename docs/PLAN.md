@@ -27,7 +27,7 @@
      inside Task 003-05 follows `tdd-strict`.
 2. **Cross-runtime parity, staged by runtime.**
    - Task 003-03 lands rule C-2 in Python with Python tests. `corpus/redos.json` stays as it is.
-   - Task 003-04 ports rule C-2 to TS and adds the 65 shared vectors to `corpus/redos.json`.
+   - Task 003-04 ports rule C-2 to TS and adds the 66 shared vectors to `corpus/redos.json`.
    - At the end of each task `run-parity` reports 0 diffs.
    - Between the two tasks the runtimes may differ on patterns outside the corpus. No release is
      cut between them.
@@ -35,8 +35,8 @@
    **Why.** The AD-14 prototype is a Python design aid. The Python port is checked against the
    C-2 text first. The TS port then follows reviewed Python code ⇒ each port is one task.
 3. **Parity pins.** `ts/test/parity.test.mjs` pins `files=15 compared=1589` and
-   `corpus-items=1576` at `0efbcf9`. The first commit of Task 003-04 sets `compared=1654` and
-   `corpus-items=1641` (AC-4.3). A later task that adds a vector updates the pins in the same
+   `corpus-items=1576` at `0efbcf9`. The first commit of Task 003-04 sets `compared=1655` and
+   `corpus-items=1642` (AC-4.3). A later task that adds a vector updates the pins in the same
    commit (rule 10).
 4. **Merge order on shared files.** Tasks merge into the branch one at a time. A task that edits
    one of these files rebases on the tasks merged before it. It then recomputes its pins from its
@@ -183,7 +183,7 @@ One item maps one RTM requirement of [TASK.md](TASK.md) §1 to its tasks:
   - Description File: [003-03](tasks/task-003-03-impl-redos-c2-python.md)
   - Priority: Critical
   - Dependencies: none
-- [ ] [R-01] [R-02] [R-03] [R-04] **Task 003-04** — Rule C-2 in TS, 65 shared vectors, parity
+- [ ] [R-01] [R-02] [R-03] [R-04] **Task 003-04** — Rule C-2 in TS, 66 shared vectors, parity
   pins (`[LOGIC IMPLEMENTATION]`, `tdd-strict`)
   - Use Cases: UC-1, UC-2
   - Description File: [003-04](tasks/task-003-04-impl-redos-c2-ts-vectors.md)
@@ -248,7 +248,7 @@ authorization (rule 6). Every item blocks the merge.
 - [ ] [R-09] AC-9.6: all 17 CI jobs pass on the pull request head. The PR description lists the
   run id.
 - [ ] [R-05] AC-5.2: `git diff --exit-code 0efbcf9 -- ci/locks/checkov.lock` exits 0 on the head.
-- [ ] [R-04] AC-4.3: `node scripts/run-parity.mjs` prints `compared=1654` and `corpus-items=1641`.
+- [ ] [R-04] AC-4.3: `node scripts/run-parity.mjs` prints `compared=1655` and `corpus-items=1642`.
   After a rule 10 fix, it prints the totals that the orchestrator amended into AC-4.3.
 - [ ] [R-07] AC-7.3: TASK §4 holds the decision of Task 003-09. WI-18 holds the outcome of TASK
   §7.
@@ -265,8 +265,8 @@ The `v0.3.0` tag is an operator action after the merge (TASK §3).
   "schema": "plan-schedule/v1",
   "tasks": [
     {"id": "003-01", "title": "ReDoS sweep tool", "stage": "Stage 1 Tools and stubs", "est": 4, "deps": [], "status": "not-started"},
-    {"id": "003-02", "title": "Stub spike harness", "stage": "Stage 1 Tools and stubs", "est": 3, "deps": [], "status": "not-started"},
-    {"id": "003-03", "title": "C-2 rules in Python", "stage": "Stage 2 Rule C-2", "est": 4, "deps": [], "status": "not-started"},
+    {"id": "003-02", "title": "Stub spike harness", "stage": "Stage 1 Tools and stubs", "est": 3, "deps": [], "status": "in-progress"},
+    {"id": "003-03", "title": "C-2 rules in Python", "stage": "Stage 2 Rule C-2", "est": 4, "deps": [], "status": "in-progress"},
     {"id": "003-04", "title": "C-2 in TS, vectors", "stage": "Stage 2 Rule C-2", "est": 4, "deps": ["003-03"], "status": "not-started"},
     {"id": "003-05", "title": "SEC-19 evidence run", "stage": "Stage 2 Rule C-2", "est": 3, "deps": ["003-01", "003-04"], "status": "not-started"},
     {"id": "003-06", "title": "Spike analyze.py", "stage": "Stage 3 Spike", "est": 3, "deps": ["003-02"], "status": "not-started"},
@@ -294,9 +294,9 @@ gantt
   todayMarker off
   section Stage 1 Tools and stubs
     003-01 ReDoS sweep tool:t003x01, 0, 4ms
-    003-02 Stub spike harness:t003x02, 0, 3ms
+    003-02 Stub spike harness:active, t003x02, 0, 3ms
   section Stage 2 Rule C-2
-    003-03 C-2 rules in Python:crit, t003x03, 0, 4ms
+    003-03 C-2 rules in Python:active, crit, t003x03, 0, 4ms
     003-04 C-2 in TS, vectors:crit, t003x04, 4, 4ms
     003-05 SEC-19 evidence run:crit, t003x05, 8, 3ms
   section Stage 3 Spike
@@ -309,15 +309,15 @@ gantt
     003-11 Ledger, SEC-18, release:crit, t003x11, 14, 4ms
 ```
 
-Legend: white fill — not started · red border — critical path.
+Legend: amber fill — in progress · white fill — not started · red border — critical path.
 
 Ready to start — every dependency done:
 
-- **003-03** C-2 rules in Python — 4 h, critical path
-- **003-02** Stub spike harness — 3 h, slack 2 h
+- **003-03** C-2 rules in Python — 4 h, critical path, in progress
+- **003-02** Stub spike harness — 3 h, slack 2 h, in progress
 - **003-01** ReDoS sweep tool — 4 h, slack 4 h
 
-Critical path — 18 h by estimates: 003-03 → 003-04 → 003-05 → 003-10 → 003-11.
+Critical path — 18 h by estimates, 0 of 5 tasks done, 18 h remaining: 003-03 → 003-04 → 003-05 → 003-10 → 003-11.
 
 <!-- generated:plan-gantt-end -->
 

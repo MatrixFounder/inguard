@@ -65,7 +65,7 @@ developer. The implementation follows the C-2 text; the prototype only shows one
 
 #### File: `python/tests/test_canonical_redos.py`
 
-1. `T3_CASES: list[tuple[str, str, str | None]]` — `(vector id, pattern, reason)` for the 65
+1. `T3_CASES: list[tuple[str, str, str | None]]` — `(vector id, pattern, reason)` for the 66
    vectors of AC-4.3 listed below. `reason` is `"polynomial_backtracking"` for a reject and `None`
    for an accept. Task 003-04 copies the ids and patterns into `corpus/redos.json`.
 2. `C2_EXAMPLES: list[tuple[str, str | None]]` — every pattern that the Rejected and Accepted
@@ -125,6 +125,7 @@ reject-t3-guard-trailing-count                 false  false  a*(?:a?b{0,5}|z)b+!
 accept-t3-ac14-disjoint-bounded-separator      true   true   [a-z]+[0-9]{1,3}[a-z]+!
 accept-t3-ac14-end-guard-lookahead             true   true   .*(?:password|secret).*(?=\s|$)
 accept-t3-ac14-anchored-pair                   true   true   ^.*(?:password|secret).*$
+accept-t3-ac34-anchor-in-leading-group        true   true   (^.*)(?:password|secret).*$
 accept-t3-ac14-lookahead-no-open-repeat        true   true   .*(?=c{1,3}x)
 accept-t3-ac22-separator-outside-group         true   true   (?:ab)+c(?:ba)+!
 accept-t3-ac22-separator-not-iteration-start   true   true   (?:ab)+b(?:ba)+!
@@ -169,8 +170,8 @@ accept-t3-cap-absorbed-32nd-pin            true   false  ".*" + "0123456789ABCDE
 accept-t3-cap-walk-15                      true   true   ".*(?:" + "a"*15 + "-a*x|z)!"
 ```
 
-Counts: 26 `reject-t3-sec19-`, 6 `reject-t3-sec1-false-`, 5 `reject-t3-guard-`, 28 `accept-t3-`;
-65 in total. Red rows: 32 rejects with `base` true and 5 accepts with `base` false (AC-4.3).
+Counts: 26 `reject-t3-sec19-`, 6 `reject-t3-sec1-false-`, 5 `reject-t3-guard-`, 29 `accept-t3-`;
+66 in total. Red rows: 32 rejects with `base` true and 5 accepts with `base` false (AC-4.3).
 
 A construction above that differs from the C-2 rule 10 text is a defect of this file. The C-2 text
 governs, and the hand-back names the difference.
@@ -221,7 +222,7 @@ placeholder matchers (rules C-7, C-8), and `lint_rule_pack`. The 23 bundled rule
 
 ### End-to-end Tests
 
-1. **TC-E2E-01 (AC-1.1 to AC-3.3, AC-3.5, AC-4.3):** `test_unit_t3_cases` → 65 of 65 pass;
+1. **TC-E2E-01 (AC-1.1 to AC-3.3, AC-3.5, AC-4.3):** `test_unit_t3_cases` → 66 of 66 pass;
    fails when one rule of 1 to 10 is removed (step 5).
 2. **TC-E2E-02 (AC-1.3):** `node scripts/run-parity.mjs` → the dual `lintRulePack` accepts the 23
    bundled rules; fails when a rule is rejected.
