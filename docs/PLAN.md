@@ -355,7 +355,7 @@ One item maps one RTM requirement of [TASK.md](TASK.md) §1 to its tasks:
   - Description File: [002-39](tasks/task-002-39-docs-readme-toc-figures.md)
   - Priority: Medium
   - Dependencies: Task 002-37
-- [ ] [R-01] [R-02] [R-03] [R-04] [R-05] [R-06] [R-07] [R-08] [R-09] [R-10] [R-11] [R-12] [R-13]
+- [x] [R-01] [R-02] [R-03] [R-04] [R-05] [R-06] [R-07] [R-08] [R-09] [R-10] [R-11] [R-12] [R-13]
   [R-14] **Task 002-38** — Ledger closure, final documentation sweep, release preparation
   (`[RELEASE]`)
   - Use Cases: UC-2, UC-3
@@ -445,7 +445,7 @@ The `v0.2.0` tag is an operator action after the merge (TASK §3).
     {"id": "002-37", "title": "README and CHANGELOG", "stage": "Stage 6 Docs release", "est": 4, "deps": ["002-08", "002-09", "002-10", "002-13", "002-15", "002-17", "002-18", "002-23", "002-29", "002-36"], "status": "done"},
     {"id": "002-39", "title": "README TOC and figures", "stage": "Stage 6 Docs release", "est": 2, "deps": ["002-37"], "status": "done"},
     {"id": "002-40", "title": "SEC-19 ReDoS crossing test", "stage": "Stage 5 Performance", "est": 3, "deps": ["002-35"], "status": "done"},
-    {"id": "002-38", "title": "Ledger closure, release", "stage": "Stage 6 Docs release", "est": 4, "deps": ["002-20", "002-21", "002-22", "002-30", "002-31", "002-32", "002-33", "002-34", "002-35", "002-37", "002-39", "002-40"], "status": "not-started"}
+    {"id": "002-38", "title": "Ledger closure, release", "stage": "Stage 6 Docs release", "est": 4, "deps": ["002-20", "002-21", "002-22", "002-30", "002-31", "002-32", "002-33", "002-34", "002-35", "002-37", "002-39", "002-40"], "status": "done"}
   ]
 }
 ```
@@ -510,16 +510,14 @@ gantt
     002-36 Version 0.2.0:done, t002x36, 4, 2ms
     002-37 README and CHANGELOG:done, crit, t002x37, 21, 4ms
     002-39 README TOC and figures:done, crit, t002x39, 25, 2ms
-    002-38 Ledger closure, release:crit, t002x38, 27, 4ms
+    002-38 Ledger closure, release:done, crit, t002x38, 27, 4ms
 ```
 
-Legend: green fill — done · white fill — not started · red border — critical path.
+Legend: green fill — done · red border — critical path.
 
-Ready to start — every dependency done:
+Ready to start: none.
 
-- **002-38** Ledger closure, release — 4 h, critical path
-
-Critical path — 31 h by estimates, 8 of 9 tasks done, 4 h remaining: 002-01 → 002-11 → 002-12 → 002-13 → 002-14 → 002-15 → 002-37 → 002-39 → 002-38.
+Critical path — 31 h by estimates, 9 of 9 tasks done, 0 h remaining: 002-01 → 002-11 → 002-12 → 002-13 → 002-14 → 002-15 → 002-37 → 002-39 → 002-38.
 
 <!-- generated:plan-gantt-end -->
 

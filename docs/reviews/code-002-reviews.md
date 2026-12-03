@@ -1138,3 +1138,21 @@ orchestrator re-computed on return; the orchestrator ran the regression evidence
   (checkov `dockerfile` 74 passed / 1 skipped, `github_actions` 416 passed; Trivy 0 HIGH /
   CRITICAL), gate 10 (native arm64 smoke), gate 11 (npm SBOM), the gate 8 image SBOM and the gate 5
   BPE tests. The `docs/audit/security-001.md` addendum records the IaC slots as RAN (AC-2.5).
+
+## 002-38 — ledger closure, final documentation sweep, release preparation (stream s3)
+
+- **Developer:** 19 known-issue records and 17 work-items closed per TASK §7 with the criteria,
+  the task and the CI run in each note; L-2 flipped after the approval check (both `wi63-v2`
+  digests equal the operator's approval in PR #1, comment `7356071053`); the digests pinned as
+  literals in TC-UNIT-02 of `stub-max-units` (one-byte mutant fails in both runtimes); parity pins
+  match a fresh run (1589 / 0); the `.AGENTS.md` and ARCHITECTURE sweep edits are listed in the
+  PR description. TC-UNIT-01 (read-only ledger check against the branch base `56487f4`): 662
+  assertions, 0 failures.
+- **Orchestrator:** SEC-11 MINOR-9 (`U+001C..U+001F` gluing) confirmed fixed in both runtimes on
+  `en-core`, so it is no residual; branch protection of `main` applied with the operator's
+  confirmation (17 required checks, `strict: true`, `enforce_admins: false`) and recorded in the
+  Q-9 note; gate 2 logs of runs `46908970488` and `46981773960` hold no safe-sibling
+  `redos_probe_timeout` (TC-UNIT-02 7.4 to 14.0 s); SEC-18 recheck not yet due (2026-12-08).
+- **Regression on `896c8ff`:** `npm test` 694 (693 pass, 1 opt-in skip), `pytest -W
+  error::SyntaxWarning` 1175 passed / 5 skipped, `run-parity` 1589 / 0, `smoke-install-ts` passes;
+  ledger contract check in sync; positional references OK.
