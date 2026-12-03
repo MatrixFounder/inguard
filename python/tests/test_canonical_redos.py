@@ -915,3 +915,17 @@ def test_unit_t3_cases_match_corpus() -> None:
         assert vec_id in by_id, vec_id
         assert by_id[vec_id]["pattern"] == pattern, vec_id
         assert by_id[vec_id]["expected_safe"] is (reason is None), vec_id
+
+
+# C-2 rule 10, walk memo key: the key holds the first `_WALK_CAP + 1` prefix entries, so two prefixes
+# share a walk only when each has, or each lacks, a 17th entry. Not in T3_CASES or the corpus.
+MEMO_KEY_CASES = [
+    "(?:-xa*){2,}(?:" + "a" * 16 + "(?:b*x|-(?:xa*-)+y)|z)!",
+    "(?:-xa*){2,}(?:" + "a" * 16 + "(?:-(?:xa*-)+y|b*x)|z)!",
+]
+
+
+@pytest.mark.parametrize("pattern", MEMO_KEY_CASES)
+def test_unit_c2_rule10_walk_memo_key_17th_entry(pattern: str) -> None:
+    """C-2 rule 10 (003-04): the walk memo key holds a 17th prefix entry; a 16-entry key accepts."""
+    _expect(pattern, PB)

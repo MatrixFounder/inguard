@@ -846,16 +846,19 @@ const WRAP_ELEMENTS = {
 
 const t3Verdict = (reason) => (reason === null ? { ok: true } : { ok: false, reason });
 
-test('TC-E2E-02 (003-04), EXPECTED_FAIL_REASON at 0efbcf9: the C-2 verdict of each AC-4.3 vector in ESM and CJS', async () => {
+test('TC-E2E-02 (003-04), EXPECTED_FAIL_REASON at 0efbcf9 (37 rows red): the C-2 verdict of each AC-4.3 vector in ESM and CJS', async () => {
   for (const [label, , redosMod] of await loadModules()) {
+    const bad = [];
     for (const [id, pattern, reason] of T3_CASES) {
-      assert.ok(Array.from(pattern).length <= 512, `${label}:${id} length`);
-      assert.deepEqual(redosMod.checkRegexSafety(pattern), t3Verdict(reason), `${label}:${id}`);
+      if (Array.from(pattern).length > 512) bad.push(`${id}: longer than 512`);
+      const got = redosMod.checkRegexSafety(pattern);
+      if (JSON.stringify(got) !== JSON.stringify(t3Verdict(reason))) bad.push(`${id}: ${JSON.stringify(got)}`);
     }
+    assert.deepEqual(bad, [], `${label}: rows with another verdict`);
   }
 });
 
-test('AC-4.3 (003-04), EXPECTED_FAIL_REASON: 69 ids, unique, in four classes', () => {
+test('AC-4.3 (003-04): 69 ids, unique, in four classes (passes in the red run: it checks the list only)', () => {
   const ids = T3_CASES.map((c) => c[0]);
   assert.equal(new Set(ids).size, 69);
   assert.equal(ids.length, 69);
@@ -879,11 +882,14 @@ test('TC-UNIT-04 (003-04): every T3_CASES id is in corpus/redos.json with the sa
   }
 });
 
-test('TC-UNIT-01 (003-04), EXPECTED_FAIL_REASON: the verdict that the C-2 text gives for each example', async () => {
+test('TC-UNIT-01 (003-04), EXPECTED_FAIL_REASON: the verdict that the C-2 text gives for each C2_EXAMPLES pattern', async () => {
   for (const [label, , redosMod] of await loadModules()) {
+    const bad = [];
     for (const [pattern, reason] of C2_EXAMPLES) {
-      assert.deepEqual(redosMod.checkRegexSafety(pattern), t3Verdict(reason), `${label}: ${pattern}`);
+      const got = redosMod.checkRegexSafety(pattern);
+      if (JSON.stringify(got) !== JSON.stringify(t3Verdict(reason))) bad.push(`${pattern}: ${JSON.stringify(got)}`);
     }
+    assert.deepEqual(bad, [], `${label}: examples with another verdict`);
   }
 });
 
@@ -911,24 +917,41 @@ function wrapSplits() {
   return out;
 }
 
-test('TC-UNIT-02 (AC-3.4, 003-04), EXPECTED_FAIL_REASON: group wrapping keeps the verdict', async () => {
+test('TC-UNIT-01 (AC-3.4, 003-04), EXPECTED_FAIL_REASON: group wrapping keeps the verdict', async () => {
   const wrapped = wrapSplits();
   assert.equal(Object.keys(WRAP_ELEMENTS).length, 26);
   // 215 wrapped forms: 43 splits of the 26 patterns, five forms each (the Python count of 003-03)
   assert.equal(wrapped.length, 215);
   assert.equal(wrapped.length, 43 * 5);
   for (const [label, , redosMod] of await loadModules()) {
+    const bad = [];
     for (const [pattern, form, rewritten] of wrapped) {
-      assert.deepEqual(
-        redosMod.checkRegexSafety(rewritten),
-        redosMod.checkRegexSafety(pattern),
-        `${label}: ${form} ${rewritten} vs ${pattern}`,
-      );
+      const got = JSON.stringify(redosMod.checkRegexSafety(rewritten));
+      if (got !== JSON.stringify(redosMod.checkRegexSafety(pattern))) bad.push(`${form} ${rewritten} vs ${pattern}: ${got}`);
     }
+    assert.deepEqual(bad, [], `${label}: wrapped forms with another verdict`);
   }
 });
 
-test('TC-UNIT-03 (AC-4.1, 003-04): the 81 delimiter cases are 81 distinct patterns', () => {
+test('TC-UNIT-02 (AC-4.1, 003-04): the 81 delimiter cases are 81 distinct patterns', () => {
   assert.equal(DELIMITER_CASES.length, 81);
   assert.equal(new Set(DELIMITER_CASES.map(([p]) => p)).size, 81);
+});
+
+// C-2 rule 10, walk memo key: the key holds the first WALK_CAP + 1 prefix entries, so two prefixes
+// share a walk only when each has, or each lacks, a 17th entry. A key of 16 entries lets the
+// 17-entry prefix reuse the walk of the 16-entry one, which did not stop, and accepts a cubic
+// pattern. Not in T3_CASES or the corpus (AC-4.3 stays at 69 and 177).
+const MEMO_KEY_CASES = [
+  '(?:-xa*){2,}(?:' + 'a'.repeat(16) + '(?:b*x|-(?:xa*-)+y)|z)!',
+  '(?:-xa*){2,}(?:' + 'a'.repeat(16) + '(?:-(?:xa*-)+y|b*x)|z)!',
+];
+
+test('C-2 rule 10 (003-04): the walk memo key holds a 17th prefix entry, in ESM and CJS', async () => {
+  for (const [label, , redosMod] of await loadModules()) {
+    const bad = MEMO_KEY_CASES.filter(
+      (p) => JSON.stringify(redosMod.checkRegexSafety(p)) !== JSON.stringify({ ok: false, reason: PB }),
+    );
+    assert.deepEqual(bad, [], `${label}: patterns not rejected`);
+  }
 });
