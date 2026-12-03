@@ -350,16 +350,21 @@ def _mean(values: Sequence[float]) -> float | None:
     return None if total is None or not values else total / len(values)
 
 
-def _jsonl(path: Path):
-    """The JSON objects of a JSON-lines file; a line that is no object is skipped silently."""
+def _jsonl(path: Path, stats: dict):
+    """The JSON objects of a JSON-lines file. A non-blank line that is no JSON object is counted in
+    `stats["skipped"]`; a blank line is no line."""
     with open(path, encoding="utf-8") as fh:
         for line in fh:
+            if not line.strip():
+                continue
             try:
                 row = json.loads(line)
             except ValueError:
-                continue
+                row = None
             if isinstance(row, dict):
                 yield row
+            else:
+                stats["skipped"] = stats.get("skipped", 0) + 1
 
 
 def _read_runs(runs_dirs: Sequence[Path]) -> tuple[list[dict], int]:
@@ -405,7 +410,7 @@ def _read_scores(work_dir: Path, stats: dict) -> dict:
         if _split_dataset(dataset) is None:
             continue
         stats["files"] = stats.get("files", 0) + 1
-        for row in _jsonl(path):
+        for row in _jsonl(path, stats):
             score, ident, k = _number(row.get("score")), row.get("id"), row.get("window")
             ok = (
                 isinstance(ident, str) and _ITEM_RE.fullmatch(ident) is not None
@@ -427,7 +432,7 @@ def _read_labels(work_dir: Path, stats: dict) -> dict:
         if parts is None or parts[0] == "d":  # every (d) item is a negative (TASK D-10)
             continue
         stats["files"] = stats.get("files", 0) + 1
-        for row in _jsonl(path):
+        for row in _jsonl(path, stats):
             item, label, origin = _item_of(row.get("id")), row.get("label"), _item_of(row.get("origin"))
             if item is None or label not in LABELS:
                 stats["skipped"] = stats.get("skipped", 0) + 1
@@ -674,7 +679,9 @@ def build_report(records: Sequence[dict], scores: Mapping, labels: Mapping, stat
                 base.get("unans", {}).get(f"wi18-{src}-{part}", 0) for (src, part) in members)
             g = group_metrics([(r.label, r.score) for r in rows], t, calls, wins if source == "d" else None, unans)
             if source == "e1":  # the recall of the origin items of (a) and (b), without the suffix
-                g["origin"] = {"recall": _flag_rate([b for _a, b in _e1_pairs(rows, ab_all)], t)}
+                pairs = _e1_pairs(rows, ab_all)  # both rates over the same (e1) items, as the g3_e1 bar
+                g["origin"] = {"recall": _flag_rate([b for _a, b in pairs], t),
+                               "e1_recall": _flag_rate([a for a, _b in pairs], t)}
             metrics.append({"engine_id": eid, "snapshot": snapshot, "source": source, "lang": lang,
                             "split": split, "in_sample": source == "c" and split == "train", **g})
         at = {"c_test": _at_rows(table.get(("c", "test"), []), t), "a": _at_rows(_of_sources(table, "a"), t),
