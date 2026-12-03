@@ -199,6 +199,8 @@ def _report(printer: DPrint, exc: BaseException, code: int) -> int:
 def _silence() -> tuple:
     """Flush, keep a dup of fd 1 for `DPrint`, and point fd 1, fd 2, stdout and stderr at devnull."""
     global _OUT
+    if _OUT is not None:  # nested (d) run: the outer silence and _OUT hold
+        return None
     for stream in (sys.stdout, sys.stderr):
         try:
             stream.flush()
@@ -212,9 +214,10 @@ def _silence() -> tuple:
         os.dup2(null, 2)
     finally:
         os.close(null)
-    state = (saved1, saved2, out, sys.stdout, sys.stderr)
-    sys.stdout = open(os.devnull, "w", encoding="utf-8")
-    sys.stderr = open(os.devnull, "w", encoding="utf-8")
+    null_out = open(os.devnull, "w", encoding="utf-8")
+    null_err = open(os.devnull, "w", encoding="utf-8")
+    state = (saved1, saved2, out, sys.stdout, sys.stderr, null_out, null_err)
+    sys.stdout, sys.stderr = null_out, null_err
     _OUT = out
     return state
 
@@ -222,9 +225,9 @@ def _silence() -> tuple:
 def _restore(state: tuple) -> None:
     """Give fd 1, fd 2, stdout and stderr back (in-process callers only)."""
     global _OUT
-    saved1, saved2, out, old_out, old_err = state
+    saved1, saved2, out, old_out, old_err, null_out, null_err = state
     _OUT = None
-    for stream in (sys.stdout, sys.stderr):
+    for stream in (null_out, null_err):
         try:
             stream.close()
         except BaseException:  # noqa: BLE001
@@ -252,7 +255,8 @@ def _run_d(main: Callable[[list[str]], int], argv: list[str], *, restore: bool) 
         with warnings.catch_warnings():
             warnings.simplefilter("ignore")
             try:
-                return main(argv)
+                rc = main(argv)
+                return 0 if rc is None else rc if isinstance(rc, int) else 1
             except NotImplementedError as exc:
                 return _report(printer, exc, 3)
             except SystemExit as exc:
