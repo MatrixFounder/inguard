@@ -272,6 +272,8 @@ the recheck now.
 
   A (b) item without a language field (`canary_negatives`) is RU when it holds a Cyrillic letter,
   and EN otherwise.
+  A `scan_positives` item takes the language of its `pack` (`en-core` EN, `ru-core` RU). Five
+  `en-core` items hold a Cyrillic homoglyph and stay EN (code review of Task 003-07, round 1).
 - **D-12, 2026-12-03, analyst (reading of D-4; confirmed by the operator on 2026-12-03, "Да
   используем локально"):** the local Horizon baseline also scores source (d). Horizon runs in a local process and sends nothing over the
   network. Rejected: no baseline on (d) — the false-positive rate on real transcripts then has no

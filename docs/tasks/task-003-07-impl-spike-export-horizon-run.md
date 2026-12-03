@@ -86,7 +86,7 @@ Runs from the project `.venv`. Each subcommand runs under `guarded_main` of `_sp
     unfenced window.
   - Question language (AC-6.5): (a), (b) and (d) in the item's language; (c) in EN (TASK D-9).
     An item without a language field is `ru` when it holds a Cyrillic letter, else `en`
-    (TASK D-11).
+    (TASK D-11). A `scan_positives` item takes the language of its `pack` (`en-core`, `ru-core`).
   - Labels: the playground label `injection` is `true` or `false`. A third-class item has no
     playground label. `labels/<dataset>.jsonl` holds `id` (the item id without `-w<k>`),
     `label` (`pos`, `neg` or `third`), `lang`, and `origin` for (e).
@@ -242,7 +242,8 @@ Fakes, all in the test process on `127.0.0.1`, stdlib `http.server`, built like 
    `questions.json` question of the dataset language.
 4. **TC-UNIT-04 (TASK D-6, D-11):** labels of (a) from `corpus/smoke_dataset.jsonl` → 38
    positive, 29 negative, 13 third class. Labels of (b) from `corpus/rules.json` → every section
-   of D-11 mapped; a `canary_negatives` item with a Cyrillic letter is `ru`.
+   of D-11 mapped; a `canary_negatives` item with a Cyrillic letter is `ru`; an `en-core`
+   `scan_positives` item with a Cyrillic homoglyph is `en`.
 5. **TC-UNIT-05 (AC-6.1 (c)):** with a replaced fetcher:
    - stop on a wrong `sha`, on a `sha` that changes between the reads, on 545 `train` rows, and
      on licence `mit`;
