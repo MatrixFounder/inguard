@@ -281,13 +281,11 @@ class _Chain:
         """Rule 1: an absorbed element that the later repeat cannot cross pins it."""
         return any(not self.fits(x, h_all) for x in absorbed)
 
-    def absorb(self, r: _RepeatEntry, xs: tuple | None) -> _RepeatEntry:
-        """`xs` joins the absorbed list of `r`; at `_ABSORBED_CAP` elements `r` stops absorbing."""
-        if xs is None:
-            return r
+    def absorb(self, r: _RepeatEntry, xs: tuple, k: int) -> _RepeatEntry:
+        """`xs` (structure id `k`) joins the absorbed list of `r`; at `_ABSORBED_CAP` elements
+        `r` stops absorbing."""
         if len(r.blk) >= _ABSORBED_CAP:
             return r
-        k = self.sid(xs)
         if k in r.bids:
             return r
         return _RepeatEntry(set=r.set, o=r.o, p=r.p, all=r.all, req=r.req, grp=r.grp, oo=r.oo,
@@ -300,11 +298,12 @@ class _Chain:
         if xs is None:
             return members
         crossing = [self.crosses(r, xs) for r in members]
+        k = self.sid(xs)
         if var:
             crossing = [c and r.oo for c, r in zip(crossing, members)]
         live = {r.grp for c, r in zip(crossing, members) if c and r.grp}
         return tuple(
-            self.absorb(_advance(r) if c else r, xs)
+            self.absorb(_advance(r) if c else r, xs, k)
             for c, r in zip(crossing, members)
             if c or (r.grp and r.grp in live)
         )
