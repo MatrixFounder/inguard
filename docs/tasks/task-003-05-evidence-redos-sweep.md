@@ -22,7 +22,7 @@ lists of AC-4.5, AC-4.6, AC-4.8 and AC-4.10.
 
 - `scripts/redos_sweep.py` and `scripts/redos-verdicts.mjs` (Task 003-01).
 - The branch after Task 003-04: both runtimes carry rules 1 to 10, and `corpus/redos.json` holds
-  174 vectors.
+  176 vectors.
 - A `0efbcf9` build in a git worktree outside the repository, for the base TS times of AC-4.8.
 
 ### Files
@@ -72,7 +72,8 @@ Run each step with `.venv/bin/python scripts/redos_sweep.py`. Probes run one at 
 4. **AC-4.8, check speed.** `speed --sample <step 2 output> --base 0efbcf9 --base-dist <dir>`.
    - Per runtime, the whole sample takes at most twice its time at `0efbcf9`.
    - Per runtime, the 511-code-point SEC-19 pattern takes under 50 ms.
-   - Per runtime, each crafted pattern of the AD-14 check-speed table takes under 100 ms.
+   - Per runtime, each crafted pattern of the AD-14 check-speed table takes under 100 ms. The
+     table includes W1, W3 and W6 of the Task 003-03 code review (M1).
    - The cap vectors of AC-4.3 give the rule 10 verdicts on both sides of each cap. The parity run
      of Task 003-04 shows it; the hand-back quotes the ids.
 5. **Defects.** For each defect of steps 2 to 4, `tdd-strict`:

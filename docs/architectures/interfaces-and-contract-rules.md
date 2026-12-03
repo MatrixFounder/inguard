@@ -318,7 +318,9 @@ state**, and **Neighbour-rule trace**.
 - **Crossing, absorption, assertions and groups (SEC-19, Task 002-40, TASK 003):** every reject of
   rules 1 to 10 carries the reason `polynomial_backtracking`. This text is normative: where it and
   the AD-14 prototype (`_redos_fin4.py`) differ, the text governs. The prototype produced the
-  evidence. Known differences between the text and the prototype: none. Terms of the rules:
+  evidence. Known differences between the text and the prototype: one. The prototype runs the
+  nested-quantifier check and condition 3 of AD-13 in the second pass too, on inlined text (rule
+  7). The text and the library run them in the first pass only. Terms of the rules:
   - **Sets.** The **whole set** of an element holds every character it can match, over all
     branches. Its **first set** holds the characters that can start a match. It includes the first
     sets of the nullable parts that precede the first required part. For a repeated group it is
@@ -597,7 +599,8 @@ state**, and **Neighbour-rule trace**.
        group paths and for lookahead paths (rule 5).
      - The three tables hold `fits(element, set)`, the first set of a structure and the id of a
        structure. Each is filled once per structure node, and per set for `fits`, in one check. They
-       change no verdict.
+       change no verdict. Each entry also keeps the structure ids of its absorbed list as a set, so
+       a membership test is one lookup.
      - Vectors at the caps. Python and TS give the same verdict at `0efbcf9` for each of them.
        - Chain: `a?b?c?` and so on, with 32 distinct letters, is accepted, and with 33 it is
          rejected. `0efbcf9` accepts both. Sixteen groups `(?:ab*)?` with distinct letters are
@@ -624,7 +627,7 @@ state**, and **Neighbour-rule trace**.
      - Why. The 23 bundled rules reach a chain of 9, 8 absorbed elements, 17 paths and 11 prefix
        steps; the samples of AD-14 reach 12, 7, 10 and 4. Without the caps and the tables, a
        pattern of 397 code points (`.?` 31 times, `(?:`, `x` 140 times, `a*x` 63 times, `)?x`) takes
-       205 ms in CPython, against 3 ms at `0efbcf9`. With both it takes 21 ms.
+       205 ms in CPython, against 3 ms at `0efbcf9`. With both it takes 16 to 21 ms.
      - State: four counters and the three tables. Norms: a test is one table lookup or one
        comparison of two structure ids. One crossing step tests an entry at most 34 times (2
        lookups, 32 id comparisons). One element costs at most `32 * 34 + 64 * (16 * 32 * 34 + 32 *
@@ -633,8 +636,8 @@ state**, and **Neighbour-rule trace**.
        `(256 - 2d)(d + 1)` for nesting depth `d`. A pattern of 512 code points therefore costs at
        most 154 million tests and 0.6 million structure-node visits (`512 * 1,024` pairs of node
        and set, plus one hash per element and level). No crafted pattern approaches that bound.
-       The slowest of AD-14 takes 21 ms in CPython, and AC-4.8 sets 100 ms for each of them in
-       each runtime. Neighbours: no cap or table changes a verdict in the bundled rules, the
+       The slowest crafted pattern of AD-14 takes 29 ms in CPython (W6 of the Task 003-03 code
+       review), and AC-4.8 sets 100 ms for each of them in each runtime. Neighbours: no cap or table changes a verdict in the bundled rules, the
        vectors of AC-4.3 or the samples of AD-14, except the vectors at the caps above.
 
   No known open SEC-19 shapes after TASK 003. Shapes that the rules reject without a measured

@@ -304,6 +304,15 @@ Open-question ids below carry the prefix `T2-` to separate them from TASK 001 OQ
 - Revision, 2026-12-03 (review round 3, R3-M1, R3-m1, R3-m2): the walk cap rotates every group entry
   when it stops (`_redos_fin4.py`). The text now says that violations inside a group or lookaround
   body reject whatever follows, as the prototype and `0efbcf9` do.
+- Revision, 2026-12-03 (code review of Task 003-03, B1 and M1):
+  - B1: the prototype also runs the nested-quantifier check and condition 3 of AD-13 in the second
+    pass, on the text that rule 7 inlined. A delimiter-guarded group with an inner group then
+    rejects with `nested_quantifier` (`(?:-(?:a+a)b+)+`; 257 of 46,891 generated guarded groups).
+    The text and the library run both checks in the first pass only. C-2 names this difference,
+    and AC-4.3 holds two vectors for it.
+  - M1: an absorbed-list membership test compared up to 32 structure ids. Crafted patterns of
+    512 code points took about 190 ms. Each entry now keeps the ids as a set. The verdicts do not
+    change on the 87,585 samples, and W1, W3 and W6 below take 25 to 29 ms.
 - Prototype: a copy of `python/inguard/_redos.py` at `0efbcf9` with the ten rules and option B,
   outside the work tree (`_redos_fin4.py`). It is a design aid, not the implementation of record. TS
   was not prototyped; the TS and Python verdicts of `0efbcf9` agree on every vector below.
@@ -579,9 +588,16 @@ Open-question ids below carry the prefix `T2-` to separate them from TASK 001 OQ
 | 127 nested capture groups around `.*a`, each `)?` | 384 | 2 ms | 3 ms | 3 ms | 3 ms |
 | 100 nested `(a*|b)` levels | 402 | 4 ms | 4 ms | 4 ms | 4 ms |
 | the 511-code-point SEC-19 pattern | 511 | 1.6 ms | 2.1 ms | 1.8 ms | 1.8 ms |
+| W1: `.?` 31 times, 32 literals, two groups `(?:` 16 letters, `a*x` 63 and 62 times `)?`, `x` | 512 | 4.6 ms | n/m | 189 ms | 25 ms |
+| W3: W1 with the second group as a lookahead | 511 | 8.8 ms | n/m | 191 ms | 26 ms |
+| W6: W1 with 31 literals and `U` 16 times in each group | 511 | 4.5 ms | n/m | 178 ms | 29 ms |
 | review candidate: `.*` 31 times, `(?:`, `a` 200 times, `\|z)`, `y`, `(?=`, `[^y]*\|` 36 times, `[^y]*)` | 494 | 3 ms | 38 ms | 39 ms | 4 ms |
 
-  - The slowest crafted pattern with the design of rule 10 takes 21 ms. Without the tables the
+  - W1, W3 and W6 come from the code review of Task 003-03. Their "Caps" column is the library
+    with the caps and the three tables but without the id set of M1; their last column has the
+    id set. "n/m" marks a value not measured.
+  - Before M1 the slowest crafted pattern with the design of rule 10 took 21 ms in the prototype;
+    with the id set the slowest is W6 at 29 ms (library, CPython). Without the tables the
     review candidate takes 39 ms (239,134 structure-node visits against 406 with them). The
     earlier figures of 15 ms (C-2) and 28 ms (hill-climb) came from the previous prototype
     `_redos_fin.py`; this table and the hill-climb below replace them.
@@ -590,7 +606,8 @@ Open-question ids below carry the prefix `T2-` to separate them from TASK 001 OQ
     candidate itself: 39 ms without the tables and 4.4 ms with them. The grid varies the leading
     `.*` (8 to 31), the `a` (50 to 200) and the branches (16 to 64), at most 512 code points.
   - Proposed AC-4.8 ceiling for each crafted pattern: 100 ms in each runtime. The measured margin
-    is a factor 4.7 for the slowest pattern of the table (21 ms) and 2.5 without the tables (39 ms). The TS
+    is a factor 3.4 for the slowest pattern of the table (W6, 29 ms) and 2.5 without the tables
+    (39 ms). The TS
     ceiling is the same figure, since TS was not prototyped. A TS pattern above it is a defect of
     the port.
 - Resolved Question — AD14-Q1 (was: keep rules 1 to 9, or narrow them). Resolved by TASK D-17 on

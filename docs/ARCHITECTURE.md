@@ -168,8 +168,10 @@ TASK amended in the Architecture phase (TASK 003):
 
 - R-04, from AD-14:
   - §2.1 shapes table and the `DELIMITER_CASES` fact; D-13;
-  - AC-4.1 (81 delimiter cases); AC-4.3 (66 vectors: the N1, cap and N4 vectors of round 2, the
-    two walk-stop vectors of round 3 and the rule 7 mutant vector; parity pins 1655 and 1642);
+  - AC-4.1 (81 delimiter cases);
+  - AC-4.3: 68 vectors and parity pins 1657 and 1644. They include the N1, cap and N4 vectors of
+    round 2, the two walk-stop vectors of round 3, and three rule 7 vectors from the code review
+    of Task 003-03;
   - AC-4.4 (input generator, "not measured", hand-built witness inputs); AC-4.5; AC-4.6;
   - AC-4.8 (crafted worst-case patterns; two caps reject, two truncate);
   - AC-4.9 (`(?:xb+)?b+$`, the rule 6 reading vector, the four cap classes);

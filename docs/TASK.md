@@ -552,7 +552,7 @@ runtimes return `ok: true`.
   The duplicate entry of the TS list (§2.1) is removed, so each runtime lists 81.
 - AC-4.2 — Each of the 108 vectors of `corpus/redos.json` at `0efbcf9` keeps its expected verdict.
 - AC-4.3 — New vectors.
-  - `corpus/redos.json` gains 66 vectors. The total is 174.
+  - `corpus/redos.json` gains 68 vectors. The total is 176.
     - 26 new rejects:
       - the 16 patterns of the SEC-19 table of §2.1 and the 5 shapes of D-13;
       - the rule 9 example `(?:[ab-]b+)?b+!` of AD-14;
@@ -569,10 +569,13 @@ runtimes return `ok: true`.
       - `[ab]*b(?:ab)+!` (AD-14, rule 1 compares whole sets);
       - the absorbed-cap vector of C-2 rule 10 with `Z` as the 33rd element;
       - `a*(?:a?b{0,5}|z)b+!` (AD-14, N4 point 5).
-    - 29 accepts:
+    - 31 accepts:
       - the 10 of AC-1.4, AC-2.2 and AC-3.3;
       - the AC-3.4 consequence `(^.*)(?:password|secret).*$`. The rule 7 mutant of AC-4.7 rejects
         it;
+      - two delimiter-guarded groups with an inner group, `(?:-(?:a+a)b+)+` and
+        `(?:(?:[ab]*a)c+(?:c)-)+$`. Rule 7 inlining must not turn them into `nested_quantifier`
+        (code review of Task 003-03, B1);
       - near-misses of AD-14: `a+(?:-a)[ab]*x!`, `[^\n]{0,60}?five[ \t]+of[ \t]+six`,
         `[ab-]*[-b]{1,3}x(?:a-b)+!`, `[ \t]*[^\n]{0,30}(?:word|words)[^\n]*!`;
       - branch and lookahead paths of AD-14: `(?:ab)+(?:b(?:ab)+|q)!`, `(?:ab)+b(?:ab)+!`,
@@ -589,7 +592,7 @@ runtimes return `ok: true`.
   - Each of the 32 new and false-rejection reject vectors returns `ok: true` at `0efbcf9` in both
     runtimes. In each runtime a test commit shows this before the fix lands.
   - `run-parity` reports 0 diffs. `ts/test/parity.test.mjs` pins the run totals `compared` and
-    `corpus-items`: 1655 and 1642 (1589 and 1576 at `0efbcf9`, plus 66).
+    `corpus-items`: 1657 and 1644 (1589 and 1576 at `0efbcf9`, plus 68).
 - AC-4.4 — Timing bar. A pattern meets the bar when doubling its input from `n` to `2n` multiplies
   its match time by at least 6, in at least one runtime.
   - Each probe runs in its own child process with a kill timeout of 10 s.
