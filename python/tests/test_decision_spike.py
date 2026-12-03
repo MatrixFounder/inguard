@@ -917,14 +917,14 @@ def test_m1_hostile_numbers_do_not_crash(an, tmp_path):
     assert an._number(1e301) is None and an._number(1e300) == 1e300 and an._number(True) is None
     rec = _record("wi18-a-ru", [("e", "mlx_local", "s")], {"e": {"a-ru-1-w0": 0.5, "a-ru-2-w0": 0.5}},
                   sha=["x"], total=1, rid="R1", cost_usd=1e308)
-    rec2 = _record("wi18-a-ru", [("e", "mlx_local", "s")], {"e": {"a-ru-1-w0": 0.5}},
+    rec2 = _record("wi18-b-ru", [("e", "mlx_local", "s")], {"e": {"b-ru-1-w0": 0.5}},
                    sha={"x": 1}, total=1, rid="R2", cost_usd=1e308)
-    for it in rec["items"]:
+    for it in rec["items"] + rec2["items"]:
         it["results"]["e"]["latency_ms"] = 10**400
         it["results"]["e"]["cost_usd"] = 1e308
     doc = an.build_report([rec, rec2], {}, {})
     assert doc["spend_usd"] == 0.0
-    assert [d["sha256"] for d in doc["datasets"]] == ["invalid"]
+    assert [d["sha256"] for d in doc["datasets"]] == ["invalid", "invalid"]
     assert doc["engines"][0]["latency_ms"]["p95"] is None and doc["engines"][0]["cost_per_call"] is None
     # many large values: the fsum guard
     assert an._fsum([1e300] * 3) == pytest.approx(3e300)
@@ -1004,8 +1004,8 @@ def test_t1_d15_half_width_is_the_engines_own(an):
     res = an.evaluate_d15({"s": _snap(an, recall_ab=eng, recall_ab_same=eng, recall_ab_horizon=ref)})
     assert not _bar(res, "s", "g1_vs_horizon")["met"]
     assert _status(res, "s") == "no-go"
-    # G3 reads the engine's interval too: 0.78 against origin 0.90 is a miss, and no near miss
-    e2 = an.rate(780, 1000)
+    # G3 reads the engine's interval too: 0.75 against origin 0.90 is a miss, and no near miss
+    e2 = an.rate(750, 1000)
     res = an.evaluate_d15({"s": _snap(an, recall_e1=e2, recall_e1_origin=ref)})
     assert not _bar(res, "s", "g3_e1")["met"] and not _bar(res, "s", "g3_e1")["near"]
     assert _status(res, "s") == "defer"

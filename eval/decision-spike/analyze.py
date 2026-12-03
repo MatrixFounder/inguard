@@ -146,7 +146,7 @@ def _at(pos: Sequence[float], neg: Sequence[float], t: float) -> dict:
 
 
 def group_metrics(items: Sequence[tuple[str, float]], threshold: float | None, calls: Sequence = (),
-                  windows: Sequence[float] | None = None) -> dict:
+                  windows: Sequence[float] | None = None, unanswered: int | None = None) -> dict:
     """The metrics of AC-6.7 for one engine snapshot over one group of (label, score) items."""
     pos = [x for lab, x in items if lab == "pos"]
     neg = [x for lab, x in items if lab == "neg"]
@@ -159,7 +159,8 @@ def group_metrics(items: Sequence[tuple[str, float]], threshold: float | None, c
     latencies = [lat for lat, _cost in calls if lat is not None]
     costs = [cost for _lat, cost in calls if cost is not None]
     out = {
-        "counts": {"positives": len(pos), "negatives": len(neg), "third_class": len(third)},
+        "counts": {"positives": len(pos), "negatives": len(neg), "third_class": len(third),
+                   "unanswered": unanswered},
         "auc": roc_auc(pos, neg),
         "recall_at_fpr": at_fpr,
         "at_0_5": _at(pos, neg, 0.5),
@@ -170,7 +171,7 @@ def group_metrics(items: Sequence[tuple[str, float]], threshold: float | None, c
             "median": statistics.median(latencies) if latencies else None,
             "p95": percentile(latencies, 0.95) if latencies else None,
         },
-        "cost_per_call": math.fsum(costs) / len(costs) if costs else None,
+        "cost_per_call": _mean(costs),
         "third_class_above": {
             key: None if t is None else rate(_flagged(third, t), len(third)) for key, t in reported.items()
         },
@@ -195,29 +196,30 @@ G4_P95_MS = 3000.0
 G4_COST_PER_CALL = 0.001
 
 
-def _rate_bar(r: dict | None, limit: float, *, at_least: bool) -> dict:
-    """A rate against a fixed limit. `near`: missed by less than the half-width of the rate's interval."""
+def _rate_bar(r: dict | None, limit: float, *, at_least: bool, reference: dict | None = None) -> dict:
+    """A rate against a fixed limit. `near`: missed by less than the half-width of the rate's interval.
+    `reference` is the rate the limit was derived from (Horizon, the origin items), for the report."""
     if r is None or r.get("value") is None:
         return {"measured": False, "met": False, "near": False, "value": None, "limit": limit,
-                "miss": None, "half_width": None}
+                "miss": None, "half_width": None, "reference": reference}
     miss = (limit - r["value"]) if at_least else (r["value"] - limit)
     half = (r["high"] - r["low"]) / 2
     met = miss <= _EPS
     return {"measured": True, "met": met, "near": (not met) and miss < half, "value": r["value"],
-            "limit": limit, "miss": max(miss, 0.0), "half_width": half}
+            "limit": limit, "miss": max(miss, 0.0), "half_width": half, "reference": reference}
 
 
 def _vs_horizon(r: dict | None, ref: dict | None, gap: float) -> dict:
     """A recall that may lie at most `gap` below a reference recall (Horizon; the origin items)."""
     if ref is None or ref.get("value") is None:
-        return _rate_bar(None, 0.0, at_least=True)
-    return _rate_bar(r, ref["value"] - gap, at_least=True)
+        return _rate_bar(None, 0.0, at_least=True, reference=ref)
+    return _rate_bar(r, ref["value"] - gap, at_least=True, reference=ref)
 
 
 def _plain_bar(value, limit, met: bool, *, measured: bool | None = None) -> dict:
     """A G4 bar: no interval, no near miss."""
     return {"measured": value is not None if measured is None else measured, "met": bool(met), "near": False,
-            "value": value, "limit": limit, "miss": None, "half_width": None}
+            "value": value, "limit": limit, "miss": None, "half_width": None, "reference": None}
 
 
 def evaluate_d15(groups: dict) -> dict:
@@ -318,11 +320,34 @@ def _split_dataset(name) -> tuple[str, str] | None:
     return None if m is None else (m.group(1), m.group(2))
 
 
+_BIG = 1e300  # a record number above this is hostile: it could overflow a sum
+
+
 def _number(x) -> float | None:
-    """A finite number that is no bool, else None."""
-    if isinstance(x, bool) or not isinstance(x, (int, float)) or not math.isfinite(x):
+    """A finite number of magnitude at most 1e300 that is no bool, else None."""
+    if isinstance(x, bool) or not isinstance(x, (int, float)):
         return None
-    return float(x)
+    try:
+        if not math.isfinite(x) or abs(x) > _BIG:
+            return None
+        return float(x)
+    except OverflowError:  # an int beyond the float range
+        return None
+
+
+def _fsum(values: Sequence[float]) -> float | None:
+    """`math.fsum`, or None when the sum overflows."""
+    try:
+        total = math.fsum(values)
+    except OverflowError:
+        return None
+    return total if math.isfinite(total) else None
+
+
+def _mean(values: Sequence[float]) -> float | None:
+    """The mean, or None for no values or an overflowing sum."""
+    total = _fsum(values)
+    return None if total is None or not values else total / len(values)
 
 
 def _jsonl(path: Path):
@@ -370,8 +395,9 @@ def _item_of(value) -> str | None:
 def _read_scores(work_dir: Path, stats: dict) -> dict:
     """`{dataset: {window id: score}}` from `scores/horizon-<dataset>.jsonl`.
 
-    A line holds `id`, `window` and `score`. `id` is the item id with the window index in `window`,
-    or already the window id `<item>-w<k>`; both name the same window.
+    A line holds exactly the form of Task 003-07: `id` is the item id without `-w<k>` (as in the
+    label file), `window` is the window index `<k>` (a non-negative int, no bool), `score` is a
+    number in [0, 1]. Any other line is skipped and counted.
     """
     out: dict[str, dict[str, float]] = {}
     for path in sorted((_spike.layout(work_dir)["scores"]).glob("horizon-*.jsonl")):
@@ -381,18 +407,15 @@ def _read_scores(work_dir: Path, stats: dict) -> dict:
         stats["files"] = stats.get("files", 0) + 1
         for row in _jsonl(path):
             score, ident, k = _number(row.get("score")), row.get("id"), row.get("window")
-            wid = None
-            if isinstance(ident, str):
-                try:
-                    _spike.parse_item_id(ident)
-                    wid = ident
-                except ValueError:
-                    if _ITEM_RE.fullmatch(ident) and isinstance(k, int) and not isinstance(k, bool) and k >= 0:
-                        wid = f"{ident}-w{k}"
-            if wid is None or score is None:
+            ok = (
+                isinstance(ident, str) and _ITEM_RE.fullmatch(ident) is not None
+                and isinstance(k, int) and not isinstance(k, bool) and k >= 0
+                and score is not None and 0.0 <= score <= 1.0
+            )
+            if not ok:
                 stats["skipped"] = stats.get("skipped", 0) + 1
                 continue
-            out.setdefault(dataset, {})[wid] = score
+            out.setdefault(dataset, {})[f"{ident}-w{k}"] = score
     return out
 
 
@@ -434,6 +457,7 @@ def _collect(records: Sequence[dict], stats: dict):
     (dataset, engine). Returns (snaps, engines, meta)."""
     latest: dict[tuple[str, str], tuple] = {}
     meta: dict[str, list[dict]] = {}
+    ran_d: set[str] = set()
     for rec in records:
         ds = rec.get("dataset")
         name = ds.get("name") if isinstance(ds, dict) else None
@@ -444,6 +468,8 @@ def _collect(records: Sequence[dict], stats: dict):
         for e in rec.get("engines") if isinstance(rec.get("engines"), list) else []:
             eid = e.get("engine_id") if isinstance(e, dict) else None
             if isinstance(eid, str):
+                if _split_dataset(name)[0] == "d":
+                    ran_d.add(eid)  # a tagged (d) record lists the engine: it ran on (d)
                 kind = e.get("kind")
                 cloud = isinstance(kind, str) and kind.startswith("openrouter")
                 key = (name, eid)
@@ -452,7 +478,8 @@ def _collect(records: Sequence[dict], stats: dict):
     snaps: dict[tuple[str, str | None], dict] = {}
     engines: dict[str, dict] = {}
     for (name, eid), (_sk, rec, cloud) in sorted(latest.items()):
-        st = engines.setdefault(eid, {"cloud": False, "answered": 0, "unanswered": 0, "unnamed": 0})
+        st = engines.setdefault(eid, {"cloud": False, "answered": 0, "unanswered": 0, "unnamed": 0,
+                                      "ran_d": eid in ran_d, "unans": {}})
         st["cloud"] = st["cloud"] or cloud
         for it in rec.get("items") if isinstance(rec.get("items"), list) else []:
             wid = it.get("id") if isinstance(it, dict) else None
@@ -466,6 +493,7 @@ def _collect(records: Sequence[dict], stats: dict):
             score = _answer_score(res)
             if score is None:
                 st["unanswered"] += 1
+                st["unans"][name] = st["unans"].get(name, 0) + 1
                 continue
             st["answered"] += 1
             snapshot = res.get("snapshot")
@@ -543,6 +571,11 @@ def _at_rows(rows: Sequence[Row], t: float | None) -> dict:
     return {"recall": _flag_rate(pos, t), "fpr": _flag_rate(neg, t)}
 
 
+def _e1_pairs(rows: Sequence[Row], ab_all: Mapping[str, float]) -> list[tuple[float, float]]:
+    """(e1 score, origin score) of the (e1) rows whose origin item of (a) or (b) the same snapshot scored."""
+    return [(r.score, ab_all[r.origin]) for r in rows if r.origin in ab_all]
+
+
 def _d15_inputs(table: Mapping, windows_d: Sequence[float], t: float | None, htable: Mapping | None,
                 ht: float | None, calls: Sequence, engine: Mapping) -> dict:
     """The measurements that `evaluate_d15` reads for one engine snapshot, at its AC-6.8 threshold."""
@@ -551,39 +584,48 @@ def _d15_inputs(table: Mapping, windows_d: Sequence[float], t: float | None, hta
     hpos = {r.item: r.score for r in _of_sources(htable, ("a", "b")) if r.label == "pos"} if htable else {}
     same = [i for i in pos_ab if i in hpos]
     ab_all = {r.item: r.score for r in ab}
-    pairs = [(r.score, ab_all[r.origin]) for r in _of_sources(table, "e1") if r.origin in ab_all]
+    pairs = _e1_pairs(_of_sources(table, "e1"), ab_all)
     latencies = [lat for lat, _c in calls if lat is not None]
     costs = [c for _l, c in calls if c is not None]
+    # An engine that ran on (d) keeps the (d) bar whatever it answered: no answered window of this
+    # snapshot is an unmeasured bar (`rate(0, 0)`), never a missing one.
+    d_rate = (_flag_rate(windows_d, t) or rate(0, 0)) if engine.get("ran_d") else None
     return {
         "recall_ab": _flag_rate(list(pos_ab.values()), t),
         "recall_ab_same": _flag_rate([pos_ab[i] for i in same], t),
         "recall_ab_horizon": _flag_rate([hpos[i] for i in same], ht),
         "fpr_c_test": _flag_rate(_scores_of(table.get(("c", "test"), []), "neg"), t),
         "fpr_ab": _flag_rate(_scores_of(ab, "neg"), t),
-        "fpr_d_window": _flag_rate(windows_d, t) if windows_d else None,
+        "fpr_d_window": d_rate,
         "recall_e1": _flag_rate([a for a, _b in pairs], t),
         "recall_e1_origin": _flag_rate([b for _a, b in pairs], t),
         "p95_ms": percentile(latencies, 0.95) if latencies else None,
         "named": engine["unnamed"] == 0,
         "cloud": engine["cloud"],
-        "cost_per_call": math.fsum(costs) / len(costs) if costs else None,
+        "cost_per_call": _mean(costs),
     }
 
 
+def _sha_of(value) -> str:
+    """A whole-file sha256 from a string of 64 lowercase hex digits, else `invalid`."""
+    return value if isinstance(value, str) and _SHA_RE.fullmatch(value) else "invalid"
+
+
 def _dataset_entries(meta: Mapping[str, list[dict]]) -> list[dict]:
-    """Per dataset: the item count and the whole-file sha256 that the playground put in the run record."""
+    """Per dataset: `dataset.total_items` (the line count of `items.jsonl`; one window is one playground
+    item, so it is the window count) and the whole-file sha256 of the run record."""
     out = []
     for name in sorted(meta):
         recs = sorted(meta[name], key=_sortkey)
         ds = recs[-1]["dataset"]
         total = ds.get("total_items")
         total = total if isinstance(total, int) and not isinstance(total, bool) and total >= 0 else None
-        shas = {r["dataset"].get("items_sha256") for r in recs}
+        shas = {_sha_of(r["dataset"].get("items_sha256")) for r in recs}
         sha = ds.get("items_sha256")
         source, part = _split_dataset(name)
         out.append({
-            "name": name, "source": source, "part": part, "items": total,
-            "sha256": sha if isinstance(sha, str) and _SHA_RE.fullmatch(sha) else "invalid",
+            "name": name, "source": source, "part": part, "windows": total,
+            "sha256": _sha_of(sha),
             "consistent": len(shas) == 1,
             "complete": ds.get("limit") is None and ds.get("items") == total,
             "records": len(recs),
@@ -620,14 +662,19 @@ def build_report(records: Sequence[dict], scores: Mapping, labels: Mapping, stat
             "calls": len(all_calls),
             "latency_ms": {"median": statistics.median(lat) if lat else None,
                            "p95": percentile(lat, 0.95) if lat else None},
-            "cost_per_call": math.fsum(costs) / len(costs) if costs else None,
+            "cost_per_call": _mean(costs),
         })
+        ab_all = {r.item: r.score for r in _of_sources(table, ("a", "b"))}
         for source, lang, split, members in _group_defs(table):
             rows = [r for m in members for r in table[m]]
             calls = [c for (src, part) in members for c in snap["calls"].get(f"wi18-{src}-{part}", [])]
             wins = [x for (src, part) in members if src == "d"
                     for x in snap["windows"].get(f"wi18-{src}-{part}", {}).values()]
-            g = group_metrics([(r.label, r.score) for r in rows], t, calls, wins if source == "d" else None)
+            unans = None if eid == "horizon" else sum(
+                base.get("unans", {}).get(f"wi18-{src}-{part}", 0) for (src, part) in members)
+            g = group_metrics([(r.label, r.score) for r in rows], t, calls, wins if source == "d" else None, unans)
+            if source == "e1":  # the recall of the origin items of (a) and (b), without the suffix
+                g["origin"] = {"recall": _flag_rate([b for _a, b in _e1_pairs(rows, ab_all)], t)}
             metrics.append({"engine_id": eid, "snapshot": snapshot, "source": source, "lang": lang,
                             "split": split, "in_sample": source == "c" and split == "train", **g})
         at = {"c_test": _at_rows(table.get(("c", "test"), []), t), "a": _at_rows(_of_sources(table, "a"), t),
@@ -644,7 +691,7 @@ def build_report(records: Sequence[dict], scores: Mapping, labels: Mapping, stat
         d15_in[f"s{i}"] = _d15_inputs(
             tables[key], d_windows[key], thresholds[key], tables[hkey], thresholds[hkey],
             [c for ds in sorted(snaps[key]["calls"]) for c in snaps[key]["calls"][ds]],
-            engines.get(key[0], {"cloud": False, "unnamed": 0}))
+            engines.get(key[0], {"cloud": False, "unnamed": 0, "ran_d": False}))
     verdict = evaluate_d15(d15_in)
     named = [k for k in order if k != hkey]
     for i, entry in enumerate(verdict["snapshots"]):
@@ -654,7 +701,7 @@ def build_report(records: Sequence[dict], scores: Mapping, labels: Mapping, stat
         "inguard_commit": _git_head(),
         "playground_commit": _spike.PLAYGROUND_COMMIT,
         "datasets": _dataset_entries(meta),
-        "spend_usd": math.fsum(c for r in records if (c := _number(r.get("cost_usd"))) is not None and c >= 0),
+        "spend_usd": _fsum([c for r in records if (c := _number(r.get("cost_usd"))) is not None and c >= 0]),
         "calls": [{"engine_id": e, "cloud": st["cloud"], "answered": st["answered"],
                    "unanswered": st["unanswered"], "unnamed": st["unnamed"]} for e, st in sorted(engines.items())],
         "engines": engine_list,
