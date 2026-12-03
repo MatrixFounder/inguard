@@ -441,7 +441,6 @@ const DELIMITER_CASES = [
   // TC-UNIT-02: the group's leading set is D, not the union of the body sets. A required `!`
   // after the group makes a union leading set overlap the preceding `[a-z]+` and reject.
   ['^[a-z]+(?:-[a-z]+)*!', null],
-  ['^[a-z]+(?:-[a-z]+)*$', null],
   // condition 3: variable-length elements pairwise disjoint; a fixed-length element may overlap
   // anything only before the first or after the last variable-length element
   [String.raw`(?:[a-z]+[0-9]+-)+`, null],
@@ -667,4 +666,269 @@ test('TC-UNIT-01 (002-40): SEC-19 crossing test, fixed-width absorption and asse
       `${label}: 36-group pattern`,
     );
   }
+});
+
+// Task 003-03 and 003-04 (AD-14, rule C-2 rules 1 to 10): the vectors of AC-4.3, pinned independently
+// of `corpus/redos.json`, the same content as the Python `T3_CASES`. `[id, pattern, reason]`, where
+// `null` means accepted. The tests below carry EXPECTED_FAIL_REASON in the red run: the library at
+// `0efbcf9` gives the opposite verdict for 37 rows.
+const PB = 'polynomial_backtracking';
+
+// 32 and 33 distinct literal characters (rule 10 vectors).
+const L32 = '0123456789ABCDEFGHIJKLMNOPQRSTUV';
+const L33 = `${L32}W`;
+const LET = 'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ';
+
+/** `n` optional groups `(?:xy*)?` with distinct letters. */
+function groupsN(n) {
+  let s = '';
+  for (let i = 0; i < n; i += 1) s += `(?:${LET[2 * i]}${LET[2 * i + 1]}*)?`;
+  return s;
+}
+
+const T3_CASES = [
+  ['reject-t3-sec19-gap4-class-bounded-group', '[ab-]*[-b]{1,3}(?:a-b)+!', PB],
+  ['reject-t3-sec19-gap4-group-bounded-group', '(?:-*[ab])*[-b]{1,3}(?:a[ab]*-)*!', PB],
+  ['reject-t3-sec19-gap4-groups-bounded-run', '(?:-a*){2,}a{1,3}(?:--*a){2,}!', PB],
+  ['reject-t3-sec19-gap4-dot-star-alternation', '.*(?:password|secret).*$', PB],
+  ['reject-t3-sec19-gap6-rotation', '(?:ab)+a(?:ba)+!', PB],
+  ['reject-t3-sec19-gap6-rotation-dollar', '(?:a-)+a*(?:-a)*$', PB],
+  ['reject-t3-sec19-res7-dot-star-group-dollar', '.*(secret.*)$', PB],
+  ['reject-t3-sec19-res7-dot-star-group-x', '.*(b.*)x', PB],
+  ['reject-t3-sec19-res7-nonspace-group-dollar', '\\S+(@\\S+)$', PB],
+  ['reject-t3-sec19-res7-class-group-bang', '[a-z]*([a-z]{2}[a-z]*)!', PB],
+  ['reject-t3-sec19-res8-letter-group', 'a*(a*b)', PB],
+  ['reject-t3-sec19-res8-dot-star-group', '.*(.*x)', PB],
+  ['reject-t3-sec19-res8-nonspace-group', '\\S+(\\S+@)', PB],
+  ['reject-t3-sec19-res9-lookahead-bounded', '.*(?=c{1,3}.*x)', PB],
+  ['reject-t3-sec19-res9-group-lookahead', '.*(?:c{1,3}(?=.*x))', PB],
+  ['reject-t3-sec19-res9-lookahead-alternation', '.*(?=(?:password|secret).*x)', PB],
+  ['reject-t3-sec19-d13-absorbed-before-pair', '.*x[a]*[a]*!', PB],
+  ['reject-t3-sec19-d13-alternation-group', 'a*(?:a*b|c)', PB],
+  ['reject-t3-sec19-d13-optional-group', '.*(?:secret.*)?$', PB],
+  ['reject-t3-sec19-d13-optional-trailing-repeat', '(?:[ab]b+)?b+$', PB],
+  ['reject-t3-sec19-d13-rotation-by-two', '(?:abc)+ab(?:cab)+!', PB],
+  ['reject-t3-sec19-rule9-optional-trailing-bang', '(?:[ab-]b+)?b+!', PB],
+  ['reject-t3-sec19-n1-nullable-branch-rotation', '(?:ba)+(?:b?a|z)(?:ba)+!', PB],
+  ['reject-t3-sec19-n1-nullable-branch-carry', 'a*(?:ab?|z)a*!', PB],
+  ['reject-t3-sec19-walkstop-group', '(?:-xa*){2,}(?:' + 'a'.repeat(16) + '-(?:xa*-)+y|z)!', PB],
+  ['reject-t3-sec19-walkstop-lookahead', '(?:-xa*){2,}(?=' + 'a'.repeat(16) + '-(?:xa*-)+y)!', PB],
+  ['reject-t3-sec1-false-rule6-reading', '(?:-a*){1,3}a{1,3}-(?:-*a)+!', PB],
+  ['reject-t3-sec1-false-quadratic-optional', '(?:xb+)?b+$', PB],
+  ['reject-t3-sec1-false-chain-33', [...L33].map((c) => `${c}?`).join(''), PB],
+  ['reject-t3-sec1-false-groups-17', groupsN(17), PB],
+  ['reject-t3-sec1-false-paths-65', 'a*(?:' + Array(65).fill('b*c').join('|') + ')', PB],
+  ['reject-t3-sec1-false-walk-17th', '.*(?:' + 'a'.repeat(16) + '-a*x|z)!', PB],
+  ['reject-t3-guard-group-wrapped-head', '(.*secret).*$', PB],
+  ['reject-t3-guard-noncapture-wrapped-head', '(?:.*secret).*$', PB],
+  ['reject-t3-guard-whole-set-pin', '[ab]*b(?:ab)+!', PB],
+  ['reject-t3-guard-trailing-count', 'a*(?:a?b{0,5}|z)b+!', PB],
+  ['reject-t3-guard-absorbed-cap-33rd', '.*' + L32 + 'Z[0-9A-V]*!', PB],
+  ['reject-t3-guard-b1-inner-group-trailing', '(?:-(?:a+a)b+)+b+!', PB],
+  ['accept-t3-ac14-disjoint-bounded-separator', '[a-z]+[0-9]{1,3}[a-z]+!', null],
+  ['accept-t3-ac14-end-guard-lookahead', '.*(?:password|secret).*(?=\\s|$)', null],
+  ['accept-t3-ac14-anchored-pair', '^.*(?:password|secret).*$', null],
+  ['accept-t3-ac34-anchor-in-leading-group', '(^.*)(?:password|secret).*$', null],
+  ['accept-t3-b1-guard-inner-group', '(?:-(?:a+a)b+)+', null],
+  ['accept-t3-b1-guard-inner-groups-dollar', '(?:(?:[ab]*a)c+(?:c)-)+$', null],
+  ['accept-t3-ac14-lookahead-no-open-repeat', '.*(?=c{1,3}x)', null],
+  ['accept-t3-ac22-separator-outside-group', '(?:ab)+c(?:ba)+!', null],
+  ['accept-t3-ac22-separator-not-iteration-start', '(?:ab)+b(?:ba)+!', null],
+  ['accept-t3-ac33-pinned-group', '[a-z]+(-[0-9]+)', null],
+  ['accept-t3-ac33-literal-group', '.*(secret)', null],
+  ['accept-t3-ac33-open-end-group', '.*(.*)', null],
+  ['accept-t3-ac33-group-then-x', '(.*b)x', null],
+  ['accept-t3-near-inlined-separator', 'a+(?:-a)[ab]*x!', null],
+  ['accept-t3-near-pinned-bounded-dot', '[^\\n]{0,60}?five[ \\t]+of[ \\t]+six', null],
+  ['accept-t3-near-chain-emptied', '[ab-]*[-b]{1,3}x(?:a-b)+!', null],
+  ['accept-t3-near-bounded-word-run', '[ \\t]*[^\\n]{0,30}(?:word|words)[^\\n]*!', null],
+  ['accept-t3-path-branch-group', '(?:ab)+(?:b(?:ab)+|q)!', null],
+  ['accept-t3-path-flat', '(?:ab)+b(?:ab)+!', null],
+  ['accept-t3-path-lookahead', '(?:ab)+(?=b(?:ab)+!)', null],
+  ['accept-t3-optb-bounded-group', '(?:ab){1,40}[a-][-b]*!', null],
+  ['accept-t3-optb-quadratic-guard', '(?:a-)*a?-{0,40}!', null],
+  ['accept-t3-n4-req-class-b', '(?:[ab]b)+a*!', null],
+  ['accept-t3-n4-req-class-x', '(?:.x)+y*!', null],
+  ['accept-t3-cap-chain-32', [...L32].map((c) => `${c}?`).join(''), null],
+  ['accept-t3-cap-groups-16', groupsN(16), null],
+  ['accept-t3-cap-paths-64', 'a*(?:' + Array(64).fill('b*c').join('|') + ')', null],
+  ['accept-t3-cap-absorbed-32-literals', '.*' + L32, null],
+  ['accept-t3-cap-absorbed-33-literals', '.*' + L33, null],
+  ['accept-t3-cap-absorbed-32nd-pin', '.*' + L32.slice(0, 31) + 'Z[0-9A-U]*!', null],
+  ['accept-t3-cap-walk-15', '.*(?:' + 'a'.repeat(15) + '-a*x|z)!', null],
+];
+
+// Every pattern that the Rejected and Accepted lists and the traces of C-2 rules 1 to 10 name, with
+// the verdict of the text. A pattern that `T3_CASES` holds is left out.
+const C2_EXAMPLES = [
+  // rule 1
+  ['\\S+[^a][0-9]+!', PB],
+  ['[ab-]*[a-]-*!', PB],
+  ['[a-z-]*-((?:a-)+)$', PB],
+  ['[a-z]+-[0-9]+', null],
+  ['[ \\t>]*>[ \\t]*x', null],
+  // rule 2 (neighbour)
+  ['^[ab-]*[-b]{1,3}(?:a-b)+!', PB],
+  // rule 3
+  ['a*a*b', PB],
+  ['a+a+$', PB],
+  ['a+a+(?:x|$)', PB],
+  ['(?:[a-z0-9-]+\\.)+[a-z]{2,}$', null],
+  ['[^\\s@]+@[^\\s@]+\\.[^\\s@]+(?![a-z0-9])', null],
+  // rule 4
+  ['^.*password.*$', null],
+  ['^a*a*(?=b*x)', null],
+  ['^a*a*a*$', PB],
+  ['^a*a*b*b*$', PB],
+  ['^a*a*(?=.*x)', PB],
+  ['^(?:ab)+a(?:ba)+!', PB],
+  ['.*secret.*', null],
+  ['(?:[a-z]+-)+[a-z]+', null],
+  ['(?:a*a*|z)', PB],
+  ['x(?=.*.*)', PB],
+  // rule 5
+  ['a*(?=a*x)', PB],
+  ['.*(?=b.*x)', PB],
+  ['.*(?:(?=.*x))', PB],
+  ['(?:a(?=.*x))*!', PB],
+  ['(?=.*password).*', null],
+  ['^(?=.*[0-9])(?=.*[a-z]).{8,}$', null],
+  ['a*(?=c{1,3}a*x)', null],
+  // rule 6
+  ['(?:ab)+a?(?:ba)+!', PB],
+  ['(?:abc)+b(?:cab)+!', null],
+  ['(?:[0-9]{1,3}\\.){3}[0-9]{1,3}', null],
+  ['^[a-z]+(?:-[a-z]+)*$', null],
+  // rule 7 (trace)
+  ['.*secret', null],
+  // rule 8
+  ['.*(?:secret.*|zzz)$', PB],
+  ['.*(?:b.*x|y)x', PB],
+  ['\\S+(?:@\\S+|zzz)$', PB],
+  ['[a-z]*(?:[a-z]{2}[a-z]*|9)!', PB],
+  ['a*(?:b|c)', null],
+  ['.*(?:secret|x)$', null],
+  ['^[a-z]+(?:-[a-z]+)?$', null],
+  // rule 9
+  ['(?:a-)?[a-z]+$', null],
+];
+
+// The top-level elements of the 26 literal patterns of AC-1.1, AC-1.2, AC-1.4, AC-2.1, AC-2.2,
+// AC-3.1, AC-3.2 and AC-3.3.
+const WRAP_ELEMENTS = {
+  '[ab-]*[-b]{1,3}(?:a-b)+!': ['[ab-]*', '[-b]{1,3}', '(?:a-b)+', '!'],
+  '(?:-*[ab])*[-b]{1,3}(?:a[ab]*-)*!': ['(?:-*[ab])*', '[-b]{1,3}', '(?:a[ab]*-)*', '!'],
+  '(?:-a*){2,}a{1,3}(?:--*a){2,}!': ['(?:-a*){2,}', 'a{1,3}', '(?:--*a){2,}', '!'],
+  '.*(?:password|secret).*$': ['.*', '(?:password|secret)', '.*', '$'],
+  '(?:ab)+a(?:ba)+!': ['(?:ab)+', 'a', '(?:ba)+', '!'],
+  '(?:a-)+a*(?:-a)*$': ['(?:a-)+', 'a*', '(?:-a)*', '$'],
+  '.*(secret.*)$': ['.*', '(secret.*)', '$'],
+  '.*(b.*)x': ['.*', '(b.*)', 'x'],
+  '\\S+(@\\S+)$': ['\\S+', '(@\\S+)', '$'],
+  '[a-z]*([a-z]{2}[a-z]*)!': ['[a-z]*', '([a-z]{2}[a-z]*)', '!'],
+  'a*(a*b)': ['a*', '(a*b)'],
+  '.*(.*x)': ['.*', '(.*x)'],
+  '\\S+(\\S+@)': ['\\S+', '(\\S+@)'],
+  '.*(?=c{1,3}.*x)': ['.*', '(?=c{1,3}.*x)'],
+  '.*(?:c{1,3}(?=.*x))': ['.*', '(?:c{1,3}(?=.*x))'],
+  '.*(?=(?:password|secret).*x)': ['.*', '(?=(?:password|secret).*x)'],
+  '[a-z]+[0-9]{1,3}[a-z]+!': ['[a-z]+', '[0-9]{1,3}', '[a-z]+', '!'],
+  '.*(?:password|secret).*(?=\\s|$)': ['.*', '(?:password|secret)', '.*', '(?=\\s|$)'],
+  '^.*(?:password|secret).*$': ['^', '.*', '(?:password|secret)', '.*', '$'],
+  '.*(?=c{1,3}x)': ['.*', '(?=c{1,3}x)'],
+  '(?:ab)+c(?:ba)+!': ['(?:ab)+', 'c', '(?:ba)+', '!'],
+  '(?:ab)+b(?:ba)+!': ['(?:ab)+', 'b', '(?:ba)+', '!'],
+  '[a-z]+(-[0-9]+)': ['[a-z]+', '(-[0-9]+)'],
+  '.*(secret)': ['.*', '(secret)'],
+  '.*(.*)': ['.*', '(.*)'],
+  '(.*b)x': ['(.*b)', 'x'],
+};
+
+const t3Verdict = (reason) => (reason === null ? { ok: true } : { ok: false, reason });
+
+test('TC-E2E-02 (003-04), EXPECTED_FAIL_REASON at 0efbcf9: the C-2 verdict of each AC-4.3 vector in ESM and CJS', async () => {
+  for (const [label, , redosMod] of await loadModules()) {
+    for (const [id, pattern, reason] of T3_CASES) {
+      assert.ok(Array.from(pattern).length <= 512, `${label}:${id} length`);
+      assert.deepEqual(redosMod.checkRegexSafety(pattern), t3Verdict(reason), `${label}:${id}`);
+    }
+  }
+});
+
+test('AC-4.3 (003-04), EXPECTED_FAIL_REASON: 69 ids, unique, in four classes', () => {
+  const ids = T3_CASES.map((c) => c[0]);
+  assert.equal(new Set(ids).size, 69);
+  assert.equal(ids.length, 69);
+  assert.equal(ids.filter((i) => i.startsWith('reject-t3-sec19-')).length, 26);
+  assert.equal(ids.filter((i) => i.startsWith('reject-t3-sec1-false-')).length, 6);
+  assert.equal(ids.filter((i) => i.startsWith('reject-t3-guard-')).length, 6);
+  assert.equal(ids.filter((i) => i.startsWith('accept-t3-')).length, 31);
+  // the cap vectors are built from 32 and 33 distinct characters
+  assert.equal(new Set(L32).size, 32);
+  assert.equal(new Set(L33).size, 33);
+});
+
+test('TC-UNIT-04 (003-04): every T3_CASES id is in corpus/redos.json with the same pattern and expected_safe = (reason === null)', () => {
+  const corpus = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, 'corpus/redos.json'), 'utf8'));
+  const byId = new Map(corpus.vectors.map((v) => [v.id, v]));
+  for (const [id, pattern, reason] of T3_CASES) {
+    const v = byId.get(id);
+    assert.ok(v !== undefined, id);
+    assert.equal(v.pattern, pattern, `${id} pattern`);
+    assert.equal(v.expected_safe, reason === null, `${id} expected_safe`);
+  }
+});
+
+test('TC-UNIT-01 (003-04), EXPECTED_FAIL_REASON: the verdict that the C-2 text gives for each example', async () => {
+  for (const [label, , redosMod] of await loadModules()) {
+    for (const [pattern, reason] of C2_EXAMPLES) {
+      assert.deepEqual(redosMod.checkRegexSafety(pattern), t3Verdict(reason), `${label}: ${pattern}`);
+    }
+  }
+});
+
+/** `[pattern, form, rewritten]` for every split X, Y of the elements (X, Y non-empty, no lone assertion). */
+function wrapSplits() {
+  const lone = new Set(['^', '$', '\\b', '\\B']);
+  const isAssertion = (e) => lone.has(e) || ['(?=', '(?!', '(?<'].some((p) => e.startsWith(p));
+  const out = [];
+  for (const [pattern, els] of Object.entries(WRAP_ELEMENTS)) {
+    assert.equal(els.join(''), pattern);
+    for (let k = 1; k < els.length; k += 1) {
+      if (k === 1 && isAssertion(els[0])) continue;
+      if (k === els.length - 1 && isAssertion(els[els.length - 1])) continue;
+      const x = els.slice(0, k).join('');
+      const y = els.slice(k).join('');
+      out.push(
+        [pattern, 'X(Y)', `${x}(${y})`],
+        [pattern, 'X(?:Y)', `${x}(?:${y})`],
+        [pattern, '(X)Y', `(${x})${y}`],
+        [pattern, '(?:X)Y', `(?:${x})${y}`],
+        [pattern, '(X)(Y)', `(${x})(${y})`],
+      );
+    }
+  }
+  return out;
+}
+
+test('TC-UNIT-02 (AC-3.4, 003-04), EXPECTED_FAIL_REASON: group wrapping keeps the verdict', async () => {
+  const wrapped = wrapSplits();
+  assert.equal(Object.keys(WRAP_ELEMENTS).length, 26);
+  // 215 wrapped forms: 43 splits of the 26 patterns, five forms each (the Python count of 003-03)
+  assert.equal(wrapped.length, 215);
+  assert.equal(wrapped.length, 43 * 5);
+  for (const [label, , redosMod] of await loadModules()) {
+    for (const [pattern, form, rewritten] of wrapped) {
+      assert.deepEqual(
+        redosMod.checkRegexSafety(rewritten),
+        redosMod.checkRegexSafety(pattern),
+        `${label}: ${form} ${rewritten} vs ${pattern}`,
+      );
+    }
+  }
+});
+
+test('TC-UNIT-03 (AC-4.1, 003-04): the 81 delimiter cases are 81 distinct patterns', () => {
+  assert.equal(DELIMITER_CASES.length, 81);
+  assert.equal(new Set(DELIMITER_CASES.map(([p]) => p)).size, 81);
 });

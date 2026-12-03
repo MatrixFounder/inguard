@@ -904,3 +904,14 @@ def test_unit_delimiter_cases_distinct() -> None:
     """TC-UNIT-03 (AC-4.1, 003-03): the 81 delimiter cases are 81 distinct patterns."""
     assert len(DELIMITER_CASES) == 81
     assert len({p for p, _ in DELIMITER_CASES}) == 81
+
+
+def test_unit_t3_cases_match_corpus() -> None:
+    """TC-UNIT-04 (003-04): every `T3_CASES` id is in `corpus/redos.json` with the same pattern, and
+    `expected_safe` equals `reason is None`."""
+    corpus = json.loads((REPO_ROOT / "corpus" / "redos.json").read_text(encoding="utf-8"))
+    by_id = {v["id"]: v for v in corpus["vectors"]}
+    for vec_id, pattern, reason in T3_CASES:
+        assert vec_id in by_id, vec_id
+        assert by_id[vec_id]["pattern"] == pattern, vec_id
+        assert by_id[vec_id]["expected_safe"] is (reason is None), vec_id
