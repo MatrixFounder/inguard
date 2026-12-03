@@ -162,7 +162,7 @@ One item maps one RTM requirement of [TASK.md](TASK.md) §1 to its tasks:
 
 ### Stage 1: Tools and Stubs
 
-- [ ] [R-04] **Task 003-01** — ReDoS sweep tool: seeded generator, verdict lists, timing probes,
+- [x] [R-04] **Task 003-01** — ReDoS sweep tool: seeded generator, verdict lists, timing probes,
   witness inputs (`[TOOLING]`)
   - Use Cases: UC-2
   - Description File: [003-01](tasks/task-003-01-tool-redos-sweep.md)
@@ -264,7 +264,7 @@ The `v0.3.0` tag is an operator action after the merge (TASK §3).
 {
   "schema": "plan-schedule/v1",
   "tasks": [
-    {"id": "003-01", "title": "ReDoS sweep tool", "stage": "Stage 1 Tools and stubs", "est": 4, "deps": [], "status": "in-progress"},
+    {"id": "003-01", "title": "ReDoS sweep tool", "stage": "Stage 1 Tools and stubs", "est": 4, "deps": [], "status": "done"},
     {"id": "003-02", "title": "Stub spike harness", "stage": "Stage 1 Tools and stubs", "est": 3, "deps": [], "status": "done"},
     {"id": "003-03", "title": "C-2 rules in Python", "stage": "Stage 2 Rule C-2", "est": 4, "deps": [], "status": "done"},
     {"id": "003-04", "title": "C-2 in TS, vectors", "stage": "Stage 2 Rule C-2", "est": 4, "deps": ["003-03"], "status": "not-started"},
@@ -293,7 +293,7 @@ gantt
   tickInterval 2millisecond
   todayMarker off
   section Stage 1 Tools and stubs
-    003-01 ReDoS sweep tool:active, t003x01, 0, 4ms
+    003-01 ReDoS sweep tool:done, t003x01, 0, 4ms
     003-02 Stub spike harness:done, t003x02, 0, 3ms
   section Stage 2 Rule C-2
     003-03 C-2 rules in Python:done, crit, t003x03, 0, 4ms
@@ -315,7 +315,6 @@ Ready to start — every dependency done:
 
 - **003-04** C-2 in TS, vectors — 4 h, critical path
 - **003-07** Spike export, run — 4 h, slack 2 h, in progress
-- **003-01** ReDoS sweep tool — 4 h, slack 4 h, in progress
 
 Critical path — 18 h by estimates, 1 of 5 tasks done, 14 h remaining: 003-03 → 003-04 → 003-05 → 003-10 → 003-11.
 

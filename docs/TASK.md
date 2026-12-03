@@ -600,6 +600,8 @@ runtimes return `ok: true`.
   - Each probe runs in its own child process with a kill timeout of 10 s.
   - `n` is chosen so that the `2n` probe takes at least 100 ms.
   - A `2n` probe killed by the timeout meets the bar only when the `n` probe took at most 1.6 s.
+  - A pattern whose probe at the smallest `n`, 16, is killed meets the bar. The `2n` probe is
+    skipped.
   - Inputs come from the generator of the ReDoS sweep tool (system-architecture): a prefix, a pump
     per open repeat, the separators between them and a failing suffix. The strongest candidate
     input of a pattern counts.
@@ -610,6 +612,9 @@ runtimes return `ok: true`.
     reported separately and counts neither as meeting nor as missing the bar.
 
   **Why.** 1.6 s ≈ 10 s / 6 ⇒ a kill then proves a factor of at least 6.
+
+  **Why.** A kill at `n = 16` means a match time above 10 s on 16 pump units. No smaller `n`
+  exists to measure a factor.
 
   **Why.** Cubic growth gives a factor of 8 per doubling and quadratic growth a factor of 4. The
   SEC-19 record measured about 7 to 7.5 ⇒ 6 separates the two with margin.

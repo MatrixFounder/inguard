@@ -89,6 +89,8 @@ Command: `.venv/bin/python scripts/redos_sweep.py time --patterns FILE [--subset
      task, round 1).
 6. Bar: the `2n` time divided by the `n` time is at least 6 in one runtime. A killed `2n` probe
    meets the bar only when the `n` probe took at most 1.6 s.
+   A candidate whose probe at `n = 16` is killed meets the bar; its `2n` probe is skipped (code
+   review of this task, round 2).
 7. Outcomes per pattern: `meets`, `miss` (a candidate reached 100 ms, none meets) and
    `not_measured` (every `2n` probe stays under 100 ms at the cap).
 8. Output per pattern: `id`, `pattern`, `outcome`, and per runtime the best candidate, `n`,
@@ -176,12 +178,12 @@ None committed. The tool is evidence tooling outside every package and CI job.
 
 ## Acceptance Criteria
 
-- [ ] AC-4.4: the bar, the 10 s kill, the 1.6 s kill rule, the 100 ms floor, the input cap and
-  the three outcomes follow this file and system-architecture §3.3.
-- [ ] AC-4.6, generator part: `sample` emits at least 30,000 distinct patterns from a fixed seed
+- [x] AC-4.4: the bar, the 10 s kill, the 1.6 s kill rule, the kill at `n = 16`, the 100 ms floor,
+  the input cap and the three outcomes follow this file and system-architecture §3.3.
+- [x] AC-4.6, generator part: `sample` emits at least 30,000 distinct patterns from a fixed seed
   (TC-E2E-02, TC-E2E-05).
-- [ ] TC-E2E-01 to TC-E2E-05 output is in the hand-back.
-- [ ] `scripts/.AGENTS.md` names both files. Full regression passes.
+- [x] TC-E2E-01 to TC-E2E-05 output is in the hand-back.
+- [x] `scripts/.AGENTS.md` names both files. Full regression passes.
 
 ## Hand-back Evidence
 

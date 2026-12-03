@@ -235,6 +235,10 @@ None. The scripts carry their tests (Tasks 003-02, 003-06, 003-07).
 - `.venv/bin/python -m pytest python/tests`
 - `node scripts/run-parity.mjs`
 
+The spike tests of `python/tests/test_decision_spike.py` bind ports 8790, 8792 and 8093, and
+they fail when a port is busy. Run the pytest line with the playground and the sidecar stopped,
+before step 4 or after step 12.
+
 <!-- contract:acceptance -->
 
 ## Acceptance Criteria

@@ -20,8 +20,9 @@ least 6 in at least one runtime; the `n` of the verdict is chosen so that the `2
 least 100 ms; a `2n` probe killed by the timeout meets the bar only when the `n` probe took at
 most 1.6 s; a kill at n = 16 meets the bar and skips the 2n probe; the input cap is 65,536 code
 points. Outcomes: `meets`, `miss` (a candidate reached 100 ms and none meets the bar) and
-`not_measured` (every `2n` probe stays under 100 ms at the cap). A fourth outcome, `error`, means the pattern does not compile in that runtime (or a probe
-child failed); it counts neither as a meet nor as a miss.
+`not_measured` (every `2n` probe stays under 100 ms at the cap). A fourth outcome, `error`,
+means the pattern does not compile in that runtime (or a probe child failed); it counts neither
+as a meet nor as a miss.
 """
 
 from __future__ import annotations

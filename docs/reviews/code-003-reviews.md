@@ -33,6 +33,29 @@ commits move onto the task branch when each task closes.
     rule.
   - MINOR-2: the fourth outcome `error` was not documented.
   - Orchestrator docs: system-architecture §3.3 and the task file name the V8 flag.
+- **Round 2** (fingerprint `0ba6df1e980a`, match; `HEAD` `cb47369`): **APPROVED**,
+  `has_critical_issues: false`.
+  - BLOCKER-1 fixed: every timing probe runs as `node --no-regexp-tier-up`. TC-E2E-03 in V8 gives
+    21 of 21 meets at 6.17 to 7.74; the 7 former V8 misses meet at 6.17 to 7.38.
+  - MINOR-1 fixed: a killed confirm probe counts as 10,000 ms and a median at the kill is a kill.
+    5,000 fuzzed `stage2` runs print no `inf` or `nan` and agree with AC-4.4.
+  - MINOR-2 fixed: the outcome `error` is documented in the docstring and `scripts/.AGENTS.md`.
+  - TC-E2E-04 misses in both runtimes (3.83 to 4.09); TC-E2E-05 keeps sha256 `a5b92640…`.
+  - Observation: the V8 margin at the deciding pair is 6.2 to 7.7. CPython meets all 21 at 7.0
+    to 8.3.
+  - Observation: a probe killed at `n = 16` was reported as `miss`; the reviewer reproduced it
+    with `(?:a|a)*c` on pump `aaaa`. AC-4.4 did not cover the case, and the error direction
+    clears a pattern in AC-4.10.
+- **Follow-up of round 2** (orchestrator, close-new-issues rule; no re-review):
+  - TASK AC-4.4 and the task file: a pattern whose probe at the smallest `n`, 16, is killed
+    meets the bar; the `2n` probe is skipped.
+  - `6451dee`: `stage2` returns `meets` with `n = 16`, `t_2n_ms` null and `killed` true.
+  - Fake prober: all probes killed → `stage2` and `time` give `meets` at `n = 16`. A killed `2n`
+    after 200 ms at `n` → `meets`; after 2,000 ms → no meet.
+  - `(?:a|a)*c`, both runtimes, real children: `meets` (the candidate with pump `a` is killed at
+    `2n = 32` after 3.4 ms in CPython and 0.5 ms in V8 at `n`; the 1.6 s rule applies). No child
+    is left over.
+  - TC-E2E-04 still misses in both runtimes (3.79 to 4.49). Python suite: 1349 passed, 5 skipped.
 
 ## 003-02 — decision-spike harness stubs (`eval/decision-spike/`)
 
