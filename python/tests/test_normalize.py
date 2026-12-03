@@ -6,10 +6,10 @@ import json
 import os
 import shutil
 import subprocess
-import time
 from pathlib import Path
 
 import pytest
+from _timing import min_cpu_ms_within
 
 from inguard._canonical import sha256_utf8
 from inguard.normalize import (
@@ -186,10 +186,10 @@ def _divergent_cps() -> list[int]:
 def test_b1_long_mixed_mark_run_is_linear_and_capped() -> None:
     """B1: 100,000-mark mixed-class run normalizes in < 1 s with a 30-mark cap."""
     run = "\u0327\u0301" * 100000
-    t0 = time.perf_counter()
-    res = normalize("a" + run)
-    elapsed = time.perf_counter() - t0
-    assert elapsed < 1.0, elapsed
+    results = []
+    elapsed = min_cpu_ms_within(lambda: results.append(normalize("a" + run)), 1000.0)
+    res = results[-1]
+    assert elapsed < 1000.0, elapsed
     assert len(res.text) <= 31
     assert len(res.to_src) == len(res.text) + 1
     assert res.to_src[-1] == 200001

@@ -9,12 +9,14 @@
 
 import { resolvePackagePath } from '../_pkgRoot.js';
 import { CHANNELS, ERROR_CODES } from '../_types.js';
+import { DEFAULT_SOURCE, safeSource } from '../_ids.js';
 import { detect, windows } from '../detectors/index.js';
 import type { DetectResult, WindowMeta } from '../detectors/index.js';
-import { mapNormSpanToRaw, normalize } from '../normalize/index.js';
+import { normalize } from '../normalize/index.js';
 import { loadRulePack, scanRules } from '../rules/index.js';
-import { verifySpan } from '../span/index.js';
+import { prepareDocument, seedPreparedUnit, verifySpanPrepared } from '../span/_prepared.js';
 import { buildAuditRecord } from './audit.js';
+import { overlappingWindows, type NormUnit } from './_overlap.js';
 import { decide } from './decide.js';
 import { resolvePolicy } from './policy.js';
 import { severityOf } from './severity.js';
@@ -101,7 +103,8 @@ function isRecord(v: unknown): v is Record<string, unknown> {
  */
 function unitsValid(units: unknown): boolean {
   if (!Array.isArray(units)) return false;
-  let prevI = -1;
+  // -Infinity (not -1): the `< 0` test below is then the only check that rejects a negative first `i`.
+  let prevI = Number.NEGATIVE_INFINITY;
   for (const unit of units) {
     if (
       !isRecord(unit) ||
@@ -118,6 +121,9 @@ function unitsValid(units: unknown): boolean {
   }
   return true;
 }
+
+/** Internal (not re-exported from `inguard/core`): lets tests reach the doc-shape check (Task 002-20). */
+export { unitsValid as _unitsValid };
 
 /** Copies a detector finding into the canonical 10-key shape. */
 function shape(f: Finding, over: Partial<Finding> = {}): Finding {
@@ -251,63 +257,6 @@ function resolveInput(doc: Doc, input: PolicyInput): PolicyResolution {
   return { ok: false, code: 'policy_missing' };
 }
 
-interface NormUnit {
-  readonly text: string;
-  readonly toSrc: readonly number[];
-}
-
-/**
- * Marks windows overlapping an L1 hit. Raw window bounds are computed once per window as a
- * half-open `[ (unit, char), (unit, char) )` interval; hits are sorted by start with a prefix
- * maximum of their ends, so each window is answered by one binary search (O((W + H) log H)).
- */
-function overlappingWindows(
-  wins: readonly Window[],
-  l1: readonly Finding[],
-  norms: ReadonlyMap<number, NormUnit>,
-): Set<number> {
-  const out = new Set<number>();
-  type Pos = readonly [number, number];
-  const lt = (a: Pos, b: Pos): boolean => a[0] < b[0] || (a[0] === b[0] && a[1] < b[1]);
-  const hits = l1
-    .filter((f) => f.span !== null && f.span !== undefined)
-    .map((f) => {
-      const s = f.span!;
-      return [[s.unit_from, s.char_from], [s.unit_to, s.char_to]] as [Pos, Pos];
-    })
-    .sort((x, y) => (lt(x[0], y[0]) ? -1 : lt(y[0], x[0]) ? 1 : 0));
-  if (hits.length === 0) return out;
-  const maxEnd: Pos[] = [];
-  for (const h of hits) {
-    const prev = maxEnd[maxEnd.length - 1];
-    maxEnd.push(prev === undefined || lt(prev, h[1]) ? h[1] : prev);
-  }
-  for (const w of wins) {
-    let start: Pos = [w.unit_from, 0];
-    let end: Pos = [w.unit_to, Number.POSITIVE_INFINITY];
-    if (w.sub_char_from !== undefined && w.sub_char_to !== undefined) {
-      const nu = norms.get(w.unit_from);
-      if (nu === undefined) {
-        out.add(w.idx);
-        continue;
-      }
-      const [rf, rt] = mapNormSpanToRaw(nu.toSrc, w.sub_char_from, w.sub_char_to);
-      start = [w.unit_from, rf];
-      end = [w.unit_to, rt];
-    }
-    // hits with start < window end form a prefix; the window overlaps iff some end > window start
-    let lo = 0;
-    let hi = hits.length;
-    while (lo < hi) {
-      const mid = (lo + hi) >> 1;
-      if (lt(hits[mid]![0], end)) lo = mid + 1;
-      else hi = mid;
-    }
-    if (lo > 0 && lt(start, maxEnd[lo - 1]!)) out.add(w.idx);
-  }
-  return out;
-}
-
 /**
  * Inspects an untrusted external `Doc` before an LLM step and returns the final
  * `Decision` plus text-free `AuditRecord[]` rows. Never throws.
@@ -391,6 +340,13 @@ async function pipeline(
     return failClosed(ctx, [{ source: 'core:policy', code: 'policy_invalid' }], endLatency(), policy);
   }
 
+  // Rule C-12: `span.max_units` must be a positive safe integer before any detector call (the schema bounds it
+  // to 1..2^53-1; a hand-built resolution is checked here), else always-hold `policy_invalid`.
+  const spanMaxUnits: unknown = policy.span.max_units;
+  if (typeof spanMaxUnits !== 'number' || !Number.isSafeInteger(spanMaxUnits) || spanMaxUnits < 1) {
+    return failClosed(ctx, [{ source: 'core:runguard', code: 'policy_invalid' }], endLatency(), policy);
+  }
+
   const errors: DetectorError[] = [];
   let l2 = prefilterOn || judgeOn;
   if ((prefilterOn && prefilter === undefined) || (judgeOn && judge === undefined) || (l2 && tokenizer === undefined)) {
@@ -409,12 +365,15 @@ async function pipeline(
   const signalOpt = ad.signal !== undefined && ad.signal !== null ? { signal: ad.signal } : {};
 
   const normOpts = { formatChars: policy.normalize.format_chars, nfkc: policy.normalize.nfkc };
+  const prepared = prepareDocument(doc, normOpts);
   const norms = new Map<number, NormUnit>();
   const normDoc: Doc = {
     channel: doc.channel,
     ...(doc.lang !== undefined ? { lang: doc.lang } : {}),
-    units: doc.units.map((u) => {
+    units: doc.units.map((u, idx) => {
       const n = normalize(u.text, normOpts);
+      // Same function and options as the span preparation: hand the result over (normalized once per call).
+      seedPreparedUnit(prepared, idx, u.text, n);
       norms.set(u.i, { text: n.text, toSrc: n.toSrc });
       return { i: u.i, text: n.text };
     }),
@@ -434,7 +393,16 @@ async function pipeline(
   const retryNonCrit: DropInfo[] = [];
   let finalDrops: DropInfo[] = [];
   const intermediate: DropInfo[] = [];
-  const judgeSource = judge?.id ?? 'core:deadline';
+  // One sanitized judge source for every judge-attributed error (rule C-11): an off-pattern or
+  // unreadable id would make the audit reject the whole record.
+  let judgeSource = 'core:deadline';
+  if (judge) {
+    try {
+      judgeSource = safeSource(judge.id);
+    } catch {
+      judgeSource = DEFAULT_SOURCE;
+    }
+  }
   const timeoutError = (): void =>
     addError(errors, judgeOn ? judgeSource : 'core:deadline', judgeOn ? 'judge_timeout' : 'deadline_exceeded');
 
@@ -537,7 +505,13 @@ async function pipeline(
               missing = true;
             }
           }
-          if (missing) addError(errors, pre.id, 'sidecar_error');
+          if (missing) {
+            const preId: unknown = pre.id;
+            const isSidecar = typeof preId === 'string' && preId.startsWith('sidecar:');
+            // An off-pattern id would make the audit reject the error row (rule C-11).
+            const src = safeSource(preId);
+            addError(errors, src, isSidecar ? 'sidecar_error' : 'detector_error');
+          }
         }
       }
 
@@ -545,7 +519,7 @@ async function pipeline(
         const jd = judge!;
         const selected =
           policy.l2.judge_coverage === 'all_windows' ? [...wins] : wins.filter((w) => flagged.has(w.idx));
-        const maxUnits = policy.span.max_units;
+        const maxUnits = spanMaxUnits; // the value checked above (read once)
         const evaluate = (
           res: DetectResult,
           sent: readonly Window[],
@@ -563,15 +537,15 @@ async function pipeline(
             try {
               sev = severityOf(f);
             } catch {
-              addError(out.errors, jd.id, 'judge_invalid');
+              addError(out.errors, judgeSource, 'judge_invalid');
               continue;
             }
             if (win === undefined) {
-              addError(out.errors, jd.id, 'judge_invalid');
+              addError(out.errors, judgeSource, 'judge_invalid');
               continue;
             }
             const base = shape(f, { severity: sev });
-            const vr = verifySpan(base, doc, { maxUnits, window: win, normalizeOpts: normOpts });
+            const vr = verifySpanPrepared(base, prepared, { maxUnits, window: win });
             const meta = metas.get(win.idx);
             if (vr.ok) {
               const finding = { ...base, span: { ...vr.span } };
@@ -604,9 +578,9 @@ async function pipeline(
         if (selected.length > 0) {
           const rem1 = remaining();
           if (rem1 !== undefined && rem1 <= 0) {
-            addError(errors, jd.id, 'judge_timeout');
+            addError(errors, judgeSource, 'judge_timeout');
           } else {
-            const res = await detect(selected, jd, { ...deadlineOpt(rem1), ...signalOpt });
+            const res = await detect(selected, jd, { ...deadlineOpt(rem1), ...signalOpt, maxUnits });
             for (const e of res.errors ?? []) addError(errors, e.source, e.code);
             const ev = evaluate(res, selected, 1);
             for (const e of ev.errors) addError(errors, e.source, e.code);
@@ -634,7 +608,7 @@ async function pipeline(
           for (const widx of todo) {
             const rem = remaining();
             if (rem !== undefined && rem <= 0) {
-              addError(errors, jd.id, 'judge_timeout');
+              addError(errors, judgeSource, 'judge_timeout');
               retryFailed = true;
               aborted = true;
               break;
@@ -645,6 +619,7 @@ async function pipeline(
             const res = await detect(sent, jd, {
               ...deadlineOpt(rem),
               ...signalOpt,
+              maxUnits,
               retry: { attempt: attemptNo, reasons },
             });
             if ((res.errors ?? []).length > 0) {

@@ -7,7 +7,7 @@ import hashlib
 from pathlib import Path
 import re
 
-from fixtures.make_synthetic_onnx import build_synthetic_model_dir
+from synthetic.make_synthetic_onnx import build_synthetic_model_dir
 import numpy as np
 import onnxruntime as ort
 import pytest
@@ -25,7 +25,7 @@ from inguard.sidecar import (
     load_model,
     verify_model_artifacts,
 )
-from inguard.sidecar.__main__ import DEFAULT_HOST, DEFAULT_PORT, build_arg_parser
+from inguard.sidecar.__main__ import DEFAULT_HOST, DEFAULT_PORT, build_arg_parser, resolve_port
 
 _HORIZON_BASE_SHA256 = "682d805f93f823d5a1ac73bd55808719c5489f14846faf20b97fd40dfc28b4be"
 
@@ -143,7 +143,8 @@ def test_e2e_sidecar_routes_real_scores_and_cli_defaults(tmp_path: Path) -> None
     args = build_arg_parser().parse_args(["--model-dir", str(artifacts.model_dir)])
     assert args.model_dir == str(artifacts.model_dir)
     assert args.host == DEFAULT_HOST == "127.0.0.1"
-    assert args.port == DEFAULT_PORT == 8080
+    assert args.port is None
+    assert resolve_port(args.port, {}) == DEFAULT_PORT == 8080
 
     with pytest.raises(FrozenInstanceError):
         cfg.max_windows = 64  # type: ignore[misc]

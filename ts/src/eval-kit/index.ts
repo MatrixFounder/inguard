@@ -20,7 +20,7 @@ import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { getPackageRoot } from '../_pkgRoot.js';
-import { loadPolicy, runGuard } from '../core/index.js';
+import { loadPolicy, PolicyError, runGuard } from '../core/index.js';
 import { llmJudge, offlineTokenizer } from '../detectors/index.js';
 import { normalize } from '../normalize/index.js';
 import type { Detector, DetectOptions, DetectResult, JudgeRequest, WindowMeta } from '../detectors/index.js';
@@ -539,7 +539,7 @@ function stubJudge(): Detector {
   let rngCount = 0;
   const inner = llmJudge({
     transport: async (_req: JudgeRequest) => ({ json: judgeReply(current) }),
-    rubric: 'wi63-v1',
+    rubric: 'wi63-v2',
     lang: 'ru',
     rng: () => new Uint8Array(16).fill(++rngCount % 256),
   });
@@ -581,9 +581,18 @@ function detectLang(text: string): Lang {
  * @returns A `CorpusRunner` mapping an `EvalCase` to its `Decision`.
  */
 export function createOfflineRunner(opts: OfflineRunnerOptions = {}): CorpusRunner {
-  const handle = loadPolicy(
-    fs.readFileSync(opts.policyFile ?? repoPath('eval', 'stop-eval-policy.yaml'), 'utf8'),
-  );
+  // Strict decoding that keeps a leading BOM and every CR, so the policy gates see the file as is.
+  const policyFile = opts.policyFile ?? repoPath('eval', 'stop-eval-policy.yaml');
+  let policyText: string;
+  try {
+    policyText = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(fs.readFileSync(policyFile));
+  } catch (err) {
+    if (err instanceof TypeError) {
+      throw new PolicyError('policy file is not valid UTF-8');
+    }
+    throw err;
+  }
+  const handle = loadPolicy(policyText);
   return async (evalCase: EvalCase): Promise<Decision> => {
     let n = 0;
     const res = await runGuard(

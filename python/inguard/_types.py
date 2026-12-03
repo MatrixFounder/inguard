@@ -107,6 +107,7 @@ ErrorCode = Literal[
     "judge_timeout",
     "deadline_exceeded",
     "adapter_missing",
+    "detector_error",
 ]
 
 ERROR_CODES: tuple[ErrorCode, ...] = (
@@ -126,6 +127,7 @@ ERROR_CODES: tuple[ErrorCode, ...] = (
     "judge_timeout",
     "deadline_exceeded",
     "adapter_missing",
+    "detector_error",
 )
 
 SecretKind = Literal[
@@ -324,9 +326,9 @@ class AuditApproval:
 
 @dataclass(frozen=True)
 class AuditRecord:
-    """Text-free `inguard.audit/1` audit event."""
+    """Text-free `inguard.audit/2` audit event."""
 
-    schema: Literal["inguard.audit/1"]
+    schema: Literal["inguard.audit/2"]
     record_kind: AuditRecordKind
     ts: str
     stage: AuditStage

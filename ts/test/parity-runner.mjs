@@ -3,7 +3,7 @@
  * TypeScript half of the cross-runtime parity harness (task 001-24).
  *
  * NOT a test file (no `.test.mjs` suffix): `scripts/run-parity.mjs` spawns it next to
- * `python/tests/parity_runner.py`. It evaluates every vector of the nine corpus JSON files plus
+ * `python/tests/parity_runner.py`. It evaluates every vector of the fourteen corpus JSON files plus
  * `corpus/smoke_dataset.jsonl` with the BUILT package (`npm run build` first) and prints ONE JSON
  * document on stdout:
  *
@@ -29,6 +29,13 @@
  *      pattern (trailing `*`) is replaced by the pattern itself (the suffix is timing-dependent).
  *   5. smoke_dataset case decisions drop null-valued keys (TS decisions omit what Python nulls).
  *   6. Vectors restricted via `runtimes` to the other runtime are skipped and listed in `skipped`.
+ *   7. detector_urls / detector_options (Task 002-03): a thrown contract error (TS `TypeError`,
+ *      Python `ValueError`) becomes the verdict `rejected`; any other error class falls through to
+ *      `{"$error": ...}` so it shows as a diff. JSON `null` for the opt-in is "option absent".
+ *   8. yaml_directives (Task 002-06): per vector `{"gate": <bool>, "loader": {...}}`: `gate` from
+ *      `hasYamlDirective`; `loader` is `{rejected}` for a rule pack (`RangeError`) and
+ *      `{rejected, code}` for a policy (`PolicyError`, code `policy_invalid`) (Task 002-18).
+ *   9. redos (Task 002-07): per vector `{"safe": <bool>}` from `checkRegexSafety(...).ok`.
  *
  * Entries named `generated:*` are runner-local extras (not corpus items).
  *
@@ -53,6 +60,10 @@ const rulesMod = await import('inguard/rules');
 const secretsMod = await import('inguard/secrets');
 const spanMod = await import('inguard/span');
 const toolPolicyMod = await import('inguard/tool_policy');
+const schemasMod = await import(new URL('../../dist/esm/_schemas.js', import.meta.url).href);
+const loopbackMod = await import(new URL('../../dist/esm/_loopback.js', import.meta.url).href);
+const yamlGateMod = await import(new URL('../../dist/esm/_yaml_gate.js', import.meta.url).href);
+const redosMod = await import(new URL('../../dist/esm/_redos.js', import.meta.url).href);
 const harness = await import('./_run-guard-harness.mjs');
 
 const readJson = (rel) => JSON.parse(fs.readFileSync(path.join(REPO_ROOT, rel), 'utf8'));
@@ -508,7 +519,8 @@ async function evalRunGuard() {
   const CORPUS = readJson('corpus/run_guard.json');
   const runOne = async (vector, clockStart, rngBase) => {
     const { adapters, counters } = harness.buildAdapters(CORPUS, vector, detectors, { clockStart, rngBase });
-    const res = await core.runGuard(vector.doc, harness.buildPolicyInput(CORPUS, vector), adapters);
+    const policy = harness.buildPolicyInput(CORPUS, vector);
+    const res = await harness.runWithBudget(counters, () => core.runGuard(vector.doc, policy, adapters));
     const decision = clone(res.decision);
     const audit = clone(res.audit);
     const r = {
@@ -518,6 +530,8 @@ async function evalRunGuard() {
       audit_sha256: canonical.sha256Canonical(audit),
       prefilter_calls: counters.prefilter,
       judge_attempts: counters.judgeAttempts,
+      // byte parity of every judge `system` text (rule C-12), pinned as a digest per call
+      judge_system_sha256: counters.judgeSystems.map(sha256Hex),
     };
     if (vector.expect.tokenizer_calls !== undefined) r.tokenizer_calls = counters.tokenizer;
     return r;
@@ -611,6 +625,119 @@ async function libraryOverheadMs() {
 }
 
 // ---------------------------------------------------------------------------------------------
+// schemas: validity verdict per vector of corpus/schemas.json (Task 002-02, AC-10.9)
+async function evalSchemas() {
+  const corpus = readJson('corpus/schemas.json');
+  const byId = new Map(schemasMod.SCHEMA_NAMES.map((n) => [schemasMod.getSchema(n).$id, n]));
+  const out = {};
+  for (const v of corpus.vectors) {
+    out[v.id] = await attempt(() => ({ valid: schemasMod.validateSchema(byId.get(v.schema), v.document).ok }));
+  }
+  return out;
+}
+
+// ---------------------------------------------------------------------------------------------
+// detector_urls: client construction per URL vector, loopback verdict per host vector (Task 002-03)
+async function evalDetectorUrls() {
+  const corpus = readJson('corpus/detector_urls.json');
+  // A thrown contract error (TypeError) is `rejected`; any other error falls through to `$error`.
+  const built = (make) => {
+    try {
+      make();
+      return 'allowed';
+    } catch (e) {
+      if (e instanceof TypeError) return 'rejected';
+      throw e;
+    }
+  };
+  const out = {};
+  for (const v of corpus.urls) {
+    // JSON null = option absent (`undefined`); other non-boolean values pass through unchanged.
+    const o = { url: v.url, timeoutMs: 1000, allowInsecureHttp: v.allow_insecure_http === null ? undefined : v.allow_insecure_http };
+    out[v.id] = await attempt(() => ({
+      http_detector: built(() => detectors.httpDetector({ ...o, model: 'm' })),
+      sidecar_tokenizer: built(() => detectors.sidecarTokenizer(o)),
+    }));
+  }
+  for (const v of corpus.hosts) {
+    out[v.id] = await attempt(() => ({ verdict: loopbackMod.isLoopbackBindHost(v.host) ? 'loopback' : 'non-loopback' }));
+  }
+  return out;
+}
+
+// detector_options: named-constructor verdict per vector of corpus/detector_options.json (Tasks 002-03, 002-13)
+async function evalDetectorOptions() {
+  const corpus = readJson('corpus/detector_options.json');
+  // Every vector builds the named constructor with the one option set (JSON null stays null: absent or rejected by rule C-11).
+  const KEYS = {
+    revision: 'revision',
+    max_tokens: 'maxTokens',
+    expected_model_sha256: 'expectedModelSha256',
+    allow_insecure_http: 'allowInsecureHttp',
+    detector_id: 'id',
+    auth_token: 'authToken',
+    max_batch: 'maxBatch',
+    max_body_bytes: 'maxBodyBytes',
+    timeout_ms: 'timeoutMs',
+    model: 'model',
+  };
+  const out = {};
+  for (const v of corpus.vectors) {
+    out[v.id] = await attempt(() => {
+      try {
+        const extra = { [KEYS[v.option]]: v.value };
+        const o = { url: v.url ?? 'https://example.com', timeoutMs: 1000, ...extra };
+        if (v.constructor === 'http_detector') detectors.httpDetector({ model: 'm', ...o });
+        else if (v.constructor === 'sidecar_tokenizer') detectors.sidecarTokenizer(o);
+        else detectors.llmJudge({ transport: async () => ({ json: {} }), rubric: 'wi63-v1', lang: 'en', ...extra });
+        return { verdict: 'accepted' };
+      } catch (e) {
+        if (e instanceof TypeError) return { verdict: 'rejected' };
+        throw e;
+      }
+    });
+  }
+  return out;
+}
+
+// yaml_directives: raw directive gate verdict per vector of corpus/yaml_directives.json (Task 002-06)
+async function evalYamlDirectives() {
+  const corpus = readJson('corpus/yaml_directives.json');
+  const out = {};
+  for (const v of corpus.vectors) {
+    out[v.id] = await attempt(() => ({
+      gate: yamlGateMod.hasYamlDirective(v.text),
+      loader: yamlLoaderVerdict(v),
+    }));
+  }
+  return out;
+}
+
+// Loader verdict of one yaml_directives vector: a contract error (policy: PolicyError with its
+// `code`; rule pack: RangeError) is `rejected`; any other error class is a diff via `$error`.
+function yamlLoaderVerdict(v) {
+  try {
+    if (v.kind === 'policy') core.loadPolicy(v.text);
+    else rulesMod.loadRulePack(v.text);
+    return v.kind === 'policy' ? { rejected: false, code: null } : { rejected: false };
+  } catch (e) {
+    if (v.kind === 'policy' && e instanceof core.PolicyError) return { rejected: true, code: e.code };
+    if (v.kind !== 'policy' && e instanceof RangeError) return { rejected: true };
+    throw e;
+  }
+}
+
+// redos: portable-dialect safety verdict per vector of corpus/redos.json (Task 002-07)
+async function evalRedos() {
+  const corpus = readJson('corpus/redos.json');
+  const out = {};
+  for (const v of corpus.vectors) {
+    out[v.id] = await attempt(() => ({ safe: redosMod.checkRegexSafety(v.pattern).ok }));
+  }
+  return out;
+}
+
+// ---------------------------------------------------------------------------------------------
 const EVALUATORS = {
   canonical_hash: evalCanonicalHash,
   normalize: evalNormalize,
@@ -621,6 +748,11 @@ const EVALUATORS = {
   output: evalOutput,
   tool_policy: evalToolPolicy,
   run_guard: evalRunGuard,
+  schemas: evalSchemas,
+  detector_urls: evalDetectorUrls,
+  detector_options: evalDetectorOptions,
+  yaml_directives: evalYamlDirectives,
+  redos: evalRedos,
   smoke_dataset: evalSmoke,
 };
 

@@ -3,7 +3,7 @@
 `windows` packs `"\\n"`-joined units up to `max_tokens` with strict forward progress, splits giant
 units through `Tokenizer.split_to_token_chunks` (reserving `special_token_overhead`, cutting only
 at code-point boundaries) and recounts every assembled window. The HTTP clients allow only
-`http:`/`https:`, strip URL userinfo, never follow redirects (`follow_redirects=False`), and
+`http:`/`https:`, reject URLs with userinfo at construction (rule C-10 S3), never follow redirects (`follow_redirects=False`), and
 treat every non-`200` (including `3xx`) as an error. Imports nothing from `inguard.core`.
 """
 
@@ -22,7 +22,18 @@ from urllib.parse import urlsplit
 
 import httpx
 
+from inguard._loopback import URL_BAD_CHARS, classify_detector_url
 from inguard._schemas import validate_schema
+from inguard.detectors._options import (
+    check_expected_model_sha256,
+    check_max_batch,
+    check_max_body_bytes,
+    check_max_tokens,
+    check_model,
+    check_revision,
+    check_timeout_ms,
+    exact_str,
+)
 from inguard.detectors.types import (
     DetectOptions,
     DetectorError,
@@ -235,11 +246,8 @@ class OfflineTokenizer:
 # ---------------------------------------------------------------------------
 
 
-_URL_RE = re.compile(r"^(https?)://(?:[^/?#\\@]*@)?([^/?#\\@]+)(?:[/?#].*)?$", re.I | re.S)
-_BAD_URL_CHARS = re.compile(
-    "[\\x00-\\x20\\x7f-\\xa0\\\\\\u1680\\u2000-\\u200a\\u2028\\u2029\\u202f\\u205f\\u3000\\ufeff]"
-)
-_B64TOKEN_RE = re.compile(r"^[A-Za-z0-9\-._~+/]+=*$")
+_URL_RE = re.compile(r"^(https?)://(?:[^/?#\\@]*@)?([^/?#\\@]+)(?:[/?#].*)?\Z", re.I | re.S)
+_B64TOKEN_RE = re.compile(r"[A-Za-z0-9\-._~+/]+=*")  # matched with `fullmatch`: a trailing line feed is rejected
 
 
 def _resolve_endpoint(base: str, path: str) -> str | None:
@@ -248,7 +256,7 @@ def _resolve_endpoint(base: str, path: str) -> str | None:
     Rejects non-`http(s)`, backslashes, whitespace/control characters, an empty host, and a
     leftover `@` in the authority.
     """
-    if not isinstance(base, str) or _BAD_URL_CHARS.search(base) or not _URL_RE.match(base):
+    if not isinstance(base, str) or URL_BAD_CHARS.search(base) or "\\" in base or not _URL_RE.match(base):
         return None
     try:
         parts = urlsplit(base)
@@ -264,18 +272,34 @@ def _resolve_endpoint(base: str, path: str) -> str | None:
     return f"{parts.scheme}://{netloc}{parts.path.rstrip('/')}{path}"
 
 
-def _check_pos_int(name: str, value: object) -> int:
-    if isinstance(value, bool) or not isinstance(value, int) or value < 1:
-        raise ValueError(f"{name} must be a positive integer")
-    return value
+def _exact_url(url: object) -> str:
+    if not issubclass(type(url), str):
+        raise ValueError("url is not an allowed detector URL (rule C-10)")
+    return exact_str(url)  # type: ignore[arg-type]
 
 
-def _check_auth_token(token: str | None) -> str | None:
-    if token is None or token == "":
+def _check_client_url(url: str, allow_insecure_http: object, path: str) -> str:
+    """Construction-time URL rule (C-10): a defect raises `ValueError`; returns the endpoint."""
+    if classify_detector_url(url, allow_insecure_http=allow_insecure_http) == "rejected":
+        raise ValueError("url is not an allowed detector URL (rule C-10)")
+    endpoint = _resolve_endpoint(url, path)
+    if endpoint is None:
+        raise ValueError("url is not an allowed detector URL (rule C-10)")
+    return endpoint
+
+
+def _check_auth_token(token: object) -> str | None:
+    """`None` or `""` mean absent; otherwise an RFC 6750 `b64token`, stored as an exact `str` copy."""
+    if token is None:
         return None
-    if not isinstance(token, str) or not _B64TOKEN_RE.match(token):
+    if not issubclass(type(token), str):
         raise ValueError("auth_token must match RFC 6750 b64token")
-    return token
+    plain = exact_str(token)  # type: ignore[arg-type]
+    if plain == "":
+        return None
+    if not _B64TOKEN_RE.fullmatch(plain):
+        raise ValueError("auth_token must match RFC 6750 b64token")
+    return plain
 
 
 def _seconds(timeout_ms: object) -> float:
@@ -402,14 +426,25 @@ class SidecarTokenizer:
     """HTTP tokenizer calling `POST /v1/tokenize` on `inguard.sidecar`.
 
     Failures raise `TokenizerError` (`tokenizer_error`, `tokenizer_timeout`, `sidecar_401`,
-    `sidecar_413`, `sidecar_5xx`, `window_exceeds_max_tokens`). An invalid (non-`http(s):`) URL
-    fails on the first call, not at construction. Batches are bounded by `max_batch` texts and
+    `sidecar_413`, `sidecar_5xx`, `window_exceeds_max_tokens`). A static URL defect, or a remote
+    `http:` URL without `allow_insecure_http=True`, raises `ValueError` at construction (rule
+    C-10); a response whose `model_sha256` differs from `expected_model_sha256` raises
+    `tokenizer_error`. Batches are bounded by `max_batch` texts and
     `max_body_bytes` of serialized UTF-8; a single text over the byte budget raises
     `sidecar_413` without a request.
 
+    Keyword-only `allow_insecure_http` (rule C-10 opt-in for a remote `http:` URL; only `True`
+    waives, any non-boolean value other than `None` is a `ValueError`) and `expected_model_sha256` (64
+    lowercase hex) are validated at construction and stored read-only.
+
     Raises:
-        ValueError: At construction, for an `auth_token` that is not an RFC 6750 `b64token` or a
-            non-positive-integer `max_batch` / `max_body_bytes`.
+        ValueError: At construction, for a URL rejected by rule C-10 (static defect, or remote
+            `http:` without `allow_insecure_http=True`), a non-boolean `allow_insecure_http`, an
+            `expected_model_sha256` that is not 64 lowercase hex, an `auth_token` that is not an
+            RFC 6750 `b64token` (a trailing line feed is rejected), a `timeout_ms` that is not a positive
+            integer of at most `2**31 - 1` (default 5000; `None` is rejected), or a `max_batch` /
+            `max_body_bytes` that is not a positive safe integer (an `int` from 1 to `2**53 - 1`; `None` is
+            rejected). A non-`str` `url` is rejected; `url` is stored as an exact `str` copy.
     """
 
     def __init__(
@@ -419,13 +454,31 @@ class SidecarTokenizer:
         auth_token: str | None = None,
         max_batch: int = _DEFAULT_TOKENIZE_BATCH,
         max_body_bytes: int = _DEFAULT_MAX_BODY_BYTES,
+        *,
+        allow_insecure_http: bool | None = False,
+        expected_model_sha256: str | None = None,
     ) -> None:
+        url = _exact_url(url)  # exact `str` copy: a `str` subclass cannot lie about `len` or `find` (rule C-11)
         self.url = url
-        self.timeout_ms = timeout_ms
+        self.timeout_ms = check_timeout_ms(timeout_ms)  # exact `int` copy (rule C-11)
+        # Stored privately (no post-construction bypass), validated below (rule C-10).
+        self._allow_insecure_http = allow_insecure_http
+        self._expected_model_sha256 = expected_model_sha256
+        check_expected_model_sha256(expected_model_sha256)
         self.auth_token = _check_auth_token(auth_token)
-        self.max_batch = _check_pos_int("max_batch", max_batch)
-        self.max_body_bytes = _check_pos_int("max_body_bytes", max_body_bytes)
-        self._endpoint = _resolve_endpoint(url, "/v1/tokenize")
+        self.max_batch = check_max_batch(max_batch)
+        self.max_body_bytes = check_max_body_bytes(max_body_bytes)
+        self._endpoint: str | None = _check_client_url(url, allow_insecure_http, "/v1/tokenize")
+
+    @property
+    def allow_insecure_http(self) -> bool | None:
+        """Opt-in for a remote `http:` URL (rule C-10); read-only."""
+        return self._allow_insecure_http
+
+    @property
+    def expected_model_sha256(self) -> str | None:
+        """Expected 64-lowercase-hex model digest (rule C-10); read-only."""
+        return self._expected_model_sha256
 
     def _plan(self, texts: Sequence[str]) -> list[tuple[int, int]]:
         plan = _plan_batches(texts, self.max_batch, self.max_body_bytes)
@@ -471,6 +524,8 @@ class SidecarTokenizer:
         overhead: int = body["special_token_overhead"]
         if len(counts) != len(texts):
             raise bad("counts length")
+        if self._expected_model_sha256 is not None and self._expected_model_sha256 != body["model_sha256"]:
+            raise bad("model_sha256 differs from expected_model_sha256")
         if pin and pin[0] != body["model_sha256"]:
             raise bad("model_sha256 changed")
         pin[:] = [body["model_sha256"]]
@@ -786,9 +841,22 @@ class HttpDetector:
     windows and `max_body_bytes` of serialized UTF-8; a single window over the byte budget
     yields `sidecar_413` without a request.
 
+    Keyword-only `allow_insecure_http` and `expected_model_sha256` follow `SidecarTokenizer`. A
+    response whose `model_sha256` differs from `expected_model_sha256` yields `sidecar_error` and
+    no findings.
+
     Raises:
-        ValueError: At construction, for an `auth_token` that is not an RFC 6750 `b64token` or a
-            non-positive-integer `max_batch` / `max_body_bytes` / `max_tokens`.
+        ValueError: At construction, for a URL rejected by rule C-10, a non-boolean
+            `allow_insecure_http`, an `expected_model_sha256` that is not 64 lowercase hex, an
+            `auth_token` that is not an RFC 6750 `b64token`, a `revision` that is not a single-line
+            identifier of 1..128 code points, a `max_tokens` that is not a positive safe integer, a
+            `timeout_ms` that is not a positive integer of at most `2**31 - 1` (default 5000), a `model`
+            that is not a single-line identifier of 1..128 code points (the default `revision`, part of the
+            id), a `max_batch` / `max_body_bytes` that is not a positive safe integer, or a non-`str`
+            `url` (stored as an exact `str` copy; a trailing line feed in `auth_token` is rejected).
+            `None` means absent for `auth_token`, `revision`,
+            `allow_insecure_http` and `expected_model_sha256`; `None` `max_tokens`, `timeout_ms`,
+            `max_batch` and `max_body_bytes` are rejected (rule C-11).
     """
 
     def __init__(
@@ -801,17 +869,38 @@ class HttpDetector:
         revision: str | None = None,
         max_tokens: int = _DEFAULT_MAX_TOKENS,
         max_body_bytes: int = _DEFAULT_MAX_BODY_BYTES,
+        *,
+        allow_insecure_http: bool | None = False,
+        expected_model_sha256: str | None = None,
     ) -> None:
+        url = _exact_url(url)  # exact `str` copy: a `str` subclass cannot lie about `len` or `find` (rule C-11)
         self.url = url
+        model = check_model(model)  # exact `str` copy (rule C-11)
         self.model = model
-        self.timeout_ms = timeout_ms
+        self.timeout_ms = check_timeout_ms(timeout_ms)  # exact `int` copy (rule C-11)
+        # Stored privately (no post-construction bypass), validated below (rule C-10).
+        self._allow_insecure_http = allow_insecure_http
+        self._expected_model_sha256 = expected_model_sha256
+        check_expected_model_sha256(expected_model_sha256)
         self.auth_token = _check_auth_token(auth_token)
-        self.max_batch = _check_pos_int("max_batch", max_batch)
-        self.max_body_bytes = _check_pos_int("max_body_bytes", max_body_bytes)
+        self.max_batch = check_max_batch(max_batch)
+        self.max_body_bytes = check_max_body_bytes(max_body_bytes)
         self._id = _sanitize_id(model)
+        if revision is not None:
+            revision = check_revision(revision)  # exact `str` copy, stored below
         self._revision = revision if revision is not None else model
-        self._max_tokens = _check_pos_int("max_tokens", max_tokens)
-        self._endpoint = _resolve_endpoint(url, "/v1/score")
+        self._max_tokens = check_max_tokens(max_tokens)  # exact `int` copy
+        self._endpoint: str | None = _check_client_url(url, allow_insecure_http, "/v1/score")
+
+    @property
+    def allow_insecure_http(self) -> bool | None:
+        """Opt-in for a remote `http:` URL (rule C-10); read-only."""
+        return self._allow_insecure_http
+
+    @property
+    def expected_model_sha256(self) -> str | None:
+        """Expected 64-lowercase-hex model digest (rule C-10); read-only."""
+        return self._expected_model_sha256
 
     @property
     def id(self) -> str:
@@ -904,6 +993,13 @@ class HttpDetector:
                 if not validate_schema("sidecar-score", r.body, "score_response").ok:
                     return result("sidecar_error")
                 body = r.body
+                if (
+                    self._expected_model_sha256 is not None
+                    and self._expected_model_sha256 != body["model_sha256"]
+                ):
+                    findings.clear()
+                    meta.clear()
+                    return result("sidecar_error")
                 if (
                     len(body["scores"]) != len(batch)
                     or len(body["latencies_ms"]) != len(batch)

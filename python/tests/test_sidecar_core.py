@@ -12,16 +12,19 @@ import socket
 import subprocess
 import sys
 import time
+from typing import Any
 
-from fixtures.make_synthetic_onnx import SyntheticModelArtifacts, build_synthetic_model_dir
+from synthetic.make_synthetic_onnx import SyntheticModelArtifacts, build_synthetic_model_dir
 import httpx
 import pytest
+from _timing import min_cpu_ms_within
 from starlette.testclient import TestClient
 from tokenizers import Tokenizer
 
 from inguard._schemas import validate_schema
 from inguard.sidecar import (
     DEFAULT_HORIZON_MODEL_SHA256,
+    DEFAULT_HORIZON_TOKENIZER_SHA256,
     DEFAULT_MODEL_FILE,
     SidecarConfig,
     SidecarError,
@@ -83,7 +86,7 @@ def test_unit_tampered_tokenizer_fails(art: SyntheticModelArtifacts) -> None:
     art.tokenizer_path.write_bytes(art.tokenizer_path.read_bytes() + b" ")
     with pytest.raises(SidecarError) as exc:
         verify_model_artifacts(_cfg(art))
-    assert _code(exc) == "model_sha256_mismatch"
+    assert _code(exc) == "tokenizer_sha256_mismatch"
 
 
 @pytest.mark.parametrize("bad", ["", "   ", "abc", "z" * 64, "0" * 63, "0" * 65])
@@ -95,7 +98,7 @@ def test_unit_blank_or_malformed_digest_fails_closed(
     assert _code(exc) == "model_sha256_mismatch"
     with pytest.raises(SidecarError) as exc2:
         verify_model_artifacts(_cfg(art, expected_tokenizer_sha256=bad))
-    assert _code(exc2) == "model_sha256_mismatch"
+    assert _code(exc2) == "tokenizer_sha256_invalid"
 
 
 def test_unit_default_digest_is_horizon_so_synthetic_fails(art: SyntheticModelArtifacts) -> None:
@@ -149,7 +152,7 @@ def test_unit_config_from_env_defaults_and_overrides(
     assert cfg.model_dir == Path("/env/dir")
     assert cfg.model_file == "onnx/model_quantized.onnx"
     assert cfg.expected_model_sha256 == DEFAULT_HORIZON_MODEL_SHA256
-    assert cfg.expected_tokenizer_sha256 is None
+    assert cfg.expected_tokenizer_sha256 == DEFAULT_HORIZON_TOKENIZER_SHA256
     assert (cfg.max_windows, cfg.max_tokenize_texts, cfg.max_concurrency) == (128, 256, 1)
     # CLI override wins over env
     assert config_from_env(model_dir=str(art.model_dir)).model_dir == art.model_dir
@@ -198,6 +201,7 @@ def test_unit_cli_success_serves_with_cli_overrides(
     monkeypatch.setattr(sidecar_main, "_serve", lambda app, host, port: calls.append((app, host, port)))
     monkeypatch.setenv("INGUARD_MODEL_DIR", "/does/not/exist")
     monkeypatch.setenv("INGUARD_MODEL_SHA256", art.model_sha256)
+    monkeypatch.setenv("INGUARD_TOKENIZER_SHA256", art.tokenizer_sha256)
     monkeypatch.setenv("INGUARD_MODEL_FILE", art.model_rel_path)
     assert sidecar_main.main(["--model-dir", str(art.model_dir), "--port", "9191"]) == 0
     assert len(calls) == 1
@@ -274,6 +278,7 @@ def test_e2e_real_subprocess_boot_and_zero_network(art: SyntheticModelArtifacts)
         {
             "HF_HUB_OFFLINE": "0",
             "INGUARD_MODEL_SHA256": art.model_sha256,
+            "INGUARD_TOKENIZER_SHA256": art.tokenizer_sha256,
             "INGUARD_MODEL_FILE": art.model_rel_path,
             "HTTPS_PROXY": "http://127.0.0.1:1",
             "HTTP_PROXY": "http://127.0.0.1:1",
@@ -692,8 +697,9 @@ def test_e2e_big_window_does_not_stall_healthz(art: SyntheticModelArtifacts) -> 
 
     Measured: with the reviewer's real-model text, per-text `encode` stalled the main thread
     ~1 s vs ~9 ms for `encode_batch`. The synthetic WordPiece tokenizer does NOT reproduce the
-    stall (measured 2-17 ms for both calls on 2 MB inputs), so the stall bound (0.25 s) is only
-    a smoke check here; the deterministic guard is that single-text `encode` is never called.
+    stall (measured 2-17 ms for both calls on 2 MB inputs), so the stall bound is a relative
+    smoke check (0.2 s plus ten times the median poll-iteration gap of a trivial Starlette control app); the
+    deterministic guard for the known cause is that single-text `encode` is never called.
     Polling starts only once the worker has entered tokenization.
     """
     cfg = _cfg(art)
@@ -704,6 +710,26 @@ def test_e2e_big_window_does_not_stall_healthz(art: SyntheticModelArtifacts) -> 
     done = threading.Event()
     result: list[int] = []
     with TestClient(create_app(cfg, model)) as client:
+        # Control independent of the product: a trivial Starlette app driven through TestClient with the
+        # same poll loop (request + 5 ms sleep), so the bound scales with host load but a stall in the
+        # product's /healthz or middleware cannot raise it.
+        from starlette.applications import Starlette
+        from starlette.responses import JSONResponse
+        from starlette.routing import Route
+
+        async def _ping(_request: Any) -> JSONResponse:
+            return JSONResponse({"status": "ok"})
+
+        with TestClient(Starlette(routes=[Route("/healthz", _ping)])) as ctl:
+            gaps: list[float] = []
+            prev = time.perf_counter()
+            for _ in range(15):
+                assert ctl.get("/healthz").status_code == 200
+                time.sleep(0.005)
+                now = time.perf_counter()
+                gaps.append(now - prev)
+                prev = now
+        control = sorted(gaps)[len(gaps) // 2]  # median poll-iteration gap
 
         def post() -> None:
             result.append(client.post("/v1/score", json={"windows": [big]}).status_code)
@@ -714,27 +740,38 @@ def test_e2e_big_window_does_not_stall_healthz(art: SyntheticModelArtifacts) -> 
         assert spy.entered.wait(30)
         worst = 0.0
         n = 0
+        prev = time.perf_counter()
         while not done.is_set():
-            t0 = time.perf_counter()
             assert client.get("/healthz").status_code == 200
-            worst = max(worst, time.perf_counter() - t0)
-            n += 1
             time.sleep(0.005)
+            # End-to-end gap between iterations, sleep included: a stall inside the sleep is measured too.
+            now = time.perf_counter()
+            worst = max(worst, now - prev)
+            prev = now
+            n += 1
         t.join(30)
     assert result == [400]
     assert spy.encode_calls == 0, "must use encode_batch (GIL-releasing), not encode"
-    assert worst < 0.25, f"/healthz stalled {worst * 1000:.0f} ms"
+    # The counted check above (encode_calls == 0) pins the known cause; this relative bound catches a
+    # GIL/event-loop stall from any other cause without depending on absolute host speed.
+    bound = 0.2 + 10 * control
+    assert worst < bound, f"/healthz stalled {worst * 1000:.0f} ms (bound {bound * 1000:.0f} ms, control gap {control * 1000:.1f} ms)"
 
 
 def test_e2e_huge_batch_rejected_before_schema_validation(client: TestClient) -> None:
     """M1: 500k empty strings -> batch_too_large quickly (limit check precedes validation)."""
     for route, key in (("/v1/score", "windows"), ("/v1/tokenize", "texts")):
         raw = b'{"' + key.encode() + b'": [' + b",".join([b'""'] * 500_000) + b"]}"
-        t0 = time.perf_counter()
-        r = client.post(route, content=raw, headers={"content-type": "application/json"})
-        elapsed = time.perf_counter() - t0
+        responses: list[Any] = []
+
+        def post(route: str = route, raw: bytes = raw) -> None:
+            responses.append(client.post(route, content=raw, headers={"content-type": "application/json"}))
+
+        # CPU time (all threads of the process), minimum over up to 4 requests; 500 ms budget unchanged.
+        elapsed_ms = min_cpu_ms_within(post, 500.0)
+        r = responses[-1]
         assert (r.status_code, r.json()) == (400, {"error": "batch_too_large"})
-        assert elapsed < 0.5, f"{route}: {elapsed:.2f}s"
+        assert elapsed_ms < 500.0, f"{route}: {elapsed_ms:.0f}ms cpu"
 
 
 def test_e2e_nonfinite_logits_return_500_without_traceback(
@@ -866,23 +903,6 @@ def test_unit_loaded_model_requires_session_and_tokenizer() -> None:
         LoadedModel(model_sha256="0" * 64, tokenizer_sha256="0" * 64)  # type: ignore[call-arg]
 
 
-def test_unit_tokenizer_unpinned_warning_event(
-    art: SyntheticModelArtifacts, caplog: pytest.LogCaptureFixture
-) -> None:
-    with caplog.at_level(logging.DEBUG):
-        with TestClient(create_app(_cfg(art, expected_tokenizer_sha256=None))):
-            pass
-    ev = [json.loads(r.getMessage()) for r in caplog.records if r.name.startswith("inguard.sidecar")]
-    unpinned = [e for e in ev if e["event"] == "tokenizer_unpinned"]
-    assert len(unpinned) == 1
-    assert [r for r in caplog.records if "tokenizer_unpinned" in r.getMessage()][0].levelno == logging.WARNING
-    caplog.clear()
-    with caplog.at_level(logging.DEBUG):
-        with TestClient(create_app(_cfg(art))):
-            pass
-    assert not any("tokenizer_unpinned" in r.getMessage() for r in caplog.records)
-
-
 def _startup_failed_line(err: str) -> dict[str, object]:
     lines = [ln for ln in err.splitlines() if '"startup_failed"' in ln]
     assert len(lines) == 1, err
@@ -892,8 +912,7 @@ def _startup_failed_line(err: str) -> dict[str, object]:
 def _boot_env(mp: pytest.MonkeyPatch, art: SyntheticModelArtifacts, tok_sha: str | None = None) -> None:
     mp.setenv("INGUARD_MODEL_SHA256", art.model_sha256)
     mp.setenv("INGUARD_MODEL_FILE", art.model_rel_path)
-    if tok_sha is not None:
-        mp.setenv("INGUARD_TOKENIZER_SHA256", tok_sha)
+    mp.setenv("INGUARD_TOKENIZER_SHA256", art.tokenizer_sha256 if tok_sha is None else tok_sha)
     mp.setattr(sidecar_main, "_serve", lambda *a, **k: pytest.fail("must not bind"))
 
 

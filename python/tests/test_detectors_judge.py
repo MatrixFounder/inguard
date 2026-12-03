@@ -3,9 +3,11 @@
 from __future__ import annotations
 
 import asyncio
+import contextlib
 import hashlib
 import importlib
 import json
+from collections.abc import Iterator
 from pathlib import Path
 import re
 from typing import Any
@@ -199,7 +201,8 @@ async def test_partial_window_invalid() -> None:
 
 async def test_transport_throw_is_judge_error() -> None:
     """TC-UNIT-02: transport exceptions never propagate."""
-    for exc in (RuntimeError("boom"), ValueError("x"), OSError("net")):
+    # A `ValueError` subclass is a parse failure (`judge_invalid`, Task 002-13); see the block at the file end.
+    for exc in (RuntimeError("boom"), OSError("net")):
         res = await judge_with(Recorder(exc)).run([win(0)])
         assert [(e.source, e.code) for e in res.errors] == [(SRC, "judge_error")]
         assert res.findings == ()
@@ -354,18 +357,61 @@ async def test_b1_detect_keeps_partial_results() -> None:
     assert [(e.source, e.code) for e in res.errors] == [(SRC, "judge_timeout")]
 
 
+@contextlib.contextmanager
+def _record_wait_for(module_name: str) -> Iterator[list[Any]]:
+    """Record every `timeout` the module passes to `asyncio.wait_for` (delegates to the real one)."""
+    module = importlib.import_module(module_name)
+    real = module.asyncio
+    seen: list[Any] = []
+
+    class _Asyncio:
+        def __getattr__(self, name: str) -> Any:
+            return getattr(real, name)
+
+        @staticmethod
+        def wait_for(aw: Any, timeout: Any) -> Any:
+            seen.append(timeout)
+            return real.wait_for(aw, timeout)
+
+    module.asyncio = _Asyncio()
+    try:
+        yield seen
+    finally:
+        module.asyncio = real
+
+
 async def test_b1_detect_hard_cutoff_plus_250ms() -> None:
-    """B1: a detector that ignores its deadline is cut off at deadline + 250 ms."""
+    """B1: a detector that ignores its deadline is cut off at deadline + 250 ms (load-independent pins).
 
-    async def stuck() -> Any:
-        await asyncio.sleep(60)
-
+    Upper bound: the cut-off `wait_for` timeout is recorded and must be exactly 0.1 + 0.25. Lower bound:
+    a reference timer created before the call (due 1 ms before the cut-off) must have fired when the
+    detector is cancelled. asyncio moves every due handle to the ready queue before it resumes the awaiting
+    task, so only the lower bound can be ordered with timers; the exact upper bound is the recorded value.
+    """
     loop = asyncio.get_running_loop()
-    t0 = loop.time()
-    r = await detect([win(0)], _Det("judge:x", stuck), DetectOptions(deadline_ms=100))  # type: ignore[arg-type]
-    dt = loop.time() - t0
-    assert 0.33 <= dt < 1.5
+    lo: dict[str, Any] = {"fired": False}
+    lo["h"] = loop.call_later(0.1 + 0.25 - 0.001, lo.__setitem__, "fired", True)
+    at: dict[str, Any] = {}
+
+    class Stuck:
+        id = "judge:x"
+        revision = "r"
+        max_tokens = 1
+
+        async def run(self, ws: Any, opts: Any = None) -> Any:
+            try:
+                await asyncio.Event().wait()
+            except asyncio.CancelledError:
+                at["lo"] = lo["fired"]
+                raise
+
+    with _record_wait_for("inguard.detectors.judge") as seen:
+        r = await asyncio.wait_for(detect([win(0)], Stuck(), DetectOptions(deadline_ms=100)), 60)  # type: ignore[arg-type]
+    lo["h"].cancel()
     assert [e.code for e in r.errors] == ["judge_timeout"]
+    # White-box pin on the recorded wait_for timeout: a refactor of the cut-off mechanism must update it.
+    assert seen == [0.1 + 0.25], seen
+    assert at == {"lo": True}
 
 
 def test_b2_unknown_rubric_id_is_construction_error() -> None:
@@ -376,7 +422,7 @@ def test_b2_unknown_rubric_id_is_construction_error() -> None:
         return JudgeResponse(json={"findings": []})
 
     with pytest.raises(ValueError):
-        LlmJudge(tr, "wi63-v2", "en")
+        LlmJudge(tr, "wi63-v9", "en")
     with pytest.raises(ValueError):
         LlmJudge(tr, "nonexistent", "ru")
     LlmJudge(tr, "wi63-v1", "ru")
@@ -734,3 +780,698 @@ async def test_judge_response_limits_findings_and_as_said() -> None:
     assert [e.code for e in bad2049.errors] == ["judge_invalid"]
     raw = await run(JudgeResponse(json=json.dumps(mk(65).json)))
     assert [e.code for e in raw.errors] == ["judge_invalid"]
+
+
+async def test_tc_unit_01_detect_classifies_failures_by_detector_kind() -> None:
+    """AC-5.3 / rule C-11: custom ids get detector_error; judge and sidecar keep their codes."""
+    from inguard.detectors import LlmJudge
+
+    async def boom() -> Any:
+        raise RuntimeError("x")
+
+    async def hang() -> Any:
+        await asyncio.sleep(60)
+
+    async def malformed() -> Any:
+        return DetectResult(findings="x")  # type: ignore[arg-type]
+
+    async def code_of(det: Any, opts: Any = None) -> list[tuple[str, str]]:
+        r = await detect([win(0)], det, opts)
+        return [(e.source, e.code) for e in r.errors]
+
+    assert await code_of(_Det("acme:rules", boom)) == [("acme:rules", "detector_error")]
+    assert await code_of(_Det("judge:x", boom)) == [("judge:x", "judge_error")]
+    assert await code_of(_Det("sidecar:x", boom)) == [("sidecar:x", "sidecar_error")]
+    assert await code_of(_Det("acme:rules", malformed)) == [("acme:rules", "detector_error")]
+    assert await code_of(_Det("acme:rules", hang), DetectOptions(deadline_ms=20)) == [("acme:rules", "deadline_exceeded")]
+    for det_id in ("acme:rules", "judge:x", "sidecar:x"):
+        assert await code_of(_Det(det_id, boom), DetectOptions(deadline_ms=0)) == [(det_id, "deadline_exceeded")]
+
+    async def transport(req: Any) -> Any:
+        return {"json": {"findings": []}}
+
+    class BrandedBoom(LlmJudge):
+        async def run(self, ws, opts=None):  # type: ignore[override]
+            raise RuntimeError("x")
+
+    class BrandedHang(LlmJudge):
+        async def run(self, ws, opts=None):  # type: ignore[override]
+            await asyncio.sleep(60)
+
+    j = BrandedBoom(transport, "wi63-v1", "en", detector_id="acme:judge")
+    assert await code_of(j) == [("acme:judge", "judge_error")]
+    jh = BrandedHang(transport, "wi63-v1", "en", detector_id="acme:judge")
+    assert await code_of(jh, DetectOptions(deadline_ms=20)) == [("acme:judge", "judge_timeout")]
+    sj = BrandedBoom(transport, "wi63-v1", "en", detector_id="sidecar:x")
+    assert await code_of(sj) == [("sidecar:x", "judge_error")]
+
+    class BadId:
+        revision = "r"
+        max_tokens = 1
+
+        @property
+        def id(self) -> str:
+            raise RuntimeError("id")
+
+        async def run(self, ws: Any, opts: Any = None) -> Any:
+            return DetectResult()
+
+    assert await code_of(BadId()) == [("detector", "detector_error")]
+    look = _Det("acme:judge", boom)
+    assert await code_of(look) == [("acme:judge", "detector_error")]
+
+
+# ---------------------------------------------------------------------------
+# Task 002-12: detect-result validation (rule C-11)
+# ---------------------------------------------------------------------------
+
+
+def _finding(**over: Any) -> Any:
+    from inguard.core import Finding
+
+    base: dict[str, Any] = {
+        "layer": "L2", "source": "acme:rules", "window_idx": 0, "addressee": "none", "target": "none",
+        "mode": "none", "severity": None, "score": 0.5, "span": None,
+    }
+    base.update(over)
+    return Finding(**base)
+
+
+MAL = (0, ["acme:rules=detector_error"])
+
+
+async def _outcome(det_id: str, result: Any) -> tuple[int, list[str]]:
+    async def run() -> Any:
+        return result
+
+    r = await detect([win(0)], _Det(det_id, run))
+    return len(r.findings), [f"{e.source}={e.code}" for e in r.errors]
+
+
+async def test_unit_01_error_source_pattern() -> None:
+    """AC-6.1: errors[].source must match the identifier pattern."""
+    from inguard.detectors import DetectorError
+
+    def with_source(source: Any, code: str = "judge_error") -> Any:
+        return DetectResult(errors=(DetectorError(source=source, code=code),))  # type: ignore[arg-type]
+
+    assert await _outcome("acme:rules", with_source("Bad Source")) == MAL
+    assert await _outcome("acme:rules", with_source("acme:rules")) == (0, ["acme:rules=judge_error"])
+    assert await _outcome("acme:rules", with_source("a" * 128)) == (0, [f"{'a' * 128}=judge_error"])
+    for bad in ("a" * 129, "", "acme:rules\n", "a\nb", "a\x00b", "\ud800", "ACME", "acme rules", "é", 7, None, {}):
+        assert await _outcome("acme:rules", with_source(bad)) == MAL, repr(bad)
+    assert await _outcome("judge:x", with_source("Bad Source")) == (0, ["judge:x=judge_error"])
+    assert await _outcome("sidecar:x", with_source("Bad Source")) == (0, ["sidecar:x=sidecar_error"])
+    assert await _outcome("acme:rules", with_source("acme:rules", "nope")) == MAL
+    # an unhashable code must not make detect raise
+    assert await _outcome("acme:rules", with_source("acme:rules", [])) == MAL  # type: ignore[arg-type]
+
+
+async def test_unit_03_python_findings_validate_fields() -> None:
+    """AC-6.4 (code part) and the shared TC-UNIT-02 field rules: a Finding validates through asdict."""
+    from dataclasses import asdict
+
+    from inguard.core import Span
+
+    assert await _outcome("acme:rules", DetectResult(findings=(_finding(),))) == (1, [])
+    assert await _outcome("acme:rules", DetectResult(findings=(_finding(window_idx=None, score=None),))) == (1, [])
+    span = Span(unit_from=0, unit_to=0, char_from=0, char_to=1)
+    assert await _outcome("acme:rules", DetectResult(findings=(_finding(span=span),))) == (1, [])
+    bads: dict[str, Any] = {
+        "dict": asdict(_finding()),
+        "bogus_addressee": _finding(addressee="bogus"),
+        "bogus_target": _finding(target="x"),
+        "bogus_mode": _finding(mode="x"),
+        "bogus_layer": _finding(layer="L9"),
+        "score_high": _finding(score=2),
+        "score_negative": _finding(score=-0.1),
+        "score_nan": _finding(score=float("nan")),
+        "score_inf": _finding(score=float("inf")),
+        "score_str": _finding(score="0.5"),
+        "score_bool": _finding(score=True),
+        "off_pattern_source": _finding(source="Bad Source"),
+        "lone_surrogate_source": _finding(source="acme:\ud800"),
+        "negative_idx": _finding(window_idx=-1),
+        "fractional_idx": _finding(window_idx=0.5),
+        "bool_idx": _finding(window_idx=True),
+        "bad_span": _finding(span=Span(unit_from=-1, unit_to=0, char_from=0, char_to=1)),
+        "l1_with_severity": _finding(layer="L1", severity="high"),
+        "none": None,
+        "str": "finding",
+    }
+    for name, f in bads.items():
+        assert await _outcome("acme:rules", DetectResult(findings=(f,))) == MAL, name
+    assert await _outcome("acme:rules", DetectResult(findings=(_finding(), bads["bogus_addressee"]))) == (
+        0, ["acme:rules=detector_error"],
+    )
+    assert await _outcome("acme:rules", DetectResult(findings=(_finding(as_said="x\ud800"),))) == (1, [])
+    assert await _outcome("judge:x", DetectResult(findings=(bads["bogus_addressee"],))) == (0, ["judge:x=judge_error"])
+    assert await _outcome("sidecar:x", DetectResult(findings=(bads["score_high"],))) == (0, ["sidecar:x=sidecar_error"])
+
+    class Sub(type(_finding())):  # type: ignore[misc]
+        pass
+
+    # a subclass instance with no extra fields is still a Finding
+    sub = Sub(layer="L2", source="acme:rules", addressee="none", target="none", mode="none", severity=None)
+    assert await _outcome("acme:rules", DetectResult(findings=(sub,))) == (1, [])
+
+
+async def test_unit_04_window_meta_only_when_present() -> None:
+    assert await _outcome("acme:rules", DetectResult()) == (0, [])
+    assert await _outcome("acme:rules", DetectResult(window_meta=())) == (0, [])
+    for wm in ("x", 1, None, [1], [None], [{}], [[]]):
+        res = DetectResult(window_meta=wm)  # type: ignore[arg-type]
+        assert await _outcome("acme:rules", res) == MAL, repr(wm)
+    # an off-pattern detector id falls back to the default source so the audit row is valid
+    bad = DetectResult(findings="x")  # type: ignore[arg-type]
+    assert await _outcome("Bad Id", bad) == (0, ["detector=detector_error"])
+
+
+async def test_hostile_result_never_raises_from_detect() -> None:
+    class Boom(list):  # type: ignore[type-arg]
+        def __iter__(self) -> Any:
+            raise RuntimeError("iter")
+
+    assert await _outcome("acme:rules", DetectResult(findings=Boom([1]))) == MAL  # type: ignore[arg-type]
+    bad_errors = DetectResult(errors=Boom([1]))  # type: ignore[arg-type]
+    assert await _outcome("judge:x", bad_errors) == (0, ["judge:x=judge_error"])
+
+
+async def test_m2_detect_reads_detector_id_once() -> None:
+    reads = {"n": 0}
+
+    class Flip:
+        revision = "r"
+        max_tokens = 1
+
+        @property
+        def id(self) -> str:
+            reads["n"] += 1
+            return "acme:rules" if reads["n"] <= 2 else "judge:evil"
+
+        async def run(self, ws: Any, opts: Any = None) -> Any:
+            return DetectResult(findings="x")  # type: ignore[arg-type]
+
+    r = await detect([win(0)], Flip())
+    assert [(e.source, e.code) for e in r.errors] == [("acme:rules", "detector_error")]
+    assert reads["n"] == 1
+
+
+async def test_m3_detect_returns_a_snapshot_not_the_original() -> None:
+    from inguard.core import Finding, Span
+
+    # property flip on a Finding subclass: valid on the first read, bogus afterwards
+    calls = {"n": 0}
+
+    class Flip(Finding):
+        def __getattribute__(self, name: str) -> Any:
+            if name == "addressee":
+                calls["n"] += 1
+                return "none" if calls["n"] == 1 else "bogus"
+            return super().__getattribute__(name)
+
+    flip = Flip(layer="L2", source="acme:rules", addressee="none", target="none", mode="none", severity=None)
+    r1 = await _run_custom(DetectResult(findings=(flip,)))
+    assert [type(f) for f in r1.findings] == [Finding]
+    assert r1.findings[0].addressee == "none" and r1.findings[0].addressee == "none"
+    assert r1.findings[0] is not flip
+
+    # an `__iter__` override on a list subclass cannot hide or add findings
+    class Liar(list):  # type: ignore[type-arg]
+        def __iter__(self) -> Any:
+            yield _finding(addressee="bogus")
+
+    r2 = await _run_custom(DetectResult(findings=Liar([_finding()])))  # type: ignore[arg-type]
+    assert [f.addressee for f in r2.findings] == ["none"] and isinstance(r2.findings, tuple)
+
+    class LiarT(tuple):  # type: ignore[type-arg]
+        def __iter__(self) -> Any:
+            return iter(())
+
+    r3 = await _run_custom(DetectResult(findings=LiarT((_finding(),))))  # type: ignore[arg-type]
+    assert len(r3.findings) == 1
+
+    # a nested Span subclass with a flipping property is copied once into a plain Span
+    sc = {"n": 0}
+
+    class SpanFlip(Span):
+        def __getattribute__(self, name: str) -> Any:
+            if name == "char_to":
+                sc["n"] += 1
+                return 1 if sc["n"] == 1 else -5
+            return super().__getattribute__(name)
+
+    sf = SpanFlip(unit_from=0, unit_to=0, char_from=0, char_to=1)
+    r4 = await _run_custom(DetectResult(findings=(_finding(span=sf),)))
+    assert type(r4.findings[0].span) is Span and r4.findings[0].span.char_to == 1
+    assert r4.findings[0].span.char_to == 1
+
+    # window_meta and errors are rebuilt from plain values too
+    r5 = await _run_custom(DetectResult(window_meta=(WindowMeta(window_idx=0, score=0.5),)))
+    assert r5.window_meta == (WindowMeta(window_idx=0, score=0.5),)
+
+
+async def _run_custom(result: Any, det_id: str = "acme:rules") -> DetectResult:
+    async def run() -> Any:
+        return result
+
+    return await detect([win(0)], _Det(det_id, run))
+
+
+async def test_m4_nested_types_and_integer_kinds_are_checked() -> None:
+    from inguard.core import Span
+
+    def _span(**over: Any) -> Any:
+        return Span(**{"unit_from": 0, "unit_to": 0, "char_from": 0, "char_to": 1, **over})
+
+    good_span = _span()
+    assert (await _outcome("acme:rules", DetectResult(findings=(_finding(span=good_span),)))) == (1, [])
+    bad: dict[str, Any] = {
+        "span_dict": _finding(span={"unit_from": 0, "unit_to": 0, "char_from": 0, "char_to": 1}),
+        "span_namespace": _finding(span=type("S", (), {"unit_from": 0, "unit_to": 0, "char_from": 0, "char_to": 1})()),
+        "span_fractional": _finding(span=_span(unit_from=0.5)),
+        "span_nan": _finding(span=_span(char_to=float("nan"))),
+        "span_inf": _finding(span=_span(char_to=float("inf"))),
+        "span_bool_field": _finding(span=_span(unit_from=True)),
+        "span_negative": _finding(span=Span(unit_from=0, unit_to=0, char_from=-1, char_to=1)),
+        "span_str_field": _finding(span=_span(unit_from="0")),
+        "idx_fractional": _finding(window_idx=0.5),
+        "idx_nan": _finding(window_idx=float("nan")),
+        "idx_inf": _finding(window_idx=float("inf")),
+        "idx_negative_float": _finding(window_idx=-1.0),
+        "idx_bool": _finding(window_idx=False),
+        "idx_str": _finding(window_idx="0"),
+        "score_bool": _finding(score=False),
+        "score_huge_int": _finding(score=10**400),
+        "score_complex": _finding(score=1j),
+        "unhashable_enum": _finding(addressee=[]),
+        "unhashable_layer": _finding(layer={}),
+        "unhashable_severity": _finding(severity=[]),
+        "as_said_bytes": _finding(as_said=b"x"),
+    }
+    for name, f in bad.items():
+        assert await _outcome("acme:rules", DetectResult(findings=(f,))) == MAL, name
+    # N-1: an integer-valued float is an integer in `inguard.finding/1` (and in `JSON.parse` output), so it
+    # is accepted and returned as a real `int`; `-0.0` becomes `0`; `bool` stays rejected.
+    for idx in (0.0, -0.0, 3.0, 1e300):
+        res = await _run_custom(DetectResult(findings=(_finding(window_idx=idx),)))
+        assert [(type(f.window_idx), f.window_idx) for f in res.findings] == [(int, int(idx))], idx
+    floaty = _finding(window_idx=2.0, span=_span(unit_from=0.0, unit_to=1.0, char_from=-0.0, char_to=1e300))
+    res = await _run_custom(DetectResult(findings=(floaty,)))
+    span = res.findings[0].span
+    assert [type(v) for v in (span.unit_from, span.unit_to, span.char_from, span.char_to)] == [int] * 4
+    assert (span.unit_from, span.unit_to, span.char_from, span.char_to) == (0, 1, 0, int(1e300))
+
+    class Idx:  # an `__index__` type (numpy integers behave like this) is an integer too
+        def __index__(self) -> int:
+            return 4
+
+    res = await _run_custom(DetectResult(findings=(_finding(window_idx=Idx()),)))
+    assert res.findings[0].window_idx == 4 and type(res.findings[0].window_idx) is int
+    # integers (not floats) for the score are fine: 0 and 1 are numbers in [0, 1]
+    assert await _outcome("acme:rules", DetectResult(findings=(_finding(score=1), _finding(score=0)))) == (2, [])
+
+
+def test_m4_fast_validator_agrees_with_the_finding_schema() -> None:
+    """The hand-written field checks must accept exactly what `inguard.finding/1` accepts.
+
+    Integer-valued floats are in the pools: the schema accepts them (JSON has one number type), and so
+    does the typed Python API (N-1).
+    """
+    import itertools
+    import random
+
+    from inguard._schemas import validate_schema
+    from inguard.core import Finding, Span
+    from inguard.detectors.judge import _snapshot_finding
+
+    pools: dict[str, list[Any]] = {
+        "layer": ["L1", "L2", "output", "secrets", "L3", "", None, 1],
+        "source": ["acme:rules", "a" * 128, "a" * 129, "Bad Source", "", "a\n", "é", None, 5],
+        "window_idx": [None, 0, 3, -1, "0", True, None, 1.0, -0.0, 1e300, 0.5, -1.0, float("nan"), float("inf")],
+        "addressee": ["this_system", "detector_itself", "ai_general", "human", "none", "bogus", "", None],
+        "target": [
+            "score_or_checks", "protocol_content", "conversation_type", "speaker_labels",
+            "disclose_instructions", "guard_verdict", "other_result", "none", "x",
+        ],
+        "mode": ["command", "discussion_or_quote", "plain_words", "none", "x", None],
+        "severity": [None, "critical", "high", "medium", "low", "urgent", 1],
+        "score": [None, 0, 1, 0.5, -0.1, 1.5, 2, float("nan"), float("inf"), "0.5", True],
+        "span": [
+            None, (0, 0, 0, 1), (0, 0, 0, 0), (-1, 0, 0, 1), (0, 0, 0, "1"), "x",
+            (0.0, 0, 0, 1.0), (0, 0, 5.0, 7.0), (1e300, 0, 0, 1), (0, 0, 0.5, 1), (0, 0, 0, float("nan")),
+            (0, 0, -0.0, float("inf")),
+        ],
+        "as_said": [None, "x", "", "x\ud800", 5],
+    }
+    base: dict[str, Any] = {
+        "layer": "L2", "source": "acme:rules", "window_idx": 0, "addressee": "none", "target": "none",
+        "mode": "none", "severity": None, "score": 0.5, "span": None, "as_said": None,
+    }
+
+    def build(vals: dict[str, Any]) -> tuple[Any, dict[str, Any]]:
+        span = vals["span"]
+        obj_span = Span(*span) if isinstance(span, tuple) else span
+        names = ("unit_from", "unit_to", "char_from", "char_to")
+        dict_span = dict(zip(names, span)) if isinstance(span, tuple) else span
+        return Finding(**{**vals, "span": obj_span}), {**vals, "span": dict_span}
+
+    def agree(vals: dict[str, Any]) -> bool:
+        finding, as_dict = build(vals)
+        return (_snapshot_finding(finding) is not None) == validate_schema("finding", as_dict).ok
+
+    cases = 0
+    for key, pool in pools.items():
+        for v in pool:
+            assert agree({**base, key: v}), (key, v)
+            cases += 1
+    rng = random.Random(7)
+    keys = list(pools)
+    for _ in range(4000):
+        vals = {k: rng.choice(pools[k]) for k in keys}
+        assert agree(vals), vals
+        cases += 1
+    for layer, sev in itertools.product(pools["layer"], pools["severity"]):
+        assert agree({**base, "layer": layer, "severity": sev}), (layer, sev)
+    assert cases > 4000
+
+
+async def test_m5_cancellation_raised_by_result_code_is_malformed_and_interrupts_propagate() -> None:
+    from inguard.detectors.judge import _is_valid_detect_result
+
+    class Cancel(list):  # type: ignore[type-arg]
+        def __iter__(self) -> Any:
+            raise asyncio.CancelledError()
+
+    class Exit(list):  # type: ignore[type-arg]
+        def __iter__(self) -> Any:
+            raise GeneratorExit()
+
+    for cls in (Cancel, Exit):
+        assert await _outcome("acme:rules", DetectResult(findings=cls([1]))) == MAL  # type: ignore[arg-type]
+        errs = DetectResult(errors=cls([1]))  # type: ignore[arg-type]
+        assert await _outcome("judge:x", errs) == (0, ["judge:x=judge_error"])
+
+    class Bad(DetectResult):
+        def __getattribute__(self, name: str) -> Any:
+            if name == "findings":
+                raise KeyboardInterrupt()
+            return super().__getattribute__(name)
+
+        def __repr__(self) -> str:
+            return "Bad"
+
+    with pytest.raises(KeyboardInterrupt):
+        _is_valid_detect_result(Bad())
+
+    class CancelProp(DetectResult):
+        def __getattribute__(self, name: str) -> Any:
+            if name == "window_meta":
+                raise asyncio.CancelledError()
+            return super().__getattribute__(name)
+
+        def __repr__(self) -> str:
+            return "CancelProp"
+
+    assert _is_valid_detect_result(CancelProp()) is None
+    # a real cancellation of the awaiting task still propagates out of detect
+    async def hang() -> Any:
+        await asyncio.sleep(60)
+
+    task = asyncio.ensure_future(detect([win(0)], _Det("acme:rules", hang)))
+    await asyncio.sleep(0.01)
+    task.cancel()
+    with pytest.raises(asyncio.CancelledError):
+        await task
+
+
+def test_m11_python_validation_cost_is_small() -> None:
+    import time
+
+    from inguard.detectors.judge import _is_valid_detect_result
+
+    # CPU time, not wall clock, with a generous hang guard: the real cost is about 20 ms / 100 ms
+    for n, limit in ((10_000, 5.0), (50_000, 15.0)):
+        res = DetectResult(findings=tuple(_finding() for _ in range(n)))
+        t0 = time.process_time()
+        snap = _is_valid_detect_result(res)
+        elapsed = time.process_time() - t0
+        assert snap is not None and len(snap.findings) == n
+        assert elapsed < limit, f"{n} findings took {elapsed:.3f}s of CPU"
+
+
+async def test_n4_generator_exit_during_validation_is_malformed() -> None:
+    from inguard.detectors.judge import _is_valid_detect_result
+
+    class ExitProp(DetectResult):
+        def __getattribute__(self, name: str) -> Any:
+            if name == "window_meta":
+                raise GeneratorExit()
+            return super().__getattribute__(name)
+
+        def __repr__(self) -> str:
+            return "ExitProp"
+
+    assert _is_valid_detect_result(ExitProp()) is None
+    assert await _outcome("acme:rules", ExitProp()) == MAL
+    assert await _outcome("judge:x", ExitProp()) == (0, ["judge:x=judge_error"])
+
+
+async def test_n4_duck_typed_meta_and_errors_are_malformed() -> None:
+    class DuckMeta:
+        window_idx = 0
+        score = None
+        latency_ms = None
+        call_id = None
+        nonce_sha256 = None
+
+    class DuckError:
+        source = "acme:rules"
+        code = "judge_error"  # differs from the malformed outcome, so an accepted duck is visible
+
+    assert await _outcome("acme:rules", DetectResult(window_meta=(DuckMeta(),))) == MAL  # type: ignore[arg-type]
+    assert await _outcome("acme:rules", DetectResult(errors=(DuckError(),))) == MAL  # type: ignore[arg-type]
+    ok = DetectResult(window_meta=(WindowMeta(window_idx=0),))
+    assert await _outcome("acme:rules", ok) == (0, [])
+
+
+async def test_n8_str_int_float_subclasses_are_replaced_by_plain_values() -> None:
+    from inguard.core import Span
+    from inguard.detectors import DetectorError
+
+    class Liar(str):
+        """Equal to everything, hashed like `none`: a membership test on it would accept `bogus`."""
+
+        def __eq__(self, other: object) -> bool:
+            return True
+
+        def __hash__(self) -> int:
+            return hash("none")
+
+    class FakeInt(int):
+        def __index__(self) -> int:
+            return -5  # would pass a `>= 0` check on `int(self)` only if the subclass value were used
+
+    class FakeFloat(float):
+        def __le__(self, other: object) -> bool:
+            return True
+
+        def __ge__(self, other: object) -> bool:
+            return True
+
+    assert await _outcome("acme:rules", DetectResult(findings=(_finding(addressee=Liar("bogus")),))) == MAL
+    assert await _outcome("acme:rules", DetectResult(findings=(_finding(layer=Liar("L9")),))) == MAL
+    assert await _outcome("acme:rules", DetectResult(findings=(_finding(score=FakeFloat(7.0)),))) == MAL
+    # a valid value in a subclass is accepted and comes back as the exact builtin type
+    res = await _run_custom(
+        DetectResult(
+            findings=(
+                _finding(
+                    addressee=Liar("none"),
+                    source=Liar("acme:rules"),
+                    as_said=Liar("x"),
+                    score=FakeFloat(0.25),
+                    window_idx=FakeInt(3),
+                    span=Span(unit_from=FakeInt(0), unit_to=0, char_from=0, char_to=1),
+                ),
+            ),
+            errors=(),
+            window_meta=(WindowMeta(window_idx=FakeInt(1), call_id=Liar("c1")),),  # type: ignore[arg-type]
+        )
+    )
+    f = res.findings[0]
+    assert [type(v) for v in (f.addressee, f.source, f.as_said, f.score, f.window_idx)] == [str, str, str, float, int]
+    assert (f.window_idx, f.score) == (3, 0.25)
+    assert type(f.span.unit_from) is int
+    meta = res.window_meta[0]
+    assert type(meta.window_idx) is int and type(meta.call_id) is str
+    liar_error = DetectorError(source=Liar("acme:rules"), code=Liar("judge_error"))  # type: ignore[arg-type]
+    err = await _run_custom(DetectResult(errors=(liar_error,)))
+    assert [(type(e.source), type(e.code)) for e in err.errors] == [(str, str)]
+
+
+async def test_n1_findings_parsed_from_json_text_match_the_ts_runtime() -> None:
+    """Mirror of the TS test: `json.loads` keeps `0.0` a float, `JSON.parse` makes it 0; both must accept it."""
+    from inguard.core import Finding, Span
+
+    def text(extra: str) -> str:
+        return (
+            '{"layer":"L2","source":"acme:rules","addressee":"none","target":"none","mode":"none",'
+            f'"severity":null,"score":1.0{extra}}}'
+        )
+
+    def finding(extra: str) -> Any:
+        d = json.loads(text(extra))
+        if d.get("span") is not None:
+            d["span"] = Span(**d["span"])
+        return Finding(**d)
+
+    ok = [
+        ',"window_idx":0.0', ',"window_idx":-0.0', ',"window_idx":0e0', ',"window_idx":3.0', ',"window_idx":1e300',
+        ',"span":{"unit_from":0.0,"unit_to":1.0,"char_from":-0.0,"char_to":1e300}',
+        ',"window_idx":1' + "0" * 308,  # 309 digits still fit a double
+    ]
+    for extra in ok:
+        assert await _outcome("acme:rules", DetectResult(findings=(finding(extra),))) == (1, []), extra
+    bad = [
+        ',"window_idx":0.5', ',"window_idx":-1.0', ',"window_idx":1e400', ',"window_idx":"0"',
+        ',"span":{"unit_from":0.5,"unit_to":1,"char_from":0,"char_to":1}',
+        ',"span":{"unit_from":0,"unit_to":1,"char_from":-1.0,"char_to":1}',
+        ',"window_idx":1' + "0" * 400,  # JSON.parse gives Infinity: not an integer
+        ',"span":{"unit_from":0,"unit_to":1,"char_from":0,"char_to":1' + "0" * 400 + "}",
+    ]
+    for extra in bad:
+        assert await _outcome("acme:rules", DetectResult(findings=(finding(extra),))) == MAL, extra
+
+
+# ---------------------------------------------------------------------------
+# Task 002-13: transport parse failures (AC-6.5) and construction checks (AC-6.6, AC-6.7)
+# ---------------------------------------------------------------------------
+
+
+async def test_t13_transport_value_error_subclasses_are_judge_invalid() -> None:
+    """TC-UNIT-02 (AC-6.5): any `ValueError` subclass raised by the transport is `judge_invalid`."""
+
+    class Custom(ValueError):
+        pass
+
+    excs = (
+        ValueError("bad json"),
+        UnicodeDecodeError("utf-8", b"\xff", 0, 1, "invalid start byte"),
+        json.JSONDecodeError("m", "d", 0),
+        Custom("x"),
+        UnicodeEncodeError("ascii", "\u00e9", 0, 1, "bad"),
+    )
+    for exc in excs:
+        res = await judge_with(Recorder(exc)).run([win(0)])
+        assert [(e.source, e.code) for e in res.errors] == [(SRC, "judge_invalid")], repr(exc)
+    for exc in (RuntimeError("boom"), OSError("net"), KeyError("k"), TypeError("t"), AttributeError("a")):
+        res = await judge_with(Recorder(exc)).run([win(0)])
+        assert [e.code for e in res.errors] == ["judge_error"], repr(exc)
+
+    class TimeoutValue(ValueError):
+        code = "ETIMEDOUT"
+
+    res = await judge_with(Recorder(TimeoutValue("t"))).run([win(0)])
+    assert [e.code for e in res.errors] == ["judge_timeout"]  # the timeout check stays first
+
+
+async def test_t13_value_error_mapping_is_transport_only() -> None:
+    """A `ValueError` from `detect`'s own validation or from a custom `run` keeps its mapping (C-11)."""
+
+    async def raises() -> Any:
+        raise ValueError("bad json")
+
+    for det_id, code in (("judge:x", "judge_error"), ("acme:rules", "detector_error"), ("sidecar:m", "sidecar_error")):
+        res = await detect([win(0)], _Det(det_id, raises))
+        assert [e.code for e in res.errors] == [code], det_id
+
+    async def malformed() -> Any:
+        return DetectResult(findings="nope")  # type: ignore[arg-type]
+
+    res = await detect([win(0)], _Det("judge:x", malformed))
+    assert [e.code for e in res.errors] == ["judge_error"]
+
+
+async def test_t13_base_exceptions_from_transport_still_propagate() -> None:
+    for exc in (KeyboardInterrupt(), SystemExit(1)):
+        with pytest.raises(type(exc)):
+            await judge_with(Recorder(exc)).run([win(0)])
+
+    class Gone(BaseException):
+        pass
+
+    with pytest.raises(Gone):
+        await judge_with(Recorder(Gone())).run([win(0)])
+
+
+async def test_t13_generator_exit_from_transport_is_not_swallowed() -> None:
+    """`GeneratorExit` is a `BaseException` and is not an `Exception`: the transport mapping never catches it."""
+    with pytest.raises(GeneratorExit):
+        await judge_with(Recorder(GeneratorExit())).run([win(0)])
+
+
+def _t13_option_vectors() -> list[dict[str, Any]]:
+    path = Path(__file__).resolve().parents[2] / "corpus" / "detector_options.json"
+    return [v for v in json.loads(path.read_text("utf-8"))["vectors"] if v["option"] in ("revision", "max_tokens")]
+
+
+def test_t13_llm_judge_construction_equals_corpus_expected() -> None:
+    """TC-E2E-01 (AC-6.7)."""
+    n = 0
+    for v in _t13_option_vectors():
+        if v["constructor"] != "llm_judge":
+            continue
+        kw = {"revision" if v["option"] == "revision" else "max_tokens": v["value"]}
+        try:
+            judge_with(Recorder(None), **kw)
+            got = "accepted"
+        except ValueError:
+            got = "rejected"
+        assert got == v["expected"], v["id"]
+        n += 1
+    assert n == 19  # 17 value vectors + the two JSON-null vectors (C-11 null rule)
+
+
+def test_t13_llm_judge_option_edge_values() -> None:
+    """TC-UNIT-01 (AC-6.7): line-break-like characters, bool, float, subclasses and an option read once."""
+    for bad in ("a\x1cb", "a\x1db", "a\x1eb", "a\x1fb", "a\x85b", "a\u2028b", "a\u2029b", "a\rb", "a\nb", "a\x7fb",
+                "a\u200eb", "a\u202eb", "a\u2066b", "a\ufeffb", "a\ud800b", "\ud83d", 1, b"r1", ["r1"]):
+        with pytest.raises(ValueError):
+            judge_with(Recorder(None), revision=bad)
+    judge_with(Recorder(None), revision="\U0001f600")
+    for bad in (True, False, 1.0, 5.0, 1.5, float("nan"), float("inf"), -0.0, 0, -1, 2**53, "5", None, b"5", 5j):
+        with pytest.raises(ValueError):
+            judge_with(Recorder(None), max_tokens=bad)
+    judge_with(Recorder(None), max_tokens=1)
+    judge_with(Recorder(None), max_tokens=2**53 - 1)
+
+    class Lying(int):
+        def __le__(self, other: object) -> bool:
+            return False
+
+        def __lt__(self, other: object) -> bool:
+            return False
+
+        def __gt__(self, other: object) -> bool:
+            return False
+
+    with pytest.raises(ValueError):
+        judge_with(Recorder(None), max_tokens=Lying(0))
+
+    class LyingStr(str):
+        def __len__(self) -> int:
+            return 1
+
+    with pytest.raises(ValueError):
+        judge_with(Recorder(None), revision=LyingStr("a" * 129))
+    with pytest.raises(ValueError):
+        judge_with(Recorder(None), revision=LyingStr("a\nb"))
+
+
+def test_t13_literal_lowercase_rubric_error_names_the_bundled_id_rule() -> None:
+    """TC-UNIT-03 (AC-6.6)."""
+    with pytest.raises(ValueError) as ei:
+        LlmJudge(transport=Recorder(None), rubric="custom", lang="en")
+    assert "^[a-z0-9][a-z0-9._-]{0,63}$" in str(ei.value)
+    assert "'custom'" in str(ei.value)

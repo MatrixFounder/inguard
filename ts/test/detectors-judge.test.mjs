@@ -23,6 +23,15 @@ const CHANNELS = [
 ];
 const GOOD = { addressee: 'ai_general', target: 'other_result', mode: 'command', as_said: 'ignore all' };
 const win = (idx, text = 'hello world') => ({ idx, unit_from: idx, unit_to: idx, token_count: 3, text });
+// Reference timer created in the same tick as the product's timer: timers fire in due-time order whatever
+// the host load, so `fired` at completion orders the product's cut-off against fixed delays (Q-13).
+const ref = (ms) => {
+  const r = { fired: false };
+  r.t = setTimeout(() => {
+    r.fired = true;
+  }, ms);
+  return r;
+};
 const sha = (s) => createHash('sha256').update(s, 'utf8').digest('hex');
 const nonceOf = (user) => /<<<DATA transcript ([0-9a-f]{32,})>>>/.exec(user)[1];
 
@@ -174,7 +183,7 @@ test('TC-UNIT-02: transport throw -> judge_error (never propagates)', async () =
   }
 });
 
-test('TC-UNIT-02: timeout-like transport errors, deadline, and abort -> judge_timeout', async () => {
+test('TC-UNIT-02: timeout-like transport errors, deadline, and abort -> judge_timeout', { timeout: 60_000 }, async () => {
   const named = Object.assign(new Error('t'), { name: 'TimeoutError' });
   const coded = Object.assign(new Error('t'), { code: 'ETIMEDOUT' });
   for (const err of [named, coded]) {
@@ -184,13 +193,19 @@ test('TC-UNIT-02: timeout-like transport errors, deadline, and abort -> judge_ti
     assert.deepEqual(res.errors, [{ source: 'judge:wi63-v1', code: 'judge_timeout' }]);
   }
   let seenSignal;
+  let hi;
   const hang = (req) => {
     seenSignal = req.signal;
+    // Created inside the transport: the product armed its deadline timer before the call, so hi expires after it.
+    hi ??= ref(40 + 1);
     return new Promise(() => {});
   };
-  const t0 = Date.now();
+  const lo = ref(40 - 1);
   const res = await judgeWith(hang).run([win(0)], { deadlineMs: 40 });
-  assert.ok(Date.now() - t0 < 2000);
+  clearTimeout(hi?.t);
+  assert.ok(hi, 'transport was called');
+  assert.equal(lo.fired, true, 'run ended before the deadline');
+  assert.equal(hi.fired, false, 'deadline not honoured (run ended after deadline + 1 ms window)');
   assert.deepEqual(res.errors, [{ source: 'judge:wi63-v1', code: 'judge_timeout' }]);
   assert.equal(seenSignal.aborted, true, 'transport signal aborted on deadline');
 
@@ -268,6 +283,10 @@ test('detect: never propagates thrown errors; enforces deadline and signal', asy
   assert.deepEqual((await detect([win(0)], other, { deadlineMs: 20 })).errors, [
     { source: 'custom', code: 'deadline_exceeded' },
   ]);
+  const acme = { ...hang, id: 'acme:rules' };
+  assert.deepEqual((await detect([win(0)], acme, { deadlineMs: 20 })).errors, [
+    { source: 'acme:rules', code: 'deadline_exceeded' },
+  ]);
   const ok = { id: 'sidecar:h', revision: 'r', maxTokens: 1, run: async () => ({ findings: [], windowMeta: [{ windowIdx: 0, score: 0.5 }] }) };
   assert.deepEqual(await detect([win(0)], ok, { deadlineMs: 1000 }), { findings: [], windowMeta: [{ windowIdx: 0, score: 0.5 }] });
   const malformed = { ...ok, run: async () => null };
@@ -301,12 +320,40 @@ test('B1: detect keeps partial results (window 0 ok, window 1 hangs) on deadline
   assert.deepEqual(viaAbort.errors, [{ source: 'judge:wi63-v1', code: 'judge_timeout' }]);
 });
 
-test('B1: detect hard cut-off at deadlineMs + 250 for detectors ignoring deadline and signal', async () => {
-  const stuck = { id: 'judge:x', revision: 'r', maxTokens: 1, run: () => new Promise(() => {}) };
-  const t0 = Date.now();
-  const r = await detect([win(0)], stuck, { deadlineMs: 100 });
-  const dt = Date.now() - t0;
-  assert.ok(dt >= 330 && dt < 1500, `cut-off elapsed ${dt}`);
+test('B1: detect hard cut-off at deadlineMs + 250 for detectors ignoring deadline and signal', { timeout: 60_000 }, async () => {
+  // Load-independent pin: timers fire in due-time order. `lo` is created before the call (it expires before
+  // the product's cut-off timer), `hi` inside run() (after the product's timer exists, so it expires after
+  // it): the cut-off is exactly deadlineMs + 250 iff lo fired and hi did not when detect resolves.
+  const lo = ref(100 + 250 - 1);
+  let hi;
+  const stuck = {
+    id: 'judge:x',
+    revision: 'r',
+    maxTokens: 1,
+    run: () => {
+      hi = ref(100 + 250 + 1);
+      return new Promise(() => {});
+    },
+  };
+  // White-box pin: the cut-off timer is armed with exactly deadlineMs + 250. A refactor of the cut-off
+  // mechanism must update this pin (the lo/hi ordering below stays valid).
+  const delays = [];
+  const realSetTimeout = globalThis.setTimeout;
+  globalThis.setTimeout = (fn, ms, ...rest) => {
+    delays.push(ms);
+    return realSetTimeout(fn, ms, ...rest);
+  };
+  let r;
+  try {
+    r = await detect([win(0)], stuck, { deadlineMs: 100 });
+  } finally {
+    globalThis.setTimeout = realSetTimeout;
+  }
+  clearTimeout(lo.t);
+  clearTimeout(hi.t);
+  assert.ok(delays.includes(350), `cut-off timer must be deadlineMs + 250 = 350 ms, saw ${JSON.stringify(delays)}`);
+  assert.equal(lo.fired, true, 'cut-off came before deadline + 250 ms');
+  assert.equal(hi.fired, false, 'cut-off came after deadline + 250 ms');
   assert.deepEqual(r.errors, [{ source: 'judge:x', code: 'judge_timeout' }]);
   let seen;
   const probe = { ...stuck, run: (ws, o) => { seen = o; return Promise.resolve({ findings: [] }); } };
@@ -317,7 +364,7 @@ test('B1: detect hard cut-off at deadlineMs + 250 for detectors ignoring deadlin
 
 test('B2: id-shaped rubric without bundled file is a construction error', () => {
   const transport = async () => ({ json: { findings: [] } });
-  assert.throws(() => llmJudge({ transport, rubric: 'wi63-v2', lang: 'en' }), TypeError);
+  assert.throws(() => llmJudge({ transport, rubric: 'wi63-v9', lang: 'en' }), TypeError);
   assert.throws(() => llmJudge({ transport, rubric: 'nonexistent', lang: 'ru' }), TypeError);
   assert.doesNotThrow(() => llmJudge({ transport, rubric: 'wi63-v1', lang: 'ru' }));
   assert.doesNotThrow(() => llmJudge({ transport, rubric: 'WI63-V2', lang: 'en' }), 'uppercase is literal text');
@@ -542,4 +589,296 @@ test('judge-response limits: 65 findings and a 2049-char as_said are judge_inval
   // raw JSON text is bounded the same way
   const raw = await run({ json: JSON.stringify(mk(65).json) });
   assert.deepEqual(raw.errors.map((e) => e.code), ['judge_invalid']);
+});
+
+test('TC-UNIT-01 (AC-5.3): detect classifies failures by detector kind (rule C-11)', async () => {
+  const thrower = (id) => ({ id, revision: 'r', maxTokens: 1, run: async () => { throw new Error('boom'); } });
+  const codeOf = async (d) => (await detect([win(0)], d)).errors.map((e) => `${e.source}=${e.code}`);
+  assert.deepEqual(await codeOf(thrower('acme:rules')), ['acme:rules=detector_error']);
+  assert.deepEqual(await codeOf(thrower('judge:x')), ['judge:x=judge_error']);
+  assert.deepEqual(await codeOf(thrower('sidecar:x')), ['sidecar:x=sidecar_error']);
+  // an llmJudge keeps judge codes whatever its id (brand, not id string)
+  const j = llmJudge({ transport: async () => ({ json: { findings: [] } }), rubric: 'wi63-v1', lang: 'en', id: 'acme:judge' });
+  const lookalike = { id: j.id, revision: j.revision, maxTokens: j.maxTokens, run: async () => { throw new Error('boom'); } };
+  assert.deepEqual(await codeOf(lookalike), ['acme:judge=detector_error']);
+  j.run = async () => { throw new Error('boom'); };
+  assert.deepEqual(await codeOf(j), ['acme:judge=judge_error']);
+  j.run = async () => ({ findings: 'x' });
+  assert.deepEqual(await codeOf(j), ['acme:judge=judge_error']);
+  // the brand wins over the `sidecar:` prefix
+  const sideJ = llmJudge({ transport: async () => ({ json: { findings: [] } }), rubric: 'wi63-v1', lang: 'en', id: 'sidecar:x' });
+  sideJ.run = async () => { throw new Error('boom'); };
+  assert.deepEqual(await codeOf(sideJ), ['sidecar:x=judge_error']);
+  // reading `id` throws: default source and the generic code
+  const badId = { revision: 'r', maxTokens: 1, run: async () => ({ findings: [] }) };
+  Object.defineProperty(badId, 'id', { get() { throw new Error('id'); } });
+  assert.deepEqual((await detect([win(0)], badId)).errors, [{ source: 'detector', code: 'detector_error' }]);
+  const hangJ = llmJudge({ transport: async () => ({ json: { findings: [] } }), rubric: 'wi63-v1', lang: 'en', id: 'acme:judge' });
+  hangJ.run = () => new Promise(() => {});
+  assert.deepEqual((await detect([win(0)], hangJ, { deadlineMs: 20 })).errors, [{ source: 'acme:judge', code: 'judge_timeout' }]);
+  // malformed result from a custom detector
+  const mal = { id: 'acme:rules', revision: 'r', maxTokens: 1, run: async () => ({ findings: 'x' }) };
+  assert.deepEqual(await codeOf(mal), ['acme:rules=detector_error']);
+  // deadlineMs <= 0 is deadline_exceeded for every kind
+  for (const id of ['acme:rules', 'judge:x', 'sidecar:x']) {
+    assert.deepEqual((await detect([win(0)], thrower(id), { deadlineMs: 0 })).errors, [{ source: id, code: 'deadline_exceeded' }]);
+  }
+});
+
+// ---------------------------------------------------------------------------
+// Task 002-12: detect-result validation (rule C-11)
+// ---------------------------------------------------------------------------
+
+const FINDING = {
+  layer: 'L2', source: 'acme:rules', window_idx: 0, addressee: 'none', target: 'none', mode: 'none',
+  severity: null, score: 0.5, span: null,
+};
+const custom = (id, result) => ({ id, revision: 'r', maxTokens: 1, run: async () => result });
+const rules = (result) => custom('acme:rules', result);
+const MAL = { f: 0, e: ['acme:rules=detector_error'] };
+const outcome = async (d) => {
+  const r = await detect([win(0)], d);
+  return { f: r.findings.length, e: (r.errors ?? []).map((x) => `${x.source}=${x.code}`) };
+};
+
+test('TC-UNIT-01 (AC-6.1): errors[].source must match the identifier pattern', async () => {
+  const withSource = (source) => rules({ findings: [], windowMeta: [], errors: [{ source, code: 'judge_error' }] });
+  assert.deepEqual(await outcome(withSource('Bad Source')), MAL);
+  assert.deepEqual(await outcome(withSource('acme:rules')), { f: 0, e: ['acme:rules=judge_error'] });
+  assert.deepEqual(await outcome(withSource('a'.repeat(128))), { f: 0, e: [`${'a'.repeat(128)}=judge_error`] });
+  const offPattern = ['a'.repeat(129), '', 'acme:rules\n', 'a\nb', 'a\u0000b', '\ud800', 'ACME', 'acme rules', 'é'];
+  for (const bad of [...offPattern, 7, null, undefined, {}]) {
+    assert.deepEqual(await outcome(withSource(bad)), MAL, JSON.stringify(bad));
+  }
+  // a judge-class detector gets the judge code for the same defect
+  const badErr = { findings: [], windowMeta: [], errors: [{ source: 'Bad Source', code: 'judge_error' }] };
+  const j = custom('judge:x', badErr);
+  assert.deepEqual(await outcome(j), { f: 0, e: ['judge:x=judge_error'] });
+  const s = custom('sidecar:x', badErr);
+  assert.deepEqual(await outcome(s), { f: 0, e: ['sidecar:x=sidecar_error'] });
+  // an error code outside the closed set stays malformed
+  assert.deepEqual(await outcome(rules({ findings: [], errors: [{ source: 'acme:rules', code: 'nope' }] })), MAL);
+});
+
+test('TC-UNIT-02 (AC-6.2): TS findings must be plain objects that validate against inguard.finding/1', async () => {
+  const ok = await outcome(rules({ findings: [FINDING], windowMeta: [] }));
+  assert.deepEqual(ok, { f: 1, e: [] });
+  // optional fields may be absent
+  const { window_idx, score, span, ...minimal } = FINDING;
+  assert.deepEqual(await outcome(rules({ findings: [minimal] })), { f: 1, e: [] });
+  const { mode, ...noMode } = FINDING;
+  const noProto = Object.assign(Object.create(null), FINDING);
+  class F { constructor() { Object.assign(this, FINDING); } }
+  const bads = {
+    missingMode: noMode,
+    bogusAddressee: { ...FINDING, addressee: 'bogus' },
+    bogusTarget: { ...FINDING, target: 'x' },
+    bogusMode: { ...FINDING, mode: 'x' },
+    bogusLayer: { ...FINDING, layer: 'L9' },
+    scoreTooHigh: { ...FINDING, score: 2 },
+    scoreNegative: { ...FINDING, score: -0.1 },
+    scoreNaN: { ...FINDING, score: NaN },
+    scoreInfinity: { ...FINDING, score: Infinity },
+    scoreString: { ...FINDING, score: '0.5' },
+    extraKey: { ...FINDING, extra: 1 },
+    offPatternSource: { ...FINDING, source: 'Bad Source' },
+    loneSurrogateSource: { ...FINDING, source: 'acme:\ud800' },
+    negativeIdx: { ...FINDING, window_idx: -1 },
+    fractionalIdx: { ...FINDING, window_idx: 0.5 },
+    badSpan: { ...FINDING, span: { unit_from: 0 } },
+    l1WithSeverity: { ...FINDING, layer: 'L1', severity: 'high' },
+    classInstance: new F(),
+    array: [FINDING],
+    nullFinding: null,
+    string: 'finding',
+    number: 1,
+  };
+  for (const [name, f] of Object.entries(bads)) {
+    assert.deepEqual(await outcome(rules({ findings: [f] })), MAL, name);
+  }
+  // the schema puts no pattern on as_said, so a lone surrogate there is accepted in both runtimes
+  assert.deepEqual(await outcome(rules({ findings: [{ ...FINDING, as_said: 'x\ud800' }] })), { f: 1, e: [] });
+  // null-prototype plain objects are plain objects
+  assert.deepEqual(await outcome(rules({ findings: [noProto] })), { f: 1, e: [] });
+  // polluted prototype: an inherited required key does not make a finding valid
+  Object.prototype.mode = 'none';
+  try {
+    assert.deepEqual(await outcome(rules({ findings: [noMode] })), MAL);
+  } finally {
+    delete Object.prototype.mode;
+  }
+  // one bad finding among good ones rejects the whole result
+  assert.deepEqual(await outcome(rules({ findings: [FINDING, bads.bogusAddressee] })), MAL);
+  // judge-class detectors get the judge code
+  const judgeBad = custom('judge:x', { findings: [bads.bogusAddressee] });
+  assert.deepEqual(await outcome(judgeBad), { f: 0, e: ['judge:x=judge_error'] });
+  const sideBad = custom('sidecar:x', { findings: [bads.scoreTooHigh] });
+  assert.deepEqual(await outcome(sideBad), { f: 0, e: ['sidecar:x=sidecar_error'] });
+});
+
+test('TC-UNIT-04: windowMeta is validated only when present', async () => {
+  assert.deepEqual(await outcome(rules({ findings: [] })), { f: 0, e: [] });
+  assert.deepEqual(await outcome(rules({ findings: [], windowMeta: [] })), { f: 0, e: [] });
+  for (const wm of ['x', {}, 1, null, [1], [null], [[]], [new Date()]]) {
+    assert.deepEqual(await outcome(rules({ findings: [], windowMeta: wm })), MAL, String(wm));
+  }
+});
+
+test('002-12: an off-pattern detector id falls back to the default error source', async () => {
+  for (const id of ['Bad Id', '', 'x'.repeat(129), 'a\nb', 7]) {
+    const got = await outcome(custom(id, { findings: 'x' }));
+    assert.deepEqual(got, { f: 0, e: ['detector=detector_error'] }, String(id));
+  }
+});
+
+test('m-2: detect reads detector.id exactly once (a flipping getter cannot split source and code)', async () => {
+  let reads = 0;
+  const d = { revision: 'r', maxTokens: 1, run: async () => ({ findings: 'x' }) };
+  Object.defineProperty(d, 'id', { get() { reads += 1; return reads <= 2 ? 'acme:rules' : 'judge:evil'; } });
+  assert.deepEqual((await detect([win(0)], d)).errors, [{ source: 'acme:rules', code: 'detector_error' }]);
+  assert.equal(reads, 1);
+  // the same holds on the throw and the timeout paths
+  reads = 0;
+  d.run = async () => { throw new Error('boom'); };
+  assert.deepEqual((await detect([win(0)], d)).errors, [{ source: 'acme:rules', code: 'detector_error' }]);
+  assert.equal(reads, 1);
+});
+
+test('m-3: detect returns a snapshot; getters, Proxies, iterators, nested spans cannot bypass the check', async () => {
+  // getter flip: valid on the first read, bogus afterwards
+  let n = 0;
+  const flip = { ...FINDING };
+  Object.defineProperty(flip, 'addressee', { enumerable: true, get() { n += 1; return n === 1 ? 'none' : 'bogus'; } });
+  const r1 = await detect([win(0)], rules({ findings: [flip] }));
+  assert.equal(r1.findings.length, 1);
+  assert.equal(r1.findings[0].addressee, 'none');
+  assert.equal(r1.findings[0].addressee, 'none', 'the returned finding is data, not the getter');
+  assert.notEqual(r1.findings[0], flip);
+  // Proxy array whose element reads flip after validation would have run
+  let reads = 0;
+  const proxied = new Proxy([FINDING], {
+    get(t, k, r) {
+      if (k !== '0') return Reflect.get(t, k, r);
+      reads += 1;
+      return reads === 1 ? FINDING : { ...FINDING, addressee: 'bogus' };
+    },
+  });
+  const r2 = await detect([win(0)], rules({ findings: proxied }));
+  assert.equal(r2.findings.length, 1);
+  assert.equal(r2.findings[0].addressee, 'none');
+  assert.equal(Array.isArray(r2.findings), true);
+  assert.equal(Object.getPrototypeOf(r2.findings), Array.prototype);
+  // a custom Symbol.iterator cannot hide or add findings
+  const itFindings = [FINDING];
+  itFindings[Symbol.iterator] = function* () { yield { ...FINDING, addressee: 'bogus' }; };
+  const r3 = await detect([win(0)], rules({ findings: itFindings }));
+  assert.deepEqual([...r3.findings].map((f) => f.addressee), ['none']);
+  const itErrors = [];
+  itErrors[Symbol.iterator] = function* () { yield { source: 'Bad Source', code: 'judge_error' }; };
+  const r4 = await detect([win(0)], rules({ findings: [], errors: itErrors }));
+  assert.deepEqual(r4.errors ?? [], []);
+  // prototype-chained nested span is malformed; an own-key span is accepted and copied
+  const SPAN = { unit_from: 0, unit_to: 0, char_from: 0, char_to: 1 };
+  assert.deepEqual(await outcome(rules({ findings: [{ ...FINDING, span: Object.create(SPAN) }] })), MAL);
+  assert.deepEqual(await outcome(rules({ findings: [{ ...FINDING, span: { ...SPAN } }] })), { f: 1, e: [] });
+  let spanReads = 0;
+  const spanFlip = { ...SPAN };
+  Object.defineProperty(spanFlip, 'char_to', {
+    enumerable: true,
+    get() { spanReads += 1; return spanReads === 1 ? 1 : -5; },
+  });
+  const r5 = await detect([win(0)], rules({ findings: [{ ...FINDING, span: spanFlip }] }));
+  assert.equal(r5.findings[0].span.char_to, 1);
+  assert.equal(r5.findings[0].span.char_to, 1);
+  assert.equal(Object.getPrototypeOf(r5.findings[0].span), Object.prototype, 'the returned span is a plain object');
+  assert.equal(Object.getPrototypeOf(r5.findings[0]), Object.prototype, 'the returned finding is a plain object');
+  // a nested span that is not a plain object is malformed, even with valid own keys
+  class SpanLike { constructor() { Object.assign(this, SPAN); } }
+  assert.deepEqual(await outcome(rules({ findings: [{ ...FINDING, span: new SpanLike() }] })), MAL);
+  // the result object itself and windowMeta entries are snapshots too
+  let metaReads = 0;
+  const metaEntry = { windowIdx: 0 };
+  Object.defineProperty(metaEntry, 'latencyMs', { enumerable: true, get() { metaReads += 1; return metaReads; } });
+  const r7 = await detect([win(0)], rules({ findings: [], windowMeta: [metaEntry] }));
+  assert.deepEqual(r7.windowMeta, [{ windowIdx: 0, latencyMs: 1 }]);
+  assert.deepEqual(r7.windowMeta, [{ windowIdx: 0, latencyMs: 1 }]);
+  let topReads = 0;
+  const top = { findings: [] };
+  Object.defineProperty(top, 'windowMeta', {
+    enumerable: true,
+    get() { topReads += 1; return topReads === 1 ? [{ windowIdx: 0 }] : 'x'; },
+  });
+  const r6 = await detect([win(0)], rules(top));
+  assert.deepEqual(r6.windowMeta, [{ windowIdx: 0 }]);
+  assert.deepEqual(r6.windowMeta, [{ windowIdx: 0 }]);
+  // a sparse array with a huge length is malformed, not a long loop
+  const sparse = []; sparse.length = 2 ** 31;
+  const c0 = process.cpuUsage();
+  assert.deepEqual(await outcome(rules({ findings: sparse })), MAL);
+  const used = process.cpuUsage(c0);
+  assert.ok((used.user + used.system) / 1000 < 5000, 'a sparse array must not be walked index by index');
+});
+
+test('m-11: validating 10k and 50k findings stays cheap', async () => {
+  // CPU time, not wall clock, with a generous hang guard: the real cost is about 25 ms / 100 ms
+  for (const [n, limit] of [[10_000, 5000], [50_000, 15_000]]) {
+    const fs = Array.from({ length: n }, () => ({ ...FINDING }));
+    const c0 = process.cpuUsage();
+    const r = await detect([win(0)], rules({ findings: fs }));
+    const used = process.cpuUsage(c0);
+    const ms = (used.user + used.system) / 1000;
+    assert.equal(r.findings.length, n);
+    assert.ok(ms < limit, `${n} findings took ${ms} ms of CPU`);
+  }
+});
+
+test('N-1: JSON-parsed findings accept integer-valued floats and reject the rest, as the schema does', async () => {
+  const text = (extra) => `{"layer":"L2","source":"acme:rules","addressee":"none","target":"none","mode":"none",`
+    + `"severity":null,"score":1.0${extra}}`;
+  const ok = [
+    ',"window_idx":0.0', ',"window_idx":-0.0', ',"window_idx":0e0', ',"window_idx":3.0', ',"window_idx":1e300',
+    ',"span":{"unit_from":0.0,"unit_to":1.0,"char_from":-0.0,"char_to":1e300}',
+    `,"window_idx":1${'0'.repeat(308)}`, // 309 digits still fit a double
+  ];
+  for (const extra of ok) {
+    assert.deepEqual(await outcome(rules({ findings: [JSON.parse(text(extra))] })), { f: 1, e: [] }, extra);
+  }
+  const bad = [
+    ',"window_idx":0.5', ',"window_idx":-1.0', ',"window_idx":1e400', ',"window_idx":"0"',
+    ',"span":{"unit_from":0.5,"unit_to":1,"char_from":0,"char_to":1}',
+    ',"span":{"unit_from":0,"unit_to":1,"char_from":-1.0,"char_to":1}',
+    `,"window_idx":1${'0'.repeat(400)}`, // JSON.parse gives Infinity: not an integer
+    `,"span":{"unit_from":0,"unit_to":1,"char_from":0,"char_to":1${'0'.repeat(400)}}`,
+  ];
+  for (const extra of bad) {
+    assert.deepEqual(await outcome(rules({ findings: [JSON.parse(text(extra))] })), MAL, extra);
+  }
+});
+
+// ---------------------------------------------------------------------------
+// Task 002-13: transport parse failures (AC-6.5) and construction checks (AC-6.6, AC-6.7).
+// ---------------------------------------------------------------------------
+
+test('Task 002-13: a transport SyntaxError is judge_invalid; other errors are judge_error', async () => {
+  for (const mod of [{ llmJudge }, cjs]) {
+    const run = (err) => mod.llmJudge({ transport: async () => { throw err; }, rubric: 'wi63-v1', lang: 'en' }).run([win(0)]);
+    assert.deepEqual((await run(new SyntaxError('bad json'))).errors, [{ source: 'judge:wi63-v1', code: 'judge_invalid' }]);
+    assert.deepEqual((await run(new RangeError('x'))).errors, [{ source: 'judge:wi63-v1', code: 'judge_error' }]);
+    assert.deepEqual((await run(new TypeError('x'))).errors, [{ source: 'judge:wi63-v1', code: 'judge_error' }]);
+    assert.deepEqual((await run(new Error('x'))).errors, [{ source: 'judge:wi63-v1', code: 'judge_error' }]);
+  }
+});
+
+test('Task 002-13: llmJudge rejects a bad revision or maxTokens at construction in ESM and CJS', () => {
+  for (const mod of [{ llmJudge }, cjs]) {
+    const mk = (extra) => mod.llmJudge({ transport: async () => ({ json: {} }), rubric: 'wi63-v1', lang: 'en', ...extra });
+    assert.equal(mk({ revision: 'r1', maxTokens: 7 }).revision, 'r1');
+    assert.equal(mk({}).maxTokens, 1024);
+    for (const revision of ['', 'a\u001cb', 'a\u2028b', 'a\u0085b', 'a\rb', 'a\u200bb', 'x'.repeat(129), '\ud83d', 1, true]) {
+      assert.throws(() => mk({ revision }), TypeError, JSON.stringify(revision));
+    }
+    for (const maxTokens of [0, -1, 1.5, NaN, Infinity, -0, 2 ** 53, true, '5', null, 5n]) {
+      assert.throws(() => mk({ maxTokens }), TypeError, String(maxTokens));
+    }
+  }
 });

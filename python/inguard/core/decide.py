@@ -23,6 +23,8 @@ from inguard.core.types import (
 )
 
 _ACTION_RANK: dict[str, int] = {"pass": 0, "audit": 1, "mark": 2, "hold": 3, "stop": 4}
+# `detector_error` (AD-2) is deliberately NOT here: it is an A1 code, so `on_detector_error` and
+# `channel_error_overrides` can relax it like any other detector failure.
 _ALWAYS_HOLD = frozenset(
     {"policy_missing", "policy_invalid", "judge_invalid", "critical_span_unverified"}
 )

@@ -14,7 +14,7 @@ import { httpDetector, sidecarTokenizer, windows } from 'inguard/detectors';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const PY_DIR = path.join(ROOT, 'python');
-const TOKEN = 's3cret-token-value';
+const TOKEN = 's3cret-token-value-0123456789abcdef';
 const LIMIT = 65536;
 
 function resolvePython() {
@@ -47,7 +47,7 @@ function buildFixture(dir) {
   const code = [
     'import json, sys',
     'from pathlib import Path',
-    'from fixtures.make_synthetic_onnx import build_synthetic_model_dir',
+    'from synthetic.make_synthetic_onnx import build_synthetic_model_dir',
     'a = build_synthetic_model_dir(Path(sys.argv[1]))',
     'print(json.dumps({"dir": str(a.model_dir), "file": a.model_rel_path,',
     ' "msha": a.model_sha256, "tsha": a.tokenizer_sha256}))',
@@ -62,6 +62,48 @@ function buildFixture(dir) {
   return JSON.parse(r.stdout.trim().split('\n').pop());
 }
 
+/**
+ * Readiness rule (AC-11.11): `/healthz` counts only with status 200 AND a JSON object body of at
+ * most 4096 bytes whose `model_sha256` equals the fixture model digest exactly, so a foreign
+ * server that took the port is never mistaken for our sidecar. `failEarly()` returns an error
+ * text when the child is already gone; `ownLine()` (optional) must be true before an answer
+ * counts: our child's own log holds `Uvicorn running on <url>` (a second sidecar on the same
+ * deterministic fixture answers with the right digest too). Each attempt is bounded in total by
+ * `AbortSignal.timeout`; the wait rejects after `timeoutMs` (a hang guard, not a latency budget).
+ */
+async function waitReady(url, modelSha, { timeoutMs, failEarly = () => null, ownLine = () => true }) {
+  if (typeof modelSha !== 'string' || !/^[0-9a-f]{64}$/.test(modelSha)) {
+    throw new TypeError('expected model digest must be 64 lowercase hex characters');
+  }
+  const deadline = Date.now() + timeoutMs;
+  for (;;) {
+    const early = failEarly();
+    if (early) throw new Error(early);
+    if (ownLine()) {
+      try {
+        const r = await fetch(`${url}/healthz`, { signal: AbortSignal.timeout(2000) });
+        if (r.status === 200) {
+          const text = await r.text();
+          const body = text.length <= 4096 ? JSON.parse(text) : null;
+          if (
+            body !== null &&
+            typeof body === 'object' &&
+            !Array.isArray(body) &&
+            body.model_sha256 === modelSha &&
+            !failEarly()
+          ) {
+            return;
+          }
+        }
+      } catch {
+        // not listening yet, or not our JSON
+      }
+    }
+    if (Date.now() > deadline) throw new Error(`sidecar not ready at ${url}`);
+    await new Promise((r) => setTimeout(r, 100));
+  }
+}
+
 async function startSidecar(fx, extraEnv) {
   let lastError;
   for (let attempt = 0; attempt < 5; attempt += 1) {
@@ -74,9 +116,11 @@ async function startSidecar(fx, extraEnv) {
   throw lastError;
 }
 
-async function startSidecarOnce(fx, extraEnv) {
-  const port = await freePort();
-  const child = spawn(PYTHON, ['-m', 'inguard.sidecar', '--port', String(port)], {
+// `test` is test-internal: a fixed `port`, a stand-in `command`/`args` child and a shorter
+// `timeoutMs`, used to pin that the twin defence is wired into this harness.
+async function startSidecarOnce(fx, extraEnv, test = {}) {
+  const port = test.port ?? (await freePort());
+  const child = spawn(test.command ?? PYTHON, test.args ?? ['-m', 'inguard.sidecar', '--port', String(port)], {
     cwd: ROOT,
     env: {
       ...process.env,
@@ -110,20 +154,14 @@ async function startSidecarOnce(fx, extraEnv) {
     child.stderr.destroy();
   };
   try {
-    const deadline = Date.now() + 60000;
-    for (;;) {
-      if (exited) throw new Error(`sidecar exited early: ${stderr}`);
-      try {
-        const r = await fetch(`${url}/healthz`, { signal: AbortSignal.timeout(2000) });
-        if (r.status === 200 && !exited) break; // our child is alive and answering
-      } catch {
-        // not listening yet
-      }
-      if (Date.now() > deadline) throw new Error(`sidecar not ready: ${stderr}`);
-      await new Promise((r) => setTimeout(r, 100));
-    }
+    await waitReady(url, fx.msha, {
+      timeoutMs: test.timeoutMs ?? 60000,
+      failEarly: () => (exited ? `sidecar exited early: ${stderr}` : null),
+      ownLine: () => stderr.includes(`Uvicorn running on ${url}`),
+    });
   } catch (e) {
     await stop();
+    e.message = `${e.message}\nsidecar stderr:\n${stderr}`;
     throw e;
   }
   return { url, stop };
@@ -306,4 +344,161 @@ async function t_multi_mib_413(url, good) {
     const chunked = await chunkedPost(url, route, 5 * 1024 * 1024, 65536);
     assert.equal(chunked.status, 413, `chunked ${route}`);
   }
+}
+
+function foreignServer(handler) {
+  const srv = http.createServer(handler);
+  return new Promise((r) => srv.listen(0, '127.0.0.1', () => r(srv))).then(() => ({
+    url: `http://127.0.0.1:${srv.address().port}`,
+    close: async () => {
+      srv.closeAllConnections();
+      await new Promise((r) => srv.close(r));
+    },
+  }));
+}
+
+test('TC-UNIT-04 (AC-11.11): a foreign server answering on /healthz is not ready', { timeout: 120_000 }, async () => {
+  const good = 'a'.repeat(64);
+  const flipped = `${'a'.repeat(63)}b`;
+  const cases = [
+    ['empty object', 200, '{}'],
+    ['wrong digest', 200, JSON.stringify({ model_sha256: 'b'.repeat(64) })],
+    ['not json', 200, 'not json'],
+    ['array', 200, '[]'],
+    ['null', 200, 'null'],
+    ['503 with the right digest', 503, JSON.stringify({ model_sha256: good })],
+    ['last hex char changed', 200, JSON.stringify({ model_sha256: flipped })],
+    ['uppercase digest', 200, JSON.stringify({ model_sha256: good.toUpperCase() })],
+    ['8-char prefix only', 200, JSON.stringify({ model_sha256: good.slice(0, 8) })],
+    ['oversized body', 200, JSON.stringify({ model_sha256: good, pad: 'x'.repeat(8192) })],
+  ];
+  for (const [name, status, body] of cases) {
+    const f = await foreignServer((req, res) => {
+      res.writeHead(status, { 'Content-Type': 'application/json' });
+      res.end(body);
+    });
+    try {
+      await assert.rejects(() => waitReady(f.url, good, { timeoutMs: 600 }), /not ready/, name);
+    } finally {
+      await f.close();
+    }
+  }
+  // the right answer is accepted
+  const ours = await foreignServer((req, res) => {
+    res.writeHead(200, { 'Content-Type': 'application/json' });
+    res.end(JSON.stringify({ status: 'ok', model_sha256: good }));
+  });
+  try {
+    await waitReady(ours.url, good, { timeoutMs: 30_000 });
+  } finally {
+    await ours.close();
+  }
+});
+
+test('waitReady rejects a missing or malformed expected digest', async () => {
+  for (const bad of [undefined, null, '', 'ab', 'A'.repeat(64), 'g'.repeat(64)]) {
+    await assert.rejects(() => waitReady('http://127.0.0.1:1', bad, { timeoutMs: 100 }), TypeError);
+  }
+});
+
+test('waitReady is bounded against a server that drips its body', { timeout: 60_000 }, async () => {
+  const good = 'a'.repeat(64);
+  const f = await foreignServer((req, res) => {
+    res.writeHead(200, { 'Content-Type': 'application/json' });
+    const body = JSON.stringify({ model_sha256: good, pad: 'x'.repeat(400) });
+    let i = 0;
+    const t = setInterval(() => {
+      if (i >= body.length || res.destroyed) {
+        clearInterval(t);
+        res.end();
+      } else res.write(body[i++]);
+    }, 300);
+    res.on('close', () => clearInterval(t));
+  });
+  try {
+    await assert.rejects(() => waitReady(f.url, good, { timeoutMs: 1000 }), /not ready/);
+  } finally {
+    await f.close();
+  }
+});
+
+test('waitReady needs our own child log line, a twin with the right digest is not enough', { timeout: 60_000 }, async () => {
+  const good = 'a'.repeat(64);
+  const twin = await foreignServer((req, res) => {
+    res.writeHead(200, { 'Content-Type': 'application/json' });
+    res.end(JSON.stringify({ status: 'ok', model_sha256: good }));
+  });
+  try {
+    let log = 'INFO: Waiting for application startup.\n';
+    const ownLine = () => log.includes(`Uvicorn running on ${twin.url}`);
+    await assert.rejects(() => waitReady(twin.url, good, { timeoutMs: 600, ownLine }), /not ready/);
+    log = 'INFO: Uvicorn running on http://127.0.0.1:1 (Press CTRL+C to quit)\n';
+    await assert.rejects(() => waitReady(twin.url, good, { timeoutMs: 600, ownLine }), /not ready/);
+    log = `INFO: Uvicorn running on ${twin.url} (Press CTRL+C to quit)\n`;
+    await waitReady(twin.url, good, { timeoutMs: 30_000, ownLine });
+  } finally {
+    await twin.close();
+  }
+});
+
+test('startSidecarOnce does not accept a twin on its port: our child never logged the listen line', { timeout: 60_000 }, async () => {
+  // A twin answers the right digest on the port; the stand-in child is alive but never binds.
+  const msha = 'c'.repeat(64);
+  const twin = await foreignServer((req, res) => {
+    res.writeHead(200, { 'Content-Type': 'application/json' });
+    res.end(JSON.stringify({ status: 'ok', model_sha256: msha }));
+  });
+  try {
+    const port = Number(new URL(twin.url).port);
+    const standIn = { port, command: process.execPath, args: ['-e', 'setTimeout(()=>{},2000)'], timeoutMs: 5000 };
+    let started;
+    try {
+      started = await startSidecarOnce({ dir: '.', file: 'x', msha, tsha: 'd'.repeat(64) }, {}, standIn);
+    } catch (e) {
+      assert.match(e.message, /sidecar (exited early|not ready)/);
+      return;
+    }
+    await started.stop();
+    assert.fail('the twin was accepted as our sidecar');
+  } finally {
+    await twin.close();
+  }
+});
+
+for (const phase of ['headers', 'body']) {
+  test(`waitReady is bounded against a server that drips its ${phase} (raw socket)`, { timeout: 60_000 }, async () => {
+    const good = 'a'.repeat(64);
+    const body = JSON.stringify({ model_sha256: good, pad: 'x'.repeat(200) });
+    const head = `HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: ${body.length}\r\nX-Pad: ${'x'.repeat(200)}\r\n\r\n`;
+    const timers = new Set();
+    const srv = net.createServer((sock) => {
+      sock.on('error', () => {});
+      sock.once('data', () => {
+        // one byte per 300 ms of the head (then the body at once), or of the body (head at once)
+        const dripped = phase === 'headers' ? head : body;
+        if (phase === 'body') sock.write(head);
+        let i = 0;
+        const t = setInterval(() => {
+          if (sock.destroyed || i >= dripped.length) {
+            clearInterval(t);
+            if (!sock.destroyed) sock.end(phase === 'headers' ? body : undefined);
+            return;
+          }
+          sock.write(dripped[i]);
+          i += 1;
+        }, 300);
+        timers.add(t);
+        sock.on('close', () => clearInterval(t));
+      });
+    });
+    await new Promise((r) => srv.listen(0, '127.0.0.1', r));
+    try {
+      const url = `http://127.0.0.1:${srv.address().port}`;
+      await assert.rejects(() => waitReady(url, good, { timeoutMs: 1000 }), /not ready/);
+    } finally {
+      for (const t of timers) clearInterval(t);
+      srv.closeAllConnections?.();
+      await new Promise((r) => srv.close(r));
+    }
+  });
 }

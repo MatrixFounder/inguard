@@ -6,7 +6,7 @@
  *   - `node ts/test/parity-runner.mjs`
  *   - `$INGUARD_PYTHON python/tests/parity_runner.py` (default `.venv/bin/python`, `PYTHONPATH=python`,
  *     no `-I`)
- * over the nine `corpus/*.json` files and `corpus/smoke_dataset.jsonl`. Each runner prints one
+ * over the fourteen `corpus/*.json` files and `corpus/smoke_dataset.jsonl`. Each runner prints one
  * canonical-JSON document per corpus file (sorted keys, snake_case wire shape); this script
  * deep-diffs them per vector (the golden digests below cover canonical serialization). Then it
  *   - checks the golden digests committed in the corpus (run_guard decision/audit sha256,
@@ -28,13 +28,19 @@
  *                                  skips here either; the flag only changes the message)
  *
  * Exit codes: 0 = zero diffs and all gates green; 1 = parity/gate failure or child timeout;
- * 2 = environment error (missing Python interpreter, missing `dist/`, unusable child output).
+ * 2 = environment error (missing Python interpreter, missing `dist/`, Node < 22 or Python < 3.12,
+ * unusable child output).
+ *
+ * Processes (AD-10, POSIX only): every child runs in its own process group (`detached`); a timeout
+ * sends SIGKILL to the whole group, and any group still alive when a child ends or this script
+ * exits is killed too, so no runner or grandchild outlives the gate.
  */
 import { createHash } from 'node:crypto';
 import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { checkRuntimeVersions } from './parity-env.mjs';
 
 const REPO_ROOT = path.resolve(fileURLToPath(new URL('..', import.meta.url)));
 const IN_CI = Boolean(process.env.CI);
@@ -62,6 +68,11 @@ const CORPORA = [
   'output',
   'tool_policy',
   'run_guard',
+  'schemas',
+  'detector_urls',
+  'detector_options',
+  'yaml_directives',
+  'redos',
   'smoke_dataset',
 ];
 
@@ -109,26 +120,55 @@ if (!fs.existsSync(PYTHON)) {
   );
 }
 
+/** Process groups of children that are still running; killed on any exit path (AC-10.5). */
+const liveGroups = new Set();
+function killGroup(pid) {
+  try {
+    process.kill(-pid, 'SIGKILL');
+  } catch {
+    /* ESRCH: the group is already gone */
+  }
+}
+process.on('exit', () => {
+  for (const pid of liveGroups) killGroup(pid);
+});
+for (const sig of ['SIGINT', 'SIGTERM', 'SIGHUP']) {
+  process.on(sig, () => {
+    for (const pid of liveGroups) killGroup(pid);
+    process.exit(128 + ({ SIGINT: 2, SIGTERM: 15, SIGHUP: 1 }[sig]));
+  });
+}
+
 /** Spawns a child with a hard timeout; resolves `{ code, signal, stdout, stderr, timedOut, ms }`. */
 function run(cmd, args, { env = {}, cwd = REPO_ROOT, timeoutMs = TIMEOUT_MS } = {}) {
   return new Promise((resolve) => {
     const t0 = performance.now();
-    const child = spawn(cmd, args, { cwd, env: { ...process.env, ...env }, stdio: ['ignore', 'pipe', 'pipe'] });
+    // detached: the child leads its own process group, so the group (child + grandchildren) can be killed.
+    const child = spawn(cmd, args, { cwd, env: { ...process.env, ...env }, stdio: ['ignore', 'pipe', 'pipe'], detached: true });
+    const pid = child.pid;
+    if (pid !== undefined) liveGroups.add(pid);
+    const reap = () => {
+      if (pid === undefined) return;
+      killGroup(pid); // leftovers of a finished or timed-out child
+      liveGroups.delete(pid);
+    };
     const out = [];
     const err = [];
     let timedOut = false;
     const timer = setTimeout(() => {
       timedOut = true;
-      child.kill('SIGKILL');
+      reap();
     }, timeoutMs);
     child.stdout.on('data', (c) => out.push(c));
     child.stderr.on('data', (c) => err.push(c));
     child.on('error', (e) => {
       clearTimeout(timer);
+      reap();
       resolve({ code: null, signal: null, stdout: '', stderr: String(e), timedOut, ms: performance.now() - t0, spawnError: e });
     });
     child.on('close', (code, signal) => {
       clearTimeout(timer);
+      reap();
       resolve({
         code,
         signal,
@@ -139,6 +179,25 @@ function run(cmd, args, { env = {}, cwd = REPO_ROOT, timeoutMs = TIMEOUT_MS } = 
       });
     });
   });
+}
+
+// Versions (AC-10.3): checked before any runner starts; the probe runs through the same grouped,
+// reaped `run()` path as every other child (a forking interpreter wrapper leaves nothing behind).
+{
+  const probe = await run(PYTHON, ['-c', "import sys; print('%d.%d' % sys.version_info[:2])"], { timeoutMs: 60_000 });
+  const ok = probe.code === 0 && !probe.timedOut && !probe.spawnError;
+  if (!ok) {
+    const why =
+      probe.spawnError?.message ??
+      (probe.timedOut
+        ? 'timed out after 60000 ms'
+        : probe.signal
+          ? `killed by ${probe.signal}${probe.stderr ? `: ${probe.stderr.slice(-500)}` : ''}`
+          : probe.stderr.slice(-500) || `exit ${probe.code}`);
+    envFail(`cannot read the Python version from ${PYTHON}: ${why}`);
+  }
+  const message = checkRuntimeVersions({ node: process.versions.node, python: probe.stdout.trim() });
+  if (message !== null) envFail(message);
 }
 
 function parseRunner(name, res) {
@@ -237,6 +296,11 @@ const ID_SCHEMES = {
   },
   tool_policy: { check_vectors: byId('check:'), schema_vectors: byId('schema:'), approval_vectors: byId('approval:') },
   run_guard: { vectors: byId() },
+  schemas: { vectors: byId() },
+  detector_urls: { urls: byId(), hosts: byId() },
+  detector_options: { vectors: byId() },
+  yaml_directives: { vectors: byId() },
+  redos: { vectors: byId() },
 };
 const PROBE_NAMES = [...Object.keys(REQUIRED_PROBES), 'zwsp_split'];
 /** Runner-generated entries (not corpus items); counted and pinned separately. */
@@ -433,8 +497,18 @@ function sortKeys(v) {
   console.error('golden: fence/output error codes and tool_policy verdicts/approvals match the corpus in both runtimes');
 }
 
+// --- Schema validity vectors: both runtimes agree with the committed `valid` (Task 002-02) -----------
+{
+  const schC = readJson('corpus/schemas.json');
+  for (const [rt, data] of Object.entries(parsed)) {
+    for (const v of schC.vectors) if (data.schemas?.[v.id]?.valid !== v.valid) fail(`schemas ${v.id}: ${rt} verdict ${show(data.schemas?.[v.id])} != ${v.valid}`);
+  }
+  console.error(`golden: ${schC.vectors.length} schema vectors match the committed validity in both runtimes`);
+}
+
 // --- AC-1.6: no raw input / raw nonce 8-code-point window in any run_guard AuditRecord --------------
 {
+  const failuresBeforeScan = failures.length;
   const cpWindows = (str) => {
     const cps = Array.from(str);
     const out = [];
@@ -453,6 +527,11 @@ function sortKeys(v) {
   const rg = readJson('corpus/run_guard.json');
   // Raw nonces: the harness RNG returns bytes([k]) * 16 for the k-th judge call (hex form is the nonce).
   const nonces = Array.from({ length: 16 }, (_, k) => Buffer.alloc(16, k + 1).toString('hex'));
+  // Fixed probe nonces of the runner-generated entries (AC-10.1): `fence` with rng bytes 0xab (the
+  // `generated:fence_rng_ab` entry) and the judge RNG started at 0xaa (first call 0xab, then 0xac ...).
+  const PROBE_NONCE_BYTES = Array.from({ length: 16 }, (_, k) => 0xab + k);
+  const probeNonces = PROBE_NONCE_BYTES.map((b) => Buffer.alloc(16, b).toString('hex'));
+  // Only the generated entries get them: a corpus fixture legitimately carries `ab`*32 as a model digest.
   let scanned = 0;
   let needleTotal = 0;
   for (const v of rg.vectors) {
@@ -471,12 +550,41 @@ function sortKeys(v) {
       scanned += 1;
     }
   }
+  // Runner-generated run_guard entries replay one corpus vector; scan them with that vector's needles
+  // plus the probe nonces (they are not corpus items, so the loop above never sees them).
+  let generatedScanned = 0;
+  for (const id of GENERATED.run_guard) {
+    const base = rg.vectors.find((v) => id.endsWith(`:${v.id}`));
+    if (!base) {
+      fail(`AC-1.6: generated entry ${id} names no corpus vector`);
+      continue;
+    }
+    const inputs = [...base.doc.units.map((u) => u.text), ...nonces, ...probeNonces];
+    for (const resp of base.adapters?.judge?.responses ?? []) {
+      if (typeof resp.raw === 'string') inputs.push(resp.raw);
+      for (const f of resp.json?.findings ?? []) if (typeof f.as_said === 'string') inputs.push(f.as_said);
+    }
+    const needles = needlesOf(inputs);
+    for (const [rt, data] of Object.entries(parsed)) {
+      const r = data.run_guard[id];
+      if (!r || !Array.isArray(r.audit)) {
+        fail(`AC-1.6: ${rt} generated run_guard entry ${id} has no AuditRecord[] to scan`);
+        continue;
+      }
+      const hit = scan(r.audit, needles);
+      if (hit.length > 0) fail(`AC-1.6: ${rt} run_guard ${id} AuditRecord[] contains ${hit.length} raw-input/nonce window(s), e.g. ${JSON.stringify(hit[0])}`);
+      generatedScanned += 1;
+    }
+  }
   // Negative control: a planted 8-code-point fragment of a seeded input must be detected.
   const probeText = rg.vectors.find((v) => v.doc.units.length > 0).doc.units[0].text;
   const planted = [{ llm_call_id: Array.from(probeText).slice(3, 11).join('') }];
   if (scan(planted, needlesOf([probeText])).length === 0) fail('AC-1.6 scan self-check failed: planted 8-code-point fragment not detected');
+  const probeNeedles = needlesOf(probeNonces);
+  if (scan([{ llm_call_id: probeNonces[0].slice(4, 12) }], probeNeedles).length === 0) fail('AC-1.6 scan self-check failed: planted probe-nonce fragment not detected');
+  if (generatedScanned !== 2 * GENERATED.run_guard.length) fail(`AC-1.6 scan covered ${generatedScanned} generated (runtime x entry) pairs, expected ${2 * GENERATED.run_guard.length}`);
   if (scanned !== 2 * rg.vectors.length) fail(`AC-1.6 scan covered ${scanned} (runtime x vector) pairs, expected ${2 * rg.vectors.length}`);
-  console.error(`AC-1.6: ${scanned} (runtime x vector) AuditRecord[] scanned against ${needleTotal} raw-input/nonce 8-code-point windows: clean`);
+  console.error(`AC-1.6: ${scanned} (runtime x vector) AuditRecord[] scanned against ${needleTotal} raw-input/nonce 8-code-point windows: ${failures.length === failuresBeforeScan ? 'clean' : `FAILED (${failures.length - failuresBeforeScan} problem(s))`} (plus ${generatedScanned} generated-entry pairs, ${probeNonces.length} fixed probe nonces among the needles)`);
 }
 
 // --- Dual-runtime lintRulePack over assets/rules/*.yaml -----------------------------------------

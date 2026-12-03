@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "inguard.decision/1",
+  "$id": "inguard.decision/2",
   "title": "inguard Decision v1",
   "type": "object",
   "required": ["action", "severity", "findings", "dropped", "errors"],
@@ -70,7 +70,8 @@
         "judge_error",
         "judge_timeout",
         "deadline_exceeded",
-        "adapter_missing"
+        "adapter_missing",
+        "detector_error"
       ]
     },
     "span": {

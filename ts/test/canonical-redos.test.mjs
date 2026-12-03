@@ -428,3 +428,243 @@ test('Minor 2: lang is trimmed, lowercased and reduced to its primary subtag', a
     assert.deepEqual(redosMod.checkRegexSafety('\\bfoo', { lang: 'en-US' }), { ok: true }, label);
   }
 });
+
+// Task 002-35 (AD-13, rule C-2): delimiter-guarded repeats. The table is written independently of
+// `corpus/redos.json`: [pattern, reason], where `null` means accepted. `D` is an unquantified
+// single-character atom at the start or end of the body, outside every optional quantifier and
+// alternation branch, with a set disjoint from every other body element.
+const DELIMITER_CASES = [
+  // AC-13.1 accepts (TC-E2E-01)
+  [String.raw`(?:[0-9]{1,3}\.){3}[0-9]{1,3}`, null],
+  [String.raw`^[a-z]+(?:-[a-z]+)*$`, null],
+  ['(a?b)+', null],
+  // TC-UNIT-02: the group's leading set is D, not the union of the body sets. A required `!`
+  // after the group makes a union leading set overlap the preceding `[a-z]+` and reject.
+  ['^[a-z]+(?:-[a-z]+)*!', null],
+  ['^[a-z]+(?:-[a-z]+)*$', null],
+  // condition 3: variable-length elements pairwise disjoint; a fixed-length element may overlap
+  // anything only before the first or after the last variable-length element
+  [String.raw`(?:[a-z]+[0-9]+-)+`, null],
+  [String.raw`(?:a[a-z]+-)+`, null],
+  [String.raw`(?:[a-z]+a-)+`, null],
+  [String.raw`(?:a?b?-)+`, null],
+  // accepted by the rule: negated class, groups around the body, leading D, class and escape D
+  [String.raw`(?:[^.]+\.)+`, null],
+  ['(?:([a-z]+)-)+', null],
+  ['(?:(?:[a-z]+)-)+', null],
+  ['(?:-[a-z]+)+', null],
+  ['(?:[a-z]+[-_])+', null],
+  [String.raw`(?:[a-z]+\s)+`, null],
+  [String.raw`(?:[a-z]+\.)+`, null],
+  [String.raw`(?:\n+.)+`, null],
+  ['(?:-[a-z]+_)+', null],
+  ['(?:[a-z]*-)+', null],
+  ['(?:[a-z]+-)*', null],
+  ['(?:[a-z]+-){2,}', null],
+  // only the last (first) character of `ab` is the single-character atom `D`; `a` is another element
+  ['(?:[0-9]+ab)+', null],
+  ['(?:ab[0-9]+)+', null],
+  // no flag handling: sets are case-sensitive (inline flags are rejected; callers compile with `u`/`gu`)
+  ['(?:[a-z]+A)+', null],
+  // neighbour rule: the group trails with `D` and with its leading set (another iteration can follow)
+  ['(?:[a-z]+-)+[a-z]+', null],
+  ['(?:[a-z]+-){0,2}[a-z]+', null],
+  ['(?:[a-z]+-)+[a-z]*x', 'polynomial_backtracking'],
+  // AC-13.3 rejects through this rule
+  [String.raw`(?:[0-9]+\.?)+`, 'nested_quantifier'],
+  [String.raw`(?:[a-z.]+\.)+`, 'nested_quantifier'],
+  [String.raw`(?:[a-z]+\s?)*`, 'nested_quantifier'],
+  [String.raw`(?:\w+\s?)*`, 'shorthand_char_class'],
+  // D overlaps another element
+  ['(?:[a-z]+ab)+', 'nested_quantifier'],
+  [String.raw`(?:.+\.)+`, 'nested_quantifier'],
+  ['(?:[a-z]+.)+', 'nested_quantifier'],
+  // D is not required, or not a single unquantified atom
+  ['(?:[a-z]+(?:-|_))+', 'nested_quantifier'],
+  ['(?:-|[a-z]+)+', 'nested_quantifier'],
+  ['(?:[a-z]+-?)+', 'nested_quantifier'],
+  ['(?:[a-z]+-{1,2})+', 'nested_quantifier'],
+  ['(?:[a-z]+-+)+', 'nested_quantifier'],
+  ['(?:[a-z]+-{1})+', 'nested_quantifier'],
+  ['(?:(?:[a-z]+-))+', 'nested_quantifier'],
+  ['(?:(?:[a-z]+)+-)+', 'nested_quantifier'],
+  // condition 3 fails: ambiguous iteration (exponential on a failing input)
+  [String.raw`(?:a?a?a?-)+`, 'nested_quantifier'],
+  [String.raw`(?:[a-z]+[a-z]?-)+`, 'nested_quantifier'],
+  [String.raw`(?:[a-z]+[0-9]?[a-z]+-)+`, 'nested_quantifier'],
+  [String.raw`(?:(?:a?a?)-)+`, 'nested_quantifier'],
+  [String.raw`(?:[a-z]?x[a-z]?-)+`, 'nested_quantifier'],
+  [String.raw`(?:a?[ab]?-)+`, 'nested_quantifier'],
+  [String.raw`(?:[0-9]{1,3}[0-9]{1,2}\.)+`, 'nested_quantifier'],
+  // D at both ends: the other end overlaps D
+  ['(?:-[a-z]+-)+', 'nested_quantifier'],
+  // lookarounds in the body: no `D` (the check did not accept these before)
+  ['(?:(?=a)[a-z]+-)+', 'nested_quantifier'],
+  ['(?:-[a-z]+(?=x))+', 'nested_quantifier'],
+  ['(?:[a-z]+(?=x)-)+', 'nested_quantifier'],
+  ['(?:[a-z]+-(?!x))+', 'nested_quantifier'],
+  ['(?:(?<![0-9])-[a-z]+)+', 'nested_quantifier'],
+  // review round 1: fixed element between variable ones, optional over nullable, consecutive groups
+  [String.raw`(?:a+[ab]b+-)+`, 'nested_quantifier'],
+  [String.raw`^(?:[a-z]+[a-z0-9][0-9]+-)+$`, 'nested_quantifier'],
+  [String.raw`(?:-a+[ab]b+)+`, 'nested_quantifier'],
+  [String.raw`(?:(?:a?)?-)+`, 'nested_quantifier'],
+  [String.raw`(?:[a-z]+-)+(?:[a-z]+-)+!`, 'polynomial_backtracking'],
+  [String.raw`(?:-[a-z]+)+(?:-[a-z]+)+!`, 'polynomial_backtracking'],
+  [String.raw`(?:x{1,2}0)+(?:x{1,2}0)+!`, 'polynomial_backtracking'],
+  [String.raw`(?:[a-z]+-)+[a-z]+-[a-z-]*!`, 'polynomial_backtracking'],
+  [String.raw`[a-z-]*-(?:[a-z]+-)+$`, 'polynomial_backtracking'],
+  [String.raw`\S+[^a](?:[0-9]+[x-])+!`, 'polynomial_backtracking'],
+  [String.raw`(?:(?:a+)?-)+`, null],
+  [String.raw`(?:[a-z]+-)+(?:[0-9]+_)+!`, null],
+  // the trailing set is `D` plus the leading set `a`, not the union of the body sets; `[0-9]*`
+  // overlaps neither (kills the trailing-union mutant)
+  ['(?:a+[0-9]+-)+[0-9]*x', null],
+  // B-4: a body ending in a bounded repeat recurs at every iteration boundary
+  [String.raw`(?:-a?)+(?:a-+)+!`, 'polynomial_backtracking'],
+  [String.raw`(?:\s[ab]?)+(?:a\n+)+!`, 'polynomial_backtracking'],
+  [String.raw`(?:-[a-z]{0,3})+(?:ab-+)+!`, 'polynomial_backtracking'],
+  [String.raw`(?:-a?)+a-+!`, null],
+  // other rules keep their reason codes
+  ['(?:(a)\\1-)+', 'backreference'],
+  [String.raw`(?:[a-z]+\-)+`, 'invalid_syntax'],
+  [String.raw`(?:\w+\s)+`, 'shorthand_char_class'],
+  [String.raw`(?:[a-z]+\p{Zs})+`, 'unicode_property_escape'],
+  ['(?:a*a*-)+', 'nested_quantifier'],
+  // neighbour overlap on the group as a whole
+  ['[a-z-]+(?:-[a-z]+)*', 'polynomial_backtracking'],
+  ['[a-z-]+(?:-[a-z]+)*x', 'polynomial_backtracking'],
+  ['[a-z-]+(?:-[a-z]+)*$', 'polynomial_backtracking'],
+  ['[a-z]*(?:[a-z]+-)+', 'polynomial_backtracking'],
+  ['(?:[a-z]+-)+-*x', 'polynomial_backtracking'],
+];
+
+test('TC-UNIT-01 (002-35): delimiter-guarded repeats accept only the AD-13 shape, with stable reason codes', async () => {
+  for (const [label, , redosMod] of await loadModules()) {
+    for (const [pattern, reason] of DELIMITER_CASES) {
+      const res = redosMod.checkRegexSafety(pattern);
+      assert.deepEqual(
+        res,
+        reason === null ? { ok: true } : { ok: false, reason },
+        `${label}: ${pattern}`,
+      );
+    }
+  }
+});
+
+test('TC-E2E-01 (002-35): every vector of corpus/redos.json yields expected_safe in both builds', async () => {
+  const corpus = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, 'corpus/redos.json'), 'utf8'));
+  const ids = corpus.vectors.map((v) => v.id);
+  assert.equal(new Set(ids).size, ids.length, 'vector ids are unique');
+  for (const [label, , redosMod] of await loadModules()) {
+    for (const v of corpus.vectors) {
+      assert.equal(typeof v.expected_safe, 'boolean', `${v.id}: expected_safe`);
+      assert.equal(redosMod.checkRegexSafety(v.pattern).ok, v.expected_safe, `${label}: ${v.id}`);
+    }
+  }
+  // the three AC-13.1 accepts and the AC-13.3 rejects are present
+  const byPattern = new Map(corpus.vectors.map((v) => [v.pattern, v.expected_safe]));
+  for (const p of [String.raw`(?:[0-9]{1,3}\.){3}[0-9]{1,3}`, '^[a-z]+(?:-[a-z]+)*$', '(a?b)+']) {
+    assert.equal(byPattern.get(p), true, p);
+  }
+  for (const p of [String.raw`(?:[0-9]+\.?)+`, String.raw`(?:[a-z.]+\.)+`, String.raw`(?:[a-z]+\s?)*`, String.raw`(?:\w+\s?)*`]) {
+    assert.equal(byPattern.get(p), false, p);
+  }
+});
+
+// Task 002-40 (SEC-19): the sound crossing test, fixed-width absorption and assertions as required
+// elements. Pinned independently of the corpus; `[pattern, reason]` as in DELIMITER_CASES.
+const SEC19_CASES = [
+  // gap 2: a fixed-width element of width 2 overlapping the open repeat is absorbed
+  ['[a-z]*[a-z]{2}[a-z]*!', 'polynomial_backtracking'],
+  ['[a-z]*(?:ab)[a-z]*!', 'polynomial_backtracking'],
+  // gap 3: an assertion after an overlapping pair is a required element
+  ['a+a+$', 'polynomial_backtracking'],
+  ['a+a+\\b', 'polynomial_backtracking'],
+  ['a+a+(?=x)', 'polynomial_backtracking'],
+  ['[a-z-]*-(?:a-)+$', 'polynomial_backtracking'],
+  ['^a*a*a*$', 'polynomial_backtracking'],
+  ['(?:a*-)+-+$', 'polynomial_backtracking'],
+  ['(?:b*a)+a+$', 'polynomial_backtracking'],
+  // gap 1: the crossed set must be disjoint from every character the next repeat can match
+  ['\\S+[^a][0-9]+!', 'polynomial_backtracking'],
+  ['\\S+[^a](?:1x)+!', 'polynomial_backtracking'],
+  ['[ab-]*[a-]-*!', 'polynomial_backtracking'],
+  ['(?:[ab]{0,2}-)+[a-]-*!', 'polynomial_backtracking'],
+  // accepted side
+  ['[a-z]+-[0-9]+', null],
+  ['\\S+ [0-9]+', null],
+  ['^.*password.*$', null],
+  ['.*secret.*', null],
+  ['[ \\t>]*>[ \\t]*x', null],
+  ['(?:[a-z]+-)+[a-z]+', null],
+  ['[a-z-]*-((?:a-)+)$', 'polynomial_backtracking'],
+  ['[ab-]*-(?:(?:a-)+)!', 'polynomial_backtracking'],
+  ['a+a+(?:x|$)', 'polynomial_backtracking'],
+  ['.*secret.*(?:$)', 'polynomial_backtracking'],
+  ['^a*a*b*b*$', 'polynomial_backtracking'],
+  ['^.*.*(?=.*x)', 'polynomial_backtracking'],
+  ['.*(?=.*x)', 'polynomial_backtracking'],
+  ['a*(?=a*x)', 'polynomial_backtracking'],
+  ['.*secret.*$', 'polynomial_backtracking'],
+  ['^\\s*(.*?)\\s*$', 'polynomial_backtracking'],
+  ['\\S+@\\S+$', 'polynomial_backtracking'],
+  ['.*token=.*$', 'polynomial_backtracking'],
+  ['[ab]+[ab]+(?<=a)', 'polynomial_backtracking'],
+  ['^a*a*(?=.*x)', 'polynomial_backtracking'],
+  // the fixed prefix before a lookahead's repeat must be absorbable by the open run
+  ['a*(?=b.*x)', null],
+  ['a*(?:b(?=.*x))', null],
+  ['.*(?:b(?=.*x))', 'polynomial_backtracking'],
+  ['(?:[a-z0-9]+\\.)+[a-z]{2,}$', null],
+  ['(?:[a-z0-9-]+\\.)+[a-z]{2,}\\b', null],
+  ['[a-z0-9._%+-]+@(?:[a-z0-9-]+\\.)+[a-z]{2,}\\b', null],
+  ['(?:[a-z]+\\s)+[a-z]+$', null],
+  ['(?:[a-z]+-)+[a-z]+\\b', null],
+  ['^(?=.*[0-9])(?=.*[a-z]).{8,}$', null],
+  ['(?=.*password).*', null],
+  ['[a-z]+(?=-[0-9]+)', null],
+  ['\\S+(?=\\s|$)', null],
+  ['secret.*$', null],
+  ['token=.*$', null],
+  ['^(?:[a-z0-9-]+\\.)+[a-z]{2,}$', null],
+  ['.*(?=b.*x)', 'polynomial_backtracking'],
+  ['.*(?:(?=.*x))', 'polynomial_backtracking'],
+  ['.*(?:y|(?=.*x))', 'polynomial_backtracking'],
+  ['.*(?=(?=.*x))', 'polynomial_backtracking'],
+  ['a*(?<=(?=a*x)a)', 'polynomial_backtracking'],
+  ['^a*a*(?=(?=.*x))', 'polynomial_backtracking'],
+  ['^a*a*(?<=(?=.*x)a)', 'polynomial_backtracking'],
+  ['(?:a(?=.*x))*!', 'polynomial_backtracking'],
+  ['^a*a*(?=b*x)', null],
+  ['^a*a*(?=[^a]*x)', null],
+  ['^(?=.*[0-9]).*password.*$', null],
+  ['.*secret.*(?=\\s|$)', null],
+  ['.*secret.*(?![a-z0-9])', null],
+  ['password\\s*[:=]\\s*.+(?=\\s|$)', null],
+  ['[^\\s@]+@[^\\s@]+\\.[^\\s@]+(?![a-z0-9])', null],
+  ['^a*a*', null],
+  ['[a-z]+-[0-9]+$', null],
+  ['a+a+', null],
+];
+
+// 36 x `[a-z]*[a-z]{2}` + `[a-z]*!` (511 characters): degree 37, 14 s on 80 characters in V8 at 945f9d7.
+const SEC19_GROUPS_36 = `${'[a-z]*[a-z]{2}'.repeat(36)}[a-z]*!`;
+
+test('TC-UNIT-01 (002-40): SEC-19 crossing test, fixed-width absorption and assertions as required elements', async () => {
+  assert.equal(SEC19_GROUPS_36.length, 511);
+  for (const [label, , redosMod] of await loadModules()) {
+    for (const [pattern, reason] of SEC19_CASES) {
+      assert.deepEqual(
+        redosMod.checkRegexSafety(pattern),
+        reason === null ? { ok: true } : { ok: false, reason },
+        `${label}: ${pattern}`,
+      );
+    }
+    assert.deepEqual(
+      redosMod.checkRegexSafety(SEC19_GROUPS_36),
+      { ok: false, reason: 'polynomial_backtracking' },
+      `${label}: 36-group pattern`,
+    );
+  }
+});

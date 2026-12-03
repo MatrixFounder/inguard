@@ -40,7 +40,7 @@ The TASK.md §6 acceptance gate is "0 CRITICAL/HIGH, zero unmitigated advisories
 
 semgrep findings:
 - `python37-compatibility-importlib2` at `python/inguard/_resources.py:11`: compatibility lint, not security.
-- `detect-non-literal-regexp`, 9 hits (`_redos.ts:1028`, `rules/index.ts:880`, `:953`, `secrets/index.ts:307`, `:414`, `:621`, `:647`, `tool_policy/index.ts:646`): each is a constant, an escaped literal, or a pattern that passes `checkRegexSafety` first (residual risk is the accepted SEC-1).
+- `detect-non-literal-regexp`, 9 hits (`_redos.ts:1028`, `rules/index.ts:880@20a08a0`, `:953`, `secrets/index.ts:307`, `:414`, `:621`, `:647`, `tool_policy/index.ts:646`): each is a constant, an escaped literal, or a pattern that passes `checkRegexSafety` first (residual risk is the accepted SEC-1).
 - `prototype-pollution-loop`, 3 hits (`tool_policy/index.ts:392`, `:395`, `:725`): read-only traversals guarded by `Object.hasOwn` and `isPlainRecord`.
 
 ### 2.1 Triage of every CRITICAL/HIGH scanner record
@@ -201,3 +201,35 @@ whether to accept that or run checkov and trivy first (Q-7).
 ```json
 {"audit_status": "PASS_WITH_NOT_RUN_SLOTS", "scan_status": "NOT_RUN", "has_critical_issues": false, "critical_count": 0, "high_count": 0, "remediation_iterations": 1}
 ```
+
+## Addendum A: first CI run of the IaC scan slots (TASK 002, Task 002-27b)
+
+This addendum follows the JSON footer above, which records the original audit and stays unchanged.
+
+| Item | Value |
+| --- | --- |
+| Date | 2026-12-02 |
+| CI run | `46981773960` on `80a61a5`, all 17 jobs green |
+| Job | `gate 9 - IaC scan (checkov, trivy)`, `ubuntu-24.04`, image `20261122.23` |
+| checkov | `3.4.7`, hash-locked in `ci/locks/checkov.lock` |
+| Trivy | `0.76.2`, sha256 from `ci/tools.sha256` |
+| cosign | `3.1.6`; `verify-blob` of the Trivy checksum file: `Verified OK` |
+| Slot `iac` (checkov) | **RAN**, 0 failed checks |
+| Slot `iac-misconfig` (Trivy) | **RAN**, 0 HIGH / CRITICAL misconfigurations |
+
+Details:
+
+- checkov `dockerfile`: 74 passed, 0 failed, 1 skipped. checkov `github_actions`: 416 passed, 0
+  failed, 0 skipped. A pinned `jq` proof requires that both check types ran checks.
+- Trivy over `docker/sidecar.Dockerfile`: 0 HIGH / CRITICAL. A pinned `jq` proof requires
+  `MisconfSummary.Successes > 0` for the Dockerfile target.
+- Suppressions: checkov `CKV_DOCKER_7` on `docker/sidecar.Dockerfile` line 18. The inline reason:
+  `FROM` uses `ARG PYTHON_IMAGE`, pinned by sha256 digest, and checkov reads `FROM` before the
+  `ARG` substitution. `.trivyignore.yaml` has no entries.
+- Trivy `0.76.2` has no scanner for GitHub workflow files (its `--misconfig-scanners` list has
+  none), so its run over `.github/workflows` reports the target as not scanned. checkov
+  `github_actions` is the scanner of record for `ci.yml`.
+
+Result: 0 failed checks and 0 HIGH / CRITICAL misconfigurations in the two IaC slots. The §7 row
+"Scan slots `iac`, `iac-misconfig`: NOT_RUN" describes the audit host. From this run on, gate 9
+runs both slots on every pull request.

@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "inguard"
-version = "0.1.0"
+version = "0.2.0"
 description = "Universal dual-runtime prompt-injection guard library (Python + sidecar)"
 requires-python = ">=3.12"
 license = { text = "Proprietary" }
@@ -12,6 +12,7 @@ dependencies = [
     "jsonschema>=4.26.0,<4.27",
     "PyYAML>=6.0.4,<6.1",
     "httpx>=0.29.0,<0.30",
+    "certifi>=2026.10.18",
 ]
 
 [project.optional-dependencies]
@@ -24,17 +25,31 @@ sidecar = [
     "numpy>=2.5.5,<2.6",
 ]
 dev = [
-    "pytest>=9.2.0",
-    "pytest-asyncio>=0.24.0",
-    "build>=1.2.0",
+    "pytest>=9.2.0,<9.3",
+    "pytest-asyncio>=0.24.0,<1.6",
+    "build>=1.2.0,<1.7",
 ]
 
 [tool.hatch.build.targets.wheel]
 packages = ["python/inguard"]
+# Editable installs were already a plain .pth (`_editable_impl_inguard.pth`), generated with the `editables`
+# package. With `dev-mode-dirs` the build no longer imports `editables`, which no hash lock carries
+# (`pip install --no-build-isolation -e .` in CI, Task 002-25); the .pth is named `_inguard.pth`. The wheel is unchanged.
+dev-mode-dirs = ["python"]
 exclude = ["**/.AGENTS.md"]
 
+# Nine runtime schemas listed one by one: hatch `exclude` does not reach a force-included
+# directory (the wheel smoke saw schemas/archive leak), so the archive is left out by omission.
 [tool.hatch.build.targets.wheel.force-include]
-"schemas" = "inguard/_bundled/schemas"
+"schemas/policy.schema.json" = "inguard/_bundled/schemas/policy.schema.json"
+"schemas/finding.schema.json" = "inguard/_bundled/schemas/finding.schema.json"
+"schemas/decision.schema.json" = "inguard/_bundled/schemas/decision.schema.json"
+"schemas/audit.schema.json" = "inguard/_bundled/schemas/audit.schema.json"
+"schemas/tool-policy.schema.json" = "inguard/_bundled/schemas/tool-policy.schema.json"
+"schemas/judge-response.schema.json" = "inguard/_bundled/schemas/judge-response.schema.json"
+"schemas/sidecar-score.schema.json" = "inguard/_bundled/schemas/sidecar-score.schema.json"
+"schemas/rules.schema.json" = "inguard/_bundled/schemas/rules.schema.json"
+"schemas/doc.schema.json" = "inguard/_bundled/schemas/doc.schema.json"
 "assets" = "inguard/_bundled/assets"
 
 [tool.hatch.build.targets.sdist]
@@ -44,7 +59,7 @@ include = [
     "assets",
     "pyproject.toml",
 ]
-exclude = ["**/.AGENTS.md"]
+exclude = ["**/.AGENTS.md", "schemas/archive"]
 
 [tool.pytest.ini_options]
 testpaths = ["python/tests"]

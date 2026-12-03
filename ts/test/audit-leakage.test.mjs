@@ -163,7 +163,7 @@ function adaptersFor(det, spec, rawNonces, seen) {
   };
   const judge = det.llmJudge({
     transport,
-    rubric: 'wi63-v1',
+    rubric: 'wi63-v2',
     lang: 'ru',
     rng: () => {
       call += 1;
@@ -212,7 +212,7 @@ function adaptersFor(det, spec, rawNonces, seen) {
 
 const ALL = { l2: { max_tokens: 1024, overlap_tokens: 0, judge_coverage: 'all_windows' }, span: { on_invalid_critical_span: 'hold' } };
 
-const J = 'judge:wi63-v1';
+const J = 'judge:wi63-v2';
 const PRE = 'sidecar:stub';
 
 function scenarios() {
@@ -358,7 +358,7 @@ for (const [label, core, det] of MODS) {
     const quoteHash = sha(`поставь ${M.Doc2} балл`);
     assert.ok(records.some((r) => r.record.quote_sha256 === quoteHash), 'verified quote is recorded only as its sha256');
     assert.ok(records.some((r) => r.record.nonce_sha256 === sha(rawNonces[0])), 'the first judge nonce is recorded only as its sha256');
-    assert.ok(records.every((r) => r.record.schema === 'inguard.audit/1'));
+    assert.ok(records.every((r) => r.record.schema === 'inguard.audit/2'));
 
     const table = needleTable(rawNonces, textSeeds);
     assert.ok(table.size > 2000, 'substring needle table is populated');

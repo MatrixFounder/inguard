@@ -94,7 +94,12 @@ const REQUIRED_TEMPLATES: readonly string[] = [
   'fence-judge.ru.txt',
   'fence-judge.en.txt',
 ];
-const REQUIRED_RUBRICS: readonly string[] = ['wi63-v1.ru.txt', 'wi63-v1.en.txt'];
+const REQUIRED_RUBRICS: readonly string[] = [
+  'wi63-v1.ru.txt',
+  'wi63-v1.en.txt',
+  'wi63-v2.ru.txt',
+  'wi63-v2.en.txt',
+];
 
 function sha256Bytes(data: Buffer): string {
   return createHash('sha256').update(data).digest('hex');

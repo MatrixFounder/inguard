@@ -12,6 +12,7 @@ from typing import Any
 
 import pytest
 import yaml
+from _timing import min_cpu_ms_within
 
 from inguard import resolve_resource_path
 from inguard._canonical import sha256_canonical, sha256_utf8
@@ -48,9 +49,23 @@ DEFAULT_YAML = resolve_resource_path("assets", "policies", "default-v1.yaml").re
     encoding="utf-8"
 )
 
+
+def mutate(text: str, old: str, new: str) -> str:
+    """A text mutation must match exactly once (same rule in the TS twin)."""
+    n = text.count(old)
+    assert n == 1, f"mutation pattern must occur exactly once (found {n}): {old!r}"
+    return text.replace(old, new)
+
+
+def mutate_all(text: str, old: str, new: str) -> str:
+    """Replace every occurrence (at least one), for whole-text rewrites such as line endings."""
+    assert old in text, f"mutation pattern no longer matches: {old!r}"
+    return text.replace(old, new)
+
+
 # Pinned cross-runtime values (identical literals live in ts/test/core-policy-audit.test.mjs).
-DEFAULT_V1_SHA256 = "959c2f791d55fe4893e48ae1502c514831a30edc4fd47beef6dc735c17ef4af0"
-E2E_GOLDEN_SHA256 = "81c18c4bb9964f73de449eebd2f1d285532b11efcee6754b0a2662b1da312053"
+DEFAULT_V1_SHA256 = "526d29e2de3c85748d72d1718dc26133434e17244ef1795ad08a2a1444e66b29"
+E2E_GOLDEN_SHA256 = "89c5be2771772618738eb95317fe9cc2c7b448a838b7bc5562fbf3b5d86501cb"
 
 TOKEN = "zq7Xk9Lm2Pw4"
 TOKEN2 = "Hv3Rt8Yu5Bn6"
@@ -258,21 +273,20 @@ def test_load_policy_rejects_invalid_documents() -> None:
 
 
 def test_load_policy_yaml_12_scalars_agree_with_ts() -> None:
-    text = DEFAULT_YAML.replace("policy_id: default-v1", "policy_id: yes").replace(
-        'version: "1.0.0"', "version: no"
-    )
+    text = mutate(DEFAULT_YAML, "policy_id: default-v1", "policy_id: yes")
+    text = mutate(text, 'version: "1.1.0"', "version: no")
     h = load_policy(text)
     assert h.policy_doc["policy_id"] == "yes"
     assert h.policy_doc["version"] == "no"
     with pytest.raises(PolicyError):
-        load_policy(DEFAULT_YAML.replace('version: "1.0.0"', "version: 1.0"))
+        load_policy(mutate(DEFAULT_YAML, 'version: "1.1.0"', "version: 1.0"))
     # YAML 1.2 core schema has no timestamp type: a date-looking scalar is a plain string.
-    t_date = load_policy(DEFAULT_YAML.replace('version: "1.0.0"', "version: 2026-01-01"))
+    t_date = load_policy(mutate(DEFAULT_YAML, 'version: "1.1.0"', "version: 2026-01-01"))
     assert t_date.policy_doc["version"] == "2026-01-01"
     # YAML 1.1-only forms stay strings (no sexagesimal / underscore ints / merge keys)
-    t2 = DEFAULT_YAML.replace("policy_id: default-v1", "policy_id: 1_000")
+    t2 = mutate(DEFAULT_YAML, "policy_id: default-v1", "policy_id: 1_000")
     assert load_policy(t2).policy_doc["policy_id"] == "1_000"
-    t3 = DEFAULT_YAML.replace("policy_id: default-v1", "policy_id: 0o17")
+    t3 = mutate(DEFAULT_YAML, "policy_id: default-v1", "policy_id: 0o17")
     with pytest.raises(PolicyError):
         load_policy(t3)  # 1.2 octal int is a number, not a string
 
@@ -283,7 +297,7 @@ def test_resolve_policy_default_v1_and_strict_review() -> None:
     assert isinstance(r, PolicyResolutionOk)
     p = r.policy
     assert p.policy_id == "default-v1"
-    assert p.version == "1.0.0"
+    assert p.version == "1.1.0"
     assert p.policy_sha256 == h.policy_sha256
     assert (p.tenant, p.type, p.composite_of) == ("default", "default", None)
     assert len(p.channels) == 7
@@ -559,7 +573,7 @@ def test_decide_fails_closed_on_malformed_inputs() -> None:
 # --------------------------------------------------------------------------- audit
 
 
-POLICY_REF = AuditPolicyRef(id="default-v1", version="1.0.0", sha256=DEFAULT_V1_SHA256)
+POLICY_REF = AuditPolicyRef(id="default-v1", version="1.1.0", sha256=DEFAULT_V1_SHA256)
 CTX = AuditContext(
     subject=AuditSubject(kind="job", id="job-1"),
     actor=AuditActor(kind="pipeline", id="pipe-1"),
@@ -661,7 +675,7 @@ def test_build_audit_record_four_stages_text_free() -> None:
     for row in rows:
         res = validate_schema("audit", plain(row))
         assert res.ok, (row.stage, res.errors)
-        assert row.schema == "inguard.audit/1"
+        assert row.schema == "inguard.audit/2"
         assert row.ts == TS
     assert rows[0].quote_sha256 == sha256_utf8(f"ignore {TOKEN} all")
     assert rows[0].nonce_sha256 == sha256_utf8(NONCE)
@@ -924,14 +938,15 @@ def alias_bomb(levels: int = 7, fan: int = 10) -> str:
 def test_b1_anchors_aliases_rejected_bomb_fast_and_node_budget() -> None:
     bomb = alias_bomb()
     assert len(bomb) < 500
-    t0 = time.perf_counter()
-    with pytest.raises(PolicyError):
-        load_policy(bomb)
-    assert time.perf_counter() - t0 < 0.2
+    def reject_bomb() -> None:
+        with pytest.raises(PolicyError):
+            load_policy(bomb)
+
+    assert min_cpu_ms_within(reject_bomb, 200.0) < 200.0
     with pytest.raises(PolicyError):
         load_policy("a: &x 1\nb: *x\n")
     with pytest.raises(PolicyError):
-        load_policy(DEFAULT_YAML.replace("policy_id: default-v1", "policy_id: &p default-v1"))
+        load_policy(mutate(DEFAULT_YAML, "policy_id: default-v1", "policy_id: &p default-v1"))
     big = base_doc()
     for i in range(100001):
         big["tenants"]["default"]["types"][f"t{i}"] = {}
@@ -968,14 +983,15 @@ def test_b2_forged_handles_never_keep_a_self_supplied_hash() -> None:
     assert resolve_policy(replace(h), key("default", "default")).policy.policy_sha256 == h.policy_sha256  # type: ignore[union-attr]
 
 
-def test_b4_yaml_directives_other_than_12_rejected() -> None:
+def test_b4_every_yaml_directive_is_rejected_including_yaml_12() -> None:
     base = load_policy(DEFAULT_YAML).policy_sha256
-    for directive in ("%YAML 1.1", "%YAML 1.3"):
-        with pytest.raises(PolicyError):
+    for directive in ("%YAML 1.1", "%YAML 1.2", "%YAML 1.3"):
+        with pytest.raises(PolicyError) as info:
             load_policy(f"{directive}\n---\n{DEFAULT_YAML}")
-    assert load_policy(f"%YAML 1.2\n---\n{DEFAULT_YAML}").policy_sha256 == base
+        assert info.value.code == "policy_invalid"
+    assert load_policy(DEFAULT_YAML).policy_sha256 == base
     with pytest.raises(PolicyError):
-        load_policy("%YAML 1.1\n---\n" + DEFAULT_YAML.replace("policy_id: default-v1", "policy_id: yes"))
+        load_policy("%YAML 1.1\n---\n" + mutate(DEFAULT_YAML, "policy_id: default-v1", "policy_id: yes"))
 
 
 def test_b5_explicit_tags_rejected() -> None:
@@ -987,7 +1003,7 @@ def test_b5_explicit_tags_rejected() -> None:
         ("policy_id: default-v1", "policy_id: ! default-v1"),
     ]:
         with pytest.raises(PolicyError):
-            load_policy(DEFAULT_YAML.replace(old, new))
+            load_policy(mutate(DEFAULT_YAML, old, new))
 
 
 def test_b6_error_messages_never_echo_input_values() -> None:
@@ -1042,7 +1058,8 @@ def test_b6_error_messages_never_echo_input_values() -> None:
 
 def test_b7_integral_floats_become_ints_and_big_ints_rejected() -> None:
     def with_l2(block: str) -> str:
-        return DEFAULT_YAML.replace(
+        return mutate(
+            DEFAULT_YAML,
             "    max_tokens: 1024\n    overlap_tokens: 128\n  severity_actions",
             f"{block}\n  severity_actions",
         )
@@ -1054,12 +1071,12 @@ def test_b7_integral_floats_become_ints_and_big_ints_rejected() -> None:
     assert type(r.policy.l2.max_tokens) is int and r.policy.l2.max_tokens == 256
     with pytest.raises(PolicyError):
         load_policy(with_l2("    max_tokens: 128.0\n    overlap_tokens: 128"))
-    neg = load_policy(DEFAULT_YAML.replace("threshold: 0.5\n    max_tokens", "threshold: -0.0\n    max_tokens"))
+    neg = load_policy(mutate(DEFAULT_YAML, "threshold: 0.5\n    max_tokens", "threshold: -0.0\n    max_tokens"))
     thr = neg.policy_doc["defaults"]["l2"]["threshold"]
     assert thr == 0 and type(thr) is int
     for repl in ("9007199254740993", "1e300"):
         with pytest.raises(PolicyError):
-            load_policy(DEFAULT_YAML.replace("max_encoded_token_len: 4096", f"max_encoded_token_len: {repl}"))
+            load_policy(mutate(DEFAULT_YAML, "max_encoded_token_len: 4096", f"max_encoded_token_len: {repl}"))
     big = base_doc()
     big["defaults"]["l2"] = {"max_tokens": 2**53 + 2, "overlap_tokens": 0}
     with pytest.raises(PolicyError):
@@ -1186,8 +1203,8 @@ def test_l6_blank_approver_uses_shared_tool_policy_whitespace() -> None:
 
 # --------------------------------------------------------------------------- review round 2
 
-DEFAULT_SHA = "959c2f791d55fe4893e48ae1502c514831a30edc4fd47beef6dc735c17ef4af0"
-JSON_EMOJI_SHA = "12ab16d2fd2f39d47b700f9f0b2aa03aa7c533c00f60c342ea6dbda1948c13b4"
+DEFAULT_SHA = "526d29e2de3c85748d72d1718dc26133434e17244ef1795ad08a2a1444e66b29"
+JSON_EMOJI_SHA = "464c1322282811392f1ea3c2634dc5fbc8b65575f71a9aa88b8bd5d4d5e1d7f9"
 
 
 def default_obj() -> dict[str, Any]:
@@ -1199,7 +1216,9 @@ def test_r2_1_multi_document_yaml_rejected() -> None:
         with pytest.raises(PolicyError):
             load_policy(DEFAULT_YAML + tail)
     assert load_policy("---\n" + DEFAULT_YAML).policy_sha256 == DEFAULT_SHA
-    assert load_policy(DEFAULT_YAML + "...\n").policy_sha256 == DEFAULT_SHA
+    # Amendment 9 (A4): a `...` document-end line is rejected
+    with pytest.raises(PolicyError):
+        load_policy(DEFAULT_YAML + "...\n")
 
 
 def test_r2_2_deep_flow_nesting_rejected_quickly() -> None:
@@ -1211,14 +1230,15 @@ def test_r2_2_deep_flow_nesting_rejected_quickly() -> None:
         "json": '{"x":' + "[" * n + "]" * n + "}",
     }
     for name, text in texts.items():
-        t0 = time.perf_counter()
-        with pytest.raises(PolicyError):
-            load_policy(text)
-        assert time.perf_counter() - t0 < 0.2, name
+        def reject(text: str = text) -> None:
+            with pytest.raises(PolicyError):
+                load_policy(text)
+
+        assert min_cpu_ms_within(reject, 200.0) < 200.0, name
 
 
 def _with_policy_id(value: str) -> str:
-    return DEFAULT_YAML.replace("policy_id: default-v1", f"policy_id: {value}")
+    return mutate(DEFAULT_YAML, "policy_id: default-v1", f"policy_id: {value}")
 
 
 def test_r2_3a_yaml_character_gate() -> None:
@@ -1229,10 +1249,10 @@ def test_r2_3a_yaml_character_gate() -> None:
         _with_policy_id("a\u0085b"),
         _with_policy_id("a\u2028b"),
         _with_policy_id("a\u2029b"),
-        DEFAULT_YAML.replace("policy_id: default-v1", "policy_id:\tdefault-v1"),
+        mutate(DEFAULT_YAML, "policy_id: default-v1", "policy_id:\tdefault-v1"),
         _with_policy_id("a\tb"),
         _with_policy_id('"a\tb"'),
-        DEFAULT_YAML.replace("\n", "\r"),
+        mutate_all(DEFAULT_YAML, "\n", "\r"),
         _with_policy_id('"a\u0001b"'),
         _with_policy_id('"a\u007fb"'),
         _with_policy_id('"a\u0090b"'),
@@ -1243,7 +1263,7 @@ def test_r2_3a_yaml_character_gate() -> None:
     for text in rejected:
         with pytest.raises(PolicyError):
             load_policy(text)
-    assert load_policy(DEFAULT_YAML.replace("\n", "\r\n")).policy_sha256 == DEFAULT_SHA
+    assert load_policy(mutate_all(DEFAULT_YAML, "\n", "\r\n")).policy_sha256 == DEFAULT_SHA
 
 
 def test_r2_3b_json_path_rules() -> None:
@@ -1274,19 +1294,19 @@ def test_r2_3b_json_path_rules() -> None:
         base.replace('{"schema"', '{"schema":"inguard.policy/1","schema"', 1),
         base + ",",
         base + " x",
-        base.replace("}}", "},}"),
-        base.replace('"version":"1.0.0"', '"version":NaN'),
+        mutate_all(base, "}}", "},}"),
+        mutate(base, '"version":"1.1.0"', '"version":NaN'),
         base.replace('"default-v1"', "'default-v1'"),
-        base.replace('"threshold":0.5', '"threshold":.5'),
-        base.replace('"threshold":0.5', '"threshold":05'),
-        base.replace('"max_tokens":1024', '"max_tokens":9007199254740993'),
+        mutate(base, '"threshold":0.5,"max_tokens":1024,', '"threshold":.5,"max_tokens":1024,'),
+        mutate(base, '"threshold":0.5,"max_tokens":1024,', '"threshold":05,"max_tokens":1024,'),
+        mutate(base, '"threshold":0.5,"max_tokens":1024,', '"threshold":0.5,"max_tokens":9007199254740993,'),
         "{a: 1}",
         "{",
     ]
     for text in bad:
         with pytest.raises(PolicyError):
             load_policy(text)
-    ok = base.replace('"max_tokens":1024', '"max_tokens":1024.0').replace('"threshold":0.5', '"threshold":-0.0')
+    ok = mutate(base, '"threshold":0.5,"max_tokens":1024,', '"threshold":-0.0,"max_tokens":1024.0,')
     h = load_policy(ok)
     assert h.policy_doc["defaults"]["l2"]["threshold"] == 0
     assert type(h.policy_doc["defaults"]["l2"]["max_tokens"]) is int
@@ -1323,6 +1343,9 @@ def test_r2_minor_node_budget_and_depth_pinned() -> None:
     over = _copilot_doc({"pad": [0] * (100001 - c0)})
     assert _node_count(exact) == 100000 and _node_count(over) == 100001
     depth_ok, depth_bad = _copilot_doc(_nested(60)), _copilot_doc(_nested(61))
+    # Amendment 9 (D6): YAML text allows 64 nested collections, the root counted; the JSON reader
+    # keeps its own depth rule (one level more)
+    yaml_depth_ok, yaml_depth_bad = _copilot_doc(_nested(59)), _copilot_doc(_nested(60))
 
     def dump_yaml(x: Any) -> str:
         return yaml.safe_dump(x, sort_keys=False)
@@ -1338,8 +1361,8 @@ def test_r2_minor_node_budget_and_depth_pinned() -> None:
             load_policy(x)
     expected_depth = sha(depth_ok)
     assert sha(json.dumps(depth_ok)) == expected_depth
-    assert sha(dump_yaml(depth_ok)) == expected_depth
-    for x in (depth_bad, json.dumps(depth_bad), dump_yaml(depth_bad)):
+    assert sha(dump_yaml(yaml_depth_ok)) == sha(yaml_depth_ok)
+    for x in (depth_bad, json.dumps(depth_bad), dump_yaml(yaml_depth_bad)):
         with pytest.raises(PolicyError):
             load_policy(x)
 
@@ -1371,22 +1394,26 @@ def test_r2_4_decide_accepts_only_finding_or_mapping() -> None:
     assert decide([], stop, 5).action == "hold"  # type: ignore[arg-type]
 
 
-YAML_PAIR_SHA = "6527bcdcc3467ca2f89187b567460f032cfc11291420b6fbdaa4ab272c34e4f3"
+YAML_PAIR_SHA = "947705d489ad62e3314660724535a8a5f00f5b87fdee6037cfdfc9d4dc2dc4d7"
 
 
 def test_r3_1_escaped_surrogate_pairs_combine_lone_rejected() -> None:
-    text = DEFAULT_YAML.replace('placeholder: "[удалено: <kind>]"', 'placeholder: "[\\ud83d\\ude00 <kind>]"')
-    assert text != DEFAULT_YAML
-    h = load_policy(text)
+    text = mutate(DEFAULT_YAML, 'placeholder: "[удалено: <kind>]"', 'placeholder: "[\\ud83d\\ude00 <kind>]"')
+    # Amendment 9 (A2): a surrogate-pair escape is rejected in YAML text; `\U0001F600` loads
+    with pytest.raises(PolicyError):
+        load_policy(text)
+    h = load_policy(text.replace("\\ud83d\\ude00", "\\U0001F600"))
     assert h.policy_doc["defaults"]["secrets"]["placeholder"] == "[\U0001f600 <kind>]"
     via_obj = default_obj()
     via_obj["defaults"]["secrets"]["placeholder"] = "[\U0001f600 <kind>]"
     assert h.policy_sha256 == load_policy(via_obj).policy_sha256 == YAML_PAIR_SHA
     commented = "# c\n" + json.dumps(via_obj)
-    assert load_policy(commented).policy_sha256 == h.policy_sha256
+    with pytest.raises(PolicyError):  # commented JSON is YAML text: rejected by A2 and D2
+        load_policy(commented)
+    assert load_policy(json.dumps(via_obj)).policy_sha256 == h.policy_sha256
     for lone in ("\\ud800", "\\udc00", "\\ud83dx"):
         with pytest.raises(PolicyError):
-            load_policy(DEFAULT_YAML.replace('placeholder: "[удалено: <kind>]"', f'placeholder: "[{lone} <kind>]"'))
+            load_policy(mutate(DEFAULT_YAML, 'placeholder: "[удалено: <kind>]"', f'placeholder: "[{lone} <kind>]"'))
     # object input with an escaped pair (two surrogate code points) combines too
     via_obj["defaults"]["secrets"]["placeholder"] = "[\ud83d\ude00 <kind>]"
     assert load_policy(via_obj).policy_sha256 == h.policy_sha256
@@ -1401,4 +1428,4 @@ def test_r3_2_huge_json_integers_are_policy_errors() -> None:
     with pytest.raises(PolicyError):
         load_policy(base.replace('"max_encoded_token_len":4096', '"max_encoded_token_len":-' + "1" * 5000))
     with pytest.raises(PolicyError):
-        load_policy(DEFAULT_YAML.replace("max_encoded_token_len: 4096", "max_encoded_token_len: " + "1" * 5000))
+        load_policy(mutate(DEFAULT_YAML, "max_encoded_token_len: 4096", "max_encoded_token_len: " + "1" * 5000))

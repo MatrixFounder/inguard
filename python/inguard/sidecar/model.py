@@ -1,9 +1,10 @@
 """Model configuration, artifact verification, and loader for `inguard.sidecar`.
 
 Implements the UC-7 startup gate: containment-checked `INGUARD_MODEL_FILE`, non-blank 64-hex
-SHA-256 pins for the ONNX file and (optionally) `tokenizer.json`, then loading a CPU-only
-`onnxruntime.InferenceSession` and a Rust `tokenizers.Tokenizer`. No pickle, no
-`trust_remote_code`, no network (`HF_HUB_OFFLINE=1` is forced before runtime libraries import).
+SHA-256 pins for the ONNX file and `tokenizer.json` (the Horizon digest by default; `unpinned`
+opts out), then loading a CPU-only `onnxruntime.InferenceSession` and a Rust
+`tokenizers.Tokenizer`. No pickle, no `trust_remote_code`, no network (`HF_HUB_OFFLINE=1` is
+forced before runtime libraries import).
 
 Artifacts are read into memory exactly once, hashed, and the *same bytes* are handed to the
 runtimes, so there is no verify-then-reopen (TOCTOU) window.
@@ -29,6 +30,25 @@ DEFAULT_MODEL_FILE = "onnx/model_quantized.onnx"
 DEFAULT_HORIZON_MODEL_SHA256 = (
     "682d805f93f823d5a1ac73bd55808719c5489f14846faf20b97fd40dfc28b4be"
 )
+# sha256 of `tokenizer.json` in Hugging Face repository `Horizon-Labs/prompt-injection-guard-base`
+# at revision `678a931cd44e0d00c86a6dc9bb23652f8a08cb6c` (34,387,758 bytes; TASK D-7).
+DEFAULT_HORIZON_TOKENIZER_SHA256 = (
+    "f90a8f9bb9f8e1dc73296a6c838548018f8a9a1d7ee19a2b0240aa47cf629fa5"
+)
+# `INGUARD_TOKENIZER_SHA256=unpinned` is the explicit opt-out of the tokenizer pin (Task 002-10).
+TOKENIZER_SHA256_UNPINNED = "unpinned"
+# Closed set of `startup_failed` codes (ARCHITECTURE §4.1, rule C-9).
+STARTUP_FAILURE_CODES: frozenset[str] = frozenset(
+    {
+        "invalid_configuration",
+        "auth_token_required",
+        "model_file_missing",
+        "tokenizer_sha256_invalid",
+        "model_sha256_mismatch",
+        "tokenizer_sha256_mismatch",
+        "model_load_failed",
+    }
+)
 TOKENIZER_FILE = "tokenizer.json"
 MAX_WINDOW_TOKENS = 1024
 
@@ -42,6 +62,8 @@ _HEX64 = re.compile(r"[0-9a-f]{64}")
 SidecarErrorCode = Literal[
     "model_file_missing",
     "model_sha256_mismatch",
+    "tokenizer_sha256_invalid",
+    "tokenizer_sha256_mismatch",
     "window_exceeds_max_tokens",
 ]
 
@@ -53,6 +75,11 @@ class SidecarError(RuntimeError):
         super().__init__(code if message is None else message)
         self.code: SidecarErrorCode = code
 
+    def __reduce__(self) -> tuple[type, tuple[str, str], dict[str, object] | None]:
+        # Pickle / copy: `args` holds only the message, but `__init__` takes the code first. The
+        # instance state (`code`, `__notes__`, extra attributes) travels as BaseException's default does.
+        return (type(self), (self.code, str(self)), self.__dict__ or None)
+
 
 class WindowExceedsMaxTokens(SidecarError):
     """A `/v1/score` window exceeds `MAX_WINDOW_TOKENS` tokens (incl. special tokens)."""
@@ -60,6 +87,9 @@ class WindowExceedsMaxTokens(SidecarError):
     def __init__(self, token_count: int) -> None:
         super().__init__("window_exceeds_max_tokens")
         self.token_count = token_count
+
+    def __reduce__(self) -> tuple[type, tuple[int], dict[str, object] | None]:
+        return (type(self), (self.token_count,), self.__dict__ or None)
 
 
 @dataclass(frozen=True)
@@ -69,7 +99,7 @@ class SidecarConfig:
     model_dir: Path
     model_file: str = DEFAULT_MODEL_FILE
     expected_model_sha256: str = DEFAULT_HORIZON_MODEL_SHA256
-    expected_tokenizer_sha256: str | None = None
+    expected_tokenizer_sha256: str = DEFAULT_HORIZON_TOKENIZER_SHA256
     max_windows: int = 128
     max_tokenize_texts: int = 256
     max_concurrency: int = 1
@@ -87,8 +117,9 @@ def config_from_env(
         environ: Environment mapping (defaults to `os.environ`).
 
     Returns:
-        Config. An explicitly set (even blank) `INGUARD_MODEL_SHA256` is kept as-is so
-        verification fails closed; only an *unset* variable gets the Horizon default.
+        Config. An explicitly set (even blank) `INGUARD_MODEL_SHA256` or
+        `INGUARD_TOKENIZER_SHA256` is kept as-is so verification fails closed; only an *unset*
+        variable gets the Horizon default.
 
     Raises:
         SidecarError: `model_file_missing` when no model directory is configured.
@@ -112,7 +143,9 @@ def config_from_env(
         model_dir=Path(chosen),
         model_file=env.get("INGUARD_MODEL_FILE", DEFAULT_MODEL_FILE),
         expected_model_sha256=env.get("INGUARD_MODEL_SHA256", DEFAULT_HORIZON_MODEL_SHA256),
-        expected_tokenizer_sha256=env.get("INGUARD_TOKENIZER_SHA256"),
+        expected_tokenizer_sha256=env.get(
+            "INGUARD_TOKENIZER_SHA256", DEFAULT_HORIZON_TOKENIZER_SHA256
+        ),
         max_windows=_int("INGUARD_MAX_WINDOWS", 128),
         max_tokenize_texts=_int("INGUARD_MAX_TOKENIZE_TEXTS", 256),
         max_concurrency=_int("INGUARD_MAX_CONCURRENCY", 1),
@@ -126,6 +159,26 @@ def _normalize_digest(value: str | None, what: str) -> str:
     if not _HEX64.fullmatch(digest):
         raise SidecarError("model_sha256_mismatch", f"{what} digest is blank or not 64 hex chars")
     return digest
+
+
+def _tokenizer_pin_form(value: object) -> str | None:
+    """The one normalization rule: trimmed, lowercased string, or `None` for a non-string."""
+    return value.strip().lower() if isinstance(value, str) else None
+
+
+def is_tokenizer_unpinned(value: object) -> bool:
+    """True when `value` is the explicit opt-out (`unpinned`, after trim and lowercase)."""
+    return _tokenizer_pin_form(value) == TOKENIZER_SHA256_UNPINNED
+
+
+def _normalize_tokenizer_pin(value: str | None) -> str:
+    """Return the 64-hex digest or `unpinned`; anything else (incl. `None`, blank) is invalid."""
+    pin = _tokenizer_pin_form(value)
+    if pin is not None and (is_tokenizer_unpinned(pin) or _HEX64.fullmatch(pin)):
+        return pin
+    raise SidecarError(
+        "tokenizer_sha256_invalid", "tokenizer digest is blank, not 64 hex chars, or not 'unpinned'"
+    )
 
 
 def _read_contained(base: Path, rel: str, what: str) -> bytes:
@@ -147,19 +200,16 @@ def _read_contained(base: Path, rel: str, what: str) -> bytes:
 
 def _read_verified(config: SidecarConfig) -> tuple[bytes, bytes, str, str]:
     expected_model = _normalize_digest(config.expected_model_sha256, "model")
-    expected_tok = (
-        None
-        if config.expected_tokenizer_sha256 is None
-        else _normalize_digest(config.expected_tokenizer_sha256, "tokenizer")
-    )
+    # Rule C-9 step 5: the model digest is validated first, so its code wins when both are bad.
+    expected_tok = _normalize_tokenizer_pin(config.expected_tokenizer_sha256)
     model_bytes = _read_contained(config.model_dir, config.model_file, "model")
     tok_bytes = _read_contained(config.model_dir, TOKENIZER_FILE, "tokenizer")
     model_sha = hashlib.sha256(model_bytes).hexdigest()
     tok_sha = hashlib.sha256(tok_bytes).hexdigest()
     if model_sha != expected_model:
         raise SidecarError("model_sha256_mismatch", "model file sha256 mismatch")
-    if expected_tok is not None and tok_sha != expected_tok:
-        raise SidecarError("model_sha256_mismatch", "tokenizer.json sha256 mismatch")
+    if expected_tok != TOKENIZER_SHA256_UNPINNED and tok_sha != expected_tok:
+        raise SidecarError("tokenizer_sha256_mismatch", "tokenizer.json sha256 mismatch")
     return model_bytes, tok_bytes, model_sha, tok_sha
 
 
@@ -174,7 +224,9 @@ def verify_model_artifacts(config: SidecarConfig) -> tuple[str, str]:
 
     Raises:
         SidecarError: `model_file_missing` (missing file, containment escape) or
-            `model_sha256_mismatch` (blank/non-hex pin, model or tokenizer digest mismatch).
+            `model_sha256_mismatch` (blank/non-hex model pin, model digest mismatch),
+            `tokenizer_sha256_invalid` (tokenizer pin is `None`, blank, or neither 64 hex nor
+            `unpinned`) or `tokenizer_sha256_mismatch`.
     """
     _, _, model_sha, tok_sha = _read_verified(config)
     return (model_sha, tok_sha)
@@ -325,9 +377,12 @@ def load_model(config: SidecarConfig) -> LoadedModel:
 
 __all__ = [
     "DEFAULT_HORIZON_MODEL_SHA256",
+    "DEFAULT_HORIZON_TOKENIZER_SHA256",
     "DEFAULT_MODEL_FILE",
     "INJECTION_CLASS_INDEX",
     "MAX_WINDOW_TOKENS",
+    "STARTUP_FAILURE_CODES",
+    "TOKENIZER_SHA256_UNPINNED",
     "LoadedModel",
     "SidecarConfig",
     "SidecarError",

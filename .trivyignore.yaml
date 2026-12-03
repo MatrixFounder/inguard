@@ -1,0 +1,3 @@
+# Trivy suppressions (Task 002-27a). Empty at this task. Every later entry carries a non-empty
+# `statement` (the reason); ts/test/iac-suppressions.test.mjs rejects an entry without one.
+misconfigurations: []

@@ -15,6 +15,7 @@
 #   curl -sI -H "Authorization: Bearer <pull token>" \
 #     -H "Accept: application/vnd.oci.image.index.v1+json" \
 #     https://registry-1.docker.io/v2/library/python/manifests/3.12-slim | grep -i docker-content-digest
+# checkov:skip=CKV_DOCKER_7:FROM uses ARG PYTHON_IMAGE (next line), pinned by sha256 digest; checkov reads FROM before ARG substitution
 ARG PYTHON_IMAGE=python:3.12-slim@sha256:5b5fe805d367f8f5a359ded6ab2652b7f9a206453ee6ee789c0045ba6ec15016
 
 # ---------------------------------------------------------------- builder
@@ -25,7 +26,7 @@ ENV PIP_DISABLE_PIP_VERSION_CHECK=1 \
 WORKDIR /src
 COPY docker/requirements-build.lock /tmp/requirements-build.lock
 RUN pip install --require-hashes --only-binary=:all: -r /tmp/requirements-build.lock
-# Only the files hatch needs (pyproject force-includes schemas/ and assets/).
+# Only the files hatch needs (pyproject force-includes the runtime schemas/*.schema.json files and assets/).
 COPY pyproject.toml ./
 COPY python/inguard ./python/inguard
 COPY schemas ./schemas
@@ -40,8 +41,8 @@ LABEL org.opencontainers.image.title="inguard-sidecar" \
       org.opencontainers.image.description="inguard ONNX classifier sidecar (offline, no model weights)" \
       org.opencontainers.image.licenses="Proprietary" \
       org.opencontainers.image.base.name="docker.io/library/python:3.12-slim"
-# INGUARD_PORT feeds the HEALTHCHECK only: an exec-form CMD cannot expand variables, so a changed
-# port must be set in BOTH `--port` (CMD override) and INGUARD_PORT.
+# INGUARD_PORT is the single port source: the server reads it (`resolve_port`, no `--port` in CMD)
+# and the HEALTHCHECK reads it, so `-e INGUARD_PORT=9090` moves both.
 ENV HF_HUB_OFFLINE=1 \
     ORT_DISABLE_TELEMETRY=1 \
     PYTHONDONTWRITEBYTECODE=1 \
@@ -70,4 +71,4 @@ STOPSIGNAL SIGINT
 HEALTHCHECK --interval=5s --timeout=3s --start-period=15s --retries=3 \
     CMD ["python", "-c", "import os,sys,urllib.request; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:' + os.environ.get('INGUARD_PORT', '8080') + '/healthz', timeout=2).status == 200 else 1)"]
 ENTRYPOINT ["python", "-m", "inguard.sidecar"]
-CMD ["--model-dir", "/model", "--host", "0.0.0.0", "--port", "8080"]
+CMD ["--model-dir", "/model", "--host", "0.0.0.0"]

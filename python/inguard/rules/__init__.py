@@ -7,7 +7,8 @@ Mirrors `ts/src/rules/index.ts` rule-for-rule:
 - Expands `{{WB_L}}` -> `(?<![А-Яа-яЁёA-Za-z0-9_])` and `{{WB_R}}` ->
   `(?![А-Яа-яЁёA-Za-z0-9_])`, enforces `_redos.check_regex_safety`, and compiles
   with portable ECMA-262 `/u` semantics (no `re.IGNORECASE`) into a frozen `RulePack`.
-- Evaluates compiled rules against `match_view(normalize(unit.text).text)`,
+- Evaluates compiled rules against the L1 view of each unit (rule C-15: raw pre-pass, `normalize`,
+  `match_view`, gap fold; built by `_build_l1_targets`),
   maps normalized offsets back to raw unit code points via `map_norm_span_to_raw`,
   and emits L1 `Finding` tuples (`severity=None`).
 - Runs `_redos.check_regex_safety` plus isolated `subprocess` ReDoS probes
@@ -24,6 +25,7 @@ from pathlib import Path
 import re
 import subprocess
 import sys
+import unicodedata
 from typing import Any, Literal
 
 import yaml
@@ -36,8 +38,16 @@ from inguard._redos import (
     compile_portable_ecma_regex,
     translate_portable_ecma_pattern,
 )
+from inguard._schemas import validate_schema
+from inguard._yaml_gate import (
+    has_yaml_directive,
+    has_yaml_raw_hazard,
+    scan_yaml_events,
+)
+from inguard._unicode_sets import WHITESPACE_EXACT_SET
 from inguard._types import CHANNELS, Doc, Finding, Lang, Span, Unit
-from inguard.normalize import map_norm_span_to_raw, match_view, normalize
+from inguard.normalize import NormalizedText, map_norm_span_to_raw, match_view, normalize
+from inguard.normalize import _is_divergent
 
 
 @dataclass(frozen=True)
@@ -99,7 +109,7 @@ _TOP_LEVEL_KEYS = frozenset({"schema", "pack", "lang", "version", "rules"})
 _RULE_KEYS = frozenset({"id", "family", "description", "pattern"})
 _LANG_SET = frozenset({"ru", "en"})
 _CHANNEL_SET = frozenset(CHANNELS)
-_BASE_PROBE_CHARS = frozenset({"a", " ", "а", "о", "\t"})
+_BASE_PROBE_CHARS = frozenset({"a", " ", "а", "о", "\t", "\u2800", "\u0085", "\u0301"})
 
 class _UniqueKeySafeLoader(yaml.SafeLoader):
     """YAML SafeLoader: duplicate keys rejected, every plain scalar stays a string (failsafe)."""
@@ -157,7 +167,7 @@ _UniqueKeySafeLoader.add_constructor(
 
 def _build_base_probe_inputs() -> tuple[str, ...]:
     out: list[str] = []
-    for ch in ("a", " ", "а", "о", "\t"):
+    for ch in ("a", " ", "а", "о", "\t", "\u2800", "\u0085", "\u0301"):
         out.append((ch * 2000) + "!")
         out.append(((ch + " ") * 1000) + "!")
     out.append("а" * 34)
@@ -173,6 +183,10 @@ def _build_base_probe_inputs() -> tuple[str, ...]:
 
 _BASE_PROBES: tuple[str, ...] = _build_base_probe_inputs()
 
+# Per-rule time is child CPU time (`time.process_time`), not wall time (Q-14): on a loaded host the
+# scheduler can stretch the wall time of a clean rule past `REDOS_PROBE_MS` and reject it falsely,
+# while a catastrophic pattern is CPU-bound and is still measured in full. The outer kill
+# (`START_ALLOWANCE_MS`, in `_run_probe_batch`) stays wall-clock. TS twin: `PROBE_WORKER_JS`.
 _PROBE_WORKER_PY = """
 import json, re, sys, time
 try:
@@ -180,10 +194,27 @@ try:
 except Exception:
     sys.stdout.write(json.dumps({"ok": False, "error": "bad_request"}))
     sys.exit(0)
+# P-4: the kernel bounds this child even if the parent dies (re holds the GIL, so no thread can).
+# Soft == hard: Linux sends SIGKILL at N CPU seconds; macOS sends SIGXCPU (default: terminate, core
+# dump on some systems). An ignored or blocked SIGXCPU survives exec and macOS never escalates, so
+# restore the default disposition and unblock it first. POSIX only; on Windows `resource` is absent
+# and only the parent's timeout applies (unchanged).
+try:
+    import resource, signal
+    _lim = int(req.get("cpuLimitS", 0))
+    if _lim > 0:
+        try:
+            signal.signal(signal.SIGXCPU, signal.SIG_DFL)
+            signal.pthread_sigmask(signal.SIG_UNBLOCK, {signal.SIGXCPU})
+        except (AttributeError, ValueError, OSError):
+            pass
+        resource.setrlimit(resource.RLIMIT_CPU, (_lim, _lim))
+except (ImportError, ValueError, OSError):
+    pass
 base_probes = req.get("baseProbes", [])
 results = []
 for item in req.get("rules", []):
-    t0 = time.perf_counter()
+    t0 = time.process_time()
     try:
         rx = re.compile(item["pattern"], re.ASCII)
     except re.error:
@@ -196,7 +227,7 @@ for item in req.get("rules", []):
         probes.append(((ch + " ") * 1000) + "!")
     for p in probes:
         rx.search(p)
-    ms = (time.perf_counter() - t0) * 1000.0
+    ms = (time.process_time() - t0) * 1000.0
     results.append({"id": item["id"], "ok": True, "ms": ms})
 sys.stdout.write(json.dumps({"ok": True, "results": results}))
 """
@@ -215,9 +246,7 @@ def _compile_cached_rule_regex(expanded: str) -> re.Pattern[str]:
     return compile_portable_ecma_regex(expanded)
 
 
-_WS_SET = frozenset(
-    {0x09, 0x0A, 0x0B, 0x0C, 0x0D, 0x20, 0xA0, 0x1680, 0x2028, 0x2029, 0x202F, 0x205F, 0x3000, 0xFEFF}
-) | frozenset(range(0x2000, 0x200B))
+_WS_SET = WHITESPACE_EXACT_SET
 _PROBE_TARGET_LEN = 2000
 _PROBE_MIN_LEN = 256
 _PROBE_TOTAL_CAP = 120000
@@ -504,12 +533,22 @@ def _build_pattern_probes(expanded_pattern: str) -> list[str]:
     return probes
 
 
-def _is_unfoldable_cp(cp: int) -> bool:
-    """Code points the lowercased `ё`-folded view can never contain: A-Z, А-Я, Ё, ё."""
-    return 0x41 <= cp <= 0x5A or 0x410 <= cp <= 0x42F or cp in (0x401, 0x451)
+def _is_unfoldable_cp(cp: int, en_pack: bool) -> bool:
+    """Code points the L1 view can never contain: A-Z, А-Я, Ё, ё, the C-15 gap-fold and
+    raw pre-pass sets, U+2028/U+2029 (`normalize` maps them to a line feed), and for EN packs
+    every precomposed Latin letter that step 4 folds."""
+    if en_pack and 0xC0 <= cp <= 0x10FFFF and cp not in range(0xD800, 0xE000):
+        if _diacritic_fold(chr(cp)) is not None:
+            return True
+    return (
+        0x41 <= cp <= 0x5A
+        or 0x410 <= cp <= 0x42F
+        or cp in (0x401, 0x451, 0x2028, 0x2029)
+        or (cp <= 0x10FFFF and (chr(cp) in L1_GAP_FOLD or chr(cp) in L1_RAW_PREPASS))
+    )
 
 
-def _has_unfoldable_literal(pattern: str) -> bool:
+def _has_unfoldable_literal(pattern: str, en_pack: bool) -> bool:
     """True if the pattern (macros intact) holds literals, written raw or as `\\x`/`\\u` escapes,
     that the lowercased ё-folded view never has."""
     i = 0
@@ -520,7 +559,11 @@ def _has_unfoldable_literal(pattern: str) -> bool:
             nxt = pattern[i + 1] if i + 1 < n else ""
             cp = -1
             width = 2
-            if nxt == "x" and re.fullmatch(r"[0-9A-Fa-f]{2}", pattern[i + 2 : i + 4]):
+            if nxt == "v":
+                cp = 0x0B
+            elif nxt == "f":
+                cp = 0x0C
+            elif nxt == "x" and re.fullmatch(r"[0-9A-Fa-f]{2}", pattern[i + 2 : i + 4]):
                 cp, width = int(pattern[i + 2 : i + 4], 16), 4
             elif nxt == "u" and pattern[i + 2 : i + 3] == "{":
                 j = pattern.find("}", i + 3)
@@ -528,7 +571,7 @@ def _has_unfoldable_literal(pattern: str) -> bool:
                     cp, width = int(pattern[i + 3 : j], 16), j + 1 - i
             elif nxt == "u" and re.fullmatch(r"[0-9A-Fa-f]{4}", pattern[i + 2 : i + 6]):
                 cp, width = int(pattern[i + 2 : i + 6], 16), 6
-            if cp >= 0 and _is_unfoldable_cp(cp):
+            if cp >= 0 and _is_unfoldable_cp(cp, en_pack):
                 return True
             i += width
             continue
@@ -537,7 +580,7 @@ def _has_unfoldable_literal(pattern: str) -> bool:
             if j > 0:
                 i = j + 2
                 continue
-        if _is_unfoldable_cp(ord(ch)):
+        if _is_unfoldable_cp(ord(ch), en_pack):
             return True
         i += 1
     return False
@@ -661,7 +704,7 @@ def _read_yaml_source(source: str | Path) -> str:
         if not source.is_file():
             raise IsADirectoryError(f"Rule pack path is not a regular file: {source}")
         try:
-            return source.read_text(encoding="utf-8")
+            return source.read_bytes().decode("utf-8")  # strict; keeps the BOM and every CR (Gate A)
         except UnicodeDecodeError as exc:
             raise ValueError(f"Rule pack file is not valid UTF-8: {source}") from exc
 
@@ -677,7 +720,7 @@ def _read_yaml_source(source: str | Path) -> str:
         if not candidate.is_file():
             raise IsADirectoryError(f"Rule pack path is not a regular file: {source}")
         try:
-            return candidate.read_text(encoding="utf-8")
+            return candidate.read_bytes().decode("utf-8")  # strict; keeps the BOM and every CR (Gate A)
         except UnicodeDecodeError as exc:
             raise ValueError(f"Rule pack file is not valid UTF-8: {source}") from exc
 
@@ -704,10 +747,28 @@ def load_rule_pack(source: str | Path) -> RulePack:
         Frozen compiled `RulePack`.
     """
     raw_text = _read_yaml_source(source)
+    # Rule C-13, in this order: Gate A (raw text), Gate B (directives), the parse events, Gate C
+    # (tags), Gate D (structure), then the composition. Any non-YAMLError error is a ValueError.
+    if has_yaml_raw_hazard(raw_text):
+        raise ValueError(
+            "Rule pack text holds a forbidden character, surrogate escape, key-indicator line, or document-end line"
+        )
+    if has_yaml_directive(raw_text):
+        raise ValueError("Rule pack text starts with a YAML % directive")
     try:
-        parsed = yaml.load(raw_text, Loader=_UniqueKeySafeLoader)
+        # Gates C and D in one pass over the parse events, leaving at the first violation.
+        verdict = scan_yaml_events(raw_text, _UniqueKeySafeLoader)
+        if verdict == "tag":
+            raise ValueError("Rule pack text uses an explicit YAML tag")
+        if verdict is not None:
+            raise ValueError("Rule pack text is outside the portable YAML subset (Gate D)")
+        parsed = yaml.load(raw_text, Loader=_UniqueKeySafeLoader)  # noqa: S506 - SafeLoader subclass
+    except ValueError:
+        raise
     except yaml.YAMLError as exc:
         raise ValueError(f"Failed to parse rule pack YAML: {exc}") from exc
+    except Exception as exc:  # noqa: BLE001 - RecursionError, TypeError, ...: keep the contract kind
+        raise ValueError(f"Failed to parse rule pack YAML: {type(exc).__name__}") from exc
 
     if not isinstance(parsed, dict):
         raise ValueError("Rule pack YAML root must be a mapping")
@@ -791,6 +852,13 @@ def load_rule_pack(source: str | Path) -> RulePack:
             )
         )
 
+    # The scalar checks above keep their reasons; the schema is the final structural gate (AC-10.8).
+    # Gate C rejects `!!null`, so no value is None here and the parsed mapping is validated as is.
+    schema_view = parsed
+    verdict = validate_schema("rules", schema_view)
+    if not verdict.ok:
+        raise ValueError(f"Rule pack does not match inguard.rules/1: {'; '.join(verdict.errors)}")
+
     return RulePack(
         schema="inguard.rules/1",
         pack=pack_name,
@@ -841,8 +909,111 @@ def _prepare_scan_rules(pack: RulePack) -> list[tuple[str, re.Pattern[str]]]:
     return prepared
 
 
+# Rule C-15 step 1: raw pre-pass (`normalize` strips these as Cc and would glue the words).
+# U+001C..U+001F are not `White_Space`, but `str.isspace` reads them as spaces.
+L1_RAW_PREPASS: frozenset[str] = frozenset(
+    {"\u000b", "\u000c", "\u001c", "\u001d", "\u001e", "\u001f", "\u0085"}
+)
+# Rule C-15 step 3: gap fold on the view. U+2028/U+2029 are not here: `normalize` maps them.
+L1_GAP_FOLD: frozenset[str] = frozenset(
+    {
+        "\u00a0", "\u1680", "\u2000", "\u2001", "\u2002", "\u2003", "\u2004", "\u2005",
+        "\u2006", "\u2007", "\u2008", "\u2009", "\u200a", "\u202f", "\u205f", "\u3000",
+        "\u2800",
+    }
+)
+_L1_SEPARATORS = frozenset({" ", "\t", "\n"})
+_L1_RAW_PREPASS_TABLE = {ord(c): " " for c in L1_RAW_PREPASS}
+
+
+def _l1_gap_fold(view: str) -> str:
+    """Rule C-15 step 3: gap characters and marks after a separator become U+0020 (1:1)."""
+    out: list[str] = []
+    prev_sep = False
+    for ch in view:
+        if ch in L1_GAP_FOLD:
+            out.append(" ")
+            prev_sep = True
+        elif ch in _L1_SEPARATORS:
+            out.append(ch)
+            prev_sep = True
+        elif prev_sep and unicodedata.category(ch)[0] == "M" and not _is_divergent(ord(ch)):
+            out.append(" ")
+        else:
+            out.append(ch)
+            prev_sep = False
+    return "".join(out)
+
+
+def _diacritic_fold(ch: str) -> str | None:
+    """Rule C-15 step 4 for one code point: the letter `a..z` when the full canonical
+    decomposition (NFD, not the single-step `unicodedata.decomposition`) is that letter followed
+    by marks that are all `Mn` and the code point is not in the divergence list; else `None`.
+    """
+    cp = ord(ch)
+    if cp < 0xC0:
+        return None
+    d = unicodedata.normalize("NFD", ch)
+    if len(d) < 2 or not ("a" <= d[0] <= "z"):
+        return None
+    if any(unicodedata.category(m) != "Mn" for m in d[1:]):
+        return None
+    return None if _is_divergent(cp) else d[0]
+
+
+def _diacritic_fold_view(view: str) -> str:
+    """Rule C-15 step 4 on the view (1:1 per code point)."""
+    if view.isascii():
+        return view
+    return "".join(_diacritic_fold(ch) or ch for ch in view)
+
+
+@dataclass(frozen=True)
+class _L1Targets:
+    """The L1 view of one unit: the strings `scan_rules` matches.
+
+    Attributes:
+        norm: `normalize(raw_unit_text')` (raw pre-pass applied); its `to_src` maps spans back to
+            the raw unit text.
+        view: `match_view(norm.text)` after the C-15 step 3 gap fold and marks on separators;
+            EN packs also step 4 (diacritic fold).
+        folded: EN packs: `view` with the Cyrillic and digit fold; any other pack: `view`.
+        targets: Scan targets in order, `(view, folded)` when they differ, otherwise `(view,)`.
+        utf16_to_cp: Always `None`; Python indexes by code point already (TS builds the map).
+    """
+
+    norm: NormalizedText
+    view: str
+    folded: str
+    targets: tuple[str, ...]
+    utf16_to_cp: None = None
+
+
+def _build_l1_targets(raw_unit_text: str, en_pack: bool) -> _L1Targets:
+    """Build the L1 view of one raw unit text (rule C-15; AD-7). Internal, not public API.
+
+    Every step maps one code point to one code point, so `norm.to_src` stays valid for the
+    returned strings. Steps: raw pre-pass (C-15 step 1), `normalize`, `match_view`, gap fold and marks
+    on separators (step 3), the EN diacritic fold (step 4), then the EN Cyrillic and digit fold.
+
+    Args:
+        raw_unit_text: Untrusted raw `Unit.text`.
+        en_pack: True for an `en` pack (adds the folded target).
+
+    Returns:
+        The normalized unit, `view`, `folded`, and the ordered scan targets.
+    """
+    norm = normalize(raw_unit_text.translate(_L1_RAW_PREPASS_TABLE))
+    view = _l1_gap_fold(match_view(norm.text))
+    if en_pack:
+        view = _diacritic_fold_view(view)
+    folded = _fold_en_view(view) if en_pack else view
+    targets = (view, folded) if folded != view else (view,)
+    return _L1Targets(norm=norm, view=view, folded=folded, targets=targets)
+
+
 def scan_rules(doc: Doc, pack: RulePack) -> tuple[Finding, ...]:
-    """Scan a document against a compiled L1 `RulePack` via `match_view(normalize(unit.text).text)`.
+    """Scan a document against a compiled L1 `RulePack` via the L1 view of each unit (rule C-15).
 
     Args:
         doc: Untrusted input document.
@@ -880,15 +1051,14 @@ def scan_rules(doc: Doc, pack: RulePack) -> tuple[Finding, ...]:
         if not unit.text:
             continue
 
-        norm = normalize(unit.text)
+        l1 = _build_l1_targets(unit.text, pack.lang == "en")
+        norm = l1.norm
         if not norm.text:
             continue
-        view = match_view(norm.text)
-        folded = _fold_en_view(view) if pack.lang == "en" else view
 
         for rule_id, regex in prepared:
             spans: dict[tuple[int, int], None] = {}
-            for target in (view, folded) if folded != view else (view,):
+            for target in l1.targets:
                 pos = 0
                 view_len = len(target)
                 while pos <= view_len:
@@ -927,7 +1097,10 @@ def scan_rules(doc: Doc, pack: RulePack) -> tuple[Finding, ...]:
 def _run_probe_batch(
     rules: list[dict[str, Any]], timeout_ms: int
 ) -> tuple[bool, list[dict[str, Any]] | str]:
-    payload = json.dumps({"baseProbes": list(_BASE_PROBES), "rules": rules})
+    # P-4 CPU limit N = 2 * ceil(T / 1000) + 1 s: a live parent's wall timeout T fires first (CPU time
+    # of a multi-threaded child can exceed wall time); the limit only matters once the parent is gone.
+    cpu_limit_s = 2 * max(1, math.ceil(timeout_ms / 1000.0)) + 1
+    payload = json.dumps({"baseProbes": list(_BASE_PROBES), "rules": rules, "cpuLimitS": cpu_limit_s})
     try:
         proc = subprocess.run(
             [sys.executable, "-I", "-c", _PROBE_WORKER_PY],
@@ -1041,7 +1214,7 @@ def lint_rule_pack(pack: RulePack, opts: LintOptions | None = None) -> LintResul
                 rule_id=rid, reason=safety.reason or "invalid_syntax"
             )
             continue
-        if _has_unfoldable_literal(rule.pattern):
+        if _has_unfoldable_literal(rule.pattern, pack.lang == "en"):
             error_by_index[idx] = LintRuleError(rule_id=rid, reason="literal_not_in_folded_view")
             continue
 

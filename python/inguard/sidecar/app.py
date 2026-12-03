@@ -25,7 +25,7 @@ from inguard.sidecar.middleware import (
     auth_token_from_env,
     max_body_bytes_from_env,
 )
-from inguard.sidecar.model import LoadedModel, SidecarConfig, load_model
+from inguard.sidecar.model import LoadedModel, SidecarConfig, is_tokenizer_unpinned, load_model
 
 
 def create_app(config: SidecarConfig, model: LoadedModel | None = None) -> Starlette:
@@ -46,8 +46,8 @@ def create_app(config: SidecarConfig, model: LoadedModel | None = None) -> Starl
     @asynccontextmanager
     async def lifespan(app: Starlette) -> AsyncIterator[None]:
         app.state.semaphore = asyncio.Semaphore(max(1, config.max_concurrency))
-        if config.expected_tokenizer_sha256 is None:
-            log_event("tokenizer_unpinned", level=logging.WARNING)
+        if is_tokenizer_unpinned(config.expected_tokenizer_sha256):
+            log_event("tokenizer_pin_disabled", level=logging.WARNING)
         if app.state.model is None:
             app.state.model = await anyio.to_thread.run_sync(load_model, config)
             log_event("model_loaded", model_sha256=app.state.model.model_sha256)

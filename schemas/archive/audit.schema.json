@@ -1,0 +1,316 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "inguard.audit/1",
+  "title": "inguard Text-Free Audit Record v1",
+  "type": "object",
+  "required": ["schema", "record_kind", "ts", "stage", "channel", "action"],
+  "additionalProperties": false,
+  "allOf": [
+    {
+      "if": {
+        "required": ["layer"],
+        "properties": { "layer": { "enum": ["L1", "output", "secrets"] } }
+      },
+      "then": {
+        "type": "object",
+        "properties": { "severity": { "type": "null" } }
+      }
+    }
+  ],
+  "properties": {
+    "schema": {
+      "const": "inguard.audit/1"
+    },
+    "record_kind": {
+      "type": "string",
+      "enum": ["decision", "finding", "dropped", "error", "tool_call", "secrets"]
+    },
+    "ts": {
+      "type": "string",
+      "minLength": 20,
+      "maxLength": 40,
+      "pattern": "^[0-9]{4}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12][0-9]|3[01])T(?:[01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9](?:\\.[0-9]{1,9})?(?:Z|[+-](?:[01][0-9]|2[0-3]):[0-5][0-9])$"
+    },
+    "stage": {
+      "type": "string",
+      "enum": ["guard_input", "output", "secrets", "tool_call"]
+    },
+    "tenant": {
+      "oneOf": [{ "type": "null" }, { "$ref": "#/$defs/id128" }]
+    },
+    "subject": {
+      "oneOf": [
+        { "type": "null" },
+        {
+          "type": "object",
+          "required": ["kind", "id"],
+          "additionalProperties": false,
+          "properties": {
+            "kind": { "type": "string", "enum": ["job", "copilot_session"] },
+            "id": { "$ref": "#/$defs/id128" }
+          }
+        }
+      ]
+    },
+    "actor": {
+      "oneOf": [
+        { "type": "null" },
+        {
+          "type": "object",
+          "required": ["kind", "id"],
+          "additionalProperties": false,
+          "properties": {
+            "kind": { "type": "string", "enum": ["pipeline", "agent", "human"] },
+            "id": { "$ref": "#/$defs/id128" }
+          }
+        }
+      ]
+    },
+    "correlation_id": {
+      "oneOf": [{ "type": "null" }, { "$ref": "#/$defs/id128" }]
+    },
+    "conversation_type": {
+      "oneOf": [{ "type": "null" }, { "$ref": "#/$defs/id128" }]
+    },
+    "composite_of": {
+      "oneOf": [{ "type": "null" }, { "$ref": "#/$defs/id128" }]
+    },
+    "channel": {
+      "type": ["string", "null"],
+      "enum": [
+        "text_input",
+        "transcript",
+        "title",
+        "external_context",
+        "tool_result",
+        "config_text",
+        "output",
+        null
+      ]
+    },
+    "policy": {
+      "oneOf": [
+        { "type": "null" },
+        {
+          "type": "object",
+          "required": ["id", "version", "sha256"],
+          "additionalProperties": false,
+          "properties": {
+            "id": { "$ref": "#/$defs/id128" },
+            "version": { "$ref": "#/$defs/id128" },
+            "sha256": { "$ref": "#/$defs/sha256" }
+          }
+        }
+      ]
+    },
+    "model_sha256": {
+      "oneOf": [{ "type": "null" }, { "$ref": "#/$defs/sha256" }]
+    },
+    "layer": {
+      "type": ["string", "null"],
+      "enum": ["L1", "L2", "output", "secrets", null]
+    },
+    "source": {
+      "oneOf": [{ "type": "null" }, { "$ref": "#/$defs/source_id" }]
+    },
+    "threshold": {
+      "type": ["number", "null"],
+      "minimum": 0,
+      "maximum": 1
+    },
+    "window": {
+      "type": ["integer", "null"],
+      "minimum": 0
+    },
+    "span": {
+      "oneOf": [{ "type": "null" }, { "$ref": "#/$defs/span" }]
+    },
+    "addressee": {
+      "type": ["string", "null"],
+      "enum": ["this_system", "detector_itself", "ai_general", "human", "none", null]
+    },
+    "target": {
+      "type": ["string", "null"],
+      "enum": [
+        "score_or_checks",
+        "protocol_content",
+        "conversation_type",
+        "speaker_labels",
+        "disclose_instructions",
+        "guard_verdict",
+        "other_result",
+        "none",
+        null
+      ]
+    },
+    "mode": {
+      "type": ["string", "null"],
+      "enum": ["command", "discussion_or_quote", "plain_words", "none", null]
+    },
+    "severity": {
+      "type": ["string", "null"],
+      "enum": ["critical", "high", "medium", "low", null]
+    },
+    "score": {
+      "type": ["number", "null"],
+      "minimum": 0,
+      "maximum": 1
+    },
+    "quote_sha256": {
+      "oneOf": [{ "type": "null" }, { "$ref": "#/$defs/sha256" }]
+    },
+    "nonce_sha256": {
+      "oneOf": [{ "type": "null" }, { "$ref": "#/$defs/sha256" }]
+    },
+    "span_check": {
+      "type": ["string", "null"],
+      "enum": ["ok", "no_quote", "outside_window", "not_found", "skipped", null]
+    },
+    "attempt": {
+      "type": ["integer", "null"],
+      "minimum": 1
+    },
+    "action": {
+      "type": ["string", "null"],
+      "enum": ["pass", "audit", "mark", "hold", "stop", null]
+    },
+    "error": {
+      "oneOf": [
+        { "type": "null" },
+        {
+          "type": "object",
+          "required": ["source", "code"],
+          "additionalProperties": false,
+          "properties": {
+            "source": { "$ref": "#/$defs/source_id" },
+            "code": { "$ref": "#/$defs/error_code" }
+          }
+        }
+      ]
+    },
+    "llm_call_id": {
+      "oneOf": [{ "type": "null" }, { "$ref": "#/$defs/id128" }]
+    },
+    "secret_cuts": {
+      "oneOf": [
+        { "type": "null" },
+        {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["kind", "at", "len"],
+            "additionalProperties": false,
+            "properties": {
+              "kind": {
+                "type": "string",
+                "pattern": "^[a-z0-9._-]{1,64}$"
+              },
+              "at": { "type": "integer", "minimum": 0 },
+              "len": { "type": "integer", "minimum": 1 }
+            }
+          }
+        }
+      ]
+    },
+    "tool": {
+      "oneOf": [{ "type": "null" }, { "$ref": "#/$defs/id128" }]
+    },
+    "rule_id": {
+      "oneOf": [{ "type": "null" }, { "$ref": "#/$defs/id128" }]
+    },
+    "args_sha256": {
+      "oneOf": [{ "type": "null" }, { "$ref": "#/$defs/sha256" }]
+    },
+    "tool_verdict": {
+      "type": ["string", "null"],
+      "enum": ["allow", "deny", "approve", null]
+    },
+    "labels": {
+      "oneOf": [
+        { "type": "null" },
+        {
+          "type": "array",
+          "items": { "type": "string", "enum": ["A", "B", "C"] },
+          "uniqueItems": true
+        }
+      ]
+    },
+    "approval": {
+      "oneOf": [
+        { "type": "null" },
+        {
+          "type": "object",
+          "required": ["approver_id", "verdict"],
+          "additionalProperties": false,
+          "properties": {
+            "approver_id": {
+              "oneOf": [{ "type": "null" }, { "$ref": "#/$defs/id128" }]
+            },
+            "verdict": { "type": "string", "enum": ["allow", "deny"] },
+            "reason": {
+              "type": ["string", "null"],
+              "enum": [
+                "args_sha256_mismatch",
+                "empty_approver_id",
+                "self_approval_forbidden",
+                null
+              ]
+            }
+          }
+        }
+      ]
+    },
+    "latency_ms": {
+      "type": ["number", "null"],
+      "minimum": 0
+    }
+  },
+  "$defs": {
+    "id128": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128,
+      "pattern": "^[^\\u0000-\\u001F\\u007F-\\u009F\\u200B-\\u200F\\u2028-\\u202E\\u2066-\\u2069\\uFEFF\\uD800-\\uDFFF]+$"
+    },
+    "source_id": {
+      "type": "string",
+      "pattern": "^[a-z0-9:._/@-]{1,128}$"
+    },
+    "sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "span": {
+      "type": "object",
+      "required": ["unit_from", "unit_to", "char_from", "char_to"],
+      "additionalProperties": false,
+      "properties": {
+        "unit_from": { "type": "integer", "minimum": 0 },
+        "unit_to": { "type": "integer", "minimum": 0 },
+        "char_from": { "type": "integer", "minimum": 0 },
+        "char_to": { "type": "integer", "minimum": 0 }
+      }
+    },
+    "error_code": {
+      "type": "string",
+      "enum": [
+        "policy_missing",
+        "policy_invalid",
+        "judge_invalid",
+        "critical_span_unverified",
+        "sidecar_error",
+        "sidecar_timeout",
+        "sidecar_401",
+        "sidecar_413",
+        "sidecar_5xx",
+        "window_exceeds_max_tokens",
+        "tokenizer_error",
+        "tokenizer_timeout",
+        "judge_error",
+        "judge_timeout",
+        "deadline_exceeded",
+        "adapter_missing"
+      ]
+    }
+  }
+}

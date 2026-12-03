@@ -1,8 +1,10 @@
-"""Tests for all seven Draft 2020-12 JSON Schemas and Python `_schemas` loader."""
+"""Tests for all nine Draft 2020-12 JSON Schemas and Python `_schemas` loader."""
 
 from __future__ import annotations
 
+import json
 import math
+from pathlib import Path
 from typing import Any
 
 import pytest
@@ -28,6 +30,7 @@ EXPECTED_ERROR_CODES = [
     "judge_timeout",
     "deadline_exceeded",
     "adapter_missing",
+    "detector_error",
 ]
 
 EXPECTED_SECRET_KINDS_AND_ALIASES = [
@@ -144,7 +147,7 @@ VALID_DECISION: dict[str, Any] = {
 }
 
 VALID_AUDIT: dict[str, Any] = {
-    "schema": "inguard.audit/1",
+    "schema": "inguard.audit/2",
     "record_kind": "decision",
     "ts": "2026-11-28T22:00:00Z",
     "stage": "guard_input",
@@ -209,8 +212,8 @@ VALID_TOOL_POLICY: dict[str, Any] = {
 
 
 def test_schema_inventory_enums_and_structural_parity() -> None:
-    """All seven schemas use Draft 2020-12 and match closed enums and structural parity."""
-    assert len(SCHEMA_NAMES) == 7
+    """All nine schemas use Draft 2020-12 and match closed enums and structural parity."""
+    assert len(SCHEMA_NAMES) == 9
     for name in SCHEMA_NAMES:
         assert get_schema(name)["$schema"] == "https://json-schema.org/draft/2020-12/schema"
 
@@ -255,7 +258,7 @@ def test_schema_inventory_enums_and_structural_parity() -> None:
 
 
 def test_e2e_all_seven_schemas_positive_and_negative() -> None:
-    """TC-E2E-01: all seven schemas validate valid and invalid fixtures identically to TS."""
+    """TC-E2E-01: the seven original schemas validate valid and invalid fixtures identically to TS."""
     # 1. policy
     assert validate_schema("policy", VALID_POLICY).ok is True
     missing_ver = dict(VALID_POLICY)
@@ -868,3 +871,109 @@ def test_fix7_sidecar_healthz_unready_and_error_defs() -> None:
     assert v("error_response", {"error": "boom"}) is False
     assert v("error_response", {}) is False
     assert v("error_response", {"error": "internal_error", "detail": "x"}) is False
+
+
+def test_schema_ids_and_audit_const_pin_v2() -> None:
+    """Task 002-01: decision and audit are `/2`; the other five runtime schemas keep `/1`."""
+    expected = {
+        "policy": "inguard.policy/1",
+        "finding": "inguard.finding/1",
+        "decision": "inguard.decision/2",
+        "audit": "inguard.audit/2",
+        "tool-policy": "inguard.tool_policy/1",
+        "judge-response": "inguard.judge_response/1",
+        "sidecar-score": "inguard.sidecar_score/1",
+    }
+    for name, schema_id in expected.items():
+        assert get_schema(name)["$id"] == schema_id, name
+    assert get_schema("audit")["properties"]["schema"]["const"] == "inguard.audit/2"
+
+
+# ---- Task 002-02: rules/1 and doc/1, shared corpus/schemas.json ----
+
+REPO_ROOT = Path(__file__).resolve().parents[2]
+NINE_SCHEMA_IDS = [
+    "inguard.policy/1",
+    "inguard.finding/1",
+    "inguard.decision/2",
+    "inguard.audit/2",
+    "inguard.tool_policy/1",
+    "inguard.judge_response/1",
+    "inguard.sidecar_score/1",
+    "inguard.rules/1",
+    "inguard.doc/1",
+]
+
+
+def test_registry_lists_exactly_the_nine_runtime_schema_ids() -> None:
+    """TC-UNIT-03 (AC-14.2)."""
+    ids = [get_schema(n)["$id"] for n in SCHEMA_NAMES]
+    assert sorted(ids) == sorted(NINE_SCHEMA_IDS)
+
+
+def test_schema_corpus_vectors_have_expected_verdict() -> None:
+    """TC-E2E-01 (AC-10.9): every vector of corpus/schemas.json."""
+    corpus = json.loads((REPO_ROOT / "corpus" / "schemas.json").read_text(encoding="utf-8"))
+    assert len(corpus["vectors"]) >= 18
+    by_id = {get_schema(n)["$id"]: n for n in SCHEMA_NAMES}
+    seen: dict[str, set[bool]] = {}
+    for v in corpus["vectors"]:
+        name = by_id[v["schema"]]
+        res = validate_schema(name, v["document"])
+        assert res.ok is v["valid"], f"{v['id']}: {list(res.errors)}"
+        seen.setdefault(v["schema"], set()).add(v["valid"])
+    assert set(seen) == set(NINE_SCHEMA_IDS)
+    for sid, verdicts in seen.items():
+        assert verdicts == {True, False}, sid
+
+
+def test_bundled_rule_packs_validate_against_rules_schema() -> None:
+    """TC-UNIT-01 (AC-10.8)."""
+    import yaml
+
+    for file in ("en-core.yaml", "ru-core.yaml"):
+        parsed = yaml.load(
+            (REPO_ROOT / "assets" / "rules" / file).read_text(encoding="utf-8"),
+            Loader=yaml.BaseLoader,
+        )
+        res = validate_schema("rules", parsed)
+        assert res.ok, f"{file}: {list(res.errors)}"
+        no_rules = {k: v for k, v in parsed.items() if k != "rules"}
+        assert validate_schema("rules", no_rules).ok is False
+
+
+def test_load_rule_pack_without_rules_raises_value_error() -> None:
+    """TC-UNIT-02 (AC-10.8)."""
+    from inguard.rules import load_rule_pack
+
+    text = 'schema: "inguard.rules/1"\npack: "x"\nlang: "en"\nversion: "1"\n'
+    with pytest.raises(ValueError):
+        load_rule_pack(text)
+
+
+def test_load_rule_pack_applies_schema_gate(monkeypatch: pytest.MonkeyPatch) -> None:
+    """B-1: deleting the inguard.rules/1 gate in load_rule_pack must fail this test."""
+    import inguard.rules as rules_mod
+    from inguard._schemas import SchemaValidationResult
+
+    monkeypatch.setattr(
+        rules_mod,
+        "validate_schema",
+        lambda name, payload: SchemaValidationResult(ok=False, errors=("planted",)),
+    )
+    with pytest.raises(ValueError, match=r"inguard\.rules/1"):
+        rules_mod.load_rule_pack(REPO_ROOT / "assets" / "rules" / "en-core.yaml")
+
+
+def test_load_rule_pack_explicit_null_description_is_rejected_as_a_tag() -> None:
+    """MINOR-1 / L-11: twin of the TS test; `description: !!null ""` is an explicit tag (rule C-13
+    Gate C) and is rejected; the same pack without the tag loads."""
+    from inguard.rules import load_rule_pack
+
+    text = (
+        'schema: "inguard.rules/1"\npack: "x"\nlang: "en"\nversion: "1"\nrules:\n'
+        '  - id: "r1"\n    family: "f"\n    description: !!null ""\n    pattern: "abc"\n'
+    )
+    with pytest.raises(ValueError, match="explicit YAML tag"):
+        load_rule_pack(text)
+    assert len(load_rule_pack(text.replace("!!null ", "")).rules) == 1

@@ -10,16 +10,19 @@ Severity is never computed here (it stays in `core`; zero `core` imports).
 from __future__ import annotations
 
 import asyncio
+import dataclasses
 from collections.abc import Callable, Mapping, Sequence
 import hashlib
 import json
 import math
+import operator
 import re
 import time
 from typing import Any
 
+from inguard._ids import SOURCE_ID_RE as _ID_RE, safe_source
 from inguard._resources import resolve_resource_path
-from inguard._types import ERROR_CODES
+from inguard._types import ERROR_CODES, Span
 from inguard._schemas import get_schema, validate_schema
 from inguard.detectors.types import (
     DetectOptions,
@@ -34,11 +37,11 @@ from inguard.detectors.types import (
     Window,
     WindowMeta,
 )
+from inguard.detectors._options import check_max_tokens, check_revision, exact_str
 from inguard.fence import FenceOptions, fence, verify_asset_pins
 
 _DEFAULT_DEADLINE_MS = 30_000
 _RUBRIC_ID_RE = re.compile(r"^[a-z0-9][a-z0-9._-]{0,63}\Z")
-_ID_RE = re.compile(r"^[a-z0-9:._/@-]{1,128}\Z")
 _CALL_ID_RE = re.compile(
     "^[^\\u0000-\\u001F\\u007F-\\u009F\\u200B-\\u200F\\u2028-\\u202E\\u2066-\\u2069\\uFEFF\\uD800-\\uDFFF]{1,128}\\Z"
 )
@@ -64,11 +67,16 @@ def _classify_transport_error(err: BaseException) -> ErrorCode:
     try:
         if _is_timeout_like(err):
             return "judge_timeout"
-        if isinstance(err, json.JSONDecodeError):
+        if isinstance(err, ValueError):  # JSONDecodeError, UnicodeDecodeError, orjson.JSONDecodeError (C-11)
             return "judge_invalid"
         return "judge_error"
     except Exception:
         return "judge_error"
+
+
+_DEFAULT_MAX_UNITS = 2
+_MAX_SAFE_INT = 2**53 - 1
+_MAX_UNITS_TOKEN = "{{MAX_UNITS}}"
 
 
 def _rubric_path(rubric: str, lang: Lang) -> Any:
@@ -166,6 +174,16 @@ class LlmJudge:
     Any other string is literal rubric text. A transport reply is a `Mapping` with a
     `"json"` key or an object with a `json` attribute; `json` may be the parsed object or
     the model's raw JSON text. `rng` is a TEST SEAM only (production uses the CSPRNG).
+
+    Raises:
+        ValueError: At construction, for an invalid transport, `lang`, `rubric`, `detector_id`, an unknown
+            bundled rubric id, a `revision` that is not a single-line identifier of 1..128 code points, or a
+            `max_tokens` that is not a positive safe integer (`int`, not `bool`, at most `2**53 - 1`; `None`
+            is rejected), or a literal `rubric` holding an unpaired surrogate (rule C-12). `detector_id=None`
+            and `revision=None` mean absent. At run time, a transport `ValueError` (any subclass) is
+            `judge_invalid`. `run` never raises for `opts.max_units` (rule C-12): `None` means 2, and a value
+            that is not an exact positive safe `int` (not a `bool`, `1..2**53 - 1`) is `judge_error` with no
+            transport call. Every `{{MAX_UNITS}}` in the rubric is replaced per call by the decimal digits.
     """
 
     def __init__(
@@ -184,6 +202,10 @@ class LlmJudge:
             raise ValueError(f"LlmJudge: invalid lang {lang!r}")
         if not isinstance(rubric, str) or rubric == "":
             raise ValueError("LlmJudge: rubric must be a non-empty string")
+        try:
+            rubric.encode("utf-8")
+        except UnicodeEncodeError:
+            raise ValueError("LlmJudge: rubric must not contain an unpaired surrogate") from None
         rubric_id = rubric if _RUBRIC_ID_RE.match(rubric) else None
         if rubric_id is not None:
             try:
@@ -191,11 +213,18 @@ class LlmJudge:
             except (OSError, ValueError):
                 exists = False
             if not exists:
-                raise ValueError(f"LlmJudge: unknown bundled rubric id {rubric_id!r} for lang {lang!r}")
-        if detector_id is not None and (
-            not isinstance(detector_id, str) or not _ID_RE.match(detector_id)
-        ):
-            raise ValueError("LlmJudge: detector_id must match ^[a-z0-9:._/@-]{1,128}$")
+                raise ValueError(
+                    f"LlmJudge: unknown bundled rubric id {rubric_id!r} for lang {lang!r}; "
+                    "a rubric matching ^[a-z0-9][a-z0-9._-]{0,63}$ names a bundled rubric, "
+                    "any other string is literal text"
+                )
+        if detector_id is not None:
+            if not issubclass(type(detector_id), str) or not _ID_RE.match(exact_str(detector_id)):
+                raise ValueError("LlmJudge: detector_id must match ^[a-z0-9:._/@-]{1,128}$")
+            detector_id = exact_str(detector_id)  # exact `str` copy, stored below
+        if revision is not None:
+            revision = check_revision(revision)  # exact `str` copy, stored below
+        max_tokens = check_max_tokens(max_tokens)  # exact `int` copy
         self.transport = transport
         self.rubric = rubric
         self.lang = lang
@@ -235,7 +264,8 @@ class LlmJudge:
 
         Args:
             ws: Normalized windows to evaluate (one fenced transport call each).
-            opts: Optional `deadline_ms` and A5 `retry` context.
+            opts: Optional `deadline_ms`, A5 `retry` context and `max_units` (the `{{MAX_UNITS}}` quote limit of
+                the rubric, rule C-12; `None` = 2, invalid = `judge_error` and no transport call).
 
         Returns:
             `DetectResult` with `severity=None` L2 findings, `WindowMeta` carrying
@@ -258,6 +288,19 @@ class LlmJudge:
                 add_error("judge_timeout")
                 return DetectResult(findings=(), window_meta=(), errors=tuple(errors))
             total_ms = dl
+        # Read once (rule C-11); None means absent. Rule C-12: absent -> 2.
+        mu_raw: Any = opts.max_units if opts is not None else None
+        max_units: Any = _DEFAULT_MAX_UNITS if mu_raw is None else mu_raw
+        mu_type = type(max_units)
+        if issubclass(mu_type, bool) or not issubclass(mu_type, int):
+            add_error("judge_error")
+            return DetectResult(findings=(), window_meta=(), errors=tuple(errors))
+        # Exact int copy: a subclass cannot override the comparison, `__repr__` or `__class__` (same check as `max_tokens`).
+        plain_units = int.__add__(max_units, 0)
+        if not 1 <= plain_units <= _MAX_SAFE_INT:
+            add_error("judge_error")
+            return DetectResult(findings=(), window_meta=(), errors=tuple(errors))
+        units_text = int.__repr__(plain_units)
         retry = opts.retry if opts is not None else None
         attempt = 1
         if retry is not None and isinstance(retry.attempt, int) and not isinstance(retry.attempt, bool):
@@ -294,7 +337,7 @@ class LlmJudge:
                 note = _retry_note(retry.reasons if retry is not None else (), self.lang) if attempt > 1 else ""
                 request = JudgeRequest(
                     purpose="guard",
-                    system=f"{fenced.system}\n\n{rubric_text}{note}",
+                    system=f"{fenced.system}\n\n{rubric_text.replace(_MAX_UNITS_TOKEN, units_text)}{note}",
                     user=fenced.user,
                     json_schema=get_schema("judge-response"),
                     deadline_ms=max(1, int(remaining_ms)),
@@ -353,32 +396,190 @@ class LlmJudge:
         return DetectResult(findings=tuple(findings), window_meta=tuple(metas), errors=tuple(errors))
 
 
-def _error_codes(detector: Any) -> tuple[ErrorCode, ErrorCode]:
-    """Return `(timeout_code, error_code)` for a detector kind."""
-    det_id = getattr(detector, "id", "")
-    det_id = det_id if isinstance(det_id, str) else ""
+def _error_codes(detector: Any, raw_id: object) -> tuple[ErrorCode, ErrorCode]:
+    """Return `(timeout_code, error_code)` for a detector kind (`raw_id` is the id read once)."""
+    det_id = raw_id if isinstance(raw_id, str) else ""
     if isinstance(detector, LlmJudge) or det_id.startswith("judge:"):
         return "judge_timeout", "judge_error"
     if det_id.startswith("sidecar:"):
         return "sidecar_timeout", "sidecar_error"
-    return "deadline_exceeded", "sidecar_error"
+    return "deadline_exceeded", "detector_error"
 
 
-def _is_valid_detect_result(result: object) -> bool:
-    if not isinstance(result, DetectResult):
+_FINDING_SCHEMA = get_schema("finding")
+_FINDING_PROPS = _FINDING_SCHEMA["properties"]
+# Enums, the null-severity layers and the field names all come from `inguard.finding/1` and the
+# dataclasses, so the fast validator below cannot drift from them (a test pins the agreement).
+_FINDING_ENUMS = {
+    key: frozenset(v for v in _FINDING_PROPS[key]["enum"] if v is not None)
+    for key in ("layer", "addressee", "target", "mode", "severity")
+}
+_NULL_SEVERITY_LAYERS = frozenset(_FINDING_SCHEMA["allOf"][0]["if"]["properties"]["layer"]["enum"])
+_FINDING_FIELDS = tuple(f.name for f in dataclasses.fields(Finding))
+_SPAN_FIELDS = tuple(f.name for f in dataclasses.fields(Span))
+_META_FIELDS = tuple(f.name for f in dataclasses.fields(WindowMeta))
+
+
+def _seq(value: object) -> list[Any] | None:
+    """Plain-list copy of a `list` / `tuple` read through the C storage slots (no `__iter__` override)."""
+    if isinstance(value, list):
+        return list(list.__iter__(value))
+    if isinstance(value, tuple):
+        return list(tuple.__iter__(value))
+    return None
+
+
+def _plain(value: Any) -> Any:
+    """Exact-type copy of a `str` / `int` / `float` subclass instance; anything else unchanged.
+
+    Done before any comparison, so a hostile subclass (`__eq__`, `__hash__`, `__index__`) cannot
+    take part in the validation or sit in the returned `Decision` (rule C-11).
+    """
+    if isinstance(value, bool):
+        return value
+    if isinstance(value, str):
+        return str.__str__(value)
+    if isinstance(value, int):
+        return int.__int__(value)
+    if isinstance(value, float):
+        return float.__float__(value)
+    return value
+
+
+def _as_index(value: Any) -> int | None:
+    """Integer value of an `int` (not `bool`), an integer-valued finite `float`, or an `__index__` type.
+
+    The schema type `integer` accepts `1.0` (JSON has one number type, and after `JSON.parse` the
+    TS runtime cannot tell `1.0` from `1`), so the typed Python API accepts it too and returns a
+    real `int` (`-0.0` becomes `0`). A `bool` is never an integer. An integer that does not fit a
+    float (`|n| >= 2**1024`) is rejected: `JSON.parse` turns it into `Infinity`, which the schema
+    refuses, and `_canonical` cannot serialize it either.
+    """
+    if isinstance(value, bool):
+        return None
+    if isinstance(value, float):
+        f = float.__float__(value)
+        return int(f) if math.isfinite(f) and f.is_integer() else None
+    if isinstance(value, int):
+        n = int.__int__(value)
+    else:
+        try:
+            n = int.__int__(operator.index(value))
+        except TypeError:
+            return None
+    try:
+        float(n)
+    except OverflowError:
+        return None
+    return n
+
+
+def _valid_finding_fields(v: Mapping[str, Any]) -> bool:
+    """Field rules of `inguard.finding/1`; the enums and the pattern come from the schema itself.
+
+    Expects `_snapshot_finding`'s normalized values (exact types); `window_idx` and the span offsets are
+    checked there, where they are converted to `int`.
+    """
+    layer, severity, score = v["layer"], v["severity"], v["score"]
+    if not (isinstance(layer, str) and layer in _FINDING_ENUMS["layer"]):
         return False
-    if not isinstance(result.findings, (tuple, list)):
+    source = v["source"]
+    if not isinstance(source, str) or _ID_RE.match(source) is None:
         return False
-    if not all(isinstance(f, Finding) for f in result.findings):
-        return False
-    if not isinstance(result.errors, (tuple, list)):
-        return False
-    for e in result.errors:
-        if not isinstance(e, DetectorError) or not isinstance(e.source, str) or e.code not in ERROR_CODES:
+    for key in ("addressee", "target", "mode"):
+        value = v[key]
+        if not isinstance(value, str) or value not in _FINDING_ENUMS[key]:
             return False
-    if not isinstance(result.window_meta, (tuple, list)):
+    if severity is not None and not (isinstance(severity, str) and severity in _FINDING_ENUMS["severity"]):
         return False
-    return all(isinstance(m, WindowMeta) for m in result.window_meta)
+    if layer in _NULL_SEVERITY_LAYERS and severity is not None:
+        return False
+    if score is not None:
+        if isinstance(score, bool) or not isinstance(score, (int, float)):
+            return False
+        if not (0 <= score <= 1):  # False for NaN; infinities and huge ints fall outside [0, 1]
+            return False
+    as_said = v["as_said"]
+    return as_said is None or isinstance(as_said, str)
+
+
+def _snapshot_finding(f: object) -> Finding | None:
+    if not isinstance(f, Finding):
+        return None
+    vals = {name: _plain(getattr(f, name)) for name in _FINDING_FIELDS}
+    if vals["window_idx"] is not None:
+        idx = _as_index(vals["window_idx"])
+        if idx is None or idx < 0:
+            return None
+        vals["window_idx"] = idx
+    span = vals["span"]
+    if span is not None:
+        if not isinstance(span, Span):
+            return None
+        span_vals: dict[str, Any] = {}
+        for name in _SPAN_FIELDS:
+            n = _as_index(getattr(span, name))
+            if n is None or n < 0:
+                return None
+            span_vals[name] = n
+        vals["span"] = Span(**span_vals)
+    if not _valid_finding_fields(vals):
+        return None
+    return Finding(**vals)
+
+
+def _snapshot_detect_result(result: object) -> DetectResult | None:
+    """Validate a `Detector.run` result (rule C-11) and return a fresh copy of it.
+
+    Every attribute is read once and the result is rebuilt from the plain values, so a property,
+    `__getattribute__`, or `__iter__` override cannot differ between the check and the later use.
+    """
+    if not isinstance(result, DetectResult):
+        return None
+    raw_findings = _seq(result.findings)
+    raw_errors = _seq(result.errors)
+    raw_meta = _seq(result.window_meta)
+    model_sha256 = _plain(result.model_sha256)
+    if raw_findings is None or raw_errors is None or raw_meta is None:
+        return None
+    findings: list[Finding] = []
+    for f in raw_findings:
+        snap = _snapshot_finding(f)
+        if snap is None:
+            return None
+        findings.append(snap)
+    errors: list[DetectorError] = []
+    for e in raw_errors:
+        if not isinstance(e, DetectorError):
+            return None
+        source, code = _plain(e.source), _plain(e.code)
+        if not isinstance(source, str) or _ID_RE.match(source) is None:
+            return None
+        if not isinstance(code, str) or code not in ERROR_CODES:
+            return None
+        errors.append(DetectorError(source=source, code=code))
+    metas: list[WindowMeta] = []
+    for m in raw_meta:
+        if not isinstance(m, WindowMeta):
+            return None
+        metas.append(WindowMeta(**{name: _plain(getattr(m, name)) for name in _META_FIELDS}))
+    return DetectResult(
+        findings=tuple(findings), model_sha256=model_sha256, window_meta=tuple(metas), errors=tuple(errors)
+    )
+
+
+def _is_valid_detect_result(result: object) -> DetectResult | None:
+    """Snapshot of a valid result, else `None`.
+
+    Any `Exception` while reading a hostile result is malformed. `asyncio.CancelledError` and
+    `GeneratorExit` raised from the result's own code are malformed too: validation is synchronous,
+    so a real task cancellation can never be delivered inside it. `KeyboardInterrupt` and
+    `SystemExit` propagate.
+    """
+    try:
+        return _snapshot_detect_result(result)
+    except (Exception, asyncio.CancelledError, GeneratorExit):
+        return None
 
 
 async def detect(
@@ -398,14 +599,15 @@ async def detect(
     Args:
         ws: Normalized windows to evaluate.
         detector: Classifier or judge detector instance.
-        opts: Optional threshold, deadline, and retry context.
+        opts: Optional threshold, deadline, retry context and `max_units` (forwarded unchanged and not validated
+            here; a judge validates it, rule C-12; any other detector ignores it).
 
     Returns:
         The detector's `DetectResult`, or an error-only result on failure.
     """
     source = "detector"
     timeout_code: ErrorCode = "deadline_exceeded"
-    error_code: ErrorCode = "sidecar_error"
+    error_code: ErrorCode = "detector_error"
 
     def fail(code: ErrorCode) -> DetectResult:
         return DetectResult(findings=(), window_meta=(), errors=(DetectorError(source=source, code=code),))
@@ -413,10 +615,9 @@ async def detect(
     try:
         if detector is None or not callable(getattr(detector, "run", None)):
             return fail("adapter_missing")
-        det_id = getattr(detector, "id", None)
-        if isinstance(det_id, str):
-            source = det_id
-        timeout_code, error_code = _error_codes(detector)
+        det_id = getattr(detector, "id", None)  # read once
+        source = safe_source(det_id, source)  # an off-pattern id would make the audit reject the row (C-11)
+        timeout_code, error_code = _error_codes(detector, det_id)
         deadline_ms: Any = opts.deadline_ms if opts is not None else None
         if deadline_ms is not None and (not _valid_deadline(deadline_ms) or deadline_ms <= 0):
             return fail("deadline_exceeded")
@@ -432,7 +633,8 @@ async def detect(
         except Exception:
             timed_out = False
         return fail(timeout_code if timed_out else error_code)
-    return result if _is_valid_detect_result(result) else fail(error_code)
+    snap = _is_valid_detect_result(result)
+    return snap if snap is not None else fail(error_code)
 
 
 __all__ = [

@@ -10,13 +10,15 @@
  * secret-alias normalization (idempotent), so text, object, handle, and `handle.policyDoc`
  * inputs all hash identically. Python computes the same value.
  *
- * Hardening (identical in both runtimes): `%YAML` directives other than `1.2`, explicit tags,
+ * Hardening (identical in both runtimes): every `%` directive (`%YAML 1.2` included, rule C-13), explicit tags,
  * anchors/aliases, duplicate and non-string keys, parser warnings, non-finite numbers, integers
  * beyond 2^53, lone surrogates, depth > 64, and more than 100,000 nodes are rejected; finite
  * integral floats become integers. Errors never echo policy text.
  */
 
 import { isAlias, parseDocument, visit } from 'yaml';
+
+import { hasExplicitYamlTag, hasYamlDirective, hasYamlRawHazard, violatesYamlStructure } from '../_yaml_gate.js';
 import { sha256Canonical } from '../_canonical.js';
 import { validateSchema } from '../_schemas.js';
 import { CANONICAL_SECRET_KINDS, CHANNELS } from './types.js';
@@ -402,7 +404,14 @@ function parseText(text: string): unknown {
   if (text[k] === '{') {
     return parseJsonText(text);
   }
+  // Rule C-13 order: Gate A (character gate, then A2 to A4), Gate B, the parse, Gate C, Gate D.
   gateYamlChars(text);
+  if (hasYamlRawHazard(text)) {
+    throw new PolicyError('policy text holds a forbidden character, surrogate escape, key-indicator line, or document-end line');
+  }
+  if (hasYamlDirective(text)) {
+    throw new PolicyError('policy text contains a YAML % directive');
+  }
   precheckBracketDepth(text);
   return parseYamlText(text);
 }
@@ -424,11 +433,12 @@ function parseYamlText(text: string): unknown {
   if (doc.errors.length > 0 || doc.warnings.length > 0) {
     throw new PolicyError('policy text is not valid YAML/JSON');
   }
-  if (doc.directives.yaml.explicit && doc.directives.yaml.version !== '1.2') {
-    throw new PolicyError('policy text declares a %YAML version other than 1.2');
-  }
   let nodes = 0;
   try {
+    // Gate B already rejected every directive, so no `%YAML` version check is needed here.
+    if (hasExplicitYamlTag(text)) {
+      throw new PolicyError('policy text uses explicit YAML tags');
+    }
     visit(doc, {
       Node: (_key, node) => {
         nodes += 1;
@@ -438,15 +448,15 @@ function parseYamlText(text: string): unknown {
         if (isAlias(node)) {
           throw new PolicyError('policy text uses YAML aliases');
         }
-        const n = node as { anchor?: string; tag?: string };
+        const n = node as { anchor?: string };
         if (n.anchor !== undefined) {
           throw new PolicyError('policy text uses YAML anchors');
         }
-        if (n.tag !== undefined) {
-          throw new PolicyError('policy text uses explicit YAML tags');
-        }
       },
     });
+    if (violatesYamlStructure(doc, text)) {
+      throw new PolicyError('policy text is outside the portable YAML subset');
+    }
     return doc.toJS({ mapAsMap: true, maxAliasCount: 0 });
   } catch (err) {
     if (err instanceof PolicyError) {

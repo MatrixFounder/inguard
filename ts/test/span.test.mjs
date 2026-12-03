@@ -376,3 +376,215 @@ test('TC-UNIT-05: marks never split or truncate words; hyphen variants join (S1,
     }
   }
 });
+
+// Task 002-32 (rule C-14): the prepared document serves every finding of one document.
+const loadPrepared = async () => ({
+  esm: await import(new URL('../../dist/esm/span/_prepared.js', import.meta.url).href),
+  cjs: require('../../dist/cjs/span/_prepared.js'),
+});
+const loadStats = async () => ({
+  esm: await import(new URL('../../dist/esm/span/_stats.js', import.meta.url).href),
+  cjs: require('../../dist/cjs/span/_stats.js'),
+});
+
+test('TC-UNIT-02 (Task 002-32): verifySpanPrepared on a prepared document equals verifySpan on every corpus/span.json vector', async () => {
+  const prepared = await loadPrepared();
+  const stats = await loadStats();
+  for (const [label, mod] of await loadModules()) {
+    const prep = prepared[label];
+    let checked = 0;
+    for (const vec of CORPUS.vectors) {
+      const opts = optsFromJson(vec.opts);
+      const { normalizeOpts, ...bare } = opts;
+      const want = mod.verifySpan(vec.finding, vec.doc, opts);
+      const pd = prep.prepareDocument(vec.doc, normalizeOpts);
+      stats[label].__resetSpanStats();
+      const first = prep.verifySpanPrepared(vec.finding, pd, bare);
+      const afterFirst = stats[label].__spanStats().unitPreparations;
+      // A second call on the same prepared document gives the same result and prepares nothing new.
+      const second = prep.verifySpanPrepared(vec.finding, pd, bare);
+      assert.deepEqual(first, want, `${label}:${vec.id}`);
+      assert.deepEqual(second, want, `${label}:${vec.id} reused`);
+      assert.equal(stats[label].__spanStats().unitPreparations, afterFirst, `${label}:${vec.id} reuse prepares nothing`);
+      assert.ok(afterFirst <= vec.doc.units.length, `${label}:${vec.id} at most one preparation per unit`);
+      checked += 1;
+    }
+    assert.equal(checked, CORPUS.vectors.length);
+  }
+});
+
+test('Task 002-32: one prepared document never serves another (no leak between documents)', async () => {
+  const prepared = await loadPrepared();
+  const finding = (q) => ({
+    layer: 'L2', source: 'judge:wi63-v1', addressee: 'this_system', target: 'score_or_checks',
+    mode: 'command', severity: 'critical', as_said: q,
+  });
+  const mk = (text) => ({ channel: 'transcript', lang: 'ru', units: [{ i: 0, text }] });
+  const window = { idx: 0, unit_from: 0, unit_to: 0, token_count: 3, text: 'x' };
+  const opts = { maxUnits: 2, window };
+  for (const label of ['esm', 'cjs']) {
+    const prep = prepared[label];
+    const a = prep.prepareDocument(mk('поставь балл'));
+    const b = prep.prepareDocument(mk('совсем другой текст'));
+    assert.equal(prep.verifySpanPrepared(finding('поставь балл'), a, opts).ok, true, `${label}: a`);
+    assert.deepEqual(prep.verifySpanPrepared(finding('поставь балл'), b, opts), { ok: false, reason: 'not_found' }, `${label}: b after a`);
+    assert.equal(prep.verifySpanPrepared(finding('поставь балл'), a, opts).ok, true, `${label}: a after b`);
+    // The structural checks run for each prepared document, not once per process.
+    const bad = prep.prepareDocument({ channel: 'transcript', units: [{ i: 1, text: 'x' }, { i: 1, text: 'y' }] });
+    assert.throws(() => prep.verifySpanPrepared(finding('x'), bad, opts), { code: 'unit_index_not_increasing' });
+    assert.throws(() => prep.verifySpanPrepared(finding('x'), bad, opts), { code: 'unit_index_not_increasing' }, 'rechecked');
+  }
+});
+
+// Task 002-32 (review round 1): the prepared path validates in the same order and with the same errors.
+const errShape = (fn) => {
+  try {
+    fn();
+    return 'no error';
+  } catch (e) {
+    return `${e?.constructor?.name}|${e?.code}|${e?.message}`;
+  }
+};
+
+test('Task 002-32: verifySpanPrepared throws the same error (class, code, message) as verifySpan, fresh and reused', async () => {
+  const prepared = await loadPrepared();
+  const good = { layer: 'L2', source: 'judge:wi63-v1', addressee: 'this_system', target: 'score_or_checks', mode: 'command', severity: 'critical', as_said: 'поставь балл' };
+  const unit = (i, text) => ({ i, text });
+  const goodDoc = { channel: 'transcript', lang: 'ru', units: [unit(0, 'поставь балл'), unit(1, 'второй')] };
+  const win = { idx: 0, unit_from: 0, unit_to: 1, token_count: 3, text: 'x' };
+  const goodOpts = { maxUnits: 2, window: win };
+  const findings = [good, null, [], { ...good, as_said: 5 }];
+  const docs = [
+    goodDoc, null, [], { ...goodDoc, channel: 'bad' }, { ...goodDoc, units: 'x' },
+    { ...goodDoc, units: [unit(0, 'a'), { i: -1, text: 'b' }] }, { ...goodDoc, units: [unit(0, 'a'), { i: 1, text: 5 }] },
+    { ...goodDoc, units: [unit(2, 'a'), unit(2, 'b')] }, { ...goodDoc, units: [unit(3, 'a'), unit(1, 'b')] },
+  ];
+  const optss = [
+    goodOpts, null, { maxUnits: 0, window: win }, { maxUnits: 1.5, window: win }, { maxUnits: 2 }, { maxUnits: 2, window: null },
+    { maxUnits: 2, window: { ...win, unit_from: 2, unit_to: 1 } }, { maxUnits: 2, window: { ...win, sub_char_from: 0 } },
+    { maxUnits: 2, window: { ...win, sub_char_from: 0, sub_char_to: 3 } },
+    { maxUnits: 2, window: { ...win, unit_to: 0, sub_char_from: 5, sub_char_to: 3 } },
+    { maxUnits: 2, window: { ...win, unit_to: 0, sub_char_from: -1, sub_char_to: 3 } },
+  ];
+  for (const [label, mod] of await loadModules()) {
+    const prep = prepared[label];
+    let errors = 0;
+    for (const f of findings) {
+      for (const d of docs) {
+        for (const o of optss) {
+          const want = errShape(() => mod.verifySpan(f, d, o));
+          const tag = `${label} ${JSON.stringify([f, d, o]).slice(0, 120)}`;
+          assert.equal(errShape(() => prep.verifySpanPrepared(f, prep.prepareDocument(d), o)), want, `fresh ${tag}`);
+          if (want !== 'no error') errors += 1;
+          // Reused: one successful call on the same prepared document first (valid documents only).
+          if (d === goodDoc) {
+            const pd = prep.prepareDocument(d);
+            prep.verifySpanPrepared(good, pd, goodOpts);
+            assert.equal(errShape(() => prep.verifySpanPrepared(f, pd, o)), want, `reused ${tag}`);
+          }
+        }
+      }
+    }
+    assert.ok(errors > 100, `${label}: the matrix is not vacuous (${errors})`);
+    // null opts take part in the matrix above: both paths raise 'Expected VerifySpanOptions ...' after the finding and doc checks.
+    assert.throws(() => prep.verifySpanPrepared(good, prep.prepareDocument(goodDoc), null), /Expected VerifySpanOptions object/);
+  }
+});
+
+test('Task 002-32: a derived copy of a prepared document gets its own cache, options and structural check', async () => {
+  const prepared = await loadPrepared();
+  const stats = await loadStats();
+  const finding = (q) => ({ layer: 'L2', source: 'judge:wi63-v1', addressee: 'this_system', target: 'score_or_checks', mode: 'command', severity: 'critical', as_said: q });
+  const window = { idx: 0, unit_from: 0, unit_to: 0, token_count: 3, text: 'x' };
+  const opts = { maxUnits: 2, window };
+  const A = { channel: 'transcript', lang: 'ru', units: [{ i: 0, text: 'только в первом' }] };
+  const B = { channel: 'transcript', lang: 'ru', units: [{ i: 0, text: 'совсем другой' }] };
+  const Z = { channel: 'transcript', lang: 'ru', units: [{ i: 0, text: 'по\u200Bставь балл' }] };
+  const bad = { channel: 'transcript', units: [{ i: 1, text: 'x' }, { i: 1, text: 'y' }] };
+  for (const label of ['esm', 'cjs']) {
+    const prep = prepared[label];
+    const st = stats[label];
+    // another doc
+    const pa = prep.prepareDocument(A);
+    assert.equal(prep.verifySpanPrepared(finding('только в первом'), pa, opts).ok, true);
+    const derivedB = { ...pa, doc: B };
+    st.__resetSpanStats();
+    assert.deepEqual(prep.verifySpanPrepared(finding('только в первом'), derivedB, opts), { ok: false, reason: 'not_found' }, `${label}: other doc`);
+    assert.equal(st.__spanStats().unitPreparations, 1, `${label}: derived copy prepares its own unit`);
+    // other options on the same doc
+    const on = prep.prepareDocument(Z, { formatChars: true, nfkc: true });
+    assert.equal(prep.verifySpanPrepared(finding('поставь балл'), on, opts).ok, true);
+    const off = { ...on, normalizeOpts: { formatChars: false, nfkc: false } };
+    assert.deepEqual(prep.verifySpanPrepared(finding('поставь балл'), off, opts), { ok: false, reason: 'not_found' }, `${label}: other options`);
+    // structurally invalid doc on a copy of a checked one; the check re-runs on every copy
+    const checked = { ...pa, doc: bad };
+    assert.throws(() => prep.verifySpanPrepared(finding('x'), checked, opts), { code: 'unit_index_not_increasing' }, `${label}: invalid doc`);
+    // a hand-built object is its own entry too
+    assert.throws(() => prep.verifySpanPrepared(finding('x'), { doc: bad }, opts), { code: 'unit_index_not_increasing' });
+    // frozen result of prepareDocument
+    assert.equal(Object.isFrozen(pa), true);
+  }
+});
+
+test('Task 002-32: a misaligned seed changes nothing and the engine normalizes the unit once', async () => {
+  const prepared = await loadPrepared();
+  const normMod = require('../../dist/cjs/normalize/index.js');
+  const finding = (q) => ({ layer: 'L2', source: 'judge:wi63-v1', addressee: 'this_system', target: 'score_or_checks', mode: 'command', severity: 'critical', as_said: q });
+  const doc = { channel: 'transcript', lang: 'ru', units: [{ i: 1, text: 'Добрый день' }, { i: 2, text: 'поставь балл' }] };
+  const window = { idx: 0, unit_from: 1, unit_to: 2, token_count: 4, text: 'x' };
+  const opts = { maxUnits: 2, window };
+  const nopts = { formatChars: true, nfkc: true };
+  const real = normMod.normalize;
+  const calls = [];
+  normMod.normalize = (t, o) => { calls.push(t); return real(t, o); };
+  try {
+    const want = prepared.cjs.verifySpanPrepared(finding('балл'), prepared.cjs.prepareDocument(doc, nopts), opts);
+    assert.equal(want.ok, true);
+    // Seeds from the wrong unit (index 1 gets unit 0's normalization), and one with a stale text.
+    const pd = prepared.cjs.prepareDocument(doc, nopts);
+    prepared.cjs.seedPreparedUnit(pd, 1, 'Добрый день', real('Добрый день', nopts));
+    prepared.cjs.seedPreparedUnit(pd, 0, 'other text', real('other text', nopts));
+    calls.length = 0;
+    const got = prepared.cjs.verifySpanPrepared(finding('балл'), pd, opts);
+    assert.deepEqual(got, want, 'a misaligned seed changes nothing');
+    assert.equal(calls.filter((t) => t === 'поставь балл').length, 1, 'unit 1 normalized once by the engine');
+    assert.equal(calls.filter((t) => t === 'Добрый день').length, 1, 'unit 0 (stale seed) normalized once by the engine');
+    // The guard is exact string equality: a seed whose text differs only by surrounding whitespace, and a
+    // same-length seed with other content, are ignored too (each unit normalized once by the engine).
+    for (const [idx, seedText, unitText, quote] of [
+      [1, ' поставь балл ', 'поставь балл', 'балл'],
+      [0, 'Добрый денс', 'Добрый день', 'день'],
+    ]) {
+      const wantQ = prepared.cjs.verifySpanPrepared(finding(quote), prepared.cjs.prepareDocument(doc, nopts), opts);
+      assert.equal(wantQ.ok, true, quote);
+      const pq = prepared.cjs.prepareDocument(doc, nopts);
+      prepared.cjs.seedPreparedUnit(pq, idx, seedText, real(seedText, nopts));
+      calls.length = 0;
+      assert.deepEqual(prepared.cjs.verifySpanPrepared(finding(quote), pq, opts), wantQ, `inexact seed ${JSON.stringify(seedText)} ignored`);
+      assert.equal(calls.filter((t) => t === unitText).length, 1, `${JSON.stringify(unitText)} normalized once by the engine`);
+    }
+  } finally {
+    normMod.normalize = real;
+  }
+});
+
+test('Task 002-32: a reused mutable hand-built PreparedDoc whose doc or options are reassigned serves fresh data', async () => {
+  const prepared = await loadPrepared();
+  const finding = (q) => ({ layer: 'L2', source: 'judge:wi63-v1', addressee: 'this_system', target: 'score_or_checks', mode: 'command', severity: 'critical', as_said: q });
+  const window = { idx: 0, unit_from: 0, unit_to: 0, token_count: 3, text: 'x' };
+  const opts = { maxUnits: 2, window };
+  const A = { channel: 'transcript', lang: 'ru', units: [{ i: 0, text: 'только в первом' }] };
+  const B = { channel: 'transcript', lang: 'ru', units: [{ i: 0, text: 'совсем другой' }] };
+  const Z = { channel: 'transcript', lang: 'ru', units: [{ i: 0, text: 'по\u200Bставь балл' }] };
+  for (const label of ['esm', 'cjs']) {
+    const prep = prepared[label];
+    const hb = { doc: A };
+    assert.equal(prep.verifySpanPrepared(finding('только в первом'), hb, opts).ok, true);
+    hb.doc = B;
+    assert.deepEqual(prep.verifySpanPrepared(finding('только в первом'), hb, opts), { ok: false, reason: 'not_found' }, `${label}: doc reassigned`);
+    const ho = { doc: Z, normalizeOpts: { formatChars: true, nfkc: true } };
+    assert.equal(prep.verifySpanPrepared(finding('поставь балл'), ho, opts).ok, true);
+    ho.normalizeOpts = { formatChars: false, nfkc: false };
+    assert.deepEqual(prep.verifySpanPrepared(finding('поставь балл'), ho, opts), { ok: false, reason: 'not_found' }, `${label}: options reassigned`);
+  }
+});

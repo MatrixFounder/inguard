@@ -5,6 +5,7 @@ import { createRequire } from 'node:module';
 import path from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
+import { minCpuMsWithin } from './_timing.mjs';
 import YAML from 'yaml';
 
 const require = createRequire(import.meta.url);
@@ -125,6 +126,8 @@ test('TC-E2E-01: default-v1.yaml passes policy.schema.json and satisfies AC-1.9 
 
     assert.equal(policyDoc.schema, 'inguard.policy/1', label);
     assert.equal(policyDoc.policy_id, 'default-v1', label);
+    assert.equal(policyDoc.version, '1.1.0', label);
+    assert.equal(policyDoc.defaults.l2.judge && policyDoc.detectors[policyDoc.defaults.l2.judge].rubric, 'wi63-v2', label);
     assert.deepEqual(
       policyDoc.defaults.severity_actions,
       { critical: 'mark', high: 'mark', medium: 'audit', low: 'pass' },
@@ -199,7 +202,7 @@ test('TC-UNIT-01: templates.sha256 and rubrics.sha256 match all on-disk assets w
     }
 
     const rubricsDir = rootMod.resolvePackagePath('assets', 'rubrics');
-    const expectedRubrics = ['wi63-v1.ru.txt', 'wi63-v1.en.txt'];
+    const expectedRubrics = ['wi63-v1.ru.txt', 'wi63-v1.en.txt', 'wi63-v2.ru.txt', 'wi63-v2.en.txt'];
     verifyManifest(rubricsDir, 'rubrics.sha256', expectedRubrics);
 
     const judgeSchema = schemasMod.getSchema('judge-response');
@@ -300,15 +303,16 @@ test('TC-UNIT-02: ru-core.yaml and en-core.yaml contain zero forbidden regex con
         );
 
         const compiled = new RegExp(expanded, 'gu');
-        const t0 = performance.now();
-        for (const probe of adversarialInputs) {
-          compiled.lastIndex = 0;
-          compiled.test(probe);
-        }
-        const elapsedMs = performance.now() - t0;
+        // CPU time, minimum over up to 4 runs (load-robust); the 50 ms budget is unchanged.
+        const elapsedMs = minCpuMsWithin(() => {
+          for (const probe of adversarialInputs) {
+            compiled.lastIndex = 0;
+            compiled.test(probe);
+          }
+        }, 50);
         assert.ok(
           elapsedMs < 50,
-          `${label}:${packName}/${rule.id} slow on adversarial probes (${elapsedMs}ms)`,
+          `${label}:${packName}/${rule.id} slow on adversarial probes (${elapsedMs}ms cpu)`,
         );
         compiledRules.push(compiled);
       }

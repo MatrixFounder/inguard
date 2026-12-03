@@ -2,7 +2,7 @@
 """Python half of the cross-runtime parity harness (task 001-24).
 
 NOT a pytest module (no `test_` prefix): `scripts/run-parity.mjs` spawns it next to
-`ts/test/parity-runner.mjs` with `PYTHONPATH=python`. It evaluates every vector of the nine corpus
+`ts/test/parity-runner.mjs` with `PYTHONPATH=python`. It evaluates every vector of the fourteen corpus
 JSON files plus `corpus/smoke_dataset.jsonl` and prints ONE JSON document on stdout:
 
     {"runtime": "python", "results": {<corpus>: <canonical-JSON string>}, "skipped": {...},
@@ -28,6 +28,13 @@ transport) is imported from `test_run_guard` instead of being copied. Vectors re
     pattern (trailing `*`) is replaced by the pattern itself (the suffix is timing-dependent).
     5. smoke_dataset case decisions drop null-valued keys (TS decisions omit what Python nulls).
     6. Vectors restricted via `runtimes` to the other runtime are skipped and listed in `skipped`.
+    7. detector_urls / detector_options (Task 002-03): a thrown contract error (TS `TypeError`,
+    Python `ValueError`) becomes the verdict `rejected`; any other error class falls through to
+    `{"$error": ...}` so it shows as a diff. JSON `null` for the opt-in is "option absent".
+    8. yaml_directives (Task 002-06): per vector `{"gate": <bool>, "loader": {...}}`: `gate` from
+    `has_yaml_directive`; `loader` is `{rejected}` for a rule pack (`ValueError`) and
+    `{rejected, code}` for a policy (`PolicyError`, code `policy_invalid`) (Task 002-18).
+    9. redos (Task 002-07): per vector `{"safe": <bool>}` from `check_regex_safety(...).ok`.
 
 Entries named `generated:*` are runner-local extras (not corpus items).
 """
@@ -53,6 +60,7 @@ from inguard._canonical import canonical_json, sha256_canonical, sha256_utf8  # 
 from inguard._types import ExtraSecretPattern, Finding  # noqa: E402
 from inguard.core import (  # noqa: E402
     DecideOptions,
+    PolicyError,
     PolicyKey,
     decide,
     load_policy,
@@ -86,7 +94,12 @@ from inguard.rules import (  # noqa: E402
 from inguard.secrets import SecretOptions, encode_variants, redact_secrets  # noqa: E402
 from inguard.span import VerifySpanOptions, verify_span  # noqa: E402
 from inguard.tool_policy import Approval, SessionLabels, ToolCall, check, verify_approval  # noqa: E402
+from inguard._schemas import SCHEMA_NAMES, get_schema, validate_schema  # noqa: E402
+from inguard._loopback import is_loopback_bind_host  # noqa: E402
+from inguard._yaml_gate import has_yaml_directive  # noqa: E402
+from inguard._redos import check_regex_safety  # noqa: E402
 from inguard._types import Doc, Unit, Window  # noqa: E402
+from inguard.detectors import HttpDetector, LlmJudge, SidecarTokenizer  # noqa: E402
 
 RUNTIME = "python"
 GENERATED_CLOCK_VECTOR = "all_windows_escalates_xe2379838"
@@ -628,6 +641,8 @@ async def eval_run_guard() -> dict[str, Any]:
             "audit_sha256": sha256_canonical(audit),
             "prefilter_calls": counters["prefilter"],
             "judge_attempts": counters["judge_attempts"],
+            # byte parity of every judge `system` text (rule C-12), pinned as a digest per call
+            "judge_system_sha256": [hashlib.sha256(t.encode("utf-8")).hexdigest() for t in counters["judge_systems"]],
         }
         if vector["expect"].get("tokenizer_calls") is not None:
             r["tokenizer_calls"] = counters["tokenizer"]
@@ -658,6 +673,115 @@ async def eval_run_guard() -> dict[str, Any]:
     finally:
         trg.WrappedJudge = original_judge
     return out
+
+
+# ---------------------------------------------------------------------------------------------
+# schemas (corpus/schemas.json)
+# ---------------------------------------------------------------------------------------------
+async def eval_schemas() -> dict[str, Any]:
+    """Validity verdict per vector of corpus/schemas.json (Task 002-02, AC-10.9)."""
+    corpus = read_json("corpus/schemas.json")
+    by_id = {get_schema(n)["$id"]: n for n in SCHEMA_NAMES}
+    out: dict[str, Any] = {}
+    for v in corpus["vectors"]:
+        out[v["id"]] = await attempt(
+            lambda v=v: {"valid": validate_schema(by_id[v["schema"]], v["document"]).ok}
+        )
+    return out
+
+
+# ---------------------------------------------------------------------------------------------
+# detector_urls / detector_options (Task 002-03)
+# ---------------------------------------------------------------------------------------------
+def _built(make: Any) -> str:
+    try:
+        make()
+    except ValueError:  # the contract error class; anything else falls through to `$error`
+        return "rejected"
+    return "allowed"
+
+
+async def eval_detector_urls() -> dict[str, Any]:
+    """Client construction per URL vector, loopback verdict per host vector."""
+    corpus = read_json("corpus/detector_urls.json")
+    out: dict[str, Any] = {}
+    for v in corpus["urls"]:
+        opt = v["allow_insecure_http"]
+        out[v["id"]] = await attempt(
+            lambda v=v, opt=opt: {
+                "http_detector": _built(lambda: HttpDetector(v["url"], "m", allow_insecure_http=opt)),
+                "sidecar_tokenizer": _built(lambda: SidecarTokenizer(v["url"], allow_insecure_http=opt)),
+            }
+        )
+    for v in corpus["hosts"]:
+        out[v["id"]] = await attempt(
+            lambda v=v: {"verdict": "loopback" if is_loopback_bind_host(v["host"]) else "non-loopback"}
+        )
+    return out
+
+
+async def eval_detector_options() -> dict[str, Any]:
+    """Constructor verdict per vector of corpus/detector_options.json (JSON null is `None`)."""
+    corpus = read_json("corpus/detector_options.json")
+
+    async def _transport(req: Any) -> Any:  # never called
+        raise AssertionError("unreachable")
+
+    def construct(v: dict[str, Any]) -> None:
+        kw = {v["option"]: v["value"]}
+        url = v.get("url", "https://example.com")
+        if v["constructor"] == "http_detector":
+            HttpDetector(url, **({"model": "m"} | kw))
+        elif v["constructor"] == "sidecar_tokenizer":
+            SidecarTokenizer(url, **kw)
+        else:
+            LlmJudge(_transport, "wi63-v1", "en", **kw)
+
+    out: dict[str, Any] = {}
+    for v in corpus["vectors"]:
+        out[v["id"]] = await attempt(
+            lambda v=v: {"verdict": "accepted" if _built(lambda: construct(v)) == "allowed" else "rejected"}
+        )
+    return out
+
+
+async def eval_redos() -> dict[str, Any]:
+    """Portable-dialect safety verdict per vector of corpus/redos.json (Task 002-07)."""
+    corpus = read_json("corpus/redos.json")
+    out: dict[str, Any] = {}
+    for v in corpus["vectors"]:
+        out[v["id"]] = await attempt(lambda v=v: {"safe": check_regex_safety(v["pattern"]).ok})
+    return out
+
+
+async def eval_yaml_directives() -> dict[str, Any]:
+    """Raw directive gate verdict per vector of corpus/yaml_directives.json (Task 002-06)."""
+    corpus = read_json("corpus/yaml_directives.json")
+    out: dict[str, Any] = {}
+    for v in corpus["vectors"]:
+        out[v["id"]] = await attempt(
+            lambda v=v: {"gate": has_yaml_directive(v["text"]), "loader": _yaml_loader_verdict(v)}
+        )
+    return out
+
+
+def _yaml_loader_verdict(v: dict[str, Any]) -> dict[str, Any]:
+    """Loader verdict of one yaml_directives vector: a contract error (policy: `PolicyError` with
+    its `code`; rule pack: `ValueError`) is `rejected`; any other error class is a diff."""
+    try:
+        if v["kind"] == "policy":
+            load_policy(v["text"])
+            return {"rejected": False, "code": None}
+        load_rule_pack(v["text"])
+        return {"rejected": False}
+    except PolicyError as e:
+        if v["kind"] != "policy":
+            raise
+        return {"rejected": True, "code": e.code}
+    except ValueError:
+        if v["kind"] == "policy":
+            raise
+        return {"rejected": True}
 
 
 # ---------------------------------------------------------------------------------------------
@@ -749,6 +873,11 @@ async def main() -> None:
         "output": eval_output,
         "tool_policy": eval_tool_policy,
         "run_guard": eval_run_guard,
+        "schemas": eval_schemas,
+        "detector_urls": eval_detector_urls,
+        "detector_options": eval_detector_options,
+        "yaml_directives": eval_yaml_directives,
+        "redos": eval_redos,
         "smoke_dataset": eval_smoke,
     }
     results: dict[str, str] = {}

@@ -6,10 +6,10 @@ import hashlib
 import json
 import pathlib
 import re
-import time
 from typing import Any
 
 import yaml
+from _timing import min_cpu_ms_within
 
 from inguard._resources import resolve_resource_path
 from inguard._schemas import get_schema, validate_schema
@@ -117,6 +117,8 @@ def test_e2e_default_v1_policy_valid_and_zero_stop() -> None:
 
     assert policy_doc["schema"] == "inguard.policy/1"
     assert policy_doc["policy_id"] == "default-v1"
+    assert policy_doc["version"] == "1.1.0"
+    assert policy_doc["detectors"][policy_doc["defaults"]["l2"]["judge"]]["rubric"] == "wi63-v2"
     assert policy_doc["defaults"]["severity_actions"] == {
         "critical": "mark",
         "high": "mark",
@@ -176,7 +178,7 @@ def test_unit_manifests_pin_all_templates_and_rubrics() -> None:
             assert "detector_itself" in system_part
 
     rubrics_dir = resolve_resource_path("assets", "rubrics")
-    expected_rubrics = ["wi63-v1.ru.txt", "wi63-v1.en.txt"]
+    expected_rubrics = ["wi63-v1.ru.txt", "wi63-v1.en.txt", "wi63-v2.ru.txt", "wi63-v2.en.txt"]
     _verify_manifest(rubrics_dir, "rubrics.sha256", expected_rubrics)
 
     judge_schema = get_schema("judge-response")
@@ -260,11 +262,13 @@ def test_unit_rule_packs_portable_and_bounded() -> None:
             assert len(expanded) <= 512, f"{pack_name}/{rid} expanded > 512 ({len(expanded)})"
 
             compiled = re.compile(expanded)
-            t0 = time.perf_counter()
-            for probe in adversarial_inputs:
-                compiled.search(probe)
-            elapsed_ms = (time.perf_counter() - t0) * 1000
-            assert elapsed_ms < 50.0, f"{pack_name}/{rid} slow on probes ({elapsed_ms}ms)"
+            def run_probes(compiled: Any = compiled) -> None:
+                for probe in adversarial_inputs:
+                    compiled.search(probe)
+
+            # CPU time, minimum over up to 4 runs (load-robust); the 50 ms budget is unchanged.
+            elapsed_ms = min_cpu_ms_within(run_probes, 50.0)
+            assert elapsed_ms < 50.0, f"{pack_name}/{rid} slow on probes ({elapsed_ms}ms cpu)"
             compiled_rules.append(compiled)
 
         for sample in expected_positive_samples[pack_name]:

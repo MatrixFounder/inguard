@@ -1,0 +1,97 @@
+# 7. Security
+
+> Part of [docs/ARCHITECTURE.md](../ARCHITECTURE.md).
+
+## 7.1. Authentication and Authorization
+
+- **Library credentials:** `inguard` holds zero LLM API keys or database credentials. Consumers
+  supply `JudgeTransport` and authenticate outbound calls in their own gateway.
+- **Sidecar boundary and auth:** `inguard.sidecar` authenticates by default (AD-5). A non-loopback
+  `--host` needs `INGUARD_AUTH_TOKEN` of 32 or more characters, else startup fails with
+  `auth_token_required` before any bind. A shorter non-empty token fails with
+  `invalid_configuration` on any host. The explicit opt-in `INGUARD_ALLOW_UNAUTHENTICATED_BIND=1`
+  waives the first check only and logs a WARNING event. The check belongs to the CLI; `create_app`
+  embedders own bind and auth. Auth enforces constant-time bearer comparison
+  (`hmac.compare_digest`, HTTP `401` on `/v1/tokenize` and `/v1/score`).
+- **Detector clients:** `httpDetector` and `sidecarTokenizer` accept `authToken?`, block
+  redirects (`redirect: 'error'` / `follow_redirects=False`), and treat every non-`200`
+  (including `3xx` in `httpx`) as an error. Construction rejects static URL defects:
+  `http:` to a non-loopback host (unless `allowInsecureHttp`), a scheme other than `http`/`https`,
+  `@` in the authority, `\` anywhere, and an unparsable URL (rule C-10, AD-1). Detector URLs stay
+  operator configuration, but construction does not trust them.
+- **Supported sidecar topologies (M-1).** The sidecar has no TLS listener. The operator chose
+  WI-17 and with it the rule that `http:` to a non-loopback host needs an explicit opt-in; D-8
+  moves that check to construction time and does not change the choice. Three topologies are
+  supported:
+  - (a) Same pod or host. The sidecar binds loopback, the client URL is `http://127.0.0.1:<port>`,
+    no token is needed.
+  - (b) TLS terminated by a proxy or service mesh. The client URL is `https:`; the token protects
+    the hop from the proxy to the sidecar.
+  - (c) `allowInsecureHttp` on a trusted network. The client URL is remote `http:`, and the token
+    travels in clear text.
+
+  The shipped image binds `0.0.0.0`, so it serves (b) and (c). The README describes the three
+  topologies. It also states that `localhost` is resolved by the operating system and that the
+  token comes from a cryptographic random source.
+- **Residual risk (SEC-13):** `401` responses are not rate-limited. SEC-13 closes as `mitigated`
+  (D-9); rate limiting stays with the deployment (reverse proxy, network policy).
+- **Copilot authorization (`tool_policy`):** Policies default to `deny` (`on_policy_missing:
+  deny`), enforce `deny > approve > allow`, apply recursive `deny_fields` and declarative
+  `deny_if`, and validate arguments with strict JSON Schema. Rule of Two downgrades label-`C` tools
+  to `approve` after label `A`, bound to canonical `{tool, args}` `args_sha256`.
+
+## 7.2. Data Protection
+
+- **Audit text-freedom invariant (R-04):** `AuditRecord` (`additionalProperties: false`) permits
+  only 128-char single-line identifiers, regex-constrained `source`, closed `ErrorCode` enums, and
+  numeric coordinates (`span`, `window`). Free-text fields are replaced by SHA-256 digests
+  (`quote_sha256`, `nonce_sha256`, `policy.sha256`, `model_sha256`, `args_sha256`). Raw text and
+  raw nonces never
+  appear; regression tests assert zero seeded tokens (`>= 8` chars) and zero active nonces appear
+  in serialized JSON.
+- **Secret redaction safety (R-08):** `redactSecrets` returns original-text code-point `{kind, at,
+  len}` cuts without raw values; `_is_masked` recognizes built-in and custom placeholders.
+- **Offline model supply chain (R-12):** Sidecar forces `HF_HUB_OFFLINE=1` and
+  `ORT_DISABLE_TELEMETRY=1` internally before importing `tokenizers`/`onnxruntime`. The forced
+  environment variable is the effective onnxruntime control (the later
+  `onnxruntime.disable_telemetry_events()` call alone does not stop 1DS from starting); it enforces
+  path containment on `INGUARD_MODEL_FILE`, rejects blank `INGUARD_MODEL_SHA256`, loads only local
+  ONNX + JSON tokenizer files, and forbids `pickle` and `trust_remote_code`. Since TASK 002 the
+  `tokenizer.json` digest is verified by default against `DEFAULT_HORIZON_TOKENIZER_SHA256`; only
+  the explicit value `unpinned` disables it, with a WARNING event (AD-4, SEC-10).
+- **CI supply chain (TASK 002):** every Python install in CI uses `--require-hashes
+  --only-binary=:all:` against a committed lock (AD-11). IaC scanners are pinned by version and
+  digest. CycloneDX SBOMs of the npm package and the sidecar image are published as CI artifacts.
+
+## 7.3. Attack Protection (OWASP LLM & Application Security)
+
+| Threat | Mitigation in `inguard` |
+| --- | --- |
+| OWASP LLM01 (Prompt Injection) | Layered L0 `fence` + L1 `normalize`/`rules` + L2 sidecar + `llmJudge` + `severityOf` + `verifySpan` |
+| OWASP LLM02 (Sensitive Info Disclosure) | `redactSecrets` (plain + bounded encoded); `checkOutput` n-grams + `encodeVariants`; text-free audit |
+| OWASP LLM05 (Improper Output Handling) | `checkOutput` WHATWG URL origin/boundary checks + `decideOutput` + `sanitizeMarkdownText` |
+| OWASP LLM06 (Excessive Agency) | `tool_policy` deny-by-default, `deny_fields`/`deny_if`, Rule of Two `A`/`B`/`C`, `args_sha256` |
+| Unicode Smuggling (Tags, Bidi, VS) | `normalize` strips non-ws `Cc`, `Cf`, `Mn`; 1:1 `matchView`; 1:1 L1 folds (rule C-15) |
+| Header / Delimiter Forgery | `fence` per-call 128-bit CSPRNG nonce + automatic line-break rejection on `title` and `context` |
+| SSRF / Redirect Exfiltration | Redirects blocked; URL rules at construction (rule C-10) |
+| Prototype Pollution / Type Coercion | `deny_if` uses `Object.hasOwn`, strict dot-path regex, `Array.isArray`, and strict bool/int checks |
+| ReDoS (CWE-1333) | `_redos.checkRegexSafety` (rule C-2) + subprocess probes in `lintRulePack` |
+| Unauthenticated network exposure | Bind guard and 32-character token (rule C-9) |
+| Unverified model artifacts | Model and tokenizer digests checked before bind (rule C-9) |
+| YAML parser differential (L-1, L-11, L-12) | One character, directive, tag, and structure gate set in both runtimes: a strict portable YAML subset (rule C-13, AD-3) |
+| CI supply chain (SEC-9, Q-7) | Hash-locked installs, verified scanners, SBOMs (AD-11) |
+| Log / Verdict Injection (CWE-117) | Closed `ErrorCode`, regex `source`, 128-char single-line IDs; canaries emit family names only |
+| Telemetry / Data Exfiltration in CI | `promptfoo` runs with `PROMPTFOO_DISABLE_*` + `docker run --network=none` + logging deny proxy; gate 9 runs `trivy` with `--disable-telemetry --skip-version-check --skip-check-update` and `checkov` with `CKV_SKIP_PACKAGE_UPDATE_CHECK=true` |
+
+**Notes to the table.**
+
+- Unicode smuggling: the L1 view folds Unicode gaps, marks on separators, and Latin diacritics
+  1:1. Residual (SEC-11): words glued by a stripped default-ignorable character; marks that
+  `normalize` leaves inside words.
+- SSRF: `httpDetector` and `sidecarTokenizer` accept `https:` and loopback `http:`. Remote `http:`
+  needs `allowInsecureHttp`. Construction rejects `@` and `\` in the URL.
+- ReDoS: delimiter-guarded repeats are accepted; every catastrophic fixture stays rejected.
+- Unauthenticated exposure: the image `CMD` binds `0.0.0.0`, so `docker run` supplies a token or
+  the opt-in.
+- Model artifacts: `tokenizer_sha256_mismatch` and `model_sha256_mismatch` are separate codes.
+

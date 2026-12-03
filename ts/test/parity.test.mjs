@@ -1,10 +1,11 @@
 import assert from 'node:assert/strict';
-import { spawnSync } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
+import { checkRuntimeVersions } from '../../scripts/parity-env.mjs';
 
 const REPO_ROOT = path.resolve(fileURLToPath(new URL('../..', import.meta.url)));
 const SCRIPT = path.join(REPO_ROOT, 'scripts/run-parity.mjs');
@@ -36,15 +37,16 @@ function runParity(env = {}, args = []) {
   });
 }
 
-test('TC-E2E-01: scripts/run-parity.mjs exits 0 with zero TS/Python diffs over all nine corpus files + smoke_dataset', (t) => {
+test('TC-E2E-01: scripts/run-parity.mjs exits 0 with zero TS/Python diffs over all fourteen corpus files + smoke_dataset', (t) => {
   if (!requirePython(t)) return;
   const r = runParity();
   assert.equal(r.signal, null, `signal ${r.signal}`);
   assert.equal(r.status, 0, `exit ${r.status}\n${r.stderr.slice(-3000)}`);
-  // exact pins: 894 corpus items (4 restricted to one runtime) + 17 runner-generated entries
-  assert.match(r.stderr, /TOTAL\s+files=10 compared=907 diffs=0/);
-  assert.match(r.stderr, /expected: corpus-items=894 \(runtime-restricted: 4\) runner-generated=17/);
-  assert.match(r.stderr, /AC-1\.6: 74 \(runtime x vector\) AuditRecord\[\] scanned/);
+  // exact pins: 1576 corpus items (4 restricted to one runtime) + 17 runner-generated entries
+  assert.match(r.stderr, /TOTAL\s+files=15 compared=1589 diffs=0/);
+  assert.match(r.stderr, /expected: corpus-items=1576 \(runtime-restricted: 4\) runner-generated=17/);
+  assert.match(r.stderr, /AC-1\.6: 134 \(runtime x vector\) AuditRecord\[\] scanned/);
+  assert.match(r.stderr, /windows: clean \(plus 4 generated-entry pairs, 16 fixed probe nonces among the needles\)/);
   assert.match(r.stderr, /lintRulePack \(ts\): en-core\.yaml=ok ru-core\.yaml=ok/);
   assert.match(r.stderr, /lintRulePack \(python\): en-core\.yaml=ok ru-core\.yaml=ok/);
   assert.match(r.stderr, /unicode-divergence --check: ok/);
@@ -288,4 +290,239 @@ test('TC-UNIT-02 R-14: all 12 Owner Asset Porting Map capabilities have named te
       for (const id of ids) assert.ok(raw.includes(`"${id}"`), `${label}: corpus ${corpusFile} lacks vector ${id}`);
     }
   }
+});
+
+// ---------------------------------------------------------------------------------------------
+// Task 002-20 (Q-8 residuals): nonce-leak detection, version floor, no process left behind.
+// ---------------------------------------------------------------------------------------------
+const PROBE_NONCE = 'ab'.repeat(16);
+
+/** sed that appends a probe nonce to the action of the first audit row of the generated run_guard entry. */
+const plantSed = (key, nonce) =>
+  String.raw`s/\(${key}:[a-z_0-9]*\\":{\\"audit\\":\[{\\"action\\":\\"mark\)/\1${nonce}/`;
+
+test('TC-UNIT-01 (AC-10.1): a probe nonce planted in the Python audit row of a generated:* entry fails the gate and names the leak', (t) => {
+  for (const key of ['generated:clock_ms', 'generated:judge_rng_ab']) {
+    const r = runWithPythonSed(t, plantSed(key, PROBE_NONCE));
+    if (r === null) return;
+    assert.equal(r.status, 1, r.stderr.slice(-1500));
+    assert.match(r.stderr, new RegExp(`AC-1\\.6: python run_guard ${key}:\\S+ AuditRecord\\[\\] contains \\d+ raw-input/nonce window`), r.stderr.slice(-2500));
+    // MINOR-1: the summary line must not claim "clean" after a leak
+    assert.match(r.stderr, /windows: FAILED \(\d+ problem\(s\)\) \(plus 4 generated-entry pairs/, r.stderr.slice(-2500));
+    assert.doesNotMatch(r.stderr, /windows: clean/);
+  }
+});
+
+test('TC-UNIT-01 (AC-10.1): a later probe nonce (0xb5) is a needle too', (t) => {
+  const r = runWithPythonSed(t, plantSed('generated:judge_rng_ab', 'b5'.repeat(16)));
+  if (r === null) return;
+  assert.equal(r.status, 1, r.stderr.slice(-1500));
+  assert.match(r.stderr, /AC-1\.6: python run_guard generated:judge_rng_ab:\S+ AuditRecord\[\] contains/);
+});
+
+test('TC-UNIT-01 (AC-10.1): a probe nonce planted in the TS runner output of a generated:* entry fails the gate', (t) => {
+  if (process.platform === 'win32') return t.skip('POSIX');
+  if (!requirePython(t)) return;
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'inguard-parity-'));
+  try {
+    const pre = path.join(dir, 'plant.mjs');
+    // Preloaded into every node child; acts only inside the TS parity runner.
+    fs.writeFileSync(
+      pre,
+      `if (String(process.argv[1]).endsWith('parity-runner.mjs')) {
+  const w = process.stdout.write.bind(process.stdout);
+  const re = /(generated:judge_rng_ab:[a-z_0-9]*\\\\":\\{\\\\"audit\\\\":\\[\\{\\\\"action\\\\":\\\\"mark)/;
+  process.stdout.write = (c, ...a) => w(typeof c === 'string' ? c.replace(re, '$1${PROBE_NONCE}') : c, ...a);
+}\n`,
+    );
+    const r = runParity({ NODE_OPTIONS: `--import=${pre}` }, ['--max-diffs', '10']);
+    assert.equal(r.status, 1, r.stderr.slice(-1500));
+    assert.match(r.stderr, /AC-1\.6: ts run_guard generated:judge_rng_ab:\S+ AuditRecord\[\] contains/, r.stderr.slice(-2500));
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('TC-UNIT-03 (AC-10.3): checkRuntimeVersions', () => {
+  assert.match(checkRuntimeVersions({ node: '20.11.0', python: '3.14' }), /Node >= 22 is required \(found "20\.11\.0"\)/);
+  assert.match(checkRuntimeVersions({ node: '24.0.0', python: '3.11' }), /Python >= 3\.12 is required \(found "3\.11"\)/);
+  assert.equal(checkRuntimeVersions({ node: '22.0.0', python: '3.12' }), null);
+  assert.equal(checkRuntimeVersions({ node: '24.1.2', python: '3.14' }), null);
+  assert.equal(checkRuntimeVersions({ node: '21.9.9', python: '3.12' }) !== null, true);
+  assert.equal(checkRuntimeVersions({ node: '22.0.0', python: '3.9' }) !== null, true);
+  assert.equal(checkRuntimeVersions({ node: '22.0.0', python: '2.7' }) !== null, true);
+  assert.match(checkRuntimeVersions({ node: '19.0.0', python: '3.8' }), /Node.*; Python/);
+  assert.match(checkRuntimeVersions({ node: '22.0.0', python: '' }), /Python/);
+});
+
+test('TC-UNIT-03 (AC-10.3): a Python interpreter that reports 3.11 makes run-parity exit 2 with the message, before any runner starts', (t) => {
+  if (process.platform === 'win32') return t.skip('POSIX shell wrapper');
+  if (!requirePython(t)) return;
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'inguard-parity-'));
+  try {
+    const wrap = path.join(dir, 'py.sh');
+    const marker = path.join(dir, 'runner-started');
+    fs.writeFileSync(
+      wrap,
+      `#!/bin/sh\ncase "$*" in *version_info*) echo 3.11;; *) : > "${marker}"; exec "${PYTHON}" "$@";; esac\n`,
+      { mode: 0o755 },
+    );
+    const r = runParity({ INGUARD_PYTHON: wrap });
+    assert.equal(r.status, 2, r.stderr.slice(-1500));
+    assert.match(r.stderr, /run-parity: .*Python >= 3\.12 is required \(found "3\.11"\)/);
+    assert.equal(fs.existsSync(marker), false, 'a runner started although the version check failed');
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+function pidGone(pid) {
+  try {
+    process.kill(pid, 0);
+    return false;
+  } catch (e) {
+    return e.code === 'ESRCH';
+  }
+}
+
+for (const ignoreTerm of [false, true]) {
+  test(`TC-UNIT-04 (AC-10.5): a timed-out runner and its grandchild are gone${ignoreTerm ? ' (SIGTERM ignored)' : ''}`, (t) => {
+    if (process.platform === 'win32') return t.skip('POSIX only (AD-10)');
+    if (!requirePython(t)) return;
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'inguard-parity-'));
+    const pidFile = path.join(dir, 'grandchild.pid');
+    let pids = [];
+    try {
+      const wrap = path.join(dir, 'py.sh');
+      // Real interpreter for the version probe; for the runner: a grandchild `sleep 300` (pid written to a
+      // file), then the wrapper itself blocks on it.
+      fs.writeFileSync(
+        wrap,
+        `#!/bin/sh\ncase "$*" in *version_info*) exec "${PYTHON}" "$@";; esac\n${ignoreTerm ? 'trap "" TERM\n' : ''}sleep 300 >/dev/null 2>&1 &\necho $! >> "${pidFile}"\nwait\n`,
+        { mode: 0o755 },
+      );
+      const r = runParity({ INGUARD_PYTHON: wrap, INGUARD_PARITY_TIMEOUT_MS: '2000' });
+      pids = readPids(pidFile);
+      assert.ok(pids.length > 0, 'grandchild pid file missing');
+      assert.equal(r.status, 1, r.stderr.slice(-1500));
+      assert.match(r.stderr, /(?:ts|python) runner timed out after 2000 ms/);
+      // SIGKILL is delivered before run-parity exits; allow the kernel a bounded number of polls to reap.
+      for (const pid of pids) {
+        let gone = pidGone(pid);
+        for (let i = 0; i < 200 && !gone; i += 1) {
+          spawnSync('sleep', ['0.05']);
+          gone = pidGone(pid);
+        }
+        assert.equal(gone, true, `grandchild ${pid} survived the runner timeout`);
+      }
+    } finally {
+      // the wrapper may run more than once (one pid line per call): kill every survivor, not only the last
+      for (const pid of readPids(pidFile)) if (!pidGone(pid)) process.kill(pid, 'SIGKILL');
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
+  });
+}
+
+// ---------------------------------------------------------------------------------------------
+// Task 002-20 review round: cleanup on normal exit, on signals, and for the version probe.
+// ---------------------------------------------------------------------------------------------
+/** Wrapper that forks `sleep 300` (pid appended to `pidFile`, one line per call) in the version probe or in the runner call, then execs the real interpreter. */
+function forkingWrapper(dir, where, pidFile) {
+  const wrap = path.join(dir, `py-${where}.sh`);
+  const real = `exec "${PYTHON}" "$@"`;
+  const forkLines = ['sleep 300 >/dev/null 2>&1 &', `echo $! >> "${pidFile}"`];
+  const lines = ['#!/bin/sh', 'case "$*" in', '*version_info*)'];
+  if (where === 'probe') lines.push(...forkLines);
+  lines.push(`${real};;`, 'esac');
+  if (where === 'runner') lines.push(...forkLines);
+  lines.push(real, '');
+  fs.writeFileSync(wrap, lines.join('\n'), { mode: 0o755 });
+  return wrap;
+}
+
+/** Every pid the wrapper recorded (one per line; the wrapper may run several times per test). */
+function readPids(file) {
+  let text;
+  try {
+    text = fs.readFileSync(file, 'utf8');
+  } catch {
+    return [];
+  }
+  return text
+    .split('\n')
+    .filter((l) => l !== '')
+    .map(Number)
+    .filter((n) => Number.isInteger(n) && n > 1);
+}
+
+/** True when every recorded pid is gone (bounded poll). */
+async function allGone(pids) {
+  for (const pid of pids) if (!(await waitGone(pid))) return false;
+  return true;
+}
+
+async function waitGone(pid) {
+  for (let i = 0; i < 200 && !pidGone(pid); i += 1) await new Promise((r) => setTimeout(r, 50));
+  return pidGone(pid);
+}
+
+function withTmp(fn) {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'inguard-parity-'));
+  const pidFile = path.join(dir, 'gc.pid');
+  return (async () => {
+    try {
+      await fn(dir, pidFile);
+    } finally {
+      for (const pid of readPids(pidFile)) if (!pidGone(pid)) process.kill(pid, 'SIGKILL');
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
+  })();
+}
+
+test('cleanup (a): a grandchild forked by a runner that exits normally is gone after an exit-0 run', async (t) => {
+  if (process.platform === 'win32') return t.skip('POSIX only (AD-10)');
+  if (!requirePython(t)) return;
+  await withTmp(async (dir, pidFile) => {
+    const r = runParity({ INGUARD_PYTHON: forkingWrapper(dir, 'runner', pidFile) });
+    assert.equal(r.status, 0, r.stderr.slice(-1500));
+    const pids = readPids(pidFile);
+    assert.ok(pids.length > 0, 'grandchild pid file missing');
+    assert.equal(await allGone(pids), true, `a grandchild of ${pids.join(', ')} survived an exit-0 run`);
+  });
+});
+
+test('cleanup (b): SIGTERM to run-parity exits 143 and kills the runner groups', async (t) => {
+  if (process.platform === 'win32') return t.skip('POSIX only (AD-10)');
+  if (!requirePython(t)) return;
+  await withTmp(async (dir, pidFile) => {
+    const child = spawn(process.execPath, [SCRIPT], {
+      cwd: REPO_ROOT,
+      env: { ...process.env, INGUARD_PYTHON: forkingWrapper(dir, 'runner', pidFile), INGUARD_PARITY_TIMEOUT_MS: String(CHILD_TIMEOUT_MS) },
+      stdio: ['ignore', 'ignore', 'ignore'],
+    });
+    const exited = new Promise((resolve) => child.on('exit', (code, signal) => resolve({ code, signal })));
+    try {
+      for (let i = 0; i < 400 && readPids(pidFile).length === 0; i += 1) await new Promise((r) => setTimeout(r, 25));
+      assert.ok(readPids(pidFile).length > 0, 'grandchild pid file never appeared');
+      child.kill('SIGTERM');
+      const res = await exited;
+      assert.deepEqual(res, { code: 143, signal: null });
+      const pids = readPids(pidFile);
+      assert.equal(await allGone(pids), true, `a grandchild of ${pids.join(', ')} survived SIGTERM of run-parity`);
+    } finally {
+      if (child.exitCode === null && child.signalCode === null) child.kill('SIGKILL');
+    }
+  });
+});
+
+test('cleanup (c): a grandchild forked during the version probe is gone after the run', async (t) => {
+  if (process.platform === 'win32') return t.skip('POSIX only (AD-10)');
+  if (!requirePython(t)) return;
+  await withTmp(async (dir, pidFile) => {
+    const r = runParity({ INGUARD_PYTHON: forkingWrapper(dir, 'probe', pidFile) });
+    assert.equal(r.status, 0, r.stderr.slice(-1500));
+    const pids = readPids(pidFile);
+    assert.ok(pids.length > 0, 'probe grandchild pid file missing');
+    assert.equal(await allGone(pids), true, `a probe grandchild of ${pids.join(', ')} survived`);
+  });
 });

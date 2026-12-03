@@ -1,6 +1,6 @@
 {
   "name": "inguard",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Universal dual-runtime prompt-injection guard library (TypeScript + Python)",
   "license": "UNLICENSED",
   "engines": {
@@ -126,6 +126,7 @@
     "dist",
     "!dist/**/*.map",
     "schemas",
+    "!schemas/archive",
     "assets"
   ],
   "scripts": {

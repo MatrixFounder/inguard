@@ -34,8 +34,8 @@ test('TC-E2E-01: dual ESM and CJS builds resolve distinct entrypoints and identi
   assert.notStrictEqual(esmMod.getPackageRoot, cjsMod.getPackageRoot);
   assert.equal(esmMod.PACKAGE_NAME, 'inguard');
   assert.equal(cjsMod.PACKAGE_NAME, 'inguard');
-  assert.equal(esmMod.PACKAGE_VERSION, '0.1.0');
-  assert.equal(cjsMod.PACKAGE_VERSION, '0.1.0');
+  assert.equal(esmMod.PACKAGE_VERSION, '0.2.0');
+  assert.equal(cjsMod.PACKAGE_VERSION, '0.2.0');
   assert.equal(fs.realpathSync(esmMod.getPackageRoot()), repoRoot);
   assert.equal(fs.realpathSync(cjsMod.getPackageRoot()), repoRoot);
 });

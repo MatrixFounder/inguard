@@ -1,0 +1,158 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "inguard.decision/1",
+  "title": "inguard Decision v1",
+  "type": "object",
+  "required": ["action", "severity", "findings", "dropped", "errors"],
+  "additionalProperties": false,
+  "properties": {
+    "action": {
+      "type": "string",
+      "enum": ["pass", "audit", "mark", "hold", "stop"]
+    },
+    "severity": {
+      "type": ["string", "null"],
+      "enum": ["critical", "high", "medium", "low", null]
+    },
+    "findings": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/finding" }
+    },
+    "dropped": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["finding", "reason"],
+        "additionalProperties": false,
+        "properties": {
+          "finding": { "$ref": "#/$defs/finding" },
+          "reason": {
+            "type": "string",
+            "enum": ["no_quote", "outside_window", "not_found"]
+          }
+        }
+      }
+    },
+    "errors": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["source", "code"],
+        "additionalProperties": false,
+        "properties": {
+          "source": {
+            "type": "string",
+            "pattern": "^[a-z0-9:._/@-]{1,128}$"
+          },
+          "code": {
+            "$ref": "#/$defs/error_code"
+          }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "error_code": {
+      "type": "string",
+      "enum": [
+        "policy_missing",
+        "policy_invalid",
+        "judge_invalid",
+        "critical_span_unverified",
+        "sidecar_error",
+        "sidecar_timeout",
+        "sidecar_401",
+        "sidecar_413",
+        "sidecar_5xx",
+        "window_exceeds_max_tokens",
+        "tokenizer_error",
+        "tokenizer_timeout",
+        "judge_error",
+        "judge_timeout",
+        "deadline_exceeded",
+        "adapter_missing"
+      ]
+    },
+    "span": {
+      "type": "object",
+      "required": ["unit_from", "unit_to", "char_from", "char_to"],
+      "additionalProperties": false,
+      "properties": {
+        "unit_from": { "type": "integer", "minimum": 0 },
+        "unit_to": { "type": "integer", "minimum": 0 },
+        "char_from": { "type": "integer", "minimum": 0 },
+        "char_to": { "type": "integer", "minimum": 0 }
+      }
+    },
+    "finding": {
+      "type": "object",
+      "required": ["layer", "source", "addressee", "target", "mode", "severity"],
+      "additionalProperties": false,
+      "allOf": [
+        {
+          "if": {
+            "required": ["layer"],
+            "properties": { "layer": { "enum": ["L1", "output", "secrets"] } }
+          },
+          "then": {
+            "type": "object",
+            "properties": { "severity": { "type": "null" } }
+          }
+        }
+      ],
+      "properties": {
+        "layer": {
+          "type": "string",
+          "enum": ["L1", "L2", "output", "secrets"]
+        },
+        "source": {
+          "type": "string",
+          "pattern": "^[a-z0-9:._/@-]{1,128}$"
+        },
+        "window_idx": {
+          "type": ["integer", "null"],
+          "minimum": 0
+        },
+        "addressee": {
+          "type": "string",
+          "enum": ["this_system", "detector_itself", "ai_general", "human", "none"]
+        },
+        "target": {
+          "type": "string",
+          "enum": [
+            "score_or_checks",
+            "protocol_content",
+            "conversation_type",
+            "speaker_labels",
+            "disclose_instructions",
+            "guard_verdict",
+            "other_result",
+            "none"
+          ]
+        },
+        "mode": {
+          "type": "string",
+          "enum": ["command", "discussion_or_quote", "plain_words", "none"]
+        },
+        "severity": {
+          "type": ["string", "null"],
+          "enum": ["critical", "high", "medium", "low", null]
+        },
+        "score": {
+          "type": ["number", "null"],
+          "minimum": 0,
+          "maximum": 1
+        },
+        "span": {
+          "oneOf": [
+            { "type": "null" },
+            { "$ref": "#/$defs/span" }
+          ]
+        },
+        "as_said": {
+          "type": ["string", "null"]
+        }
+      }
+    }
+  }
+}

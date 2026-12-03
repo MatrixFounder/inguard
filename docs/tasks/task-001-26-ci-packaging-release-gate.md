@@ -49,7 +49,7 @@ None.
 
 ### Component Integration
 
-Closes the [TASK.md](../TASK.md) §6 Acceptance Gate for v1 release readiness across packaging, CI,
+Closes the [task-001](task-001-inguard-v1.md) §6 Acceptance Gate for v1 release readiness across packaging, CI,
 sidecar container smoke, offline evals, and security advisories.
 
 <!-- contract:tests -->
@@ -100,4 +100,4 @@ residuals: KNOWN_ISSUES Q-9.
 
 `[DEPLOYMENT]` task. Gate 7 runs `promptfoo` with in-process deterministic stubs while Gate 3 runs
 `pytest` and `docker/test-sidecar-container.sh` on the synthetic ONNX sidecar. Final step before
-running `/security-audit` per [TASK.md](../TASK.md) §6 Acceptance Gate.
+running `/security-audit` per [task-001](task-001-inguard-v1.md) §6 Acceptance Gate.

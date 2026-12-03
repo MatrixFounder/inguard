@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "inguard.audit/1",
+  "$id": "inguard.audit/2",
   "title": "inguard Text-Free Audit Record v1",
   "type": "object",
   "required": ["schema", "record_kind", "ts", "stage", "channel", "action"],
@@ -19,7 +19,7 @@
   ],
   "properties": {
     "schema": {
-      "const": "inguard.audit/1"
+      "const": "inguard.audit/2"
     },
     "record_kind": {
       "type": "string",
@@ -309,7 +309,8 @@
         "judge_error",
         "judge_timeout",
         "deadline_exceeded",
-        "adapter_missing"
+        "adapter_missing",
+        "detector_error"
       ]
     }
   }

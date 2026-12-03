@@ -37,6 +37,11 @@ class CanonicalError(ValueError):
         super().__init__(code if message is None else message)
         self.code: CanonicalErrorCode = code
 
+    def __reduce__(self) -> tuple[type, tuple[str, str], dict[str, object] | None]:
+        # Pickle / copy: `args` holds only the message, but `__init__` takes the code first. The
+        # instance state (`code`, `__notes__`, extra attributes) travels as BaseException's default does.
+        return (type(self), (self.code, str(self)), self.__dict__ or None)
+
 
 def _serialize_string(text: str) -> str:
     parts: list[str] = ['"']

@@ -1,0 +1,834 @@
+{
+  "vectors": [
+    {
+      "id": "llm_judge:revision:plain",
+      "constructor": "llm_judge",
+      "option": "revision",
+      "value": "r1",
+      "expected": "accepted"
+    },
+    {
+      "id": "http_detector:revision:plain",
+      "constructor": "http_detector",
+      "option": "revision",
+      "value": "r1",
+      "expected": "accepted"
+    },
+    {
+      "id": "llm_judge:revision:128-cp-astral",
+      "constructor": "llm_judge",
+      "option": "revision",
+      "value": "\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "expected": "accepted"
+    },
+    {
+      "id": "http_detector:revision:128-cp-astral",
+      "constructor": "http_detector",
+      "option": "revision",
+      "value": "\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "expected": "accepted"
+    },
+    {
+      "id": "llm_judge:revision:empty",
+      "constructor": "llm_judge",
+      "option": "revision",
+      "value": "",
+      "expected": "rejected"
+    },
+    {
+      "id": "http_detector:revision:empty",
+      "constructor": "http_detector",
+      "option": "revision",
+      "value": "",
+      "expected": "rejected"
+    },
+    {
+      "id": "llm_judge:revision:129-cp",
+      "constructor": "llm_judge",
+      "option": "revision",
+      "value": "\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "expected": "rejected"
+    },
+    {
+      "id": "http_detector:revision:129-cp",
+      "constructor": "http_detector",
+      "option": "revision",
+      "value": "\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "expected": "rejected"
+    },
+    {
+      "id": "llm_judge:revision:line-separator",
+      "constructor": "llm_judge",
+      "option": "revision",
+      "value": "a\u2028b",
+      "expected": "rejected"
+    },
+    {
+      "id": "http_detector:revision:line-separator",
+      "constructor": "http_detector",
+      "option": "revision",
+      "value": "a\u2028b",
+      "expected": "rejected"
+    },
+    {
+      "id": "llm_judge:revision:file-separator",
+      "constructor": "llm_judge",
+      "option": "revision",
+      "value": "a\u001cb",
+      "expected": "rejected"
+    },
+    {
+      "id": "http_detector:revision:file-separator",
+      "constructor": "http_detector",
+      "option": "revision",
+      "value": "a\u001cb",
+      "expected": "rejected"
+    },
+    {
+      "id": "llm_judge:revision:newline",
+      "constructor": "llm_judge",
+      "option": "revision",
+      "value": "a\nb",
+      "expected": "rejected"
+    },
+    {
+      "id": "http_detector:revision:newline",
+      "constructor": "http_detector",
+      "option": "revision",
+      "value": "a\nb",
+      "expected": "rejected"
+    },
+    {
+      "id": "llm_judge:revision:trailing-lf",
+      "constructor": "llm_judge",
+      "option": "revision",
+      "value": "r1\n",
+      "expected": "rejected"
+    },
+    {
+      "id": "http_detector:revision:trailing-lf",
+      "constructor": "http_detector",
+      "option": "revision",
+      "value": "r1\n",
+      "expected": "rejected"
+    },
+    {
+      "id": "llm_judge:revision:zero-width-space",
+      "constructor": "llm_judge",
+      "option": "revision",
+      "value": "a\u200bb",
+      "expected": "rejected"
+    },
+    {
+      "id": "http_detector:revision:zero-width-space",
+      "constructor": "http_detector",
+      "option": "revision",
+      "value": "a\u200bb",
+      "expected": "rejected"
+    },
+    {
+      "id": "llm_judge:max_tokens:1024",
+      "constructor": "llm_judge",
+      "option": "max_tokens",
+      "value": 1024,
+      "expected": "accepted"
+    },
+    {
+      "id": "http_detector:max_tokens:1024",
+      "constructor": "http_detector",
+      "option": "max_tokens",
+      "value": 1024,
+      "expected": "accepted"
+    },
+    {
+      "id": "llm_judge:max_tokens:max-safe-integer",
+      "constructor": "llm_judge",
+      "option": "max_tokens",
+      "value": 9007199254740991,
+      "expected": "accepted"
+    },
+    {
+      "id": "http_detector:max_tokens:max-safe-integer",
+      "constructor": "http_detector",
+      "option": "max_tokens",
+      "value": 9007199254740991,
+      "expected": "accepted"
+    },
+    {
+      "id": "llm_judge:max_tokens:zero",
+      "constructor": "llm_judge",
+      "option": "max_tokens",
+      "value": 0,
+      "expected": "rejected"
+    },
+    {
+      "id": "http_detector:max_tokens:zero",
+      "constructor": "http_detector",
+      "option": "max_tokens",
+      "value": 0,
+      "expected": "rejected"
+    },
+    {
+      "id": "llm_judge:max_tokens:negative",
+      "constructor": "llm_judge",
+      "option": "max_tokens",
+      "value": -1,
+      "expected": "rejected"
+    },
+    {
+      "id": "http_detector:max_tokens:negative",
+      "constructor": "http_detector",
+      "option": "max_tokens",
+      "value": -1,
+      "expected": "rejected"
+    },
+    {
+      "id": "llm_judge:max_tokens:fractional",
+      "constructor": "llm_judge",
+      "option": "max_tokens",
+      "value": 1.5,
+      "expected": "rejected"
+    },
+    {
+      "id": "http_detector:max_tokens:fractional",
+      "constructor": "http_detector",
+      "option": "max_tokens",
+      "value": 1.5,
+      "expected": "rejected"
+    },
+    {
+      "id": "llm_judge:max_tokens:boolean",
+      "constructor": "llm_judge",
+      "option": "max_tokens",
+      "value": true,
+      "expected": "rejected"
+    },
+    {
+      "id": "http_detector:max_tokens:boolean",
+      "constructor": "http_detector",
+      "option": "max_tokens",
+      "value": true,
+      "expected": "rejected"
+    },
+    {
+      "id": "llm_judge:max_tokens:string",
+      "constructor": "llm_judge",
+      "option": "max_tokens",
+      "value": "5",
+      "expected": "rejected"
+    },
+    {
+      "id": "http_detector:max_tokens:string",
+      "constructor": "http_detector",
+      "option": "max_tokens",
+      "value": "5",
+      "expected": "rejected"
+    },
+    {
+      "id": "llm_judge:max_tokens:unsafe-integer",
+      "constructor": "llm_judge",
+      "option": "max_tokens",
+      "value": 9007199254740992,
+      "expected": "rejected"
+    },
+    {
+      "id": "http_detector:max_tokens:unsafe-integer",
+      "constructor": "http_detector",
+      "option": "max_tokens",
+      "value": 9007199254740992,
+      "expected": "rejected"
+    },
+    {
+      "id": "http_detector:expected_model_sha256:lowercase-64",
+      "constructor": "http_detector",
+      "option": "expected_model_sha256",
+      "value": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+      "expected": "accepted"
+    },
+    {
+      "id": "sidecar_tokenizer:expected_model_sha256:lowercase-64",
+      "constructor": "sidecar_tokenizer",
+      "option": "expected_model_sha256",
+      "value": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+      "expected": "accepted"
+    },
+    {
+      "id": "http_detector:expected_model_sha256:uppercase-64",
+      "constructor": "http_detector",
+      "option": "expected_model_sha256",
+      "value": "0123456789ABCDEF0123456789ABCDEF0123456789ABCDEF0123456789ABCDEF",
+      "expected": "rejected"
+    },
+    {
+      "id": "sidecar_tokenizer:expected_model_sha256:uppercase-64",
+      "constructor": "sidecar_tokenizer",
+      "option": "expected_model_sha256",
+      "value": "0123456789ABCDEF0123456789ABCDEF0123456789ABCDEF0123456789ABCDEF",
+      "expected": "rejected"
+    },
+    {
+      "id": "http_detector:expected_model_sha256:leading-space",
+      "constructor": "http_detector",
+      "option": "expected_model_sha256",
+      "value": " 0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+      "expected": "rejected"
+    },
+    {
+      "id": "sidecar_tokenizer:expected_model_sha256:leading-space",
+      "constructor": "sidecar_tokenizer",
+      "option": "expected_model_sha256",
+      "value": " 0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+      "expected": "rejected"
+    },
+    {
+      "id": "http_detector:expected_model_sha256:63-hex",
+      "constructor": "http_detector",
+      "option": "expected_model_sha256",
+      "value": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcde",
+      "expected": "rejected"
+    },
+    {
+      "id": "sidecar_tokenizer:expected_model_sha256:63-hex",
+      "constructor": "sidecar_tokenizer",
+      "option": "expected_model_sha256",
+      "value": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcde",
+      "expected": "rejected"
+    },
+    {
+      "id": "http_detector:expected_model_sha256:number",
+      "constructor": "http_detector",
+      "option": "expected_model_sha256",
+      "value": 123,
+      "expected": "rejected"
+    },
+    {
+      "id": "sidecar_tokenizer:expected_model_sha256:number",
+      "constructor": "sidecar_tokenizer",
+      "option": "expected_model_sha256",
+      "value": 123,
+      "expected": "rejected"
+    },
+    {
+      "id": "http_detector:expected_model_sha256:trailing-lf",
+      "constructor": "http_detector",
+      "option": "expected_model_sha256",
+      "value": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef\n",
+      "expected": "rejected"
+    },
+    {
+      "id": "sidecar_tokenizer:expected_model_sha256:trailing-lf",
+      "constructor": "sidecar_tokenizer",
+      "option": "expected_model_sha256",
+      "value": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef\n",
+      "expected": "rejected"
+    },
+    {
+      "id": "http_detector:expected_model_sha256:65-hex",
+      "constructor": "http_detector",
+      "option": "expected_model_sha256",
+      "value": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0",
+      "expected": "rejected"
+    },
+    {
+      "id": "sidecar_tokenizer:expected_model_sha256:65-hex",
+      "constructor": "sidecar_tokenizer",
+      "option": "expected_model_sha256",
+      "value": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0",
+      "expected": "rejected"
+    },
+    {
+      "id": "http_detector:expected_model_sha256:null",
+      "constructor": "http_detector",
+      "option": "expected_model_sha256",
+      "value": null,
+      "expected": "accepted"
+    },
+    {
+      "id": "sidecar_tokenizer:expected_model_sha256:null",
+      "constructor": "sidecar_tokenizer",
+      "option": "expected_model_sha256",
+      "value": null,
+      "expected": "accepted"
+    },
+    {
+      "id": "http_detector:allow_insecure_http:null-https",
+      "constructor": "http_detector",
+      "option": "allow_insecure_http",
+      "value": null,
+      "url": "https://example.com",
+      "expected": "accepted"
+    },
+    {
+      "id": "http_detector:allow_insecure_http:null-remote-http",
+      "constructor": "http_detector",
+      "option": "allow_insecure_http",
+      "value": null,
+      "url": "http://10.0.0.5",
+      "expected": "rejected"
+    },
+    {
+      "id": "sidecar_tokenizer:allow_insecure_http:null-https",
+      "constructor": "sidecar_tokenizer",
+      "option": "allow_insecure_http",
+      "value": null,
+      "url": "https://example.com",
+      "expected": "accepted"
+    },
+    {
+      "id": "sidecar_tokenizer:allow_insecure_http:null-remote-http",
+      "constructor": "sidecar_tokenizer",
+      "option": "allow_insecure_http",
+      "value": null,
+      "url": "http://10.0.0.5",
+      "expected": "rejected"
+    },
+    {
+      "id": "llm_judge:detector_id:null",
+      "constructor": "llm_judge",
+      "option": "detector_id",
+      "value": null,
+      "expected": "accepted"
+    },
+    {
+      "id": "llm_judge:revision:null",
+      "constructor": "llm_judge",
+      "option": "revision",
+      "value": null,
+      "expected": "accepted"
+    },
+    {
+      "id": "llm_judge:max_tokens:null",
+      "constructor": "llm_judge",
+      "option": "max_tokens",
+      "value": null,
+      "expected": "rejected"
+    },
+    {
+      "id": "http_detector:auth_token:null",
+      "constructor": "http_detector",
+      "option": "auth_token",
+      "value": null,
+      "expected": "accepted"
+    },
+    {
+      "id": "http_detector:revision:null",
+      "constructor": "http_detector",
+      "option": "revision",
+      "value": null,
+      "expected": "accepted"
+    },
+    {
+      "id": "http_detector:max_tokens:null",
+      "constructor": "http_detector",
+      "option": "max_tokens",
+      "value": null,
+      "expected": "rejected"
+    },
+    {
+      "id": "http_detector:max_batch:null",
+      "constructor": "http_detector",
+      "option": "max_batch",
+      "value": null,
+      "expected": "rejected"
+    },
+    {
+      "id": "http_detector:max_body_bytes:null",
+      "constructor": "http_detector",
+      "option": "max_body_bytes",
+      "value": null,
+      "expected": "rejected"
+    },
+    {
+      "id": "sidecar_tokenizer:auth_token:null",
+      "constructor": "sidecar_tokenizer",
+      "option": "auth_token",
+      "value": null,
+      "expected": "accepted"
+    },
+    {
+      "id": "sidecar_tokenizer:max_batch:null",
+      "constructor": "sidecar_tokenizer",
+      "option": "max_batch",
+      "value": null,
+      "expected": "rejected"
+    },
+    {
+      "id": "sidecar_tokenizer:max_body_bytes:null",
+      "constructor": "sidecar_tokenizer",
+      "option": "max_body_bytes",
+      "value": null,
+      "expected": "rejected"
+    },
+    {
+      "id": "http_detector:timeout_ms:null",
+      "constructor": "http_detector",
+      "option": "timeout_ms",
+      "value": null,
+      "expected": "rejected"
+    },
+    {
+      "id": "http_detector:timeout_ms:zero",
+      "constructor": "http_detector",
+      "option": "timeout_ms",
+      "value": 0,
+      "expected": "rejected"
+    },
+    {
+      "id": "http_detector:timeout_ms:negative",
+      "constructor": "http_detector",
+      "option": "timeout_ms",
+      "value": -1,
+      "expected": "rejected"
+    },
+    {
+      "id": "http_detector:timeout_ms:fractional",
+      "constructor": "http_detector",
+      "option": "timeout_ms",
+      "value": 1.5,
+      "expected": "rejected"
+    },
+    {
+      "id": "http_detector:timeout_ms:unsafe-integer",
+      "constructor": "http_detector",
+      "option": "timeout_ms",
+      "value": 9007199254740992,
+      "expected": "rejected"
+    },
+    {
+      "id": "http_detector:timeout_ms:boolean",
+      "constructor": "http_detector",
+      "option": "timeout_ms",
+      "value": true,
+      "expected": "rejected"
+    },
+    {
+      "id": "http_detector:timeout_ms:string",
+      "constructor": "http_detector",
+      "option": "timeout_ms",
+      "value": "5000",
+      "expected": "rejected"
+    },
+    {
+      "id": "http_detector:timeout_ms:one",
+      "constructor": "http_detector",
+      "option": "timeout_ms",
+      "value": 1,
+      "expected": "accepted"
+    },
+    {
+      "id": "http_detector:timeout_ms:max-safe-integer",
+      "constructor": "http_detector",
+      "option": "timeout_ms",
+      "value": 9007199254740991,
+      "expected": "rejected"
+    },
+    {
+      "id": "sidecar_tokenizer:timeout_ms:null",
+      "constructor": "sidecar_tokenizer",
+      "option": "timeout_ms",
+      "value": null,
+      "expected": "rejected"
+    },
+    {
+      "id": "sidecar_tokenizer:timeout_ms:zero",
+      "constructor": "sidecar_tokenizer",
+      "option": "timeout_ms",
+      "value": 0,
+      "expected": "rejected"
+    },
+    {
+      "id": "sidecar_tokenizer:timeout_ms:negative",
+      "constructor": "sidecar_tokenizer",
+      "option": "timeout_ms",
+      "value": -1,
+      "expected": "rejected"
+    },
+    {
+      "id": "sidecar_tokenizer:timeout_ms:fractional",
+      "constructor": "sidecar_tokenizer",
+      "option": "timeout_ms",
+      "value": 1.5,
+      "expected": "rejected"
+    },
+    {
+      "id": "sidecar_tokenizer:timeout_ms:unsafe-integer",
+      "constructor": "sidecar_tokenizer",
+      "option": "timeout_ms",
+      "value": 9007199254740992,
+      "expected": "rejected"
+    },
+    {
+      "id": "sidecar_tokenizer:timeout_ms:boolean",
+      "constructor": "sidecar_tokenizer",
+      "option": "timeout_ms",
+      "value": true,
+      "expected": "rejected"
+    },
+    {
+      "id": "sidecar_tokenizer:timeout_ms:string",
+      "constructor": "sidecar_tokenizer",
+      "option": "timeout_ms",
+      "value": "5000",
+      "expected": "rejected"
+    },
+    {
+      "id": "sidecar_tokenizer:timeout_ms:one",
+      "constructor": "sidecar_tokenizer",
+      "option": "timeout_ms",
+      "value": 1,
+      "expected": "accepted"
+    },
+    {
+      "id": "sidecar_tokenizer:timeout_ms:max-safe-integer",
+      "constructor": "sidecar_tokenizer",
+      "option": "timeout_ms",
+      "value": 9007199254740991,
+      "expected": "rejected"
+    },
+    {
+      "id": "http_detector:max_batch:1e300",
+      "constructor": "http_detector",
+      "option": "max_batch",
+      "value": 1e+300,
+      "expected": "rejected"
+    },
+    {
+      "id": "http_detector:max_batch:2^53",
+      "constructor": "http_detector",
+      "option": "max_batch",
+      "value": 9007199254740992,
+      "expected": "rejected"
+    },
+    {
+      "id": "http_detector:max_batch:2^53+1",
+      "constructor": "http_detector",
+      "option": "max_batch",
+      "value": 9007199254740993,
+      "expected": "rejected"
+    },
+    {
+      "id": "http_detector:max_batch:2^53-1",
+      "constructor": "http_detector",
+      "option": "max_batch",
+      "value": 9007199254740991,
+      "expected": "accepted"
+    },
+    {
+      "id": "http_detector:max_body_bytes:1e300",
+      "constructor": "http_detector",
+      "option": "max_body_bytes",
+      "value": 1e+300,
+      "expected": "rejected"
+    },
+    {
+      "id": "http_detector:max_body_bytes:2^53",
+      "constructor": "http_detector",
+      "option": "max_body_bytes",
+      "value": 9007199254740992,
+      "expected": "rejected"
+    },
+    {
+      "id": "http_detector:max_body_bytes:2^53+1",
+      "constructor": "http_detector",
+      "option": "max_body_bytes",
+      "value": 9007199254740993,
+      "expected": "rejected"
+    },
+    {
+      "id": "http_detector:max_body_bytes:2^53-1",
+      "constructor": "http_detector",
+      "option": "max_body_bytes",
+      "value": 9007199254740991,
+      "expected": "accepted"
+    },
+    {
+      "id": "http_detector:timeout_ms:2^31-1",
+      "constructor": "http_detector",
+      "option": "timeout_ms",
+      "value": 2147483647,
+      "expected": "accepted"
+    },
+    {
+      "id": "http_detector:timeout_ms:2^31",
+      "constructor": "http_detector",
+      "option": "timeout_ms",
+      "value": 2147483648,
+      "expected": "rejected"
+    },
+    {
+      "id": "sidecar_tokenizer:max_batch:1e300",
+      "constructor": "sidecar_tokenizer",
+      "option": "max_batch",
+      "value": 1e+300,
+      "expected": "rejected"
+    },
+    {
+      "id": "sidecar_tokenizer:max_batch:2^53",
+      "constructor": "sidecar_tokenizer",
+      "option": "max_batch",
+      "value": 9007199254740992,
+      "expected": "rejected"
+    },
+    {
+      "id": "sidecar_tokenizer:max_batch:2^53+1",
+      "constructor": "sidecar_tokenizer",
+      "option": "max_batch",
+      "value": 9007199254740993,
+      "expected": "rejected"
+    },
+    {
+      "id": "sidecar_tokenizer:max_batch:2^53-1",
+      "constructor": "sidecar_tokenizer",
+      "option": "max_batch",
+      "value": 9007199254740991,
+      "expected": "accepted"
+    },
+    {
+      "id": "sidecar_tokenizer:max_body_bytes:1e300",
+      "constructor": "sidecar_tokenizer",
+      "option": "max_body_bytes",
+      "value": 1e+300,
+      "expected": "rejected"
+    },
+    {
+      "id": "sidecar_tokenizer:max_body_bytes:2^53",
+      "constructor": "sidecar_tokenizer",
+      "option": "max_body_bytes",
+      "value": 9007199254740992,
+      "expected": "rejected"
+    },
+    {
+      "id": "sidecar_tokenizer:max_body_bytes:2^53+1",
+      "constructor": "sidecar_tokenizer",
+      "option": "max_body_bytes",
+      "value": 9007199254740993,
+      "expected": "rejected"
+    },
+    {
+      "id": "sidecar_tokenizer:max_body_bytes:2^53-1",
+      "constructor": "sidecar_tokenizer",
+      "option": "max_body_bytes",
+      "value": 9007199254740991,
+      "expected": "accepted"
+    },
+    {
+      "id": "sidecar_tokenizer:timeout_ms:2^31-1",
+      "constructor": "sidecar_tokenizer",
+      "option": "timeout_ms",
+      "value": 2147483647,
+      "expected": "accepted"
+    },
+    {
+      "id": "sidecar_tokenizer:timeout_ms:2^31",
+      "constructor": "sidecar_tokenizer",
+      "option": "timeout_ms",
+      "value": 2147483648,
+      "expected": "rejected"
+    },
+    {
+      "id": "http_detector:model:plain",
+      "constructor": "http_detector",
+      "option": "model",
+      "value": "m",
+      "expected": "accepted"
+    },
+    {
+      "id": "http_detector:model:null",
+      "constructor": "http_detector",
+      "option": "model",
+      "value": null,
+      "expected": "rejected"
+    },
+    {
+      "id": "http_detector:model:number",
+      "constructor": "http_detector",
+      "option": "model",
+      "value": 5,
+      "expected": "rejected"
+    },
+    {
+      "id": "http_detector:model:empty",
+      "constructor": "http_detector",
+      "option": "model",
+      "value": "",
+      "expected": "rejected"
+    },
+    {
+      "id": "http_detector:model:newline",
+      "constructor": "http_detector",
+      "option": "model",
+      "value": "a\nb",
+      "expected": "rejected"
+    },
+    {
+      "id": "http_detector:model:128-cp-astral",
+      "constructor": "http_detector",
+      "option": "model",
+      "value": "\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00",
+      "expected": "accepted"
+    },
+    {
+      "id": "http_detector:model:129-cp-astral",
+      "constructor": "http_detector",
+      "option": "model",
+      "value": "\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00",
+      "expected": "rejected"
+    },
+    {
+      "id": "http_detector:model:astral",
+      "constructor": "http_detector",
+      "option": "model",
+      "value": "a\ud83d\ude00b",
+      "expected": "accepted"
+    },
+    {
+      "id": "http_detector:auth_token:trailing-lf",
+      "constructor": "http_detector",
+      "option": "auth_token",
+      "value": "tok\n",
+      "expected": "rejected"
+    },
+    {
+      "id": "http_detector:auth_token:plain",
+      "constructor": "http_detector",
+      "option": "auth_token",
+      "value": "tok123",
+      "expected": "accepted"
+    },
+    {
+      "id": "sidecar_tokenizer:auth_token:trailing-lf",
+      "constructor": "sidecar_tokenizer",
+      "option": "auth_token",
+      "value": "tok\n",
+      "expected": "rejected"
+    },
+    {
+      "id": "sidecar_tokenizer:auth_token:plain",
+      "constructor": "sidecar_tokenizer",
+      "option": "auth_token",
+      "value": "tok123",
+      "expected": "accepted"
+    },
+    {
+      "id": "llm_judge:detector_id:trailing-lf",
+      "constructor": "llm_judge",
+      "option": "detector_id",
+      "value": "judge:x\n",
+      "expected": "rejected"
+    },
+    {
+      "id": "llm_judge:detector_id:plain",
+      "constructor": "llm_judge",
+      "option": "detector_id",
+      "value": "judge:x",
+      "expected": "accepted"
+    },
+    {
+      "id": "http_detector:model:trailing-lf",
+      "constructor": "http_detector",
+      "option": "model",
+      "value": "m\n",
+      "expected": "rejected"
+    }
+  ]
+}

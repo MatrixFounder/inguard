@@ -1,0 +1,62 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "inguard.doc/1",
+  "title": "inguard Doc v1",
+  "description": "Doc and Unit. Absent optional fields (lang, speaker) are omitted, never null.",
+  "type": "object",
+  "required": [
+    "channel",
+    "units"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "channel": {
+      "type": "string",
+      "enum": [
+        "text_input",
+        "transcript",
+        "title",
+        "external_context",
+        "tool_result",
+        "config_text",
+        "output"
+      ]
+    },
+    "units": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/unit"
+      }
+    },
+    "lang": {
+      "type": "string",
+      "enum": [
+        "ru",
+        "en"
+      ]
+    }
+  },
+  "$defs": {
+    "unit": {
+      "type": "object",
+      "required": [
+        "i",
+        "text"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "i": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "text": {
+          "type": "string"
+        },
+        "speaker": {
+          "type": "string"
+        }
+      }
+    }
+  }
+}

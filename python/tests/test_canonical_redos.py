@@ -9,6 +9,7 @@ from pathlib import Path
 import re
 from types import MappingProxyType
 from typing import Any
+import warnings
 
 import pytest
 import yaml
@@ -351,7 +352,9 @@ def test_unit_check_regex_safety_portable_dialect_and_redos() -> None:
 
     # Zero subprocess spawning: _redos.py must not import subprocess
     src = (REPO_ROOT / "python" / "inguard" / "_redos.py").read_text(encoding="utf-8")
-    tree = ast.parse(src)
+    with warnings.catch_warnings():
+        warnings.simplefilter("error", SyntaxWarning)
+        tree = ast.parse(src)
     for node in ast.walk(tree):
         if isinstance(node, ast.Import):
             assert all(alias.name != "subprocess" for alias in node.names)
@@ -416,3 +419,232 @@ def test_lang_normalization_trim_lower_primary_subtag() -> None:
             ok=False, reason="word_boundary_ru"
         ), lang
     assert check_regex_safety(r"\bfoo", RegexSafetyOptions(lang="en-US")).ok is True  # type: ignore[arg-type]
+
+
+# Task 002-35 (AD-13, rule C-2): delimiter-guarded repeats. Written independently of
+# `corpus/redos.json`: (pattern, reason), where `None` means accepted. `D` is an unquantified
+# single-character atom at the start or end of the body, outside every optional quantifier and
+# alternation branch, with a set disjoint from every other body element.
+DELIMITER_CASES: list[tuple[str, str | None]] = [
+    # AC-13.1 accepts (TC-E2E-01)
+    (r"(?:[0-9]{1,3}\.){3}[0-9]{1,3}", None),
+    (r"^[a-z]+(?:-[a-z]+)*$", None),
+    ("(a?b)+", None),
+    # TC-UNIT-02: the group's leading set is D, not the union of the body sets. A required `!`
+    # after the group makes a union leading set overlap the preceding `[a-z]+` and reject.
+    ("^[a-z]+(?:-[a-z]+)*!", None),
+    # condition 3: variable-length elements pairwise disjoint; a fixed-length element may overlap
+    # anything only before the first or after the last variable-length element
+    (r"(?:[a-z]+[0-9]+-)+", None),
+    (r"(?:a[a-z]+-)+", None),
+    (r"(?:[a-z]+a-)+", None),
+    (r"(?:a?b?-)+", None),
+    # accepted by the rule: negated class, groups around the body, leading D, class and escape D
+    (r"(?:[^.]+\.)+", None),
+    ("(?:([a-z]+)-)+", None),
+    ("(?:(?:[a-z]+)-)+", None),
+    ("(?:-[a-z]+)+", None),
+    ("(?:[a-z]+[-_])+", None),
+    (r"(?:[a-z]+\s)+", None),
+    (r"(?:[a-z]+\.)+", None),
+    (r"(?:\n+.)+", None),
+    ("(?:-[a-z]+_)+", None),
+    ("(?:[a-z]*-)+", None),
+    ("(?:[a-z]+-)*", None),
+    ("(?:[a-z]+-){2,}", None),
+    # only the last (first) character of `ab` is the single-character atom `D`; `a` is another element
+    ("(?:[0-9]+ab)+", None),
+    ("(?:ab[0-9]+)+", None),
+    # no flag handling: sets are case-sensitive (inline flags are rejected; callers compile with `u`/`gu`)
+    ("(?:[a-z]+A)+", None),
+    # neighbour rule: the group trails with `D` and with its leading set (another iteration can follow)
+    ("(?:[a-z]+-)+[a-z]+", None),
+    ("(?:[a-z]+-){0,2}[a-z]+", None),
+    ("(?:[a-z]+-)+[a-z]*x", "polynomial_backtracking"),
+    # AC-13.3 rejects through this rule
+    (r"(?:[0-9]+\.?)+", "nested_quantifier"),
+    (r"(?:[a-z.]+\.)+", "nested_quantifier"),
+    (r"(?:[a-z]+\s?)*", "nested_quantifier"),
+    (r"(?:\w+\s?)*", "shorthand_char_class"),
+    # D overlaps another element
+    ("(?:[a-z]+ab)+", "nested_quantifier"),
+    (r"(?:.+\.)+", "nested_quantifier"),
+    ("(?:[a-z]+.)+", "nested_quantifier"),
+    # D is not required, or not a single unquantified atom
+    ("(?:[a-z]+(?:-|_))+", "nested_quantifier"),
+    ("(?:-|[a-z]+)+", "nested_quantifier"),
+    ("(?:[a-z]+-?)+", "nested_quantifier"),
+    ("(?:[a-z]+-{1,2})+", "nested_quantifier"),
+    ("(?:[a-z]+-+)+", "nested_quantifier"),
+    ("(?:[a-z]+-{1})+", "nested_quantifier"),
+    ("(?:(?:[a-z]+-))+", "nested_quantifier"),
+    ("(?:(?:[a-z]+)+-)+", "nested_quantifier"),
+    # condition 3 fails: ambiguous iteration (exponential on a failing input)
+    (r"(?:a?a?a?-)+", "nested_quantifier"),
+    (r"(?:[a-z]+[a-z]?-)+", "nested_quantifier"),
+    (r"(?:[a-z]+[0-9]?[a-z]+-)+", "nested_quantifier"),
+    (r"(?:(?:a?a?)-)+", "nested_quantifier"),
+    (r"(?:[a-z]?x[a-z]?-)+", "nested_quantifier"),
+    (r"(?:a?[ab]?-)+", "nested_quantifier"),
+    (r"(?:[0-9]{1,3}[0-9]{1,2}\.)+", "nested_quantifier"),
+    # D at both ends: the other end overlaps D
+    ("(?:-[a-z]+-)+", "nested_quantifier"),
+    # lookarounds in the body: no `D` (the check did not accept these before)
+    ("(?:(?=a)[a-z]+-)+", "nested_quantifier"),
+    ("(?:-[a-z]+(?=x))+", "nested_quantifier"),
+    ("(?:[a-z]+(?=x)-)+", "nested_quantifier"),
+    ("(?:[a-z]+-(?!x))+", "nested_quantifier"),
+    ("(?:(?<![0-9])-[a-z]+)+", "nested_quantifier"),
+    # review round 1: fixed element between variable ones, optional over nullable, consecutive groups
+    (r"(?:a+[ab]b+-)+", "nested_quantifier"),
+    (r"^(?:[a-z]+[a-z0-9][0-9]+-)+$", "nested_quantifier"),
+    (r"(?:-a+[ab]b+)+", "nested_quantifier"),
+    (r"(?:(?:a?)?-)+", "nested_quantifier"),
+    (r"(?:[a-z]+-)+(?:[a-z]+-)+!", "polynomial_backtracking"),
+    (r"(?:-[a-z]+)+(?:-[a-z]+)+!", "polynomial_backtracking"),
+    (r"(?:x{1,2}0)+(?:x{1,2}0)+!", "polynomial_backtracking"),
+    (r"(?:[a-z]+-)+[a-z]+-[a-z-]*!", "polynomial_backtracking"),
+    (r"[a-z-]*-(?:[a-z]+-)+$", "polynomial_backtracking"),
+    (r"\S+[^a](?:[0-9]+[x-])+!", "polynomial_backtracking"),
+    (r"(?:(?:a+)?-)+", None),
+    (r"(?:[a-z]+-)+(?:[0-9]+_)+!", None),
+    # the trailing set is `D` plus the leading set `a`, not the union of the body sets; `[0-9]*`
+    # overlaps neither (kills the trailing-union mutant)
+    ("(?:a+[0-9]+-)+[0-9]*x", None),
+    # B-4: a body ending in a bounded repeat recurs at every iteration boundary
+    (r"(?:-a?)+(?:a-+)+!", "polynomial_backtracking"),
+    (r"(?:\s[ab]?)+(?:a\n+)+!", "polynomial_backtracking"),
+    (r"(?:-[a-z]{0,3})+(?:ab-+)+!", "polynomial_backtracking"),
+    (r"(?:-a?)+a-+!", None),
+    # other rules keep their reason codes
+    (r"(?:(a)\1-)+", "backreference"),
+    (r"(?:[a-z]+\-)+", "invalid_syntax"),
+    (r"(?:\w+\s)+", "shorthand_char_class"),
+    (r"(?:[a-z]+\p{Zs})+", "unicode_property_escape"),
+    ("(?:a*a*-)+", "nested_quantifier"),
+    # neighbour overlap on the group as a whole
+    ("[a-z-]+(?:-[a-z]+)*", "polynomial_backtracking"),
+    ("[a-z-]+(?:-[a-z]+)*x", "polynomial_backtracking"),
+    ("[a-z-]+(?:-[a-z]+)*$", "polynomial_backtracking"),
+    ("[a-z]*(?:[a-z]+-)+", "polynomial_backtracking"),
+    ("(?:[a-z]+-)+-*x", "polynomial_backtracking"),
+]
+
+
+@pytest.mark.parametrize(("pattern", "reason"), DELIMITER_CASES)
+def test_unit_01_delimiter_guarded_repeats(pattern: str, reason: str | None) -> None:
+    """TC-UNIT-01 (002-35): only the AD-13 shape is accepted; reason codes are stable."""
+    res = check_regex_safety(pattern)
+    if reason is None:
+        assert res == RegexSafetyResult(ok=True), pattern
+    else:
+        assert res == RegexSafetyResult(ok=False, reason=reason), pattern
+
+
+def test_e2e_01_redos_corpus_yields_expected_safe() -> None:
+    """TC-E2E-01 (002-35): every vector of corpus/redos.json yields `expected_safe`."""
+    corpus = json.loads((REPO_ROOT / "corpus" / "redos.json").read_text(encoding="utf-8"))
+    ids = [v["id"] for v in corpus["vectors"]]
+    assert len(set(ids)) == len(ids)
+    for v in corpus["vectors"]:
+        assert isinstance(v["expected_safe"], bool), v["id"]
+        assert check_regex_safety(v["pattern"]).ok is v["expected_safe"], v["id"]
+    by_pattern = {v["pattern"]: v["expected_safe"] for v in corpus["vectors"]}
+    for p in (r"(?:[0-9]{1,3}\.){3}[0-9]{1,3}", "^[a-z]+(?:-[a-z]+)*$", "(a?b)+"):
+        assert by_pattern[p] is True, p
+    for p in (r"(?:[0-9]+\.?)+", r"(?:[a-z.]+\.)+", r"(?:[a-z]+\s?)*", r"(?:\w+\s?)*"):
+        assert by_pattern[p] is False, p
+
+
+# Task 002-40 (SEC-19): the sound crossing test, fixed-width absorption and assertions as required
+# elements. Pinned independently of the corpus.
+SEC19_CASES: list[tuple[str, str | None]] = [
+    ("[a-z]*[a-z]{2}[a-z]*!", "polynomial_backtracking"),
+    ("[a-z]*(?:ab)[a-z]*!", "polynomial_backtracking"),
+    ("a+a+$", "polynomial_backtracking"),
+    (r"a+a+\b", "polynomial_backtracking"),
+    ("a+a+(?=x)", "polynomial_backtracking"),
+    ("[a-z-]*-(?:a-)+$", "polynomial_backtracking"),
+    ("^a*a*a*$", "polynomial_backtracking"),
+    ("(?:a*-)+-+$", "polynomial_backtracking"),
+    ("(?:b*a)+a+$", "polynomial_backtracking"),
+    (r"\S+[^a][0-9]+!", "polynomial_backtracking"),
+    (r"\S+[^a](?:1x)+!", "polynomial_backtracking"),
+    ("[ab-]*[a-]-*!", "polynomial_backtracking"),
+    ("(?:[ab]{0,2}-)+[a-]-*!", "polynomial_backtracking"),
+    ("[a-z]+-[0-9]+", None),
+    (r"\S+ [0-9]+", None),
+    ("^.*password.*$", None),
+    (".*secret.*", None),
+    (r"[ \t>]*>[ \t]*x", None),
+    ("(?:[a-z]+-)+[a-z]+", None),
+    ("[a-z-]*-((?:a-)+)$", "polynomial_backtracking"),
+    ("[ab-]*-(?:(?:a-)+)!", "polynomial_backtracking"),
+    ("a+a+(?:x|$)", "polynomial_backtracking"),
+    (".*secret.*(?:$)", "polynomial_backtracking"),
+    ("^a*a*b*b*$", "polynomial_backtracking"),
+    ("^.*.*(?=.*x)", "polynomial_backtracking"),
+    (".*(?=.*x)", "polynomial_backtracking"),
+    ("a*(?=a*x)", "polynomial_backtracking"),
+    (".*secret.*$", "polynomial_backtracking"),
+    (r"^\s*(.*?)\s*$", "polynomial_backtracking"),
+    (r"\S+@\S+$", "polynomial_backtracking"),
+    (".*token=.*$", "polynomial_backtracking"),
+    ("[ab]+[ab]+(?<=a)", "polynomial_backtracking"),
+    ("^a*a*(?=.*x)", "polynomial_backtracking"),
+    # the fixed prefix before a lookahead's repeat must be absorbable by the open run
+    ("a*(?=b.*x)", None),
+    ("a*(?:b(?=.*x))", None),
+    (".*(?:b(?=.*x))", "polynomial_backtracking"),
+    (r"(?:[a-z0-9]+\.)+[a-z]{2,}$", None),
+    (r"(?:[a-z0-9-]+\.)+[a-z]{2,}\b", None),
+    (r"[a-z0-9._%+-]+@(?:[a-z0-9-]+\.)+[a-z]{2,}\b", None),
+    (r"(?:[a-z]+\s)+[a-z]+$", None),
+    (r"(?:[a-z]+-)+[a-z]+\b", None),
+    ("^(?=.*[0-9])(?=.*[a-z]).{8,}$", None),
+    ("(?=.*password).*", None),
+    ("[a-z]+(?=-[0-9]+)", None),
+    (r"\S+(?=\s|$)", None),
+    ("secret.*$", None),
+    ("token=.*$", None),
+    (r"^(?:[a-z0-9-]+\.)+[a-z]{2,}$", None),
+    (".*(?=b.*x)", "polynomial_backtracking"),
+    (".*(?:(?=.*x))", "polynomial_backtracking"),
+    (".*(?:y|(?=.*x))", "polynomial_backtracking"),
+    (".*(?=(?=.*x))", "polynomial_backtracking"),
+    ("a*(?<=(?=a*x)a)", "polynomial_backtracking"),
+    ("^a*a*(?=(?=.*x))", "polynomial_backtracking"),
+    ("^a*a*(?<=(?=.*x)a)", "polynomial_backtracking"),
+    ("(?:a(?=.*x))*!", "polynomial_backtracking"),
+    ("^a*a*(?=b*x)", None),
+    ("^a*a*(?=[^a]*x)", None),
+    ("^(?=.*[0-9]).*password.*$", None),
+    (r".*secret.*(?=\s|$)", None),
+    (".*secret.*(?![a-z0-9])", None),
+    (r"password\s*[:=]\s*.+(?=\s|$)", None),
+    (r"[^\s@]+@[^\s@]+\.[^\s@]+(?![a-z0-9])", None),
+    ("^a*a*", None),
+    ("[a-z]+-[0-9]+$", None),
+    ("a+a+", None),
+]
+
+# 36 x `[a-z]*[a-z]{2}` + `[a-z]*!` (511 characters): degree 37.
+SEC19_GROUPS_36 = "[a-z]*[a-z]{2}" * 36 + "[a-z]*!"
+
+
+@pytest.mark.parametrize(("pattern", "reason"), SEC19_CASES)
+def test_unit_01_sec19_crossing_and_assertions(pattern: str, reason: str | None) -> None:
+    """TC-UNIT-01 (002-40): SEC-19 rejects and the accepted side of the rules."""
+    res = check_regex_safety(pattern)
+    if reason is None:
+        assert res == RegexSafetyResult(ok=True), pattern
+    else:
+        assert res == RegexSafetyResult(ok=False, reason=reason), pattern
+
+
+def test_unit_01_sec19_36_groups() -> None:
+    """TC-UNIT-01 (002-40): the 36-group pattern is generated, not stored."""
+    assert len(SEC19_GROUPS_36) == 511
+    assert check_regex_safety(SEC19_GROUPS_36) == RegexSafetyResult(
+        ok=False, reason="polynomial_backtracking"
+    )

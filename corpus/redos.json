@@ -1,0 +1,544 @@
+{
+  "vectors": [
+    {
+      "id": "accept-dotted-quad",
+      "pattern": "(?:[0-9]{1,3}\\.){3}[0-9]{1,3}",
+      "expected_safe": true
+    },
+    {
+      "id": "accept-hyphen-words",
+      "pattern": "^[a-z]+(?:-[a-z]+)*$",
+      "expected_safe": true
+    },
+    {
+      "id": "reject-digits-optional-dot",
+      "pattern": "(?:[0-9]+\\.?)+",
+      "expected_safe": false
+    },
+    {
+      "id": "reject-letters-dot-overlap",
+      "pattern": "(?:[a-z.]+\\.)+",
+      "expected_safe": false
+    },
+    {
+      "id": "reject-word-optional-space",
+      "pattern": "(?:\\w+\\s?)*",
+      "expected_safe": false
+    },
+    {
+      "id": "reject-letters-optional-space",
+      "pattern": "(?:[a-z]+\\s?)*",
+      "expected_safe": false
+    },
+    {
+      "id": "accept-optional-a-then-b",
+      "pattern": "(a?b)+",
+      "expected_safe": true
+    },
+    {
+      "id": "accept-negated-class-delimiter",
+      "pattern": "(?:[^.]+\\.)+",
+      "expected_safe": true
+    },
+    {
+      "id": "accept-capture-group-then-delimiter",
+      "pattern": "(?:([a-z]+)-)+",
+      "expected_safe": true
+    },
+    {
+      "id": "accept-noncapture-group-then-delimiter",
+      "pattern": "(?:(?:[a-z]+)-)+",
+      "expected_safe": true
+    },
+    {
+      "id": "accept-leading-delimiter",
+      "pattern": "(?:-[a-z]+)+",
+      "expected_safe": true
+    },
+    {
+      "id": "accept-delimiter-class",
+      "pattern": "(?:[a-z]+[-_])+",
+      "expected_safe": true
+    },
+    {
+      "id": "accept-whitespace-delimiter",
+      "pattern": "(?:[a-z]+\\s)+",
+      "expected_safe": true
+    },
+    {
+      "id": "reject-two-char-delimiter-overlap",
+      "pattern": "(?:[a-z]+ab)+",
+      "expected_safe": false
+    },
+    {
+      "id": "reject-dot-delimiter-overlap",
+      "pattern": "(?:.+\\.)+",
+      "expected_safe": false
+    },
+    {
+      "id": "reject-delimiter-in-alternation",
+      "pattern": "(?:[a-z]+(?:-|_))+",
+      "expected_safe": false
+    },
+    {
+      "id": "reject-alternation-first",
+      "pattern": "(?:-|[a-z]+)+",
+      "expected_safe": false
+    },
+    {
+      "id": "reject-optional-hyphen",
+      "pattern": "(?:[a-z]+-?)+",
+      "expected_safe": false
+    },
+    {
+      "id": "reject-quantified-delimiter-range",
+      "pattern": "(?:[a-z]+-{1,2})+",
+      "expected_safe": false
+    },
+    {
+      "id": "reject-quantified-delimiter-plus",
+      "pattern": "(?:[a-z]+-+)+",
+      "expected_safe": false
+    },
+    {
+      "id": "reject-delimiter-both-ends",
+      "pattern": "(?:-[a-z]+-)+",
+      "expected_safe": false
+    },
+    {
+      "id": "reject-leading-delimiter-overlaps-neighbour",
+      "pattern": "[a-z-]+(?:-[a-z]+)*",
+      "expected_safe": false
+    },
+    {
+      "id": "reject-lookahead-in-body",
+      "pattern": "(?:-[a-z]+(?=x))+",
+      "expected_safe": false
+    },
+    {
+      "id": "accept-disjoint-variables",
+      "pattern": "(?:[a-z]+[0-9]+-)+",
+      "expected_safe": true
+    },
+    {
+      "id": "accept-fixed-atom-overlaps-variable-leading",
+      "pattern": "(?:a[a-z]+-)+",
+      "expected_safe": true
+    },
+    {
+      "id": "accept-fixed-atom-overlaps-variable-trailing",
+      "pattern": "(?:[a-z]+a-)+",
+      "expected_safe": true
+    },
+    {
+      "id": "accept-disjoint-optionals",
+      "pattern": "(?:a?b?-)+",
+      "expected_safe": true
+    },
+    {
+      "id": "reject-ambiguous-optional-triple",
+      "pattern": "(?:a?a?a?-)+",
+      "expected_safe": false
+    },
+    {
+      "id": "reject-ambiguous-letters-optional",
+      "pattern": "(?:[a-z]+[a-z]?-)+",
+      "expected_safe": false
+    },
+    {
+      "id": "reject-ambiguous-split-letters",
+      "pattern": "(?:[a-z]+[0-9]?[a-z]+-)+",
+      "expected_safe": false
+    },
+    {
+      "id": "reject-ambiguous-nested-group",
+      "pattern": "(?:(?:a?a?)-)+",
+      "expected_safe": false
+    },
+    {
+      "id": "reject-ambiguous-fixed-between",
+      "pattern": "(?:[a-z]?x[a-z]?-)+",
+      "expected_safe": false
+    },
+    {
+      "id": "reject-ambiguous-class-overlap",
+      "pattern": "(?:a?[ab]?-)+",
+      "expected_safe": false
+    },
+    {
+      "id": "reject-ambiguous-bounded-digits",
+      "pattern": "(?:[0-9]{1,3}[0-9]{1,2}\\.)+",
+      "expected_safe": false
+    },
+    {
+      "id": "reject-fixed-between-overlapping-variables",
+      "pattern": "(?:a+[ab]b+-)+",
+      "expected_safe": false
+    },
+    {
+      "id": "reject-fixed-between-identifier-shape",
+      "pattern": "^(?:[a-z]+[a-z0-9][0-9]+-)+$",
+      "expected_safe": false
+    },
+    {
+      "id": "reject-fixed-between-leading-delimiter",
+      "pattern": "(?:-a+[ab]b+)+",
+      "expected_safe": false
+    },
+    {
+      "id": "reject-optional-over-nullable",
+      "pattern": "(?:(?:a?)?-)+",
+      "expected_safe": false
+    },
+    {
+      "id": "reject-consecutive-guarded-groups",
+      "pattern": "(?:[a-z]+-)+(?:[a-z]+-)+!",
+      "expected_safe": false
+    },
+    {
+      "id": "reject-consecutive-leading-delimiter-groups",
+      "pattern": "(?:-[a-z]+)+(?:-[a-z]+)+!",
+      "expected_safe": false
+    },
+    {
+      "id": "reject-consecutive-bounded-head-groups",
+      "pattern": "(?:x{1,2}0)+(?:x{1,2}0)+!",
+      "expected_safe": false
+    },
+    {
+      "id": "reject-continuation-reenters-iteration",
+      "pattern": "(?:[a-z]+-)+[a-z]+-[a-z-]*!",
+      "expected_safe": false
+    },
+    {
+      "id": "reject-separator-crossed-by-group",
+      "pattern": "[a-z-]*-(?:[a-z]+-)+$",
+      "expected_safe": false
+    },
+    {
+      "id": "reject-class-separator-crossed-by-group",
+      "pattern": "\\S+[^a](?:[0-9]+[x-])+!",
+      "expected_safe": false
+    },
+    {
+      "id": "accept-optional-non-nullable-group",
+      "pattern": "(?:(?:a+)?-)+",
+      "expected_safe": true
+    },
+    {
+      "id": "accept-consecutive-disjoint-groups",
+      "pattern": "(?:[a-z]+-)+(?:[0-9]+_)+!",
+      "expected_safe": true
+    },
+    {
+      "id": "reject-bounded-trailing-repeat-recurs",
+      "pattern": "(?:-a?)+(?:a-+)+!",
+      "expected_safe": false
+    },
+    {
+      "id": "reject-bounded-trailing-class-recurs",
+      "pattern": "(?:\\s[ab]?)+(?:a\\n+)+!",
+      "expected_safe": false
+    },
+    {
+      "id": "reject-bounded-trailing-range-recurs",
+      "pattern": "(?:-[a-z]{0,3})+(?:ab-+)+!",
+      "expected_safe": false
+    },
+    {
+      "id": "accept-bounded-trailing-pinned",
+      "pattern": "(?:-a?)+a-+!",
+      "expected_safe": true
+    },
+    {
+      "id": "reject-sec19-fixed-pair-between-repeats",
+      "pattern": "[a-z]*[a-z]{2}[a-z]*!",
+      "expected_safe": false
+    },
+    {
+      "id": "reject-sec19-plus-pair-dollar",
+      "pattern": "a+a+$",
+      "expected_safe": false
+    },
+    {
+      "id": "reject-sec19-hyphen-class-group-dollar",
+      "pattern": "[a-z-]*-(?:a-)+$",
+      "expected_safe": false
+    },
+    {
+      "id": "reject-sec19-nonspace-crossing-class",
+      "pattern": "\\S+[^a][0-9]+!",
+      "expected_safe": false
+    },
+    {
+      "id": "reject-sec19-nonspace-crossing-group",
+      "pattern": "\\S+[^a](?:1x)+!",
+      "expected_safe": false
+    },
+    {
+      "id": "reject-pair-word-boundary",
+      "pattern": "a+a+\\b",
+      "expected_safe": false
+    },
+    {
+      "id": "reject-anchored-triple-dollar",
+      "pattern": "^a*a*a*$",
+      "expected_safe": false
+    },
+    {
+      "id": "reject-guarded-group-then-separator-dollar",
+      "pattern": "(?:a*-)+-+$",
+      "expected_safe": false
+    },
+    {
+      "id": "reject-guarded-group-tail-dollar",
+      "pattern": "(?:b*a)+a+$",
+      "expected_safe": false
+    },
+    {
+      "id": "reject-plain-guarded-analog-crossing",
+      "pattern": "[ab-]*[a-]-*!",
+      "expected_safe": false
+    },
+    {
+      "id": "reject-bounded-guarded-crossing",
+      "pattern": "(?:[ab]{0,2}-)+[a-]-*!",
+      "expected_safe": false
+    },
+    {
+      "id": "reject-pair-lookahead",
+      "pattern": "a+a+(?=x)",
+      "expected_safe": false
+    },
+    {
+      "id": "accept-pinned-by-digit-class",
+      "pattern": "[a-z]+-[0-9]+",
+      "expected_safe": true
+    },
+    {
+      "id": "accept-nonspace-then-space-digits",
+      "pattern": "\\S+ [0-9]+",
+      "expected_safe": true
+    },
+    {
+      "id": "accept-anchored-dot-star-pair",
+      "pattern": "^.*password.*$",
+      "expected_safe": true
+    },
+    {
+      "id": "accept-unanchored-dot-star-end",
+      "pattern": ".*secret.*",
+      "expected_safe": true
+    },
+    {
+      "id": "accept-absorbed-gt-pinned",
+      "pattern": "[ \\t>]*>[ \\t]*x",
+      "expected_safe": true
+    },
+    {
+      "id": "accept-hyphen-words-open-end",
+      "pattern": "(?:[a-z]+-)+[a-z]+",
+      "expected_safe": true
+    },
+    {
+      "id": "reject-group-wrapped-next-repeat",
+      "pattern": "[a-z-]*-((?:a-)+)$",
+      "expected_safe": false
+    },
+    {
+      "id": "reject-nested-group-wrapped-repeat",
+      "pattern": "[ab-]*-(?:(?:a-)+)!",
+      "expected_safe": false
+    },
+    {
+      "id": "reject-assertion-in-alternation",
+      "pattern": "a+a+(?:x|$)",
+      "expected_safe": false
+    },
+    {
+      "id": "reject-assertion-in-group",
+      "pattern": ".*secret.*(?:$)",
+      "expected_safe": false
+    },
+    {
+      "id": "reject-anchored-two-pairs",
+      "pattern": "^a*a*b*b*$",
+      "expected_safe": false
+    },
+    {
+      "id": "reject-anchored-pair-unbounded-lookahead",
+      "pattern": "^.*.*(?=.*x)",
+      "expected_safe": false
+    },
+    {
+      "id": "reject-lookahead-body-overlaps-open-repeat",
+      "pattern": ".*(?=.*x)",
+      "expected_safe": false
+    },
+    {
+      "id": "reject-lookahead-body-overlaps-letter-repeat",
+      "pattern": "a*(?=a*x)",
+      "expected_safe": false
+    },
+    {
+      "id": "reject-dot-star-word-dot-star-dollar",
+      "pattern": ".*secret.*$",
+      "expected_safe": false
+    },
+    {
+      "id": "reject-trim-capture-lazy",
+      "pattern": "^\\s*(.*?)\\s*$",
+      "expected_safe": false
+    },
+    {
+      "id": "reject-nonspace-at-nonspace-dollar",
+      "pattern": "\\S+@\\S+$",
+      "expected_safe": false
+    },
+    {
+      "id": "reject-token-assignment-dollar",
+      "pattern": ".*token=.*$",
+      "expected_safe": false
+    },
+    {
+      "id": "reject-class-pair-lookbehind",
+      "pattern": "[ab]+[ab]+(?<=a)",
+      "expected_safe": false
+    },
+    {
+      "id": "accept-hostname-dollar",
+      "pattern": "(?:[a-z0-9]+\\.)+[a-z]{2,}$",
+      "expected_safe": true
+    },
+    {
+      "id": "accept-hostname-hyphen-boundary",
+      "pattern": "(?:[a-z0-9-]+\\.)+[a-z]{2,}\\b",
+      "expected_safe": true
+    },
+    {
+      "id": "accept-email-boundary",
+      "pattern": "[a-z0-9._%+-]+@(?:[a-z0-9-]+\\.)+[a-z]{2,}\\b",
+      "expected_safe": true
+    },
+    {
+      "id": "accept-words-space-dollar",
+      "pattern": "(?:[a-z]+\\s)+[a-z]+$",
+      "expected_safe": true
+    },
+    {
+      "id": "accept-words-hyphen-boundary",
+      "pattern": "(?:[a-z]+-)+[a-z]+\\b",
+      "expected_safe": true
+    },
+    {
+      "id": "accept-password-policy-lookaheads",
+      "pattern": "^(?=.*[0-9])(?=.*[a-z]).{8,}$",
+      "expected_safe": true
+    },
+    {
+      "id": "accept-leading-lookahead-dot-star",
+      "pattern": "(?=.*password).*",
+      "expected_safe": true
+    },
+    {
+      "id": "accept-lookahead-after-class-run",
+      "pattern": "[a-z]+(?=-[0-9]+)",
+      "expected_safe": true
+    },
+    {
+      "id": "accept-nonspace-lookahead-space-or-end",
+      "pattern": "\\S+(?=\\s|$)",
+      "expected_safe": true
+    },
+    {
+      "id": "accept-literal-then-dot-star-dollar",
+      "pattern": "secret.*$",
+      "expected_safe": true
+    },
+    {
+      "id": "accept-token-literal-dot-star-dollar",
+      "pattern": "token=.*$",
+      "expected_safe": true
+    },
+    {
+      "id": "accept-anchored-hostname",
+      "pattern": "^(?:[a-z0-9-]+\\.)+[a-z]{2,}$",
+      "expected_safe": true
+    },
+    {
+      "id": "reject-lookahead-body-fixed-prefix-overlap",
+      "pattern": ".*(?=b.*x)",
+      "expected_safe": false
+    },
+    {
+      "id": "reject-lookahead-in-noncapture-group",
+      "pattern": ".*(?:(?=.*x))",
+      "expected_safe": false
+    },
+    {
+      "id": "reject-lookahead-in-alternation",
+      "pattern": ".*(?:y|(?=.*x))",
+      "expected_safe": false
+    },
+    {
+      "id": "reject-lookahead-nested-in-lookahead",
+      "pattern": ".*(?=(?=.*x))",
+      "expected_safe": false
+    },
+    {
+      "id": "reject-lookahead-nested-in-lookbehind",
+      "pattern": "a*(?<=(?=a*x)a)",
+      "expected_safe": false
+    },
+    {
+      "id": "reject-anchored-pair-nested-lookahead",
+      "pattern": "^a*a*(?=(?=.*x))",
+      "expected_safe": false
+    },
+    {
+      "id": "reject-anchored-pair-lookbehind-lookahead",
+      "pattern": "^a*a*(?<=(?=.*x)a)",
+      "expected_safe": false
+    },
+    {
+      "id": "reject-lookahead-in-repeated-group",
+      "pattern": "(?:a(?=.*x))*!",
+      "expected_safe": false
+    },
+    {
+      "id": "accept-anchored-pair-disjoint-lookahead",
+      "pattern": "^a*a*(?=b*x)",
+      "expected_safe": true
+    },
+    {
+      "id": "accept-anchored-pair-negated-lookahead",
+      "pattern": "^a*a*(?=[^a]*x)",
+      "expected_safe": true
+    },
+    {
+      "id": "accept-anchored-lookahead-then-dot-star-pair",
+      "pattern": "^(?=.*[0-9]).*password.*$",
+      "expected_safe": true
+    },
+    {
+      "id": "accept-dot-star-pair-end-guard-lookahead",
+      "pattern": ".*secret.*(?=\\s|$)",
+      "expected_safe": true
+    },
+    {
+      "id": "accept-dot-star-pair-negative-lookahead",
+      "pattern": ".*secret.*(?![a-z0-9])",
+      "expected_safe": true
+    },
+    {
+      "id": "accept-assignment-end-guard-lookahead",
+      "pattern": "password\\s*[:=]\\s*.+(?=\\s|$)",
+      "expected_safe": true
+    },
+    {
+      "id": "accept-email-negative-lookahead",
+      "pattern": "[^\\s@]+@[^\\s@]+\\.[^\\s@]+(?![a-z0-9])",
+      "expected_safe": true
+    }
+  ]
+}

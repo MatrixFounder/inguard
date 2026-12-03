@@ -51,6 +51,11 @@ class FenceError(ValueError):
         super().__init__(code if message is None else message)
         self.code: FenceErrorCode = code
 
+    def __reduce__(self) -> tuple[type, tuple[str, str], dict[str, object] | None]:
+        # Pickle / copy: `args` holds only the message, but `__init__` takes the code first. The
+        # instance state (`code`, `__notes__`, extra attributes) travels as BaseException's default does.
+        return (type(self), (self.code, str(self)), self.__dict__ or None)
+
 
 @dataclass(frozen=True)
 class FenceOptions:
@@ -101,7 +106,12 @@ _REQUIRED_TEMPLATES: tuple[str, ...] = (
     "fence-judge.ru.txt",
     "fence-judge.en.txt",
 )
-_REQUIRED_RUBRICS: tuple[str, ...] = ("wi63-v1.ru.txt", "wi63-v1.en.txt")
+_REQUIRED_RUBRICS: tuple[str, ...] = (
+    "wi63-v1.ru.txt",
+    "wi63-v1.en.txt",
+    "wi63-v2.ru.txt",
+    "wi63-v2.en.txt",
+)
 
 
 def _sha256_bytes(data: bytes) -> str:

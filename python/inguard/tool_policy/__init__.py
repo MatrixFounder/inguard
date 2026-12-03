@@ -31,7 +31,6 @@ import hmac
 import math
 import re
 import threading
-import unicodedata
 from types import MappingProxyType
 from typing import Any, Literal
 
@@ -40,9 +39,10 @@ from jsonschema.protocols import Validator
 from referencing import Registry
 
 from inguard._canonical import canonical_json, sha256_canonical
-from inguard._redos import check_regex_safety
+from inguard._redos import check_regex_safety, compile_portable_ecma_regex
 from inguard._schemas import _StrictDraft202012Validator, validate_schema
 from inguard._types import ApprovalReason
+from inguard._unicode_sets import is_trimmable as _is_trimmable
 
 ToolLabel = Literal["A", "B", "C"]
 
@@ -93,11 +93,6 @@ _SCHEMA_VALUED_KEYWORDS: frozenset[str] = frozenset(
 )
 _SCHEMA_ARRAY_KEYWORDS: frozenset[str] = frozenset({"allOf", "anyOf", "oneOf", "prefixItems"})
 _SCHEMA_MAP_KEYWORDS: frozenset[str] = frozenset({"properties", "patternProperties", "$defs"})
-# Unicode White_Space property (stdlib `re` has no `\p{White_Space}`); `Cf` comes from unicodedata.
-_UNICODE_WHITE_SPACE: frozenset[str] = frozenset(
-    "\t\n\x0b\x0c\r \x85\xa0\u1680\u2000\u2001\u2002\u2003\u2004\u2005\u2006\u2007\u2008"
-    "\u2009\u200a\u2028\u2029\u202f\u205f\u3000"
-)
 _EMPTY_REGISTRY: Registry[Any] = Registry()
 
 _VERDICT_RANK: dict[ToolVerdictKind, int] = {
@@ -105,9 +100,6 @@ _VERDICT_RANK: dict[ToolVerdictKind, int] = {
     "approve": 1,
     "deny": 2,
 }
-
-# Exact ECMA-262 `\s` character set matching JS `RegExp(..., 'u')`.
-_ECMA_WS_RANGE = r"\t\n\x0b\x0c\r \xa0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000\ufeff"
 
 _SCHEMA_CACHE: OrderedDict[str, Validator] = OrderedDict()
 _SCHEMA_CACHE_LOCK = threading.Lock()
@@ -195,58 +187,8 @@ class _CompiledPolicy:
 
 @lru_cache(maxsize=512)
 def _compile_portable_ecma_regex(pattern: str) -> re.Pattern[str]:
-    """Translate portable ECMA-262 regex (`$`, `.`, `\\s`, `\\S`) to Python `re.ASCII`."""
-    out: list[str] = []
-    in_class = False
-    i = 0
-    n = len(pattern)
-    while i < n:
-        ch = pattern[i]
-        if ch == "\\" and i + 1 < n:
-            nxt = pattern[i + 1]
-            if nxt == "s":
-                out.append(_ECMA_WS_RANGE if in_class else f"[{_ECMA_WS_RANGE}]")
-            elif nxt == "S":
-                if not in_class:
-                    out.append(f"[^{_ECMA_WS_RANGE}]")
-                else:
-                    # Inside `[...]`, expand `\S` to complementary ranges
-                    out.append(
-                        r"\x00-\x08\x0e-\x1f\x21-\x9f\xa1-\u167f\u1681-\u1fff"
-                        r"\u200b-\u2027\u202a-\u202e\u2030-\u205e\u2060-\u2fff"
-                        r"\u3001-\ufefe\uff00-\U0010ffff"
-                    )
-            else:
-                out.append(pattern[i : i + 2])
-            i += 2
-            continue
-        if ch == "[" and not in_class:
-            in_class = True
-            out.append(ch)
-            i += 1
-            if i < n and pattern[i] == "^":
-                out.append("^")
-                i += 1
-            if i < n and pattern[i] == "]":
-                out.append("]")
-                i += 1
-            continue
-        if ch == "]" and in_class:
-            in_class = False
-            out.append(ch)
-            i += 1
-            continue
-        if not in_class and ch == ".":
-            out.append(r"[^\n\r\u2028\u2029]")
-            i += 1
-            continue
-        if not in_class and ch == "$":
-            out.append(r"\Z")
-            i += 1
-            continue
-        out.append(ch)
-        i += 1
-    return re.compile("".join(out), re.ASCII)
+    """Cached `_redos.compile_portable_ecma_regex` (`$`, `.`, `\\s`, `\\S`; Python `re.ASCII`)."""
+    return compile_portable_ecma_regex(pattern)
 
 
 def _portable_schema_pattern(
@@ -326,18 +268,26 @@ def _to_plain_json(root: Any, reject_reserved: bool = False) -> tuple[bool, Any]
         visited += 1
         if visited > _MAX_JSON_NODES or depth > _MAX_JSON_DEPTH:
             return (False, None)
-        if node is None or isinstance(node, (bool, str)):
-            return (True, node)
+        # Scalars and keys are copied to exact builtin types, so the snapshot (and any cache entry
+        # built from it) never holds a caller object: a `str` / `int` / `float` subclass instance
+        # could otherwise carry overridden `__hash__` / `__eq__` / `__del__` into the cache.
+        if node is None:
+            return (True, None)
+        if isinstance(node, bool):
+            return (True, bool(node))
+        if isinstance(node, str):
+            return (True, str.__str__(node))
         if isinstance(node, int):
             # Canonical hashing rounds ints through float64; ints that are not exactly
             # representable would bind a rounded value, so they are rejected.
+            exact_int = int.__int__(node)
             try:
-                exact = int(float(node)) == node
+                exact = int(float(exact_int)) == exact_int
             except OverflowError:
                 exact = False
-            return (True, node) if exact else (False, None)
+            return (True, exact_int) if exact else (False, None)
         if isinstance(node, float):
-            return (True, node) if math.isfinite(node) else (False, None)
+            return (True, float.__float__(node)) if math.isfinite(node) else (False, None)
         if isinstance(node, list):
             obj_id = id(node)
             if obj_id in ancestors:
@@ -359,14 +309,18 @@ def _to_plain_json(root: Any, reject_reserved: bool = False) -> tuple[bool, Any]
             ancestors.add(obj_id)
             out_dict: dict[str, Any] = {}
             for k, v in node.items():
-                if not isinstance(k, str) or (reject_reserved and k in _RESERVED_KEYS):
+                if not isinstance(k, str):
+                    ancestors.remove(obj_id)
+                    return (False, None)
+                key = str.__str__(k)
+                if key in out_dict or (reject_reserved and key in _RESERVED_KEYS):
                     ancestors.remove(obj_id)
                     return (False, None)
                 ok, converted = walk(v, depth + 1)
                 if not ok:
                     ancestors.remove(obj_id)
                     return (False, None)
-                out_dict[k] = converted
+                out_dict[key] = converted
             ancestors.remove(obj_id)
             return (True, out_dict)
         return (False, None)
@@ -630,7 +584,81 @@ def _parse_dot_path(path_str: str) -> tuple[str, ...] | None:
     return segments
 
 
+# Upper bound of the compiled-policy cache (rule C-14, Task 002-31).
+TOOL_POLICY_CACHE_MAX_ENTRIES = 64
+
+# Bounded LRU of compiled policies keyed by `sha256(jcs(snapshot))` (rule C-14, AD-8). The key is
+# the content digest of an isolated plain-data snapshot, never object identity. An entry is the
+# compiled policy only: no document text, no `args`, no reference to the caller's policy object
+# (the compile consumed the snapshot). Only a successful compile is stored. The `threading.Lock`
+# guards the `OrderedDict`; the compile runs outside it, so two threads that miss on the same
+# digest at once may both compile. That duplicate is harmless: both results are equal, the first
+# stored entry wins, the second is dropped, and the verdicts are identical.
+_POLICY_CACHE: OrderedDict[str, _CompiledPolicy] = OrderedDict()
+_POLICY_CACHE_LOCK = threading.Lock()
+
+
+def _cache_get(digest: str) -> _CompiledPolicy | None:
+    """Returns the compiled policy cached under `digest` (marking it most recently used) or `None`."""
+    with _POLICY_CACHE_LOCK:
+        hit = _POLICY_CACHE.get(digest)
+        if hit is not None:
+            _POLICY_CACHE.move_to_end(digest)
+        return hit
+
+
+def _cache_put(digest: str, compiled: _CompiledPolicy) -> _CompiledPolicy:
+    """Stores `compiled` unless a concurrent compile already did; returns the entry now cached.
+
+    Evicted entries are dropped only after the lock is released, so a finalizer that runs on
+    their release can call `check` without deadlocking on the non-reentrant lock.
+    """
+    evicted: list[_CompiledPolicy] = []
+    with _POLICY_CACHE_LOCK:
+        existing = _POLICY_CACHE.get(digest)
+        if existing is not None:
+            _POLICY_CACHE.move_to_end(digest)
+            result = existing
+        else:
+            _POLICY_CACHE[digest] = compiled
+            while len(_POLICY_CACHE) > TOOL_POLICY_CACHE_MAX_ENTRIES:
+                evicted.append(_POLICY_CACHE.popitem(last=False)[1])
+            result = compiled
+    del evicted
+    return result
+
+
+def _tool_policy_cache_entries() -> list[tuple[str, _CompiledPolicy]]:
+    """Test-only: the cached `(digest, compiled)` pairs, least recently used first."""
+    with _POLICY_CACHE_LOCK:
+        return list(_POLICY_CACHE.items())
+
+
+def _clear_tool_policy_cache() -> None:
+    """Test-only: empties the compiled-policy cache."""
+    with _POLICY_CACHE_LOCK:
+        dropped = list(_POLICY_CACHE.values())
+        _POLICY_CACHE.clear()
+    del dropped
+
+# Test-only compile counter (Task 002-07): each policy compile increments it.
+_COMPILE_COUNT = 0
+
+
+def _tool_policy_stats() -> dict[str, int]:
+    """Test-only: reads the policy-compile counter as `{"compile_count": n}`."""
+    return {"compile_count": _COMPILE_COUNT}
+
+
+def _reset_tool_policy_stats() -> None:
+    """Test-only: clears the policy-compile counter."""
+    global _COMPILE_COUNT
+    _COMPILE_COUNT = 0
+
+
 def _compile_policy(raw_policy: dict[str, Any]) -> _CompiledPolicy | None:
+    global _COMPILE_COUNT
+    _COMPILE_COUNT += 1
     sv = validate_schema("tool-policy", raw_policy)
     if not sv.ok:
         return None
@@ -858,9 +886,23 @@ def check(
         if len(policy) == 0:
             return ToolVerdict(verdict="deny", rule_id="policy_missing", args_sha256=args_sha256)
         ok_pol, plain_policy = _to_plain_json(policy)
-        compiled = (
-            _compile_policy(plain_policy) if ok_pol and isinstance(plain_policy, dict) else None
-        )
+        compiled = None
+        if ok_pol and isinstance(plain_policy, dict):
+            # Rule C-14: one isolated snapshot feeds both the digest and the compile.
+            try:
+                digest: str | None = sha256_canonical(plain_policy)
+            except Exception:
+                # A snapshot that is valid but not canonicalizable (a lone surrogate in a
+                # `deny_fields` item or a `deny_if` value) compiles as before, uncached.
+                digest = None
+            if digest is None:
+                compiled = _compile_policy(plain_policy)
+            else:
+                compiled = _cache_get(digest)
+                if compiled is None:
+                    compiled = _compile_policy(plain_policy)
+                    if compiled is not None:
+                        compiled = _cache_put(digest, compiled)
     except Exception:  # hostile policy Mapping fails closed
         compiled = None
     if compiled is None:
@@ -908,10 +950,6 @@ def check(
         return ToolVerdict(verdict="deny", rule_id="unlisted_tool", args_sha256=args_sha256)
 
     return ToolVerdict(verdict=best_verdict, rule_id=best_rule_id, args_sha256=args_sha256)
-
-
-def _is_trimmable(ch: str) -> bool:
-    return ch in _UNICODE_WHITE_SPACE or unicodedata.category(ch) == "Cf"
 
 
 def _trim_unicode(text: str) -> str:

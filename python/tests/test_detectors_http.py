@@ -2,10 +2,10 @@
 
 from __future__ import annotations
 
+import asyncio
 import json
 import re
 import threading
-import time
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -85,9 +85,11 @@ class Stub:
                 if resp.drip:
                     self.send_response(200)
                     self.send_header("content-type", "application/json")
-                    self.send_header("content-length", "400")
+                    # Finite drip: 22 bytes x 40 ms >= 0.88 s. Without the total timeout the body completes
+                    # (invalid JSON, another error code), so the timeout code proves it fired before 0.88 s.
+                    self.send_header("content-length", "22")
                     self.end_headers()
-                    for _ in range(400):
+                    for _ in range(22):
                         if stub.release.wait(0.04):
                             return
                         try:
@@ -437,9 +439,11 @@ async def test_sidecar_count_chunks_order_auth() -> None:
             assert r.json.get("return_offsets") is not True
 
 
-async def test_sidecar_strips_userinfo_and_no_auth_header() -> None:
+async def test_userinfo_is_a_construction_error_and_no_auth_header() -> None:
     with serve(tokenize_handler(word_offsets)) as srv:
-        tok = SidecarTokenizer(url=f"http://user:pw@127.0.0.1:{srv.port}", timeout_ms=5000)
+        with pytest.raises(ValueError):
+            SidecarTokenizer(url=f"http://user:pw@127.0.0.1:{srv.port}", timeout_ms=5000)
+        tok = SidecarTokenizer(url=f"http://127.0.0.1:{srv.port}", timeout_ms=5000)
         await tok.count_tokens_batch(["a b"])
         assert len(srv.requests) == 1
         assert srv.requests[0].headers.get("authorization") is None
@@ -540,10 +544,9 @@ async def test_sidecar_redirect_not_followed() -> None:
 @pytest.mark.parametrize(
     "url", ["file:///etc/passwd", "ftp://127.0.0.1/x", "not a url", "javascript:1", ""]
 )
-async def test_sidecar_bad_scheme(url: str) -> None:
-    tok = SidecarTokenizer(url=url, timeout_ms=1000)
-    await expect_code(tok.count_tokens_batch(["a"]), "tokenizer_error")
-    await expect_code(tok.split_to_token_chunks("a", 1, 0), "tokenizer_error")
+def test_sidecar_bad_scheme(url: str) -> None:
+    with pytest.raises(ValueError):
+        SidecarTokenizer(url=url, timeout_ms=1000)
 
 
 async def test_sidecar_timeout() -> None:
@@ -755,9 +758,9 @@ async def test_detector_redirect_not_followed() -> None:
 @pytest.mark.parametrize(
     "url", ["file:///etc/passwd", "ftp://127.0.0.1/x", "nonsense", "data:text/plain,x", ""]
 )
-async def test_detector_bad_scheme(url: str) -> None:
-    res = await HttpDetector(url=url, model="horizon", timeout_ms=1000).run(mk_windows(1))
-    assert res.errors == only("sidecar_error")
+def test_detector_bad_scheme(url: str) -> None:
+    with pytest.raises(ValueError):
+        HttpDetector(url=url, model="horizon", timeout_ms=1000)
 
 
 async def test_detector_timeout_and_deadline() -> None:
@@ -979,11 +982,18 @@ async def test_lone_surrogate_fails_closed_locally() -> None:
 async def test_never_throws_nonfinite_timeouts_and_foreign_errors() -> None:
     nan = float("nan")
     with serve(score_handler()) as srv:
+        # Task 002-13 (C-11): construction rejects these; the run-time guard still covers a later attribute assignment.
         for timeout in (nan, float("inf"), None, "x"):
-            det = HttpDetector(url=srv.url, model="m", timeout_ms=timeout)  # type: ignore[arg-type]
+            with pytest.raises(ValueError):
+                HttpDetector(url=srv.url, model="m", timeout_ms=timeout)  # type: ignore[arg-type]
+            with pytest.raises(ValueError):
+                SidecarTokenizer(url=srv.url, timeout_ms=timeout)  # type: ignore[arg-type]
+            det = HttpDetector(url=srv.url, model="m")
+            det.timeout_ms = timeout  # type: ignore[assignment]
             res = await det.run(mk_windows(1))
             assert res.errors == (DetectorError(source="sidecar:m", code="sidecar_timeout"),)
-            tok = SidecarTokenizer(url=srv.url, timeout_ms=timeout)  # type: ignore[arg-type]
+            tok = SidecarTokenizer(url=srv.url)
+            tok.timeout_ms = timeout  # type: ignore[assignment]
             await expect_code(tok.count_tokens_batch(["a"]), "tokenizer_timeout")
         det = HttpDetector(url=srv.url, model="m", timeout_ms=1000)
         for deadline in (nan, float("inf")):
@@ -1190,10 +1200,10 @@ async def test_url_hardening() -> None:
             f"http://127.0.0.1:{srv.port}/a\\b",
         ]
         for url in bad:
-            await expect_code(SidecarTokenizer(url=url, timeout_ms=1000).count_tokens_batch(["a"]), "tokenizer_error")
-            res = await HttpDetector(url=url, model="m", timeout_ms=1000).run(mk_windows(1))
-            assert res.errors == (DetectorError(source="sidecar:m", code="sidecar_error"),), url
-        assert srv.requests == []
+            with pytest.raises(ValueError):
+                SidecarTokenizer(url=url, timeout_ms=1000)
+            with pytest.raises(ValueError):
+                HttpDetector(url=url, model="m", timeout_ms=1000)
 
 
 async def test_empty_token_query_strip_empty_batch_partial_timeout() -> None:
@@ -1236,14 +1246,17 @@ async def test_deadline_zero_is_deadline_exceeded_without_request() -> None:
 
 async def test_slow_dripped_body_bounded_by_total_timeout() -> None:
     with serve(lambda _r: Resp(drip=True)) as srv:
-        started = time.monotonic()
         det = HttpDetector(url=srv.url, model="horizon", timeout_ms=300)
-        assert (await det.run(mk_windows(1))).errors == only("sidecar_timeout")
-        await expect_code(
-            SidecarTokenizer(url=srv.url, timeout_ms=300).count_tokens_batch(["a"]),
-            "tokenizer_timeout",
+        # asyncio.wait_for is a hang guard: a real hang fails here instead of stalling the suite.
+        res = await asyncio.wait_for(det.run(mk_windows(1)), 60)
+        assert res.errors == only("sidecar_timeout")
+        await asyncio.wait_for(
+            expect_code(
+                SidecarTokenizer(url=srv.url, timeout_ms=300).count_tokens_batch(["a"]),
+                "tokenizer_timeout",
+            ),
+            60,
         )
-        assert time.monotonic() - started < 3
 
 
 async def test_trust_env_false_ignores_proxy_env(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -1259,7 +1272,7 @@ async def test_trust_env_false_ignores_proxy_env(monkeypatch: pytest.MonkeyPatch
 
 async def test_detector_id_sanitized_by_code_point() -> None:
     assert HttpDetector(url="http://127.0.0.1:1", model="😀model").id == "sidecar:-model"
-    assert HttpDetector(url="http://127.0.0.1:1", model="😀" * 150).id == "sidecar:" + "-" * 100
+    assert HttpDetector(url="http://127.0.0.1:1", model="😀" * 128).id == "sidecar:" + "-" * 100
 
 
 async def test_offline_static_table_vectors() -> None:
@@ -1268,7 +1281,7 @@ async def test_offline_static_table_vectors() -> None:
             "\U00010940\U00010941\U00010942 x",
             "Hello, мир! 123_x",
             "ПриветЁ́ 日本語 한국어 ñandú",
-            "a　b c d\te",
+            "a　b c\u2028d\te",
             "😀😀 ok",
             "\u0085x\u001fy",
         ]
@@ -1319,3 +1332,58 @@ async def test_windows_recount_slices_bounded() -> None:
     assert sizes[0] == 100
     assert all(n <= 32 for n in sizes[1:])
     assert sum(sizes[1:]) == 100
+
+
+async def test_expected_model_sha256_mismatch_yields_error_and_no_findings() -> None:
+    """TC-E2E-02."""
+    a, b = "a" * 64, "b" * 64
+    with serve(score_handler(sha=b)) as srv:
+        det = HttpDetector(url=srv.url, model="m", timeout_ms=5000, expected_model_sha256=a)
+        res = await det.run(mk_windows(4), DetectOptions(threshold=0.5))
+        assert res.errors == (DetectorError(source="sidecar:m", code="sidecar_error"),)
+        assert res.findings == ()
+        assert res.window_meta == ()
+        assert res.model_sha256 is None
+    calls = 0
+
+    def flip(req: Req) -> Resp:
+        nonlocal calls
+        calls += 1
+        return score_handler(sha=a if calls == 1 else b)(req)
+
+    with serve(flip) as srv:
+        det = HttpDetector(url=srv.url, model="m", timeout_ms=5000, max_batch=2, expected_model_sha256=a)
+        res = await det.run(mk_windows(4), DetectOptions(threshold=0.0))
+        assert res.errors == (DetectorError(source="sidecar:m", code="sidecar_error"),)
+        assert res.findings == ()
+        assert res.window_meta == ()
+    with serve(score_handler(sha=a)) as srv:
+        det = HttpDetector(url=srv.url, model="m", timeout_ms=5000, expected_model_sha256=a)
+        res = await det.run(mk_windows(4), DetectOptions(threshold=0.5))
+        assert res.errors == ()
+        assert len(res.findings) == 1
+    with serve(tokenize_handler(word_offsets, sha=b)) as srv:
+        tok = SidecarTokenizer(url=srv.url, timeout_ms=5000, expected_model_sha256=a)
+        await expect_code(tok.count_tokens_batch(["a b"]), "tokenizer_error")
+        await expect_code(tok.split_to_token_chunks("a b", 1, 0), "tokenizer_error")
+    with serve(tokenize_handler(word_offsets, sha=a)) as srv:
+        tok = SidecarTokenizer(url=srv.url, timeout_ms=5000, expected_model_sha256=a)
+        assert (await tok.count_tokens_batch(["a b"])).counts == (4,)
+
+
+# ---------------------------------------------------------------------------
+# Task 002-13: HttpDetector construction checks for revision and max_tokens (AC-6.7).
+# ---------------------------------------------------------------------------
+
+
+def test_t13_http_detector_revision_and_max_tokens_checks() -> None:
+    base = {"url": "https://example.com", "model": "m"}
+    assert HttpDetector(**base, revision="r1", max_tokens=7).revision == "r1"
+    assert HttpDetector(**base, max_tokens=2**53 - 1).max_tokens == 2**53 - 1
+    assert HttpDetector(**base).revision == "m"
+    for revision in ("", "a\x1cb", "a\u2028b", "a\x85b", "a\rb", "a\u200bb", "x" * 129, "\ud83d", 1, True):
+        with pytest.raises(ValueError):
+            HttpDetector(**base, revision=revision)  # type: ignore[arg-type]
+    for max_tokens in (0, -1, 1.5, 1.0, float("nan"), float("inf"), 2**53, True, False, "5", None):
+        with pytest.raises(ValueError):
+            HttpDetector(**base, max_tokens=max_tokens)  # type: ignore[arg-type]

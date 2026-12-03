@@ -2,23 +2,34 @@
 
 from __future__ import annotations
 
+from collections import OrderedDict
 from collections.abc import Iterator, Mapping
+import copy
+import gc
 import json
 import math
 import os
 from pathlib import Path
+import sys
 import threading
+import types
 from typing import Any
 
 import pytest
 
 from inguard._canonical import sha256_canonical
+from inguard import tool_policy as _tp
 from inguard.tool_policy import (
+    TOOL_POLICY_CACHE_MAX_ENTRIES,
     Approval,
     ApprovalResult,
     SessionLabels,
     ToolCall,
     ToolVerdict,
+    _clear_tool_policy_cache,
+    _reset_tool_policy_stats,
+    _tool_policy_cache_entries,
+    _tool_policy_stats,
     check,
     verify_approval,
 )
@@ -690,3 +701,566 @@ def test_differential_fuzz_schema_verdicts_match_node_runtime() -> None:
     # Non-vacuity: the generator must exercise real allow/deny decisions, not just policy_invalid.
     assert counts.get("allow/r", 0) > 500, counts
     assert counts.get("deny/r", 0) > 500, counts
+
+
+# --------------------------------------------------------------------------------------
+# Task 002-31 (rule C-14, AD-8): digest-keyed compiled-policy cache. Counted work only: the
+# compile counter, never wall-clock.
+# --------------------------------------------------------------------------------------
+
+
+@pytest.fixture
+def fresh_cache() -> Iterator[None]:
+    _clear_tool_policy_cache()
+    _reset_tool_policy_stats()
+    yield
+    _clear_tool_policy_cache()
+
+
+def _compiles() -> int:
+    return _tool_policy_stats()["compile_count"]
+
+
+def _cache_policy(rule_id: str, verdict: str = "allow") -> dict[str, Any]:
+    return {
+        "schema": "inguard.tool_policy/1",
+        "on_policy_missing": "deny",
+        "tools": [{"id": rule_id, "match": "x", "verdict": verdict, "labels": ["B"]}],
+    }
+
+
+CALL_X = ToolCall("x", {})
+
+
+def test_002_31_unit_01_hundred_calls_compile_once(fresh_cache: None) -> None:
+    policy = _cache_policy("r")
+    for _ in range(100):
+        assert check(CALL_X, policy, CLEAN).verdict == "allow"
+    assert _compiles() == 1
+    assert len(_tool_policy_cache_entries()) == 1
+
+
+def test_002_31_unit_02_mutation_recompiles_equal_content_hits(fresh_cache: None) -> None:
+    policy = _cache_policy("r", "allow")
+    assert check(CALL_X, policy, CLEAN).verdict == "allow"
+    assert _compiles() == 1
+    policy["tools"][0]["verdict"] = "deny"
+    assert check(CALL_X, policy, CLEAN).verdict == "deny"
+    assert _compiles() == 2
+    # A fresh object equal to the old content: a hit on the old entry, verdict of the old content.
+    assert check(CALL_X, _cache_policy("r", "allow"), CLEAN).verdict == "allow"
+    assert _compiles() == 2
+    # Mutating after a call never changes the verdict of an earlier-cached content.
+    again = _cache_policy("r", "allow")
+    check(CALL_X, again, CLEAN)
+    again["tools"][0]["id"] = "changed"
+    assert check(CALL_X, _cache_policy("r", "allow"), CLEAN).rule_id == "r"
+    # The same object with alternating content is never served a stale entry.
+    for v in ("deny", "allow", "deny"):
+        policy["tools"][0]["verdict"] = v
+        assert check(CALL_X, policy, CLEAN).verdict == v
+    assert _compiles() == 2
+
+
+def test_002_31_unit_03_sixty_five_policies_evict_first_lru_order(fresh_cache: None) -> None:
+    assert TOOL_POLICY_CACHE_MAX_ENTRIES == 64
+    for i in range(65):
+        check(CALL_X, _cache_policy(f"r{i}"), CLEAN)
+    assert _compiles() == 65
+    assert len(_tool_policy_cache_entries()) == 64
+    check(CALL_X, _cache_policy("r0"), CLEAN)
+    assert _compiles() == 66  # the first was evicted; re-inserting it evicts r1
+    check(CALL_X, _cache_policy("r2"), CLEAN)
+    assert _compiles() == 66  # hit: r2 becomes the most recently used
+    check(CALL_X, _cache_policy("r-new"), CLEAN)  # evicts r3, the oldest now, not r2
+    assert _compiles() == 67
+    check(CALL_X, _cache_policy("r2"), CLEAN)
+    assert _compiles() == 67  # LRU, not FIFO (FIFO would have evicted r2 here)
+    check(CALL_X, _cache_policy("r3"), CLEAN)
+    assert _compiles() == 68  # r3 was evicted
+    check(CALL_X, _cache_policy("r1"), CLEAN)
+    assert _compiles() == 69  # r1 was evicted by the r0 re-insert
+    for i in range(300):
+        check(CALL_X, _cache_policy(f"bulk{i}"), CLEAN)
+    assert len(_tool_policy_cache_entries()) == 64
+
+
+class _FailingMapping(Mapping[str, Any]):
+    def __init__(self, inner: dict[str, Any], fail: str) -> None:
+        self._inner = inner
+        self._fail = fail
+
+    def __getitem__(self, key: str) -> Any:
+        if self._fail == "getitem":
+            raise RuntimeError("boom")
+        return self._inner[key]
+
+    def __iter__(self) -> Iterator[str]:
+        if self._fail == "iter":
+            raise RuntimeError("boom")
+        return iter(self._inner)
+
+    def __len__(self) -> int:
+        return len(self._inner)
+
+
+def test_002_31_unit_04_failing_mapping_denies_nothing_cached(fresh_cache: None) -> None:
+    nested = _cache_policy("r")
+    nested["tools"][0] = _FailingMapping(nested["tools"][0], "iter")
+    nan_policy = _cache_policy("r")
+    nan_policy["tools"][0]["labels"] = [math.nan]
+    cyclic = _cache_policy("r")
+    cyclic["self"] = cyclic
+    non_str_key = _cache_policy("r")
+    non_str_key[1] = "x"  # type: ignore[index]
+    for name, bad in (
+        ("iter", _FailingMapping(_cache_policy("r"), "iter")),
+        ("getitem", _FailingMapping(_cache_policy("r"), "getitem")),
+        ("nested", nested),
+        ("nan", nan_policy),
+        ("cycle", cyclic),
+        ("key", non_str_key),
+    ):
+        verdict = check(CALL_X, bad, CLEAN)  # never raises
+        assert (verdict.verdict, verdict.rule_id) == ("deny", "policy_invalid"), name
+        assert _compiles() == 0, name
+        assert _tool_policy_cache_entries() == [], name
+
+
+def test_002_31_failed_compile_is_not_cached(fresh_cache: None) -> None:
+    bad = _cache_policy("r")
+    bad["tools"][0]["deny_if"] = {"path": "$.a", "op": "matches", "value": "(a+)+$"}
+    for i in range(1, 4):
+        assert check(CALL_X, bad, CLEAN).rule_id == "policy_invalid"
+        assert _compiles() == i
+        assert _tool_policy_cache_entries() == []
+
+
+class _ChangingMapping(Mapping[str, Any]):
+    """Returns a different `id` on every read of the key `id`."""
+
+    def __init__(self) -> None:
+        self.reads = 0
+
+    def __getitem__(self, key: str) -> Any:
+        if key == "id":
+            self.reads += 1
+            return f"r{self.reads}"
+        return {"match": "x", "verdict": "allow", "labels": ["B"]}[key]
+
+    def __iter__(self) -> Iterator[str]:
+        return iter(("id", "match", "verdict", "labels"))
+
+    def __len__(self) -> int:
+        return 4
+
+
+def test_002_31_changing_value_is_read_once_per_call(fresh_cache: None) -> None:
+    rule = _ChangingMapping()
+    policy = _cache_policy("ignored")
+    policy["tools"] = [rule]
+    assert check(CALL_X, policy, CLEAN).rule_id == "r1"
+    assert rule.reads == 1
+    assert check(CALL_X, policy, CLEAN).rule_id == "r2"
+    assert rule.reads == 2
+    assert _compiles() == 2
+    assert check(CALL_X, _cache_policy("r1"), CLEAN).rule_id == "r1"
+    assert _compiles() == 2
+
+
+def _reachable(root: Any) -> list[Any]:
+    """Objects reachable from `root` through `gc.get_referents`, without code, types or modules."""
+    skip = (type, types.ModuleType, types.FunctionType, types.BuiltinFunctionType, types.CodeType, types.FrameType)
+    seen: dict[int, Any] = {}
+    stack = [root]
+    while stack:
+        node = stack.pop()
+        if id(node) in seen or isinstance(node, skip):
+            continue
+        seen[id(node)] = node
+        stack.extend(gc.get_referents(node))
+    return list(seen.values())
+
+
+def test_002_31_entry_retains_no_args_and_no_caller_object(fresh_cache: None) -> None:
+    policy = _cache_policy("r")
+    policy["tools"][0]["args_schema"] = {"type": "object", "properties": {"q": {"type": "string"}}}
+    policy["tools"][0]["deny_if"] = [{"path": "$.q", "op": "equals", "value": "POLICY-MARKER-31"}]
+    caller_ids = {id(o) for o in _reachable(policy) if isinstance(o, (dict, list))}
+    args = {"q": "ARGS-MARKER-31 document text", "nested": {"deep": ["ARGS-MARKER-31"]}}
+    arg_ids = {id(o) for o in _reachable(args) if isinstance(o, (dict, list))}
+    assert check(ToolCall("x", args), policy, CLEAN).verdict == "allow"
+    ((_, entry),) = _tool_policy_cache_entries()
+    assert set(vars(entry)) == {"rule_of_two", "rules"}
+    graph = _reachable(entry)
+    assert not [o for o in graph if id(o) in caller_ids], "entry references the caller's policy"
+    assert not [o for o in graph if id(o) in arg_ids], "entry references the caller's args"
+    strings = [o for o in graph if isinstance(o, str)]
+    assert any("POLICY-MARKER-31" in s for s in strings), "walk is not vacuous"
+    assert not any("ARGS-MARKER-31" in s for s in strings), "entry holds args text"
+    policy["tools"][0]["deny_if"][0]["value"] = "changed"
+    fresh = _cache_policy("r")
+    fresh["tools"][0]["args_schema"] = {"type": "object", "properties": {"q": {"type": "string"}}}
+    fresh["tools"][0]["deny_if"] = [{"path": "$.q", "op": "equals", "value": "POLICY-MARKER-31"}]
+    assert check(ToolCall("x", {"q": "POLICY-MARKER-31"}), fresh, CLEAN).verdict == "deny"
+
+
+def test_002_31_warm_and_cold_verdicts_equal_over_the_corpus(fresh_cache: None) -> None:
+    vectors = [v for v in CORPUS["check_vectors"] if "python" in v.get("runtimes", ["python"])]
+
+    def run(vec: dict[str, Any]) -> ToolVerdict:
+        labels = vec["session_labels"]
+        call = ToolCall(vec["call"]["tool"], _decode_nonfinite(vec["call"]["args"]))
+        sl = None if labels is None else SessionLabels(frozenset(labels))
+        return check(call, _resolve_policy(vec["policy_ref"]), sl)
+
+    cold = []
+    for vec in vectors:
+        _clear_tool_policy_cache()
+        cold.append(run(vec))
+    _clear_tool_policy_cache()
+    assert [run(v) for v in vectors] == cold
+    assert [run(v) for v in vectors] == cold
+
+
+class _AssertHeldLock:
+    """Lock wrapper that records whether it is held, and counts acquisitions."""
+
+    def __init__(self) -> None:
+        self._lock = threading.Lock()
+        self.held = False
+        self.acquisitions = 0
+
+    def __enter__(self) -> None:
+        self._lock.acquire()
+        self.held = True
+        self.acquisitions += 1
+
+    def __exit__(self, *exc: object) -> None:
+        self.held = False
+        self._lock.release()
+
+
+class _GuardedDict(OrderedDict[str, Any]):
+    """OrderedDict that fails any access made while the cache lock is not held."""
+
+    guard: _AssertHeldLock
+
+    def _check(self) -> None:
+        assert self.guard.held, "cache touched without the lock"
+
+    def get(self, key: str, default: Any = None) -> Any:
+        self._check()
+        return super().get(key, default)
+
+    def __setitem__(self, key: str, value: Any) -> None:
+        self._check()
+        super().__setitem__(key, value)
+
+    def move_to_end(self, key: str, last: bool = True) -> None:
+        self._check()
+        super().move_to_end(key, last)
+
+    def popitem(self, last: bool = True) -> tuple[str, Any]:
+        self._check()
+        return super().popitem(last)
+
+    def __len__(self) -> int:
+        if self.guard is not None:
+            self._check()
+        return super().__len__()
+
+    def items(self) -> Any:  # type: ignore[override]
+        self._check()
+        return super().items()
+
+    def clear(self) -> None:
+        self._check()
+        super().clear()
+
+
+def test_002_31_every_cache_access_holds_the_lock(fresh_cache: None, monkeypatch: pytest.MonkeyPatch) -> None:
+    lock = _AssertHeldLock()
+    guarded = _GuardedDict()
+    guarded.guard = lock
+    monkeypatch.setattr(_tp, "_POLICY_CACHE_LOCK", lock)
+    monkeypatch.setattr(_tp, "_POLICY_CACHE", guarded)
+    n = TOOL_POLICY_CACHE_MAX_ENTRIES + 5
+    # `check` swallows a failure inside the cache (fail closed), so the verdict is asserted too.
+    for i in range(n):  # misses: one get and one put each, plus evictions
+        assert check(CALL_X, _cache_policy(f"g{i}"), CLEAN).rule_id == f"g{i}"
+    assert lock.acquisitions == 2 * n
+    for i in range(n):  # cycling over n > bound entries: every call misses again, with a get and a put
+        assert check(CALL_X, _cache_policy(f"g{i}"), CLEAN).rule_id == f"g{i}"
+    assert lock.acquisitions == 4 * n
+    _tool_policy_cache_entries()
+    assert not lock.held
+
+
+def test_002_31_concurrent_checks_bounded_consistent_duplicates_harmless(fresh_cache: None) -> None:
+    """Threads hammer a few shared policy contents plus unique ones.
+
+    A duplicate compile (two threads missing on one digest at once) is allowed and harmless: it is
+    bounded by the thread count per digest, the first stored entry wins, and every verdict equals
+    the single-threaded one. No corruption, size never above the bound.
+    """
+    n_threads = 8
+    shared = [_cache_policy(f"s{i}", "deny" if i % 2 else "allow") for i in range(6)]
+    expected = {f"s{i}": ("deny" if i % 2 else "allow") for i in range(6)}
+    errors: list[BaseException] = []
+    barrier = threading.Barrier(n_threads)
+    old_interval = sys.getswitchinterval()
+    sys.setswitchinterval(1e-6)
+
+    def worker(n: int) -> None:
+        try:
+            barrier.wait()
+            for rnd in range(60):
+                for i, pol in enumerate(shared):
+                    v = check(CALL_X, {**pol, "tools": [dict(t) for t in pol["tools"]]}, CLEAN)
+                    assert (v.rule_id, v.verdict) == (f"s{i}", expected[f"s{i}"])
+                v = check(CALL_X, _cache_policy(f"u{n}-{rnd}"), CLEAN)
+                assert v.rule_id == f"u{n}-{rnd}"
+                assert len(_tool_policy_cache_entries()) <= TOOL_POLICY_CACHE_MAX_ENTRIES
+        except BaseException as exc:  # noqa: BLE001
+            errors.append(exc)
+
+    threads = [threading.Thread(target=worker, args=(n,)) for n in range(n_threads)]
+    try:
+        for t in threads:
+            t.start()
+        for t in threads:
+            t.join()
+    finally:
+        sys.setswitchinterval(old_interval)
+    assert errors == []
+    entries = _tool_policy_cache_entries()
+    assert len(entries) <= TOOL_POLICY_CACHE_MAX_ENTRIES
+    assert len({d for d, _ in entries}) == len(entries)
+    unique_calls = n_threads * 60
+    assert _compiles() <= unique_calls + len(shared) * n_threads  # duplicates bounded per digest
+    # Single-threaded results after the storm still equal the expected ones.
+    for i, pol in enumerate(shared):
+        assert check(CALL_X, pol, CLEAN).verdict == expected[f"s{i}"]
+
+
+def test_002_31_lone_surrogates_keep_head_verdicts_and_compile_uncached(fresh_cache: None) -> None:
+    """The schema accepts lone surrogates in `deny_fields` items and `deny_if` values; JCS rejects them."""
+    shapes: list[dict[str, Any]] = [
+        {"deny_fields": ["\ud800"]},
+        {"deny_if": {"path": "$.a", "op": "equals", "value": "\udc00", "when_missing": "ignore"}},
+        {"deny_if": {"path": "$.a", "op": "missing_item", "value": "\ud83d", "when_missing": "ignore"}},
+    ]
+    for extra in shapes:
+        _clear_tool_policy_cache()
+        _reset_tool_policy_stats()
+        policy = _cache_policy("r")
+        policy["tools"][0].update(extra)
+        for i in range(1, 4):
+            v = check(CALL_X, policy, CLEAN)
+            assert (v.verdict, v.rule_id) == ("allow", "r"), extra
+            assert _compiles() == i, extra  # compiled on every call
+            assert _tool_policy_cache_entries() == [], extra  # and never cached
+
+
+def test_002_31_key_covers_rule_of_two_and_schema(fresh_cache: None) -> None:
+    """A key over `tools` only would serve one policy's verdict to the other (fail-open)."""
+    tools = [{"id": "c", "match": "x", "verdict": "approve", "labels": ["C"]}]
+    off = {"schema": "inguard.tool_policy/1", "on_policy_missing": "deny", "tools": tools,
+           "rule_of_two": {"enabled": False, "downgrade_action": "approve"}}
+    on = {"schema": "inguard.tool_policy/1", "on_policy_missing": "deny", "tools": tools,
+          "rule_of_two": {"enabled": True, "downgrade_action": "deny"}}
+    tainted = SessionLabels(frozenset({"A"}))
+    for order in ((off, on), (on, off)):
+        _clear_tool_policy_cache()
+        _reset_tool_policy_stats()
+        got = [check(CALL_X, p, tainted).verdict for p in order]
+        assert got == ["approve" if p is off else "deny" for p in order]
+        assert _compiles() == 2
+    good = _cache_policy("r")
+    bogus = {**_cache_policy("r"), "schema": "bogus/9"}
+    for order in ((good, bogus), (bogus, good)):
+        _clear_tool_policy_cache()
+        _reset_tool_policy_stats()
+        got = [check(CALL_X, p, CLEAN).rule_id for p in order]
+        assert got == ["r" if p is good else "policy_invalid" for p in order]
+        assert _compiles() == 2  # the valid policy compiles once; the invalid one compiles and is never stored
+
+
+def test_002_31_key_is_canonical_key_order_does_not_matter(fresh_cache: None) -> None:
+    a = {"schema": "inguard.tool_policy/1", "on_policy_missing": "deny",
+         "tools": [{"id": "r", "match": "x", "verdict": "allow", "labels": ["B"]}]}
+    b = {"tools": [{"labels": ["B"], "verdict": "allow", "match": "x", "id": "r"}],
+         "on_policy_missing": "deny", "schema": "inguard.tool_policy/1"}
+    assert check(CALL_X, a, CLEAN).verdict == "allow"
+    assert check(CALL_X, b, CLEAN).verdict == "allow"
+    assert _compiles() == 1
+    assert len(_tool_policy_cache_entries()) == 1
+
+
+class _Str(str):
+    """`str` subclass whose hash and equality differ from its content."""
+
+    def __hash__(self) -> int:
+        return hash("ls")
+
+    def __eq__(self, other: object) -> bool:
+        return str.__eq__(self, other) or other == "ls"
+
+
+class _Int(int):
+    pass
+
+
+class _Float(float):
+    pass
+
+
+def test_002_31_snapshot_copies_scalars_and_keys_to_exact_types(fresh_cache: None) -> None:
+    policy = {
+        _Str("schema"): _Str("inguard.tool_policy/1"),
+        "on_policy_missing": "deny",
+        "tools": [{"id": _Str("rm"), "match": _Str("x"), "verdict": "allow", "labels": ["B"],
+                   "args_schema": {"type": "object", "maxProperties": _Int(5), "minProperties": _Float(0.0)}}],
+    }
+    v = check(CALL_X, policy, CLEAN)
+    assert v.verdict == "allow" and type(v.rule_id) is str and v.rule_id == "rm"  # not caller A's object
+    ((_, entry),) = _tool_policy_cache_entries()
+    bad = (_Str, _Int, _Float)
+    assert not [o for o in _reachable(entry) if type(o) in bad], "cache entry holds a caller scalar"
+    # No cross-caller poisoning: a plain equal policy is a hit and yields exact types and its own verdict.
+    plain = {"schema": "inguard.tool_policy/1", "on_policy_missing": "deny",
+             "tools": [{"id": "rm", "match": "x", "verdict": "allow", "labels": ["B"],
+                        "args_schema": {"type": "object", "maxProperties": 5, "minProperties": 0.0}}]}
+    v2 = check(CALL_X, plain, CLEAN)
+    assert (v2.rule_id, type(v2.rule_id)) == ("rm", str)
+    assert _compiles() == 1
+    # The liar hashes as "ls" but is "rm": its snapshot content decides, not its hash.
+    other = _cache_policy("ls")
+    assert check(CALL_X, other, CLEAN).rule_id == "ls"
+
+
+def test_002_31_caller_str_subclass_never_enters_the_cache(fresh_cache: None) -> None:
+    """The exact-type copy releases a caller `str` subclass at once; its finalizer may call `check`."""
+    finalized: list[str] = []
+    errors: list[BaseException] = []
+
+    class Finalized(str):
+        def __del__(self) -> None:
+            finalized.append("x")
+            try:
+                check(CALL_X, _cache_policy("from-del"), CLEAN)
+            except BaseException as exc:  # noqa: BLE001
+                errors.append(exc)
+
+    def run() -> None:
+        try:
+            pol = _cache_policy("victim")
+            pol["tools"][0]["id"] = Finalized("victim")
+            assert check(CALL_X, pol, CLEAN).rule_id == "victim"
+            del pol
+            assert finalized == ["x"], "a caller str subclass reached the cache"
+            for i in range(TOOL_POLICY_CACHE_MAX_ENTRIES + 2):
+                check(CALL_X, _cache_policy(f"e{i}"), CLEAN)
+        except BaseException as exc:  # noqa: BLE001
+            errors.append(exc)
+
+    t = threading.Thread(target=run, daemon=True)
+    t.start()
+    t.join(timeout=20)
+    if t.is_alive():  # free the main thread (fixture teardown) from the lock the stuck thread holds
+        _tp._POLICY_CACHE_LOCK = threading.Lock()  # only reached when the test already fails
+    assert not t.is_alive(), "deadlock: a finalizer ran under the cache lock"
+    assert errors == []
+    assert len(_tool_policy_cache_entries()) <= TOOL_POLICY_CACHE_MAX_ENTRIES
+
+
+def test_002_31_evicted_and_cleared_entries_are_dropped_outside_the_lock(
+    fresh_cache: None,
+) -> None:
+    """A finalizer that runs when an entry is released may call `check` (it takes the lock)."""
+    released: list[int] = []
+    errors: list[BaseException] = []
+
+    class Fake:
+        def __del__(self) -> None:
+            released.append(1)
+            try:
+                check(CALL_X, _cache_policy("from-del"), CLEAN)
+            except BaseException as exc:  # noqa: BLE001
+                errors.append(exc)
+
+    def run() -> None:
+        try:
+            for i in range(TOOL_POLICY_CACHE_MAX_ENTRIES + 3):  # three real evictions
+                _tp._cache_put(f"fake{i}", Fake())  # type: ignore[arg-type]
+            _clear_tool_policy_cache()  # the rest are dropped by the clear
+        except BaseException as exc:  # noqa: BLE001
+            errors.append(exc)
+
+    t = threading.Thread(target=run, daemon=True)
+    t.start()
+    t.join(timeout=20)
+    if t.is_alive():
+        _tp._POLICY_CACHE_LOCK = threading.Lock()  # only reached when the test already fails
+    assert not t.is_alive(), "deadlock: an entry was released while the cache lock was held"
+    assert errors == []
+    assert len(released) >= TOOL_POLICY_CACHE_MAX_ENTRIES + 3
+
+
+def test_002_31_every_single_field_change_is_a_new_key(fresh_cache: None) -> None:
+    """Any key over part of the policy fails: each one-field change must miss, compile, and equal a cold run."""
+    base: dict[str, Any] = {
+        "schema": "inguard.tool_policy/1",
+        "on_policy_missing": "deny",
+        "rule_of_two": {"enabled": True, "downgrade_action": "approve"},
+        "tools": [{
+            "id": "r", "match": "x", "verdict": "allow", "labels": ["B"], "deny_fields": ["f"],
+            "args_schema": {"type": "object"},
+            "deny_if": [{"path": "$.a", "op": "equals", "value": 1, "when_missing": "ignore"},
+                        {"args_schema_not": {"type": "object"}}],
+        }],
+    }
+    variants: list[tuple[str, Any]] = [
+        ("schema", "bogus/9"), ("on_policy_missing", "allow"), ("extra_top", 1),
+        ("rule_of_two.enabled", False), ("rule_of_two.downgrade_action", "deny"),
+        ("tools.0.id", "r2"), ("tools.0.match", "y"), ("tools.0.verdict", "deny"),
+        ("tools.0.labels", ["C"]), ("tools.0.deny_fields", ["g"]),
+        ("tools.0.args_schema", {"type": "object", "required": ["a"]}),
+        ("tools.0.deny_if.0.path", "$.b"), ("tools.0.deny_if.0.op", "missing_item"),
+        ("tools.0.deny_if.0.value", 2), ("tools.0.deny_if.0.when_missing", "deny"),
+        ("tools.0.deny_if.1.args_schema_not", {"type": "object", "required": ["a"]}),
+        ("tools.0.extra_rule", 1),
+    ]
+    _clear_tool_policy_cache()
+    _reset_tool_policy_stats()
+    assert check(CALL_X, base, CLEAN).rule_id == "r"  # the base policy is valid and gets cached
+    assert len(_tool_policy_cache_entries()) == 1
+    for path, value in variants:
+        variant = copy.deepcopy(base)
+        *parents, leaf = path.split(".")
+        node: Any = variant
+        for p in parents:
+            node = node[int(p)] if p.isdigit() else node[p]
+        node[int(leaf) if leaf.isdigit() else leaf] = value
+        check(CALL_X, base, CLEAN)  # base cached
+        before = _compiles()
+        warm = check(CALL_X, variant, CLEAN)
+        assert _compiles() == before + 1, f"{path}: served from the base entry"
+        _clear_tool_policy_cache()
+        assert check(CALL_X, variant, CLEAN) == warm, path
+
+
+class _IdKey(str):
+    def __hash__(self) -> int:
+        return id(self)
+
+    def __eq__(self, other: object) -> bool:
+        return self is other
+
+
+def test_002_31_content_equal_keys_are_rejected_not_merged(fresh_cache: None) -> None:
+    rule = {_IdKey("id"): "r1", _IdKey("id"): "r2", "match": "x", "verdict": "allow", "labels": ["B"]}
+    v = check(CALL_X, {**_cache_policy("r"), "tools": [rule]}, CLEAN)
+    assert (v.verdict, v.rule_id) == ("deny", "policy_invalid")
+    assert check(ToolCall("x", {_IdKey("a"): 1, _IdKey("a"): 2}), _cache_policy("r"), CLEAN).rule_id == "invalid_args"

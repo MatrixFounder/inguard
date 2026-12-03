@@ -26,6 +26,8 @@ const ACTION_RANK: Readonly<Record<Action, number>> = Object.freeze({
   stop: 4,
 });
 
+// `detector_error` (AD-2) is deliberately NOT here: it is an A1 code, so `on_detector_error` and
+// `channel_error_overrides` can relax it like any other detector failure.
 const ALWAYS_HOLD: ReadonlySet<string> = new Set([
   'policy_missing',
   'policy_invalid',

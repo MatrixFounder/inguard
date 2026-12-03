@@ -43,6 +43,11 @@ class TokenizerError(RuntimeError):
         super().__init__(code if message is None else message)
         self.code: TokenizerErrorCode = code
 
+    def __reduce__(self) -> tuple[type, tuple[str, str], dict[str, object] | None]:
+        # Pickle / copy: `args` holds only the message, but `__init__` takes the code first. The
+        # instance state (`code`, `__notes__`, extra attributes) travels as BaseException's default does.
+        return (type(self), (self.code, str(self)), self.__dict__ or None)
+
 
 @dataclass(frozen=True)
 class TokenCountBatchResult:
@@ -110,6 +115,8 @@ class DetectOptions:
     threshold: float | None = None
     deadline_ms: int | None = None
     retry: DetectRetryContext | None = None
+    max_units: int | None = None
+    """Max consecutive units a judge quote may span (`{{MAX_UNITS}}` of `wi63-v2`); wired by Task 002-14."""
 
 
 @dataclass(frozen=True)
@@ -127,7 +134,7 @@ class Detector(Protocol):
 
     @property
     def id(self) -> str:
-        """Stable detector identifier (e.g. `'sidecar:horizon'`, `'judge:wi63-v1'`)."""
+        """Stable detector identifier (e.g. `'sidecar:horizon'`, `'judge:wi63-v2'`)."""
         ...
 
     @property

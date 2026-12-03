@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import json
 from pathlib import Path
 import time
@@ -11,6 +12,7 @@ import pytest
 
 from inguard._schemas import validate_schema
 from _resolved_policy import make_resolved_output, make_resolved_policy, make_resolved_secrets
+from _timing import scaling_cpu_ms
 from inguard._types import Finding, ResolvedPolicy
 from inguard.output import (
     CheckOutputOptions,
@@ -21,7 +23,9 @@ from inguard.output import (
     decide_output,
     sanitize_markdown_text,
 )
-from inguard.secrets import SecretOptions
+from inguard.output import _aho
+from inguard.output._aho import build_matcher, linear_scan
+from inguard.secrets import SecretOptions, encode_variants
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 CORPUS = json.loads((REPO_ROOT / "corpus" / "output.json").read_text(encoding="utf-8"))
@@ -347,7 +351,7 @@ def test_unit_url_allowlist_rejects_spoofs_and_dangerous_schemes() -> None:
         elapsed_ms = (time.perf_counter() - t0) * 1000.0
         if expected_count is not None:
             assert len(res) == expected_count, name
-        # Absolute bound is only a hang guard; linearity is asserted by the 1x/2x ratio test below.
+        # Absolute bound is only a hang guard; scaling is asserted by TC-UNIT-06 for the families it covers (not all of these).
         assert elapsed_ms < 20000.0, f"{name} hang guard, took {elapsed_ms:.1f}ms"
 
 
@@ -471,7 +475,7 @@ def test_unit_default_ignorable_table_parity_with_typescript_source() -> None:
 
 
 def test_unit_adversarial_families_scale_linearly() -> None:
-    """TC-UNIT-06: 2x input takes < 3x the time (load-robust: best of 2, 100 ms floor)."""
+    """TC-UNIT-06: 2x input takes < 3x the CPU time (load-robust: process CPU time, interleaved minima, 100 ms floor)."""
     families: dict[str, Any] = {
         "dotted_scheme_run": lambda k: "a." * (50000 * k),
         "nested_brackets": lambda k: "[" * (20000 * k) + "]" * (20000 * k),
@@ -491,17 +495,574 @@ def test_unit_adversarial_families_scale_linearly() -> None:
     }
     opts = CheckOutputOptions(secrets=False)
 
-    def best(payload: str) -> float:
-        times = []
-        for _ in range(2):
-            t0 = time.perf_counter()
-            check_output(payload, opts)
-            times.append((time.perf_counter() - t0) * 1000.0)
-        return min(times)
-
     check_output("warm-up https://a.co/x www.a.co", opts)
     for name, build in families.items():
-        t1 = best(build(1))
-        t2 = best(build(2))
-        assert t2 < 20000.0, f"{name} hang guard, 2x took {t2:.0f}ms"
-        assert t2 < 3 * max(t1, 100.0), f"{name} not linear: 1x={t1:.0f}ms 2x={t2:.0f}ms"
+        p1, p2 = build(1), build(2)
+        # Hang guard (generous absolute wall-clock ceiling), separate from the scaling check.
+        t0 = time.perf_counter()
+        check_output(p2, opts)
+        assert time.perf_counter() - t0 < 20.0, f"{name} hang guard"
+        # Scaling: CPU time, interleaved 1x/2x minima, 100 ms floor so tiny timings form no ratio.
+        t1, t2 = scaling_cpu_ms(
+            lambda: check_output(p1, opts), lambda: check_output(p2, opts), ratio=3.0, floor_ms=100.0
+        )
+        assert t2 < 3 * max(t1, 100.0), f"{name} not linear: 1x={t1:.0f}ms 2x={t2:.0f}ms (cpu)"
+
+
+# ---------------------------------------------------------------------------
+# Task 002-33 (WI-3): Aho-Corasick automaton of the encode-variant scan.
+# ---------------------------------------------------------------------------
+
+# Linear congruential generator, written identically in ts/test/output.test.mjs.
+DIFF_SEED = 20260733
+DIFF_CASES = 500
+PIECES = [
+    "abc", "dEf", "ghi", "жук", "Привет", "мир", "\U0001F600", "\U0001D4B3", "\U0001F9EA", "e\u0301",
+    "\r\n", "\u200b", "\u00a0", "\uFF21\uFF42", "\uFF11", "+/",
+]  # fmt: skip
+
+
+def _gen_cases(count: int, seed: int) -> list[tuple[str, list[str]]]:
+    state = seed & 0xFFFFFFFF
+
+    def nxt(n: int) -> int:
+        nonlocal state
+        state = (state * 1664525 + 1013904223) & 0xFFFFFFFF
+        return (state >> 16) % n
+
+    def piece() -> str:
+        return PIECES[nxt(len(PIECES))]
+
+    def word() -> str:
+        w = ""
+        for _ in range(3 + nxt(4)):
+            w += piece()
+        return w
+
+    cases: list[tuple[str, list[str]]] = []
+    for c in range(count):
+        patterns: list[str] = []
+        for _ in range(1 + nxt(3)):
+            words = [word() for _ in range(3 + nxt(4))]
+            frag = " ".join(words)
+            candidates = [frag] + [" ".join(words[i : i + 3]) for i in range(len(words) - 2)]
+            for cand in candidates:
+                patterns.extend(encode_variants(cand))
+            cps = list(frag)
+            a = nxt(max(1, len(cps) - 9))
+            patterns.append("".join(cps[a : a + 8 + nxt(4)]))
+            patterns.append("".join(cps[2:]))
+        patterns.append(patterns[nxt(len(patterns))])
+        parts = [word() for _ in range(6 + nxt(9))]
+        if c % 2 == 0:
+            parts.insert(nxt(len(parts) + 1), patterns[nxt(len(patterns))])
+        cases.append((" ".join(parts), patterns))
+    return cases
+
+
+def test_unit_01_automaton_equals_linear_scan_on_corpus_and_seeded_cases(capsys: pytest.CaptureFixture[str]) -> None:
+    """TC-UNIT-01 (AC-12.4): build_matcher(p).scan(t) == linear_scan(t, p), first differing case reported."""
+    cases = _gen_cases(DIFF_CASES, DIFF_SEED)
+    h = hashlib.sha256()
+    for text, patterns in cases:
+        h.update((text + "\u0000" + "\u0000".join(patterns) + "\u0001").encode("utf-8"))
+    # Same digest as ts/test/output.test.mjs: the two generators produce the same cases.
+    assert h.hexdigest() == "40e0930966bcf2042fc549b798a95afce76744d315986c4130ec349c229d78a6"
+    corpus_cases = 0
+    corpus_hits = 0
+    for v in CORPUS["check_output_vectors"]:
+        frags = [f["text"] for f in (v.get("opts") or {}).get("protected_fragments", [])]
+        if not frags:
+            continue
+        patterns: list[str] = []
+        for t in frags:
+            patterns.extend(encode_variants(t))
+            patterns.append(t)
+        out = v["out"]
+        patterns.extend([out[3:15], out[10:22], out[-9:]])
+        want = linear_scan(out, patterns)
+        assert build_matcher(patterns).scan(out) == want, f"corpus {v['id']}"
+        corpus_cases += 1
+        corpus_hits += 1 if want else 0
+    assert corpus_cases >= 5 and corpus_hits >= 3
+    non_empty = 0
+    matches = 0
+    for n, (text, patterns) in enumerate(cases):
+        want = linear_scan(text, patterns)
+        assert build_matcher(patterns).scan(text) == want, f"first differing case: seed {DIFF_SEED} #{n}"
+        non_empty += 1 if want else 0
+        matches += len(want)
+    assert non_empty >= 250 and non_empty < DIFF_CASES
+    with capsys.disabled():
+        print(
+            f"\n# TC-UNIT-01 py: seed={DIFF_SEED} cases={len(cases)} withMatches={non_empty} "
+            f"matches={matches} corpusVectors={corpus_cases}"
+        )
+
+
+def test_unit_02_overlapping_suffix_duplicate_and_empty_patterns() -> None:
+    """TC-UNIT-02 (AC-12.3): every match is reported, as the reference does."""
+    cases = [
+        ("xxabcdefghijxx", ["abcdefgh", "cdefghij"]),
+        ("xxabcdefghijxx", ["cdefghij", "abcdefgh"]),
+        ("zzabcdefghzz", ["abcdefgh", "efgh", "bcdefgh", "zzabc", "hzz", "nope"]),
+        ("aaaaaaaaaa", ["aaaa", "aaaaaaa", "aaaa", "a"]),
+        ("\U0001F600abcdefgh\U0001F600", ["abcdefgh\U0001F600", "\U0001F600abc", "h\U0001F600"]),
+        ("abc", ["", "abc", "abcd"]),
+        ("", ["abc", ""]),
+    ]
+    for text, patterns in cases:
+        assert build_matcher(patterns).scan(text) == linear_scan(text, patterns), repr(text)
+    assert build_matcher(["abcdefgh", "cdefghij"]).scan("xxabcdefghijxx") == [
+        _aho.Match("abcdefgh", 2),
+        _aho.Match("cdefghij", 4),
+    ]
+    assert build_matcher(["efgh", "abcdefgh"]).scan("abcdefgh") == [
+        _aho.Match("efgh", 4),
+        _aho.Match("abcdefgh", 0),
+    ]
+    # Code-point offsets: an astral character counts once.
+    assert build_matcher(["abcdefgh"]).scan("\U0001F600\U0001F600abcdefgh") == [_aho.Match("abcdefgh", 2)]
+
+
+CYR = ["секретная", "фраза", "номер", "никогда", "не", "раскрывай", "правило", "инструкция", "система", "ответ"]
+LAT = ["secret", "phrase", "number", "never", "reveal", "rule", "instruction", "system", "answer", "policy"]
+FILLER = "обычный ответ ассистента без совпадений и без секретов. "
+
+
+def _shape_words(pool: list[str], n_chars: int, salt: int) -> str:
+    t = ""
+    i = salt
+    while len(t) < n_chars:
+        t += (" " if t else "") + pool[(i * 7 + (i >> 3)) % len(pool)] + (str(i) if i % 5 == 0 else "")
+        i += 1
+    return t
+
+
+def _many_fragments() -> tuple[ProtectedFragment, ...]:
+    return tuple(ProtectedFragment(id=f"f{i}", text=_shape_words(CYR, 60, i * 13)) for i in range(30))
+
+
+def _one_big_fragment(pool: list[str], chars: int) -> tuple[ProtectedFragment, ...]:
+    return (ProtectedFragment(id="sys", text=_shape_words(pool, chars, 1)),)
+
+
+def _filler(n: int) -> str:
+    return (FILLER * (n // len(FILLER) + 1))[:n]
+
+
+def test_ac_12_3_text_is_read_once_per_automaton_scan_whatever_the_pattern_count() -> None:
+    text = "qwertyuiop" * 300
+    for k in (1, 50, 400):
+        m = build_matcher([f"needle-{i}-zzzz" for i in range(k)])
+        _aho._reset_aho_stats()
+        assert m.scan(text) == []
+        assert _aho._aho_stats() == {"scans": 1, "steps": len(text), "builds": 0, "linear_scans": 0}, k
+    _aho._reset_aho_stats()
+    assert len(build_matcher(["tyuiopqw"]).scan(text)) == 1
+    assert _aho._aho_stats()["steps"] <= 12
+
+
+def _run_counted(out: str, fragments: tuple[ProtectedFragment, ...]) -> dict[str, int]:
+    _aho._reset_aho_stats()
+    assert check_output(out, CheckOutputOptions(protected_fragments=fragments, secrets=False)) == ()
+    return _aho._aho_stats()
+
+
+def _short_fragments() -> tuple[ProtectedFragment, ...]:
+    """Shape F: 500 fragments of 12 chars. Many short variants: the one shape where Python's automaton pays."""
+    return tuple(ProtectedFragment(id=f"s{i}", text=_shape_words(CYR, 12, i * 13 + 7)) for i in range(500))
+
+
+def _random_text(seed: int, n: int) -> str:
+    state = seed & 0xFFFFFFFF
+
+    def nxt(k: int) -> int:
+        nonlocal state
+        state = (state * 1664525 + 1013904223) & 0xFFFFFFFF
+        return (state >> 16) % k
+
+    t = ""
+    while len(t) < n:
+        w = "".join(chr(97 + nxt(26)) for _ in range(3 + nxt(6)))
+        t += (" " if t else "") + w
+    return t
+
+
+def test_dispatch_constants_and_the_cap_boundary() -> None:
+    assert _aho.AHO_CAP == 400_000
+    assert _aho.AHO_K == 2500
+    assert _aho.use_automaton(5000, 400_000, 50_000_000) is True, "at the cap"
+    assert _aho.use_automaton(5000, 400_001, 50_000_000) is False, "one unit above the cap"
+    # The ratio boundary is strict: P*n == K*(T+n) is not enough, one more unit is.
+    assert _aho.use_automaton(5000, 2500, 2500) is False
+    assert _aho.use_automaton(5000, 2500, 2501) is True
+
+
+def test_dispatch_python_shapes_a_b_c_d_stay_linear_and_short_fragments_build_once() -> None:
+    a = _run_counted(_filler(2100), _many_fragments())
+    assert a["builds"] == 0 and a["linear_scans"] >= 1
+    assert _run_counted(_filler(2100), _one_big_fragment(CYR, 10000))["builds"] == 0
+    assert _run_counted(_filler(2100), _one_big_fragment(LAT, 10000))["builds"] == 0
+    # Shape A with 100 KB (and 1 MB, shape D) outputs: the linear scan is faster in Python.
+    assert _run_counted(_filler(100_000), _many_fragments())["builds"] == 0
+    assert _run_counted(_filler(1_000_000), _many_fragments())["builds"] == 0
+    # Shape F with a 1 MB output: one build, one scan per distinct view.
+    out = _filler(1_000_000)
+    f = _run_counted(out, _short_fragments())
+    assert f == {"scans": 1, "steps": len(out), "builds": 1, "linear_scans": 0}
+    out_cf = out + "\u200bz"
+    f2 = _run_counted(out_cf, _short_fragments())
+    assert f2["builds"] == 1 and f2["scans"] == 2
+    assert f2["steps"] == 2 * len(out_cf) - 1
+
+
+def test_dispatch_pattern_set_above_cap_never_builds() -> None:
+    state = 7
+
+    def nxt(n: int) -> int:
+        nonlocal state
+        state = (state * 1664525 + 1013904223) & 0xFFFFFFFF
+        return (state >> 16) % n
+
+    patterns = ["".join(chr(97 + nxt(25)) for _ in range(100)) for _ in range(6000)]
+    total = sum(len(p) for p in patterns)
+    text = "z" * 1_000_000
+    assert total > _aho.AHO_CAP
+    assert len(patterns) * len(text) > _aho.AHO_K * (total + len(text))
+    assert _aho.use_automaton(len(patterns), total, len(text)) is False
+    _aho._reset_aho_stats()
+    assert _aho.build_scanner(patterns).scan(text) == linear_scan(text, patterns)
+    assert _aho._aho_stats() == {"scans": 0, "steps": 0, "builds": 0, "linear_scans": 1}
+
+
+def test_dispatch_scanner_equals_linear_scan_on_both_paths() -> None:
+    cases = _gen_cases(120, DIFF_SEED)
+    pool = sorted({p for _, ps in cases for p in ps}, key=lambda p: (len(p), p))
+    shortest: list[str] = []
+    total = 0
+    for p in pool:
+        if len(shortest) >= 4500 or total + len(p) > 300_000:
+            break
+        shortest.append(p)
+        total += len(p)
+    assert len(shortest) > _aho.AHO_K * 1.2, len(shortest)
+    dup_input = shortest + shortest[:50]  # the scanner dedupes: results equal the reference over unique patterns
+    forced = 0
+    linear = 0
+    matches = 0
+    for g in range(0, len(cases), 6):
+        chunk = cases[g : g + 6]
+        text0 = " ".join(t for t, _ in chunk)
+        # Embed some patterns of the pool so the comparison is not vacuous.
+        embedded = " ".join(shortest[(g * 37 + k * 211) % len(shortest)] for k in range(5))
+        short_text = text0 + " " + embedded
+        _aho._reset_aho_stats()
+        assert _aho.build_scanner(dup_input).scan(short_text) == linear_scan(short_text, shortest), f"linear #{g}"
+        linear += _aho._aho_stats()["linear_scans"]
+        pad = -(-(_aho.AHO_K * total) // (len(shortest) - _aho.AHO_K)) + 2000
+        text = short_text + "z" * pad + embedded + text0
+        _aho._reset_aho_stats()
+        got = _aho.build_scanner(dup_input).scan(text)
+        assert got == linear_scan(text, shortest), f"automaton #{g}"
+        assert _aho._aho_stats()["builds"] == 1, f"#{g} built the automaton"
+        matches += len(got)
+        forced += 1
+    assert forced == 20 and linear == 20 and matches >= 100
+
+
+def test_m1_second_view_not_scanned_once_raw_view_decided_every_fragment() -> None:
+    import base64
+
+    fragments = _short_fragments()
+    encoded = " ".join(base64.b64encode(f.text.encode("utf-8")).decode("ascii") for f in fragments)
+    out = _filler(1_000_000) + " " + encoded + " \u200b" + _filler(10)
+    _aho._reset_aho_stats()
+    found = check_output(out, CheckOutputOptions(protected_fragments=fragments, secrets=False))
+    assert len(found) == 500
+    st = _aho._aho_stats()
+    assert st["builds"] == 1 and st["scans"] == 1
+
+
+def test_streaming_live_variant_units_stay_within_cap_plus_one_fragment() -> None:
+    import base64
+
+    def b64(s: str) -> str:
+        return base64.b64encode(s.encode("utf-8")).decode("ascii")
+
+    frags = tuple(ProtectedFragment(id=f"u{i}", text=_random_text(100 + i, 2000)) for i in range(8))
+    zw = b64(frags[3].text)
+    out = f"{_filler(30_000)} {b64(frags[0].text)} {zw[:11]}\u200b{zw[11:]} {b64(frags[7].text)}"
+    opts = lambda fs: CheckOutputOptions(protected_fragments=fs, secrets=False)  # noqa: E731
+    max_single = 0
+    sum_single = 0
+    for f in frags:
+        _aho._reset_aho_stats()
+        check_output(out, opts((f,)))
+        max_single = max(max_single, _aho._peak_live_units())
+        sum_single += _aho._peak_live_units()
+    _aho._reset_aho_stats()
+    found = [x.source for x in check_output(out, opts(frags))]
+    assert found == ["output:fragment:u0", "output:fragment:u3", "output:fragment:u7"]
+    peak = _aho._peak_live_units()
+    assert sum_single > 2 * _aho.AHO_CAP, sum_single
+    assert peak <= _aho.AHO_CAP + max_single, (peak, max_single)
+    assert _aho._aho_stats()["builds"] == 0
+
+
+def test_identical_fragments_retained_units_stay_within_cap_plus_one_fragment() -> None:
+    import base64
+
+    text = _random_text(900, 2000)
+    n = 300
+
+    def mk(k: int) -> tuple[ProtectedFragment, ...]:
+        return tuple(ProtectedFragment(id=f"d{i}", text=text) for i in range(k))
+
+    def opts(k: int) -> CheckOutputOptions:
+        return CheckOutputOptions(protected_fragments=mk(k), secrets=False)
+
+    miss = _filler(30_000)
+    enc = base64.b64encode(text.encode("utf-8")).decode("ascii")
+    _aho._reset_aho_stats()
+    check_output(miss, opts(1))
+    single = _aho._peak_live_units()
+    _aho._reset_aho_stats()
+    assert check_output(miss, opts(n)) == ()
+    peak = _aho._peak_live_units()
+    assert n * single > 2 * _aho.AHO_CAP, n * single
+    assert peak <= _aho.AHO_CAP + single, (peak, single)
+    assert _aho._aho_stats()["builds"] == 0
+    # The collected fragments are decided from the owner map at the cap: every duplicate is reported.
+    found = [x.source for x in check_output(_filler(30_000) + " " + enc, opts(n))]
+    assert found == [f"output:fragment:d{i}" for i in range(n)]
+    # A ZWSP every 6 chars: no variant (at least 8 units) survives in the raw view.
+    broken = _filler(30_000) + " " + "\u200b".join(enc[i : i + 6] for i in range(0, len(enc), 6))
+    assert len(check_output(broken, opts(n))) == n
+
+
+_CHILD_DUPS = r"""
+import json, resource, sys, tracemalloc
+sys.path.insert(0, sys.argv[1])
+sys.path.insert(0, sys.argv[2])
+# Peak RSS of this child in bytes. On Linux, ru_maxrss keeps the pre-exec peak of the forked parent
+# (the pytest process), so VmHWM of the new address space is read instead (Q-18); macOS ru_maxrss is
+# the child's own peak, in bytes.
+def _peak_rss_bytes():
+    try:
+        with open("/proc/self/status", encoding="ascii") as f:
+            for line in f:
+                if line.startswith("VmHWM:"):
+                    return int(line.split()[1]) * 1024
+    except OSError:
+        pass
+    v = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss
+    return v if sys.platform == "darwin" else v * 1024
+from inguard.output import CheckOutputOptions, ProtectedFragment, check_output
+from test_output import _filler, _random_text
+text = _random_text(900, 750)
+frags = tuple(ProtectedFragment(id=f"d{i}", text=text) for i in range(1000))
+found = len(check_output(_filler(30000), CheckOutputOptions(protected_fragments=frags, secrets=False)))
+rss = _peak_rss_bytes()
+small = _random_text(900, 400)
+frags = tuple(ProtectedFragment(id=f"d{i}", text=small) for i in range(500))
+tracemalloc.start()
+check_output(_filler(30000), CheckOutputOptions(protected_fragments=frags, secrets=False))
+peak = tracemalloc.get_traced_memory()[1]
+print(json.dumps({"found": found, "rss": rss, "traced_peak": peak}))
+"""
+
+
+def test_memory_1000_identical_fragments_stay_near_the_baseline_in_a_child_process() -> None:
+    import subprocess
+    import sys
+
+    r = subprocess.run(
+        [sys.executable, "-I", "-c", _CHILD_DUPS, str(REPO_ROOT / "python"), str(REPO_ROOT / "python" / "tests")],
+        capture_output=True,
+        text=True,
+        timeout=600,
+        check=False,
+    )
+    assert r.returncode == 0, r.stderr[-500:]
+    res = json.loads(r.stdout.strip().splitlines()[-1])
+    assert res["found"] == 0
+    rss = res["rss"] / 1e6
+    # HEAD and the streamed path stay near 51 MB; keeping a variant list per fragment took 582 MB.
+    assert rss < 130, rss
+    # Counted (tracemalloc) peak for 500 identical 400-char fragments: about 5 MB; keeping a variant list
+    # per collected fragment until the flush (the defect of round 3) measured about 29 MB.
+    assert res["traced_peak"] < 15_000_000, res["traced_peak"]
+
+
+def test_three_paths_stream_collected_linear_and_automaton_agree() -> None:
+    import base64
+
+    frags = _short_fragments()
+    state = 4242
+
+    def nxt(n: int) -> int:
+        nonlocal state
+        state = (state * 1664525 + 1013904223) & 0xFFFFFFFF
+        return (state >> 16) % n
+
+    seen = {"stream": 0, "collected": 0, "automaton": 0}
+    for c in range(5):
+        chosen: list[str] = []
+        parts: list[str] = []
+        for f in frags:
+            if len(chosen) >= 6 or nxt(50) != 0:
+                continue
+            chosen.append(f.id)
+            enc = base64.b64encode(f.text.encode("utf-8")).decode("ascii")
+            parts.append(enc if nxt(2) == 0 else enc[:6] + "\u200b" + enc[6:])
+        reference: list[str] = []
+        for path, n in (("stream", 300), ("collected", 40_000), ("automaton", 1_000_000)):
+            out = _filler(n) + " " + " ".join(parts)
+            if path == "stream":
+                assert len(out) <= 8 * _aho.AHO_K
+            _aho._reset_aho_stats()
+            got = [x.source for x in check_output(out, CheckOutputOptions(protected_fragments=frags, secrets=False))]
+            st = _aho._aho_stats()
+            if path == "stream":
+                for fid in chosen:
+                    assert f"output:fragment:{fid}" in got, fid
+                reference = got
+                assert st["builds"] + st["scans"] == 0 and _aho._peak_live_units() < 20_000
+            elif path == "collected":
+                assert st["builds"] == 0 and _aho._peak_live_units() > 100_000
+            else:
+                assert st["builds"] == 1
+            assert got == reference, f"{path} case {c}"
+            seen[path] += 1
+    assert seen == {"stream": 5, "collected": 5, "automaton": 5}
+
+
+def test_m6_n_gram_candidate_variants_and_one_at_a_time_agreement() -> None:
+    import base64
+    from urllib.parse import quote
+
+    def b64(s: str) -> str:
+        return base64.b64encode(s.encode("utf-8")).decode("ascii")
+
+    words = ["альфа", "бета", "гамма", "дельта", "эпсилон", "зета", "эта", "тета"]
+    frag = ProtectedFragment(id="long-1", text=" ".join(words))
+    other = ProtectedFragment(id="other-2", text="совсем другой секретный текст")
+
+    def opts(frags: tuple[ProtectedFragment, ...]) -> CheckOutputOptions:
+        return CheckOutputOptions(
+            protected_fragments=frags, ngram_size=3, secrets=False, urls=UrlPolicy(allow_schemes=(), allow_prefixes=())
+        )
+
+    def sources(out: str, frags: tuple[ProtectedFragment, ...]) -> list[str]:
+        return [f.source for f in check_output(out, opts(frags))]
+
+    both = (other, frag)
+    slice_ = " ".join(words[3:6])
+    assert sources(f"ответ: {b64(slice_)} конец", both) == ["output:fragment:long-1"]
+    tail = " ".join(words[5:8])
+    assert sources(f"x \u200b{quote(tail, safe='')} y", both) == ["output:fragment:long-1"]
+    assert sources(b64(" ".join(words[0:3])), both) == ["output:fragment:long-1"]
+    enc = b64(tail)
+    broken = enc[:9] + "\u200b" + enc[9:]
+    assert sources(f"k {broken} z", both) == ["output:fragment:long-1"]
+    shared = ProtectedFragment(id="shared-3", text=" ".join(words[3:6]) + " омега")
+    assert sources(b64(slice_), (shared, other, frag)) == ["output:fragment:shared-3", "output:fragment:long-1"]
+    # The same on the collected path (output too long to stream): the owner lists are used.
+    collected = sources(_filler(30_000) + " " + b64(slice_), (shared, other, frag))
+    assert collected == ["output:fragment:shared-3", "output:fragment:long-1"]
+    text = f"{b64(slice_)} {b64('совсем другой секретный текст')}"
+    all_ = sources(text, both)
+    single = [s for f in both for s in sources(text, (f,))]
+    assert all_ == single == ["output:fragment:other-2", "output:fragment:long-1"]
+    assert sources("ничего общего здесь нет", both) == []
+
+
+_CHILD = r"""
+import json, resource, sys
+sys.path.insert(0, sys.argv[1])
+sys.path.insert(0, sys.argv[2])
+# Peak RSS of this child in bytes. On Linux, ru_maxrss keeps the pre-exec peak of the forked parent
+# (the pytest process), so VmHWM of the new address space is read instead (Q-18); macOS ru_maxrss is
+# the child's own peak, in bytes.
+def _peak_rss_bytes():
+    try:
+        with open("/proc/self/status", encoding="ascii") as f:
+            for line in f:
+                if line.startswith("VmHWM:"):
+                    return int(line.split()[1]) * 1024
+    except OSError:
+        pass
+    v = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss
+    return v if sys.platform == "darwin" else v * 1024
+from inguard.output import CheckOutputOptions, ProtectedFragment, check_output
+from inguard.output import _aho
+from test_output import _filler, _short_fragments, _one_big_fragment, _random_text, CYR
+res = {}
+_aho._reset_aho_stats()
+check_output(_filler(2100), CheckOutputOptions(protected_fragments=_one_big_fragment(CYR, 20000), secrets=False))
+res["big"] = _aho._aho_stats()
+res["big_rss"] = _peak_rss_bytes()
+_aho._reset_aho_stats()
+uniq = tuple(ProtectedFragment(id=f"u{i}", text=_random_text(500 + i, 10000)) for i in range(30))
+check_output(_filler(2000), CheckOutputOptions(protected_fragments=uniq, secrets=False))
+res["uniq"] = _aho._aho_stats()
+res["uniq_peak"] = _aho._peak_live_units()
+res["uniq_rss"] = _peak_rss_bytes()
+_aho._reset_aho_stats()
+check_output(_filler(1000000), CheckOutputOptions(protected_fragments=_short_fragments(), secrets=False))
+res["many"] = _aho._aho_stats()
+res["rss"] = _peak_rss_bytes()
+print(json.dumps(res))
+"""
+
+
+def test_memory_big_and_unique_fragments_and_short_fragment_shape_peak_rss_in_a_child_process() -> None:
+    import subprocess
+    import sys
+
+    r = subprocess.run(
+        [sys.executable, "-I", "-c", _CHILD, str(REPO_ROOT / "python"), str(REPO_ROOT / "python" / "tests")],
+        capture_output=True,
+        text=True,
+        timeout=600,
+        check=False,
+    )
+    assert r.returncode == 0, r.stderr[-500:]
+    res = json.loads(r.stdout.strip().splitlines()[-1])
+    assert res["big"]["builds"] == 0, "no automaton for the 20 KB fragment"
+    assert res["uniq"]["builds"] == 0
+    assert res["many"]["builds"] == 1 and res["many"]["scans"] <= 2
+
+    def mb(v: int) -> float:
+        return v / 1e6
+
+    # Generous peak-RSS bounds (counted, not timed). The automaton for the 20 KB fragment alone would
+    # need over 450 MB; holding the variants of 30 unique 10 KB fragments at once took 443 MB (HEAD 73 MB).
+    assert mb(res["big_rss"]) < 300, mb(res["big_rss"])
+    assert mb(res["uniq_rss"]) < 200, mb(res["uniq_rss"])
+    assert res["uniq_peak"] < 3_000_000, res["uniq_peak"]
+    assert mb(res["rss"]) < 800, mb(res["rss"])
+
+
+def test_ac_12_5_evidence_check_output_timing_not_asserted(capsys: pytest.CaptureFixture[str]) -> None:
+    shapes = {
+        "A": (_many_fragments(), _filler(2100), 5),
+        "B": (_one_big_fragment(CYR, 10000), _filler(2100), 3),
+        "C": (_one_big_fragment(LAT, 10000), _filler(1980), 3),
+        "D": (_many_fragments(), _filler(1_000_000), 1),
+        "E": (_one_big_fragment(CYR, 10000), _filler(105_000), 1),
+    }
+    lines = []
+    for name, (fragments, out, iters) in shapes.items():
+        options = CheckOutputOptions(protected_fragments=fragments, secrets=False)
+        check_output(out[:200], options)
+        runs = []
+        for _ in range(iters):
+            t0 = time.perf_counter()
+            check_output(out, options)
+            runs.append(time.perf_counter() - t0)
+        runs.sort()
+        lines.append(f"# AC-12.5 py shape {name}: out={len(out)} median {runs[len(runs) // 2] * 1000:.0f} ms")
+    with capsys.disabled():
+        print("\n" + "\n".join(lines))

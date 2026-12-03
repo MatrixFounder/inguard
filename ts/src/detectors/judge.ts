@@ -8,11 +8,13 @@
  * Severity is never computed here (it stays in `core`; zero `core` imports).
  */
 
+import { checkMaxTokens, checkRevision } from './_options.js';
 import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 
 import { ERROR_CODES } from '../_types.js';
 import { getSchema, validateSchema } from '../_schemas.js';
+import { SOURCE_ID_RE as ID_RE, safeSource } from '../_ids.js';
 import { resolvePackagePath } from '../_pkgRoot.js';
 import { fence, verifyAssetPins } from '../fence/index.js';
 import type {
@@ -31,7 +33,7 @@ import type {
 
 export interface LlmJudgeOptions {
   readonly transport: JudgeTransport;
-  /** Bundled rubric identifier (e.g. `'wi63-v1'`) or literal rubric text. */
+  /** Bundled rubric identifier (e.g. `'wi63-v2'`) or literal rubric text. */
   readonly rubric: string;
   readonly lang: Lang;
   readonly id?: string;
@@ -42,9 +44,10 @@ export interface LlmJudgeOptions {
 }
 
 const DEFAULT_DEADLINE_MS = 30_000;
+const DEFAULT_MAX_UNITS = 2;
+const MAX_UNITS_TOKEN = '{{MAX_UNITS}}';
 const MAX_TIMER_MS = 2_147_483_647;
 const RUBRIC_ID_RE = /^[a-z0-9][a-z0-9._-]{0,63}$/;
-const ID_RE = /^[a-z0-9:._/@-]{1,128}$/;
 const CALL_ID_RE =
   /^[^\u0000-\u001F\u007F-\u009F\u200B-\u200F\u2028-\u202E\u2066-\u2069\uFEFF\uD800-\uDFFF]{1,128}$/u;
 const CUTOFF_GRACE_MS = 250;
@@ -215,20 +218,33 @@ function validateReply(json: unknown): Record<string, unknown>[] | null {
  * Any other string is literal rubric text. A transport reply is a plain object
  * `{json, callId?}`; `json` may be the parsed object or the model's raw JSON text.
  *
- * @param opts - Consumer transport, rubric identifier/text, and language.
- * @returns `Detector` whose `run` fences each window per attempt and validates replies.
- * @throws {TypeError} On an invalid transport, language, `id`, or unknown bundled rubric id.
+ * @param opts - Consumer transport, rubric identifier/text, language, and optional `id`, `revision`,
+ *   `maxTokens`. `undefined` and `null` mean absent for `id`, `revision` and `rng`; `maxTokens: null` is rejected (rule C-11).
+ * @returns `Detector` whose `run` fences each window per attempt and validates replies. Per call it reads
+ *   `runOpts.maxUnits` once (rule C-12): `undefined` / `null` mean `2`; anything but a `number` that is a
+ *   positive safe integer adds `judge_error` and sends no transport call; every `{{MAX_UNITS}}` of the rubric
+ *   is replaced by the decimal digits before the text joins the `system` block.
+ * @throws {TypeError} On an invalid transport, language, `id`, `revision` (1..128 code points, single-line
+ *   identifier), `maxTokens` (positive safe integer), unknown bundled rubric id, or a literal rubric that
+ *   holds an unpaired surrogate.
  */
 export function llmJudge(opts: LlmJudgeOptions): Detector {
-  if (!isPlainObject(opts) || typeof opts.transport !== 'function') {
+  if (!isPlainObject(opts)) {
     throw new TypeError('llmJudge: opts.transport must be a function');
   }
-  const { transport, rubric, lang } = opts;
+  // Read each option once (required ones included); only these locals are used afterwards.
+  const { transport, rubric, lang, id: idOpt, revision: revisionOpt, maxTokens: maxTokensOpt, rng: rngOpt } = opts;
+  if (typeof transport !== 'function') {
+    throw new TypeError('llmJudge: opts.transport must be a function');
+  }
   if (lang !== 'ru' && lang !== 'en') {
     throw new TypeError(`llmJudge: invalid lang ${String(lang)}`);
   }
   if (typeof rubric !== 'string' || rubric.length === 0) {
     throw new TypeError('llmJudge: rubric must be a non-empty string');
+  }
+  if (/\p{Surrogate}/u.test(rubric)) {
+    throw new TypeError('llmJudge: rubric must not contain an unpaired surrogate');
   }
   const rubricId = RUBRIC_ID_RE.test(rubric) ? rubric : null;
   if (rubricId !== null) {
@@ -239,19 +255,21 @@ export function llmJudge(opts: LlmJudgeOptions): Detector {
       exists = false;
     }
     if (!exists) {
-      throw new TypeError(`llmJudge: unknown bundled rubric id '${rubricId}' for lang '${lang}'`);
+      throw new TypeError(`llmJudge: unknown bundled rubric id '${rubricId}' for lang '${lang}'; a rubric matching ^[a-z0-9][a-z0-9._-]{0,63}$ names a bundled rubric, any other string is literal text`);
     }
   }
-  if (opts.id !== undefined && (typeof opts.id !== 'string' || !ID_RE.test(opts.id))) {
+  if (idOpt !== undefined && idOpt !== null && (typeof idOpt !== 'string' || !ID_RE.test(idOpt))) {
     throw new TypeError('llmJudge: id must match ^[a-z0-9:._/@-]{1,128}$');
   }
-  const id = opts.id ?? `judge:${rubricId ?? 'custom'}`;
-  const revision = opts.revision ?? (rubricId !== null ? rubricId : sha256Hex(rubric).slice(0, 12));
+  const id = idOpt ?? `judge:${rubricId ?? 'custom'}`;
+  if (revisionOpt !== undefined && revisionOpt !== null) checkRevision(revisionOpt);
+  if (maxTokensOpt !== undefined) checkMaxTokens(maxTokensOpt);
+  const revision = revisionOpt ?? (rubricId !== null ? rubricId : sha256Hex(rubric).slice(0, 12));
 
   const detector: Detector = {
     id,
     revision,
-    maxTokens: opts.maxTokens ?? 1024,
+    maxTokens: maxTokensOpt ?? 1024,
     async run(ws: readonly Window[], runOpts?: DetectOptions): Promise<DetectResult> {
       const findings: Finding[] = [];
       const windowMeta: WindowMeta[] = [];
@@ -269,6 +287,14 @@ export function llmJudge(opts: LlmJudgeOptions): Detector {
         }
         total = dl;
       }
+      // Read once (rule C-11); `undefined` and `null` mean absent. Rule C-12: absent -> 2.
+      const muRaw: unknown = runOpts?.maxUnits;
+      const maxUnits: unknown = muRaw === undefined || muRaw === null ? DEFAULT_MAX_UNITS : muRaw;
+      if (typeof maxUnits !== 'number' || !Number.isSafeInteger(maxUnits) || maxUnits < 1) {
+        addError('judge_error');
+        return { findings, windowMeta, errors };
+      }
+      const unitsText = String(maxUnits);
       const retry = runOpts?.retry;
       const attempt =
         retry !== undefined && retry !== null && Number.isInteger(retry.attempt)
@@ -302,13 +328,13 @@ export function llmJudge(opts: LlmJudgeOptions): Detector {
             lang,
             label: 'transcript',
             mode: 'judge',
-            ...(opts.rng !== undefined ? { rng: opts.rng } : {}),
+            ...(rngOpt !== undefined && rngOpt !== null ? { rng: rngOpt } : {}),
           });
           nonceSha256 = sha256Hex(fenced.nonce);
           const note = attempt > 1 ? retryNote(retry?.reasons ?? [], lang) : '';
           req = {
             purpose: 'guard' as const,
-            system: `${fenced.system}\n\n${rubricText}${note}`,
+            system: `${fenced.system}\n\n${rubricText.split(MAX_UNITS_TOKEN).join(unitsText)}${note}`,
             user: fenced.user,
             jsonSchema: getSchema('judge-response'),
             deadlineMs: Math.max(1, Math.floor(remaining)),
@@ -374,32 +400,88 @@ export function llmJudge(opts: LlmJudgeOptions): Detector {
   return detector;
 }
 
-function errorCodes(detector: Detector): { timeout: ErrorCode; error: ErrorCode } {
-  const detId = typeof detector.id === 'string' ? detector.id : '';
+function errorCodes(detector: Detector, id: unknown): { timeout: ErrorCode; error: ErrorCode } {
+  const detId = typeof id === 'string' ? id : '';
   if (JUDGE_DETECTORS.has(detector) || detId.startsWith('judge:')) {
     return { timeout: 'judge_timeout', error: 'judge_error' };
   }
   if (detId.startsWith('sidecar:')) {
     return { timeout: 'sidecar_timeout', error: 'sidecar_error' };
   }
-  return { timeout: 'deadline_exceeded', error: 'sidecar_error' };
+  return { timeout: 'deadline_exceeded', error: 'detector_error' };
 }
 
-function isValidDetectResult(result: unknown): result is DetectResult {
-  if (!isPlainObject(result)) return false;
-  const { findings, errors, windowMeta } = result;
-  if (!Array.isArray(findings) || !findings.every((f) => isPlainObject(f))) return false;
-  if (errors !== undefined) {
-    if (!Array.isArray(errors)) return false;
-    for (const e of errors) {
-      if (!isPlainObject(e) || typeof e['source'] !== 'string') return false;
-      if (typeof e['code'] !== 'string' || !ERROR_CODE_SET.has(e['code'])) return false;
+/** Pre-validation copy of an array: real elements only, read once; `null` for a non-array or a sparse one. */
+function snapshotArray(v: unknown): unknown[] | null {
+  if (!Array.isArray(v)) return null;
+  const n = v.length;
+  // A sparse array (huge `length`, few keys) is malformed; this keeps the copy loop bounded by real keys.
+  if (Object.keys(v).length < n) return null;
+  const out: unknown[] = [];
+  for (let i = 0; i < n; i += 1) out.push(v[i]);
+  return out;
+}
+
+/** Null-prototype own-key copy of a plain object (getters run once, inherited keys never count). */
+function snapshotObject(v: unknown): Record<string, unknown> | null {
+  if (!isPlainObject(v)) return null;
+  return Object.assign(Object.create(null) as Record<string, unknown>, v);
+}
+
+/**
+ * Validates a `Detector.run` result (rule C-11) on a fresh snapshot and returns that snapshot, so a
+ * getter, `Proxy`, `Symbol.iterator`, or prototype-chained `span` cannot differ between the check
+ * and the later use. Returns `null` for a malformed result.
+ */
+function snapshotDetectResult(result: unknown): DetectResult | null {
+  const top = snapshotObject(result);
+  if (top === null) return null;
+  const rawFindings = snapshotArray(top['findings']);
+  if (rawFindings === null) return null;
+  const findings: Finding[] = [];
+  for (const raw of rawFindings) {
+    const f = snapshotObject(raw);
+    if (f === null) return null;
+    let span: Record<string, unknown> | null = null;
+    if (f['span'] !== undefined && f['span'] !== null) {
+      span = snapshotObject(f['span']);
+      if (span === null) return null;
+      f['span'] = span;
     }
+    if (!validateSchema('finding', f).ok) return null;
+    const out: Record<string, unknown> = { ...f };
+    if (span !== null) out['span'] = { ...span };
+    findings.push(out as unknown as Finding);
   }
-  if (windowMeta !== undefined) {
-    if (!Array.isArray(windowMeta) || !windowMeta.every((m) => isPlainObject(m))) return false;
+  const res: { -readonly [K in keyof DetectResult]: DetectResult[K] } = { findings };
+  if (top['modelSha256'] !== undefined) res.modelSha256 = top['modelSha256'] as string;
+  if (top['errors'] !== undefined) {
+    const rawErrors = snapshotArray(top['errors']);
+    if (rawErrors === null) return null;
+    const errors: DetectorError[] = [];
+    for (const raw of rawErrors) {
+      const e = snapshotObject(raw);
+      if (e === null) return null;
+      const source = e['source'];
+      const code = e['code'];
+      if (typeof source !== 'string' || !ID_RE.test(source)) return null;
+      if (typeof code !== 'string' || !ERROR_CODE_SET.has(code)) return null;
+      errors.push({ source, code: code as ErrorCode });
+    }
+    res.errors = errors;
   }
-  return true;
+  if (top['windowMeta'] !== undefined) {
+    const rawMeta = snapshotArray(top['windowMeta']);
+    if (rawMeta === null) return null;
+    const metas: WindowMeta[] = [];
+    for (const raw of rawMeta) {
+      const m = snapshotObject(raw);
+      if (m === null) return null;
+      metas.push({ ...m } as unknown as WindowMeta);
+    }
+    res.windowMeta = metas;
+  }
+  return res;
 }
 
 /**
@@ -460,7 +542,8 @@ async function runWithCutoff(
  *
  * @param ws - Normalized windows to evaluate.
  * @param detector - Classifier or judge detector instance.
- * @param opts - Optional threshold, deadline, abort signal, and retry context.
+ * @param opts - Optional threshold, deadline, abort signal, retry context, and `maxUnits` (forwarded unchanged, not
+ *   validated here; a judge validates it, rule C-12; any other detector ignores it).
  * @returns `DetectResult` from the detector, or an error-only result on failure.
  */
 export async function detect(
@@ -471,7 +554,7 @@ export async function detect(
   let source = 'detector';
   let codes: { timeout: ErrorCode; error: ErrorCode } = {
     timeout: 'deadline_exceeded',
-    error: 'sidecar_error',
+    error: 'detector_error',
   };
   const fail = (code: ErrorCode): DetectResult => ({
     findings: [],
@@ -486,14 +569,18 @@ export async function detect(
     ) {
       return fail('adapter_missing');
     }
-    if (typeof detector.id === 'string') source = detector.id;
-    codes = errorCodes(detector);
+    // Read `id` once. An off-pattern id would make the audit reject the error row (C-11), so keep
+    // the default source then.
+    const detId: unknown = detector.id;
+    source = safeSource(detId, source);
+    codes = errorCodes(detector, detId);
     const dl: unknown = opts?.deadlineMs;
     if (dl !== undefined && (typeof dl !== 'number' || !Number.isFinite(dl) || dl <= 0)) {
       return fail('deadline_exceeded');
     }
     const result = await runWithCutoff(ws, detector, opts, dl as number | undefined);
-    return isValidDetectResult(result) ? result : fail(codes.error);
+    const snap = snapshotDetectResult(result);
+    return snap !== null ? snap : fail(codes.error);
   } catch (err) {
     let timedOut = false;
     try {

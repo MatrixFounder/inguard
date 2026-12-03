@@ -17,7 +17,8 @@ import sys
 import time
 from typing import Any
 
-from fixtures.make_synthetic_onnx import SyntheticModelArtifacts, build_synthetic_model_dir
+from _sidecar_ready import wait_ready
+from synthetic.make_synthetic_onnx import SyntheticModelArtifacts, build_synthetic_model_dir
 import httpx
 import pytest
 from starlette.applications import Starlette
@@ -36,7 +37,7 @@ from inguard.sidecar.middleware import (
 )
 
 PY_DIR = Path(__file__).resolve().parents[1]
-TOKEN = "s3cret-token-value"
+TOKEN = "s3cret-token-value-0123456789abcdef"
 LIMIT = 65536
 
 
@@ -328,17 +329,13 @@ def _spawn_ready(
             stdin=subprocess.DEVNULL,
         )
         url = f"http://127.0.0.1:{port}"
-        deadline = time.monotonic() + 60
-        ready = False
-        while time.monotonic() < deadline and proc.poll() is None:
-            try:
-                ok = httpx.get(f"{url}/healthz", timeout=1, trust_env=False).status_code == 200
-            except httpx.HTTPError:
-                ok = False
-            if ok and proc.poll() is None:  # our child is alive and answering
-                ready = True
-                break
-            time.sleep(0.1)
+        ready = wait_ready(
+            url,
+            art.model_sha256,
+            timeout_s=60,
+            alive=lambda: proc.poll() is None,
+            log_path=log_path,
+        )
         if ready:
             return proc, url, log
         last = log_path.read_text(errors="replace")
@@ -653,10 +650,22 @@ def test_unit_auth_token_rejects_non_b64token(bad: str, monkeypatch: pytest.Monk
         BearerAuthMiddleware(_drain_app, token=bad)
 
 
-@pytest.mark.parametrize("good", ["abc", "A-b._~+/9", "abc==", "x" * 300])
+@pytest.mark.parametrize("good", ["abc" * 11, "A-b._~+/9" * 4, "d" * 27 + "abc==", "x" * 300, "y" * 32])
 def test_unit_auth_token_accepts_b64token(good: str, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("INGUARD_AUTH_TOKEN", good)
     assert auth_token_from_env() == good
+
+
+@pytest.mark.parametrize("short", ["a", "abc", "x" * 31])
+def test_unit_auth_token_under_32_chars_rejected_everywhere(
+    short: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """AC-3.2: the minimum lives in the shared validator (env path and ASGI path)."""
+    monkeypatch.setenv("INGUARD_AUTH_TOKEN", short)
+    with pytest.raises(ValueError):
+        auth_token_from_env()
+    with pytest.raises(ValueError):
+        BearerAuthMiddleware(_drain_app, token=short)
 
 
 def test_unit_auth_token_empty_or_unset_disables(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -724,3 +733,148 @@ async def test_unit_client_disconnect_during_body_is_logged_without_traceback(
     assert any(e.get("reason") == "client_disconnected" for e in events)
     starts = [m for m in sent if m["type"] == "http.response.start"]
     assert [m["status"] for m in starts] == [499]
+
+
+# ------------------------------------------------------------------ readiness rule (AC-11.11)
+
+
+@contextlib.contextmanager
+def _foreign_server(
+    payload: bytes, *, status: int = 200, drip_s: float = 0.0, drip: str = "body"
+) -> Iterator[str]:
+    """A loopback HTTP server on a free port answering every GET with `payload`.
+
+    `drip_s > 0` streams one byte at a time with that pause (a slow foreign server): the body, or
+    with `drip="headers"` the status line and headers (the body then follows at once).
+    """
+    import http.server
+    import threading
+
+    class H(http.server.BaseHTTPRequestHandler):
+        def do_GET(self) -> None:
+            head = (
+                f"HTTP/1.0 {status} X\r\nContent-Type: application/json\r\n"
+                f"Content-Length: {len(payload)}\r\nX-Pad: {'x' * 200}\r\n\r\n"
+            ).encode()
+            try:
+                if drip_s > 0 and drip == "headers":
+                    for i in range(len(head)):
+                        self.wfile.write(head[i : i + 1])
+                        self.wfile.flush()
+                        time.sleep(drip_s)
+                    self.wfile.write(payload)
+                elif drip_s > 0:
+                    self.wfile.write(head)
+                    for i in range(len(payload)):
+                        self.wfile.write(payload[i : i + 1])
+                        self.wfile.flush()
+                        time.sleep(drip_s)
+                else:
+                    self.wfile.write(head + payload)
+            except OSError:
+                pass
+
+        def log_message(self, *a: object) -> None:
+            pass
+
+    srv = http.server.ThreadingHTTPServer(("127.0.0.1", 0), H)
+    srv.daemon_threads = True
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    try:
+        yield f"http://127.0.0.1:{srv.server_address[1]}"
+    finally:
+        srv.shutdown()
+        srv.server_close()
+
+
+def test_unit_foreign_healthz_is_not_ready(art: SyntheticModelArtifacts) -> None:
+    """TC-UNIT-04 (AC-11.11): status 200 AND exact digest; every other answer is not ready."""
+    good = art.model_sha256
+    flipped = good[:-1] + ("0" if good[-1] != "0" else "1")
+    cases: list[tuple[str, bytes, int]] = [
+        ("empty object", b"{}", 200),
+        ("wrong digest", json.dumps({"model_sha256": "b" * 64}).encode(), 200),
+        ("not json", b"not json", 200),
+        ("array", b"[]", 200),
+        ("null", b"null", 200),
+        ("503 with the right digest", json.dumps({"model_sha256": good}).encode(), 503),
+        ("last hex char changed", json.dumps({"model_sha256": flipped}).encode(), 200),
+        ("uppercase digest", json.dumps({"model_sha256": good.upper()}).encode(), 200),
+        ("8-char prefix only", json.dumps({"model_sha256": good[:8]}).encode(), 200),
+        ("oversized body", json.dumps({"model_sha256": good, "pad": "x" * 8192}).encode(), 200),
+    ]
+    for name, payload, status in cases:
+        with _foreign_server(payload, status=status) as url:
+            assert wait_ready(url, good, timeout_s=0.6) is False, name
+    with _foreign_server(json.dumps({"status": "ok", "model_sha256": good}).encode()) as url:
+        assert wait_ready(url, good, timeout_s=30) is True
+
+
+def test_unit_ready_requires_a_valid_expected_digest() -> None:
+    """A missing or malformed expected digest must raise, never accept `{}`."""
+    with _foreign_server(b"{}") as url:
+        for bad in (None, "", "ab", "A" * 64, "g" * 64):
+            with pytest.raises(ValueError):
+                wait_ready(url, bad, timeout_s=0.3)  # type: ignore[arg-type]
+
+
+@pytest.mark.parametrize("phase", ["headers", "body"])
+def test_unit_ready_wait_is_bounded_against_a_dripping_server(
+    art: SyntheticModelArtifacts, phase: str
+) -> None:
+    """A foreign status line/headers (or body) dripped one byte per 0.3 s must not hold the wait
+    past its timeout: the whole exchange is bounded, not each read."""
+    import threading
+
+    payload = json.dumps({"model_sha256": art.model_sha256, "pad": "x" * 200}).encode()
+    out: list[bool] = []
+    with _foreign_server(payload, drip_s=0.3, drip=phase) as url:
+        t = threading.Thread(
+            target=lambda: out.append(wait_ready(url, art.model_sha256, timeout_s=1.0)),
+            daemon=True,
+        )
+        t.start()
+        t.join(timeout=15)  # hang guard: the bound itself is timeout_s plus one attempt (~3 s)
+        assert not t.is_alive(), f"wait_ready hung on a foreign server dripping its {phase}"
+    assert out == [False]
+
+
+def test_unit_twin_with_right_digest_but_foreign_log_is_not_ready(
+    art: SyntheticModelArtifacts, tmp_path: Path
+) -> None:
+    """MINOR-5: a second sidecar on the same fixture answers the right digest on our port; our
+    child's own log must also hold its `Uvicorn running on <url>` line."""
+    payload = json.dumps({"status": "ok", "model_sha256": art.model_sha256}).encode()
+    log = tmp_path / "child.log"
+    log.write_text("INFO: Waiting for application startup.\n")
+    with _foreign_server(payload) as url:
+        assert wait_ready(url, art.model_sha256, timeout_s=0.6, log_path=log) is False
+        port = int(url.rsplit(":", 1)[1])
+        log.write_text(f"INFO: Uvicorn running on http://127.0.0.1:{port + 1} (Press CTRL+C)\n")
+        assert wait_ready(url, art.model_sha256, timeout_s=0.6, log_path=log) is False
+        log.write_text(f"INFO: Uvicorn running on http://127.0.0.1:{port} (Press CTRL+C)\n")
+        assert wait_ready(url, art.model_sha256, timeout_s=30, log_path=log) is True
+
+
+def test_unit_spawn_ready_does_not_accept_a_twin_on_its_port(
+    art: SyntheticModelArtifacts, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """MINOR-B: `_spawn_ready` passes the child's log to the readiness rule. A twin answers the
+    right digest on the picked port while the stand-in child (alive, never binds) never logs
+    `Uvicorn running on`, so the start must fail."""
+    payload = json.dumps({"status": "ok", "model_sha256": art.model_sha256}).encode()
+    real_popen = subprocess.Popen
+    started: list[subprocess.Popen[bytes]] = []
+
+    def stand_in(cmd: list[str], **kw: Any) -> subprocess.Popen[bytes]:
+        proc = real_popen([sys.executable, "-c", "import time; time.sleep(2)"], **kw)
+        started.append(proc)
+        return proc
+
+    with _foreign_server(payload) as url:
+        port = int(url.rsplit(":", 1)[1])
+        monkeypatch.setattr(sys.modules[__name__], "_free_port", lambda: port)
+        monkeypatch.setattr(subprocess, "Popen", stand_in)
+        with pytest.raises(RuntimeError, match="sidecar did not start"):
+            _spawn_ready(art, tmp_path, {})
+    assert started and all(p.poll() is not None for p in started)

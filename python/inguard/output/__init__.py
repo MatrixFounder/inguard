@@ -43,7 +43,9 @@ from inguard._types import (
     ResolvedSecretsConfig,
 )
 from inguard._resources import resolve_resource_path
+from inguard._unicode_sets import WHITESPACE_EXACT_INTERVALS, class_body
 from inguard.normalize import NormalizeOptions, match_view, normalize
+from inguard.output._aho import AHO_CAP, _note_live, build_scanner, linear_any, linear_certain, linear_matches
 from inguard.secrets import SecretOptions, encode_variants, redact_secrets
 
 
@@ -66,6 +68,11 @@ class OutputOptionsError(ValueError):
     def __init__(self, code: OutputOptionsErrorCode, message: str) -> None:
         super().__init__(message)
         self.code: OutputOptionsErrorCode = code
+
+    def __reduce__(self) -> tuple[type, tuple[str, str], dict[str, object] | None]:
+        # Pickle / copy: `args` holds only the message, but `__init__` takes the code first. The
+        # instance state (`code`, `__notes__`, extra attributes) travels as BaseException's default does.
+        return (type(self), (self.code, str(self)), self.__dict__ or None)
 
 
 @dataclass(frozen=True)
@@ -122,14 +129,13 @@ _CANONICAL_OCTET_RE = re.compile(r"^(?:0|[1-9][0-9]{0,2})\Z")
 _LINE_LEADING_MD_ACTIVES = frozenset("#>|*+-~_=")
 _MIN_FRAGMENT_CODE_POINTS = 8
 _ASCII_SPACES = "\t\n\v\f\r "
-# Explicit class equal to JS `\s` (identical in both runtimes; Python `\s` differs).
-_WS = "\\t\\n\\v\\f\\r \\u00a0\\u1680\\u2000-\\u200a\\u2028\\u2029\\u202f\\u205f\\u3000\\ufeff"
-_WS_CHARS = (
-    "\t\n\v\f\r \u00a0\u1680"
-    + "".join(chr(c) for c in range(0x2000, 0x200B))
-    + "\u2028\u2029\u202f\u205f\u3000\ufeff"
+# Explicit class equal to JS `\s` (identical in both runtimes; Python `\s` differs), built from the
+# shared `WHITESPACE_EXACT_INTERVALS` (checked by the Unicode divergence sweep).
+_WS = class_body(WHITESPACE_EXACT_INTERVALS)
+_WS_CHARS = "".join(chr(c) for lo, hi in WHITESPACE_EXACT_INTERVALS for c in range(lo, hi + 1))
+_UNICODE_SPACE_RE = re.compile(
+    "[" + class_body(tuple((lo, hi) for lo, hi in WHITESPACE_EXACT_INTERVALS if lo >= 0x80)) + "]"
 )
-_UNICODE_SPACE_RE = re.compile(r"[\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000\ufeff]")
 _WHATWG_PATH_SAFE = "!$%&'()*+,-./:;=@[\\]_|~"
 
 # Scheme token bounded to 32 characters (linear-time scan).
@@ -355,14 +361,17 @@ def _has_contiguous_token_run(hay: list[str], needle: list[str]) -> bool:
     return False
 
 
-def _matches_protected_fragment(
+def _fragment_hit_or_variants(
     frag: ProtectedFragment,
-    out_raw: str,
-    out_no_cf: str,
     out_words: list[str],
     out_ngrams: set[str],
     ngram_size: int,
-) -> bool:
+) -> bool | list[str]:
+    """Step 1 (token N-grams) and the candidate list of step 2 for one fragment.
+
+    Returns True when the N-gram step already matched, False for an empty fragment, otherwise the
+    encode variants to look for in the output (the automaton scan of `check_output` decides).
+    """
     if not frag.text:
         return False
 
@@ -393,12 +402,7 @@ def _matches_protected_fragment(
             for i in range(len(raw_spans) - ngram_size + 1):
                 candidates.add(frag.text[raw_spans[i][0] : raw_spans[i + ngram_size - 1][1]])
 
-    for cand in candidates:
-        for variant in encode_variants(cand):
-            if variant in out_raw or variant in out_no_cf:
-                return True
-
-    return False
+    return [variant for cand in candidates for variant in encode_variants(cand)]
 
 
 # ---------------------------------------------------------------------------
@@ -2055,8 +2059,79 @@ def check_output(
         for i in range(len(out_words) - ngram_size + 1):
             out_ngrams.add(" ".join(out_words[i : i + ngram_size]))
 
-        for frag in frags:
-            if _matches_protected_fragment(frag, out, out_no_cf, out_words, out_ngrams, ngram_size):
+        # Fragments the N-gram step did not decide offer their encode variants. While the retained size
+        # (deduplicated variant units plus one unit per owner entry) stays within AHO_CAP, and an
+        # automaton can pay off for this output, the variants are collected into ONE scanner (WI-3: one
+        # build, one scan per distinct view). Past the cap, or when the output is too short for any
+        # automaton to pay off, the collected fragments are decided from the owner map and the rest are
+        # streamed: each fragment's variants are scanned linearly (raw view, then the no-format-chars
+        # view only if needed) and dropped. Retained memory is therefore bounded by AHO_CAP plus one
+        # fragment: no per-fragment variant list is kept, and repeated fragments add only owner
+        # entries, which count against the cap. Both ways give identical findings.
+        hit: list[bool] = []
+        owners: dict[str, list[int]] = {}
+        undecided: set[int] = set()
+        total = 0
+        entries = 0
+        collecting = not linear_certain(len(out))
+
+        def stream(f: int, variants: list[str]) -> None:
+            unique = list(dict.fromkeys(variants))
+            if linear_any(out, unique) or (out_no_cf != out and linear_any(out_no_cf, unique)):
+                hit[f] = True
+
+        for f, frag in enumerate(frags):
+            decided = _fragment_hit_or_variants(frag, out_words, out_ngrams, ngram_size)
+            hit.append(decided is True)
+            if not isinstance(decided, list) or not decided:
+                continue
+            if not collecting:
+                _note_live(sum(len(v) for v in set(decided)))
+                stream(f, decided)
+                continue
+            undecided.add(f)
+            for variant in decided:
+                lst = owners.get(variant)
+                if lst is None:
+                    owners[variant] = [f]
+                    total += len(variant)
+                    entries += 1
+                elif lst[-1] != f:
+                    lst.append(f)
+                    entries += 1
+            _note_live(total + entries)
+            if total + entries > AHO_CAP:
+                # No automaton is possible any more: decide what was collected, then stream the rest.
+                collecting = False
+                # Decide the collected fragments from the owner map (its keys are bounded by the
+                # cap): raw view first, the no-format-chars view only for keys with an undecided owner.
+                keys = list(owners)
+                for m in linear_matches(out, keys):
+                    for g in owners[m.pattern]:
+                        hit[g] = True
+                        undecided.discard(g)
+                if out_no_cf != out and undecided:
+                    rest = [k for k in keys if any(g in undecided for g in owners[k])]
+                    for m in linear_matches(out_no_cf, rest):
+                        for g in owners[m.pattern]:
+                            hit[g] = True
+                            undecided.discard(g)
+                owners.clear()
+                undecided.clear()
+                total = 0
+                entries = 0
+        if owners:
+            matcher = build_scanner(list(owners))
+            views = [out] if out_no_cf == out else [out, out_no_cf]
+            for view in views:
+                if not undecided:
+                    break
+                for m in matcher.scan(view):
+                    for f in owners[m.pattern]:
+                        hit[f] = True
+                        undecided.discard(f)
+        for f, frag in enumerate(frags):
+            if hit[f]:
                 findings.append(_make_output_finding(f"output:fragment:{frag.id}"))
 
     # 2. URL & image extraction + strict allowlisting

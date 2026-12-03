@@ -152,19 +152,37 @@ function serve(opts) {
     emit(entry);
   }
 
+  // Sockets that sent bytes but no complete header block yet. A partial request still open at
+  // stop is an attempt too (AC-11.9): it is logged as one INVALID before the socket closes.
+  // A connection that never sent a byte is not counted (a reset with no bytes is a clientError
+  // and is counted once there: strict counting, AC-11.8).
+  const partial = new Set();
+
   const server = http.createServer((req, res) => {
+    // covers the window between `request` and the socket `close`
+    partial.delete(req.socket);
     record(req.method, targetHost(req) || 'unknown');
     req.resume();
     res.writeHead(403, { 'Content-Type': 'text/plain', Connection: 'close' });
     res.end('forbidden: offline deny proxy\n');
   });
+  server.on('connection', (socket) => {
+    // prepend: this runs before the HTTP parser, whose request/connect/clientError events then clear it
+    socket.prependListener('data', () => partial.add(socket));
+    // keeps the set bounded and keeps a CRLF-only-then-close connection uncounted
+    socket.once('close', () => partial.delete(socket));
+  });
   server.on('connect', (req, socket) => {
+    // load-bearing: a half-open client never fires `close` before stop, so it would be counted twice
+    partial.delete(socket);
     record('CONNECT', targetHost(req) || 'unknown');
     socket.on('error', () => {});
     socket.end('HTTP/1.1 403 Forbidden\r\nConnection: close\r\nContent-Length: 0\r\n\r\n');
   });
   // Malformed traffic (control bytes, NUL headers, raw TLS) is still an attempt.
   server.on('clientError', (_err, socket) => {
+    // load-bearing: same as `connect`, a half-open client keeps the socket in the set until stop
+    partial.delete(socket);
     record('INVALID', 'unknown');
     socket.on('error', () => {});
     if (socket.writable) {
@@ -189,6 +207,8 @@ function serve(opts) {
       process.exit(code);
     };
     server.close(finish);
+    for (let n = partial.size; n > 0; n -= 1) record('INVALID', 'unknown');
+    partial.clear();
     server.closeAllConnections?.();
     setTimeout(finish, 1000).unref();
   }

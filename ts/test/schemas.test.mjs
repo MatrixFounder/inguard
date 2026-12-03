@@ -1,4 +1,8 @@
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { pathToFileURL } from 'node:url';
 import { createRequire } from 'node:module';
 import test from 'node:test';
 
@@ -22,6 +26,7 @@ const EXPECTED_ERROR_CODES = [
   'judge_timeout',
   'deadline_exceeded',
   'adapter_missing',
+  'detector_error',
 ];
 
 const EXPECTED_SECRET_KINDS_AND_ALIASES = [
@@ -139,7 +144,7 @@ const VALID_DECISION = {
 };
 
 const VALID_AUDIT = {
-  schema: 'inguard.audit/1',
+  schema: 'inguard.audit/2',
   record_kind: 'decision',
   ts: '2026-11-28T22:00:00Z',
   stage: 'guard_input',
@@ -209,7 +214,7 @@ async function loadBothRuntimes() {
 
 test('schema inventory, Draft 2020-12 dialect, closed enums, and structural parity', async () => {
   for (const [label, mod] of await loadBothRuntimes()) {
-    assert.equal(mod.SCHEMA_NAMES.length, 7, label);
+    assert.equal(mod.SCHEMA_NAMES.length, 9, label);
     for (const name of mod.SCHEMA_NAMES) {
       const schema = mod.getSchema(name);
       assert.equal(
@@ -276,7 +281,7 @@ test('schema inventory, Draft 2020-12 dialect, closed enums, and structural pari
   }
 });
 
-test('TC-E2E-01: all seven schemas validate valid and invalid fixtures identically in ESM and CJS', async () => {
+test('TC-E2E-01: all seven original schemas validate valid and invalid fixtures identically in ESM and CJS', async () => {
   for (const [label, mod] of await loadBothRuntimes()) {
     // 1. policy (1 valid + multiple invalid, including true missing version property)
     assert.equal(mod.validateSchema('policy', VALID_POLICY).ok, true, `${label}:policy:valid`);
@@ -908,4 +913,120 @@ test('fix-7: sidecar-score $defs cover healthz, unready, and error response bodi
     assert.equal(v('error_response', {}), false, label);
     assert.equal(v('error_response', { error: 'internal_error', detail: 'x' }), false, label);
   }
+});
+
+test('schema $id values and the audit schema const pin the /2 versions (Task 002-01)', async () => {
+  const expected = {
+    policy: 'inguard.policy/1',
+    finding: 'inguard.finding/1',
+    decision: 'inguard.decision/2',
+    audit: 'inguard.audit/2',
+    'tool-policy': 'inguard.tool_policy/1',
+    'judge-response': 'inguard.judge_response/1',
+    'sidecar-score': 'inguard.sidecar_score/1',
+  };
+  for (const [label, mod] of await loadBothRuntimes()) {
+    for (const [name, id] of Object.entries(expected)) {
+      assert.equal(mod.getSchema(name).$id, id, `${label}:${name}`);
+    }
+    assert.equal(mod.getSchema('audit').properties.schema.const, 'inguard.audit/2', label);
+  }
+});
+
+// ---- Task 002-02: rules/1 and doc/1, shared corpus/schemas.json ----
+
+const NINE_SCHEMA_IDS = [
+  'inguard.policy/1',
+  'inguard.finding/1',
+  'inguard.decision/2',
+  'inguard.audit/2',
+  'inguard.tool_policy/1',
+  'inguard.judge_response/1',
+  'inguard.sidecar_score/1',
+  'inguard.rules/1',
+  'inguard.doc/1',
+];
+
+test('TC-UNIT-03 (AC-14.2): the registry lists exactly the nine runtime schema ids', async () => {
+  for (const [label, mod] of await loadBothRuntimes()) {
+    const ids = mod.SCHEMA_NAMES.map((n) => mod.getSchema(n).$id);
+    assert.deepEqual([...ids].sort(), [...NINE_SCHEMA_IDS].sort(), label);
+  }
+});
+
+test('TC-E2E-01 (AC-10.9): every vector of corpus/schemas.json has its expected verdict, both module formats', async () => {
+  const corpus = JSON.parse(
+    fs.readFileSync(new URL('../../corpus/schemas.json', import.meta.url), 'utf8'),
+  );
+  assert.ok(corpus.vectors.length >= 18);
+  for (const [label, mod] of await loadBothRuntimes()) {
+    const byId = new Map(mod.SCHEMA_NAMES.map((n) => [mod.getSchema(n).$id, n]));
+    const seen = new Map();
+    for (const v of corpus.vectors) {
+      const name = byId.get(v.schema);
+      assert.ok(name, `${label}:${v.id}: unknown schema ${v.schema}`);
+      const res = mod.validateSchema(name, v.document);
+      assert.equal(res.ok, v.valid, `${label}:${v.id}: ${res.errors.join('; ')}`);
+      const s = seen.get(v.schema) ?? { valid: 0, invalid: 0 };
+      s[v.valid ? 'valid' : 'invalid'] += 1;
+      seen.set(v.schema, s);
+    }
+    for (const id of NINE_SCHEMA_IDS) {
+      const s = seen.get(id);
+      assert.ok(s && s.valid >= 1 && s.invalid >= 1, `${label}:${id}: needs one valid and one invalid vector`);
+    }
+    assert.equal(seen.size, 9, label);
+  }
+});
+
+test('TC-UNIT-01 (AC-10.8): both bundled rule packs validate against inguard.rules/1', async () => {
+  const { parseDocument } = await import('yaml');
+  for (const [label, mod] of await loadBothRuntimes()) {
+    for (const file of ['en-core.yaml', 'ru-core.yaml']) {
+      const text = fs.readFileSync(new URL(`../../assets/rules/${file}`, import.meta.url), 'utf8');
+      const parsed = parseDocument(text, { schema: 'failsafe' }).toJS();
+      const res = mod.validateSchema('rules', parsed);
+      assert.equal(res.ok, true, `${label}:${file}: ${res.errors.join('; ')}`);
+      const { rules: _r, ...noRules } = parsed;
+      assert.equal(mod.validateSchema('rules', noRules).ok, false, `${label}:${file}:noRules`);
+    }
+  }
+});
+
+test('TC-UNIT-02 (AC-10.8): loadRulePack of a pack without rules raises RangeError', async () => {
+  const { loadRulePack } = await import('../../dist/esm/rules/index.js');
+  const yaml = ['schema: "inguard.rules/1"', 'pack: "x"', 'lang: "en"', 'version: "1"'].join('\n');
+  assert.throws(() => loadRulePack(yaml), RangeError);
+});
+
+test('B-1: loadRulePack applies the inguard.rules/1 schema gate (temp package root, tightened schema)', async () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'inguard-rules-gate-'));
+  try {
+    fs.cpSync('dist/esm', path.join(root, 'dist/esm'), { recursive: true });
+    fs.cpSync('assets', path.join(root, 'assets'), { recursive: true });
+    fs.cpSync('schemas', path.join(root, 'schemas'), { recursive: true });
+    fs.writeFileSync(path.join(root, 'package.json'), '{"type":"module"}');
+    fs.symlinkSync(path.resolve('node_modules'), path.join(root, 'node_modules'));
+    const p = path.join(root, 'schemas/rules.schema.json');
+    const sch = JSON.parse(fs.readFileSync(p, 'utf8'));
+    sch.properties.rules.maxItems = 0;
+    fs.writeFileSync(p, JSON.stringify(sch));
+    const mod = await import(pathToFileURL(path.join(root, 'dist/esm/rules/index.js')).href);
+    assert.throws(
+      () => mod.loadRulePack(path.join(root, 'assets/rules/en-core.yaml')),
+      (e) => e instanceof RangeError && /inguard\.rules\/1/.test(e.message),
+    );
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test('MINOR-1 / L-11: a rule with an explicit-null description tag is rejected (twin of the Python test)', async () => {
+  const { loadRulePack } = await import('../../dist/esm/rules/index.js');
+  const yaml = [
+    'schema: "inguard.rules/1"', 'pack: "x"', 'lang: "en"', 'version: "1"', 'rules:',
+    '  - id: "r1"', '    family: "f"', '    description: !!null ""', '    pattern: "abc"',
+  ].join('\n');
+  assert.throws(() => loadRulePack(yaml), (e) => e instanceof RangeError && /explicit YAML tag/.test(e.message));
+  assert.equal(loadRulePack(yaml.replace('!!null ', '')).rules.length, 1);
 });

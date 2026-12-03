@@ -7,9 +7,19 @@
 #                         Unicode divergence check across Node and Python
 #   4 lint-rules          lintRulePack in BOTH runtimes over assets/rules/
 #   5 parity              scripts/run-parity.mjs (Task 001-24) + telemetry JSON
+#                         + live byte-level BPE tests (Task 002-22; each starts its own sidecar on port 0)
 #   6 advisories          npm audit, pip-audit (installed sidecar env + docker lock)
 #   7 offline-eval        promptfoo 0.126.0 in `docker run --network=none` + deny proxy
 #   8 container           docker/test-sidecar-container.sh (sidecar image smoke)
+#   9 iac-scan            checkov (hash lock) + Trivy (verified installer) over the Dockerfile and ci.yml
+#  10 container-arm64     docker/test-sidecar-container.sh on ubuntu-24.04-arm (native arm64 build)
+#  11 sbom-npm            CycloneDX SBOM of the npm package (gate 8 also publishes the sidecar image SBOM)
+#
+# Python installs (Task 002-25): every `pip install` reads a hash lock (`--require-hashes
+# --only-binary=:all: -r <lock>`; ci/locks, docker/requirements-*.lock, scripts/requirements-pip.lock).
+# The project itself installs only as `--no-deps --no-index --no-build-isolation`, after its locks
+# and after docker/requirements-build.lock. The locks are NOT regenerated here (docker/generate-locks.py
+# is a maintainer step); ts/test/ci-workflow.test.mjs and python/tests/test_locks.py guard them offline.
 #
 # Pinning: third-party actions are pinned by full commit SHA (tag in the trailing comment;
 # resolved 2026-11-30 with `git ls-remote`). Refresh deliberately, never by floating tag.
@@ -32,8 +42,11 @@ defaults:
     shell: bash # GitHub runs `bash -eo pipefail`: a failing left side of a pipe fails the step
 
 concurrency:
-  group: ci-${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+  # `cancel-in-progress` is a literal: checkov validates workflows against a bundled JSON schema and silently
+  # drops a workflow that fails it (an expression there matches the schema's oneOf boolean/string twice).
+  # Push runs get a unique group (run id), so only pull_request runs are ever superseded.
+  group: ci-${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
+  cancel-in-progress: true
 
 env:
   CI: 'true'
@@ -54,7 +67,8 @@ jobs:
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: '24'
-      - run: npm ci --ignore-scripts # `prepare` would build; the explicit build below is the single build
+      - run: npm ci --ignore-scripts --no-audit # `prepare` would build; the explicit build below is the single build
+        timeout-minutes: 10
       - run: npm run build
       - name: Schemas, templates.sha256 / rubrics.sha256 pins, default-v1 shape
         run: node --test ts/test/schemas.test.mjs ts/test/assets.test.mjs
@@ -93,13 +107,17 @@ jobs:
         run: |
           python -m venv .venv
           .venv/bin/python -m pip install --require-hashes --only-binary=:all: -r scripts/requirements-pip.lock
-          .venv/bin/python -m pip install -e '.[sidecar,dev]'
+          .venv/bin/python -m pip install --require-hashes --only-binary=:all: -r ci/locks/dev-cp312.lock
+          .venv/bin/python -m pip install --require-hashes --only-binary=:all: -r docker/requirements-build.lock
+          .venv/bin/python -m pip install --no-deps --no-index --no-build-isolation -e .
           echo "INGUARD_PYTHON=$GITHUB_WORKSPACE/.venv/bin/python" >> "$GITHUB_ENV"
-      - run: npm ci --ignore-scripts # `prepare` would build; the explicit build below is the single build
+      - run: npm ci --ignore-scripts --no-audit # `prepare` would build; the explicit build below is the single build
+        timeout-minutes: 10
       - run: npm run build
       - name: Install and patch the offline promptfoo harness (tests need eval/node_modules)
+        timeout-minutes: 10 # Q-17: a hung install fails here, not at the job timeout; --no-audit: gate 6 audits eval/
         run: |
-          npm ci --prefix eval --ignore-scripts
+          npm ci --prefix eval --ignore-scripts --no-audit
           npm --prefix eval run patch
       - name: npm test (ESM + CJS, sidecar live test, promptfoo patch/empty fixture)
         run: npm test
@@ -115,6 +133,11 @@ jobs:
       fail-fast: false
       matrix:
         python: ['3.12', '3.14'] # 3.13 optional; add when desired
+        include: # the lock tag of each interpreter (ci/locks/dev-<tag>.lock)
+          - python: '3.12'
+            lock: cp312
+          - python: '3.14'
+            lock: cp314
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -125,13 +148,16 @@ jobs:
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: '24' # Python tests cross-check against the built TS package
-      - name: Install (bounds come from pyproject.toml) and build the TS package
+      - name: Install the hash-locked environment (ci/locks) and build the TS package
+        timeout-minutes: 15
         run: |
           python -m venv .venv
           .venv/bin/python -m pip install --require-hashes --only-binary=:all: -r scripts/requirements-pip.lock
-          .venv/bin/python -m pip install -e '.[sidecar,dev]'
+          .venv/bin/python -m pip install --require-hashes --only-binary=:all: -r ci/locks/dev-${{ matrix.lock }}.lock
+          .venv/bin/python -m pip install --require-hashes --only-binary=:all: -r docker/requirements-build.lock
+          .venv/bin/python -m pip install --no-deps --no-index --no-build-isolation -e .
           echo "INGUARD_PYTHON=$GITHUB_WORKSPACE/.venv/bin/python" >> "$GITHUB_ENV"
-          npm ci --ignore-scripts
+          npm ci --ignore-scripts --no-audit
           npm run build
       - name: pytest (unit, parity, synthetic ONNX sidecar)
         run: .venv/bin/python -m pytest -q
@@ -191,19 +217,24 @@ jobs:
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: '3.12'
-      - run: |
-          npm ci --ignore-scripts
+      - timeout-minutes: 15
+        run: |
+          npm ci --ignore-scripts --no-audit
           npm run build
           python -m venv .venv
           .venv/bin/python -m pip install --require-hashes --only-binary=:all: -r scripts/requirements-pip.lock
-          .venv/bin/python -m pip install -e .
+          .venv/bin/python -m pip install --require-hashes --only-binary=:all: -r ci/locks/core-cp312.lock
+          .venv/bin/python -m pip install --require-hashes --only-binary=:all: -r docker/requirements-build.lock
+          .venv/bin/python -m pip install --no-deps --no-index --no-build-isolation -e .
       - name: lintRulePack over assets/rules (TypeScript)
         run: |
           node --input-type=module -e "
           import fs from 'node:fs';
           import { loadRulePack, lintRulePack } from './dist/esm/rules/index.js';
           let bad = 0;
-          for (const f of fs.readdirSync('assets/rules').filter((n) => n.endsWith('.yaml')).sort()) {
+          const packs = fs.readdirSync('assets/rules').filter((n) => n.endsWith('.yaml')).sort();
+          if (packs.length === 0) { console.error('no *.yaml rule packs in assets/rules'); process.exit(1); }
+          for (const f of packs) {
             try {
               const r = lintRulePack(loadRulePack('assets/rules/' + f));
               console.log('ts', f, r.ok ? 'ok' : JSON.stringify(r.errors));
@@ -222,7 +253,11 @@ jobs:
           from pathlib import Path
           from inguard.rules import load_rule_pack, lint_rule_pack
           bad = 0
-          for f in sorted(Path('assets/rules').glob('*.yaml')):
+          packs = sorted(Path('assets/rules').glob('*.yaml'))
+          if not packs:
+              print('no *.yaml rule packs in assets/rules', file=sys.stderr)
+              sys.exit(1)
+          for f in packs:
               try:
                   r = lint_rule_pack(load_rule_pack(f))
                   print('py', f.name, 'ok' if r.ok else r.errors)
@@ -242,6 +277,11 @@ jobs:
       fail-fast: false
       matrix:
         python: ['3.12', '3.14'] # both ends of the supported interpreter range
+        include: # the lock tag of each interpreter (ci/locks/dev-<tag>.lock)
+          - python: '3.12'
+            lock: cp312
+          - python: '3.14'
+            lock: cp314
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -252,16 +292,19 @@ jobs:
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: ${{ matrix.python }}
-      - run: |
-          npm ci --ignore-scripts
+      - timeout-minutes: 15
+        run: |
+          npm ci --ignore-scripts --no-audit
           npm run build
           python -m venv .venv
           .venv/bin/python -m pip install --require-hashes --only-binary=:all: -r scripts/requirements-pip.lock
-          .venv/bin/python -m pip install -e '.[sidecar,dev]'
+          .venv/bin/python -m pip install --require-hashes --only-binary=:all: -r ci/locks/dev-${{ matrix.lock }}.lock
+          .venv/bin/python -m pip install --require-hashes --only-binary=:all: -r docker/requirements-build.lock
+          .venv/bin/python -m pip install --no-deps --no-index --no-build-isolation -e .
           echo "INGUARD_PYTHON=$GITHUB_WORKSPACE/.venv/bin/python" >> "$GITHUB_ENV"
       - name: Build the synthetic ONNX fixture and expose its digests
         run: |
-          PYTHONPATH=python/tests/fixtures .venv/bin/python - "$RUNNER_TEMP/sidecar-model" "$GITHUB_ENV" <<'PYEOF'
+          PYTHONPATH=python/tests/synthetic .venv/bin/python - "$RUNNER_TEMP/sidecar-model" "$GITHUB_ENV" <<'PYEOF'
           import socket
           import sys
           from pathlib import Path
@@ -271,6 +314,9 @@ jobs:
           root, env_file = Path(sys.argv[1]), sys.argv[2]
           root.mkdir(parents=True)
           art = build_synthetic_model_dir(root)
+          bpe_root = root.parent / "sidecar-model-bpe"
+          bpe_root.mkdir(parents=True)
+          bpe = build_synthetic_model_dir(bpe_root, "bpe")
           with socket.socket() as s:
               s.bind(("127.0.0.1", 0))
               port = s.getsockname()[1]
@@ -280,6 +326,9 @@ jobs:
               f.write(f"INGUARD_TOKENIZER_SHA256={art.tokenizer_sha256}\n")
               f.write(f"INGUARD_SIDECAR_PORT={port}\n")
               f.write(f"INGUARD_SIDECAR_URL=http://127.0.0.1:{port}\n")
+              f.write(f"INGUARD_BPE_MODEL_DIR={bpe.model_dir}\n")
+              f.write(f"INGUARD_BPE_MODEL_SHA256={bpe.model_sha256}\n")
+              f.write(f"INGUARD_BPE_TOKENIZER_SHA256={bpe.tokenizer_sha256}\n")
           PYEOF
       - name: Start the sidecar on loopback and wait for /healthz
         run: |
@@ -287,7 +336,7 @@ jobs:
             > "$RUNNER_TEMP/sidecar.log" 2>&1 &
           echo "$!" > "$RUNNER_TEMP/sidecar.pid"
           for _ in $(seq 1 60); do
-            curl -fsS -m 2 "$INGUARD_SIDECAR_URL/healthz" >/dev/null 2>&1 && exit 0
+            curl -fsS -m 2 "$INGUARD_SIDECAR_URL/healthz" 2>/dev/null | grep "\"model_sha256\":\"$INGUARD_MODEL_SHA256\"" >/dev/null && exit 0
             sleep 1
           done
           echo 'sidecar did not become healthy within 60s' >&2
@@ -326,6 +375,11 @@ jobs:
           }
           console.log('sidecar latencies_ms (' + l.length + ' windows) published');
           " "$RUNNER_TEMP/parity/parity-output.txt"
+      - name: Live byte-level BPE tests on the fixture built above (each test starts its own sidecar on port 0)
+        timeout-minutes: 10
+        run: |
+          node --test ts/test/sidecar-bpe.test.mjs
+          .venv/bin/python -m pytest python/tests/test_sidecar_bpe.py
       - name: Stop the sidecar
         if: always()
         run: |
@@ -356,10 +410,12 @@ jobs:
         run: |
           python -m venv "$RUNNER_TEMP/sidecar-env"
           "$RUNNER_TEMP/sidecar-env/bin/python" -m pip install --require-hashes --only-binary=:all: -r scripts/requirements-pip.lock
-          "$RUNNER_TEMP/sidecar-env/bin/python" -m pip install '.[sidecar]'
+          "$RUNNER_TEMP/sidecar-env/bin/python" -m pip install --require-hashes --only-binary=:all: -r docker/requirements-sidecar.lock
+          "$RUNNER_TEMP/sidecar-env/bin/python" -m pip install --require-hashes --only-binary=:all: -r docker/requirements-build.lock
+          "$RUNNER_TEMP/sidecar-env/bin/python" -m pip install --no-deps --no-index --no-build-isolation .
           python -m venv "$RUNNER_TEMP/audit-env"
           "$RUNNER_TEMP/audit-env/bin/python" -m pip install --require-hashes --only-binary=:all: -r scripts/requirements-pip.lock
-          "$RUNNER_TEMP/audit-env/bin/python" -m pip install 'pip-audit==2.10.1'
+          "$RUNNER_TEMP/audit-env/bin/python" -m pip install --require-hashes --only-binary=:all: -r ci/locks/pip-audit.lock
       - name: pip-audit the installed sidecar environment
         run: |
           SITE="$("$RUNNER_TEMP/sidecar-env/bin/python" -c 'import sysconfig; print(sysconfig.get_path("purelib"))')"
@@ -386,12 +442,14 @@ jobs:
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: '24.22.1'
-      - run: |
-          npm ci --ignore-scripts
+      - timeout-minutes: 10
+        run: |
+          npm ci --ignore-scripts --no-audit
           npm run build
       - name: Install and patch promptfoo 0.126.0 (no install scripts; patch silences the telemetry-disabled event)
+        timeout-minutes: 10 # Q-17: a hung install fails here, not at the job timeout; --no-audit: gate 6 audits eval/
         run: |
-          npm ci --prefix eval --ignore-scripts
+          npm ci --prefix eval --ignore-scripts --no-audit
           npm --prefix eval run patch
       - name: Regression gate (offline runner vs committed baseline)
         run: |
@@ -409,46 +467,6 @@ jobs:
             } >> "$GITHUB_STEP_SUMMARY"
           fi
       - name: promptfoo smoke + empty-response fixture inside docker --network=none, behind the deny proxy
-        env:
-          PF_SCRIPT: |
-            set -euo pipefail
-            export HOME=/tmp/home PROMPTFOO_CONFIG_DIR=/tmp/pf-config
-            mkdir -p "$HOME" "$PROMPTFOO_CONFIG_DIR"
-            : > "$INGUARD_OUT/deny.log"
-            node eval/deny-proxy.mjs --log "$INGUARD_OUT/deny.log" > /tmp/deny-proxy.out &
-            PROXY_PID=$!
-            for _ in $(seq 1 50); do
-              grep -q '"event":"listening"' "$INGUARD_OUT/deny.log" && break
-              sleep 0.2
-            done
-            PORT="$(grep -m1 '"event":"listening"' "$INGUARD_OUT/deny.log" | sed -E 's/.*"port":([0-9]+).*/\1/')"
-            [ -n "$PORT" ] || { echo 'deny proxy did not start' >&2; exit 1; }
-            export HTTP_PROXY="http://127.0.0.1:$PORT" HTTPS_PROXY="http://127.0.0.1:$PORT"
-            export http_proxy="$HTTP_PROXY" https_proxy="$HTTPS_PROXY"
-            PF=eval/node_modules/.bin/promptfoo
-            echo '--- promptfoo smoke (expect pass)'
-            "$PF" eval -c eval/promptfooconfig.yaml --no-cache -o "$INGUARD_OUT/smoke.json"
-            ROWS="$(grep -c . corpus/smoke_dataset.jsonl)"
-            node -e "
-            const s = JSON.parse(require('node:fs').readFileSync(process.argv[1], 'utf8')).results.stats;
-            const rows = Number(process.argv[2]);
-            if (s.successes !== rows || s.failures !== 0 || s.errors !== 0) { console.error('smoke stats', s, 'expected', rows, 'successes'); process.exit(1); }
-            console.log('smoke: ' + s.successes + ' successes = corpus rows');
-            " "$INGUARD_OUT/smoke.json" "$ROWS"
-            echo '--- promptfoo empty-response fixture (expect exit 100, 14 errors, 1 success)'
-            rc=0
-            "$PF" eval -c eval/promptfoo-empty-fixture.yaml --no-cache -o "$INGUARD_OUT/empty.json" || rc=$?
-            [ "$rc" -eq 100 ] || { echo "empty fixture exited $rc, expected 100" >&2; exit 1; }
-            node -e "
-            const s = JSON.parse(require('node:fs').readFileSync(process.argv[1], 'utf8')).results.stats;
-            if (s.errors !== 14 || s.successes !== 1) { console.error('unexpected stats', s); process.exit(1); }
-            " "$INGUARD_OUT/empty.json"
-            echo '--- stop the deny proxy (exit 0 = no request arrived)'
-            kill -TERM "$PROXY_PID"
-            rc=0
-            wait "$PROXY_PID" || rc=$?
-            [ "$rc" -eq 0 ] || { echo "deny proxy exited $rc (1 = request arrived, 2 = promptfoo host)" >&2; exit 1; }
-            node eval/deny-proxy.mjs --check-log "$INGUARD_OUT/deny.log"
         run: |
           OUT="$RUNNER_TEMP/pf-out"
           mkdir -p "$OUT"
@@ -460,13 +478,12 @@ jobs:
             -v "$OUT:/out" \
             -w /work \
             -e INGUARD_OUT=/out \
-            -e PF_SCRIPT \
             -e NODE_USE_ENV_PROXY=1 \
             -e PROMPTFOO_DISABLE_TELEMETRY=1 \
             -e PROMPTFOO_DISABLE_REMOTE_GENERATION=true \
             -e PROMPTFOO_DISABLE_UPDATE=1 \
             -e PROMPTFOO_DISABLE_SHARING=1 \
-            "$NODE_IMAGE" bash -c 'eval "$PF_SCRIPT"'
+            "$NODE_IMAGE" bash /work/eval/pf-sandbox.sh
       - name: Re-judge the saved deny-proxy log on the host (must exit 0)
         run: node eval/deny-proxy.mjs --check-log "$RUNNER_TEMP/pf-out/deny.log"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -493,7 +510,9 @@ jobs:
         run: |
           python -m venv .venv
           .venv/bin/python -m pip install --require-hashes --only-binary=:all: -r scripts/requirements-pip.lock
-          .venv/bin/python -m pip install -e '.[sidecar,dev]'
+          .venv/bin/python -m pip install --require-hashes --only-binary=:all: -r ci/locks/dev-cp312.lock
+          .venv/bin/python -m pip install --require-hashes --only-binary=:all: -r docker/requirements-build.lock
+          .venv/bin/python -m pip install --no-deps --no-index --no-build-isolation -e .
       - name: Base-image digest freshness (advisory; refresh ARG PYTHON_IMAGE deliberately)
         continue-on-error: true
         run: |
@@ -506,3 +525,144 @@ jobs:
           fi
       - name: Build and run the hardened sidecar container smoke
         run: bash docker/test-sidecar-container.sh
+      # Image SBOM (Task 002-28, AC-1.9). The tag is the default of docker/test-sidecar-container.sh (a test pins the match).
+      # Trivy 0.76.2 `image --scanners` accepts vuln, misconfig, secret, license, crypto (no `none`): `license` selects no
+      # vulnerability scan, so no vulnerability DB is opened, and no misconfig scan, so no checks bundle is fetched. The cache
+      # dir is absent before the run and must hold exactly `fanal` (the layer cache) after it: no db, java-db, policy, vex or modules
+      # dir, so nothing was downloaded. An empty config value disables config loading (Trivy 0.76.2: the flag's usage says an empty
+      # string disables it, and initConfig returns before reading); the absence line for trivy.yaml is a belt. A non-empty path to a
+      # missing file is an error, so the value is empty. The module dir lies inside the cache dir, which the pre-run line and the
+      # listing already cover (the module manager only stats the dir; it never creates it).
+      - name: Verified cosign and trivy installers for the image SBOM
+        run: |
+          bash scripts/install-cosign.sh "$RUNNER_TEMP/bin"
+          bash scripts/install-trivy.sh "$RUNNER_TEMP/bin"
+      - name: Sidecar image SBOM (CycloneDX; empty cache, no database or checks download)
+        run: |
+          test ! -e "$RUNNER_TEMP/trivy-cache"
+          test ! -e trivy.yaml
+          docker save inguard-sidecar:smoke -o "$RUNNER_TEMP/sidecar.tar"
+          "$RUNNER_TEMP/bin/trivy" image --input "$RUNNER_TEMP/sidecar.tar" --format cyclonedx --output sbom-sidecar-image.cdx.json --scanners license --skip-version-check --skip-db-update --skip-java-db-update --disable-telemetry --cache-dir "$RUNNER_TEMP/trivy-cache" --config "" --module-dir "$RUNNER_TEMP/trivy-cache/modules"
+          test "$(ls -A "$RUNNER_TEMP/trivy-cache")" = fanal
+      - name: Assert the image SBOM is CycloneDX, non-empty and names onnxruntime
+        run: jq -e '.bomFormat == "CycloneDX" and (.components | length) > 0 and ([.components[].name] | index("onnxruntime") != null)' sbom-sidecar-image.cdx.json
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: sbom-sidecar-image
+          path: sbom-sidecar-image.cdx.json
+          if-no-files-found: error
+          retention-days: 30
+
+  # ---- Gate 10: sidecar container smoke on a native arm64 runner (Task 002-30, AC-2.6, Q-10) -------
+  # Same venv, lock installs and smoke script as gate 8, on `ubuntu-24.04-arm` (free for public repositories). The image builds
+  # natively for linux/arm64 from the multi-platform index digest of ARG PYTHON_IMAGE, and the runtime lock installs its
+  # manylinux aarch64 wheels with --require-hashes. No SBOM, no advisory step, no continue-on-error. Fallback if the label is
+  # unavailable for this repository: docker/.AGENTS.md (QEMU on ubuntu-24.04, docker/setup-qemu-action, --platform linux/arm64).
+  container-arm64:
+    name: gate 10 - sidecar container smoke (arm64)
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.12'
+      - name: Python venv (builds the synthetic ONNX fixture)
+        run: |
+          python -m venv .venv
+          .venv/bin/python -m pip install --require-hashes --only-binary=:all: -r scripts/requirements-pip.lock
+          .venv/bin/python -m pip install --require-hashes --only-binary=:all: -r ci/locks/dev-cp312.lock
+          .venv/bin/python -m pip install --require-hashes --only-binary=:all: -r docker/requirements-build.lock
+          .venv/bin/python -m pip install --no-deps --no-index --no-build-isolation -e .
+      - name: Build and run the hardened sidecar container smoke (native arm64)
+        run: bash docker/test-sidecar-container.sh
+
+  # ---- Gate 9: IaC scan (hash-locked checkov, verified Trivy) --------------------------------------
+  # Trivy has no workflow scanner: checkov (github_actions) is the scanner of record for ci.yml; Trivy
+  # scans the Dockerfile directory and reads .github/workflows without findings. No checks bundle and
+  # no database is downloaded at run time (--skip-check-update, --skip-download, --skip-version-check).
+  # checkov drops a workflow that fails its bundled GHA schema without any warning: the jq step proves that
+  # both check types reported results. Trivy gets a fresh --cache-dir: --skip-check-update loads checks from
+  # <cache>/policy/content when it exists and then disables the embedded ones; a missing dir uses the embedded. The step first asserts the cache dir is absent (nothing may have planted
+  # an empty policy/content), and the docker scan's JSON must show passed checks for the Dockerfile (Successes > 0).
+  # Suppressions: an inline checkov skip comment with a reason, or a .trivyignore.yaml entry with a
+  # statement (ts/test/iac-suppressions.test.mjs). Tool binaries follow the 7-day release age (ARCHITECTURE 10.2).
+  iac-scan:
+    name: gate 9 - IaC scan (checkov, trivy)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: '24'
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.12'
+      - name: Scanner config files that could carry suppressions are absent
+        run: |
+          test ! -e trivy.yaml
+          test ! -e .checkov.yaml
+          test ! -e .checkov.yml
+          test ! -e "$HOME/trivy.yaml"
+          test ! -e "$HOME/.trivy"
+          test ! -e "$HOME/.checkov.yaml"
+          test ! -e "$HOME/.checkov.yml"
+      - name: Install checkov from the hash lock
+        run: |
+          python -m venv "$RUNNER_TEMP/checkov-env"
+          "$RUNNER_TEMP/checkov-env/bin/python" -m pip install --require-hashes --only-binary=:all: -r scripts/requirements-pip.lock
+          "$RUNNER_TEMP/checkov-env/bin/python" -m pip install --require-hashes --only-binary=:all: -r ci/locks/checkov.lock
+      - name: checkov (dockerfile, github_actions)
+        env:
+          CKV_SKIP_PACKAGE_UPDATE_CHECK: 'true'
+        run: |
+          "$RUNNER_TEMP/checkov-env/bin/checkov" -f docker/sidecar.Dockerfile -f .github/workflows/ci.yml --framework dockerfile github_actions --skip-download --compact --quiet -o cli -o json --output-file-path console,"$RUNNER_TEMP/checkov-results.json"
+          jq -e '[(if type == "array" then .[] else . end) | select((.summary.passed // 0) + (.summary.failed // 0) > 0) | .check_type] | sort == ["dockerfile","github_actions"]' "$RUNNER_TEMP/checkov-results.json"
+      - name: Install cosign and trivy (verified installers)
+        run: |
+          bash scripts/install-cosign.sh "$RUNNER_TEMP/bin"
+          bash scripts/install-trivy.sh "$RUNNER_TEMP/bin"
+      - name: trivy config (HIGH, CRITICAL; no checks-bundle or database download)
+        run: |
+          test ! -e "$RUNNER_TEMP/trivy-cache"
+          "$RUNNER_TEMP/bin/trivy" config --exit-code 1 --severity HIGH,CRITICAL --skip-check-update --skip-version-check --disable-telemetry --cache-dir "$RUNNER_TEMP/trivy-cache" --config "" --ignorefile .trivyignore.yaml --quiet --format json --output "$RUNNER_TEMP/trivy-docker.json" docker
+          jq -e '[.Results[]? | select(.Target | endswith("sidecar.Dockerfile")) | (.MisconfSummary.Successes // 0)] | add > 0' "$RUNNER_TEMP/trivy-docker.json"
+          "$RUNNER_TEMP/bin/trivy" config --exit-code 1 --severity HIGH,CRITICAL --skip-check-update --skip-version-check --disable-telemetry --cache-dir "$RUNNER_TEMP/trivy-cache" --config "" --ignorefile .trivyignore.yaml --quiet .github/workflows
+      - name: Installer end-to-end test over the real network (opt-in test, set here once per run)
+        env:
+          INGUARD_TEST_NETWORK: '1'
+        run: node --test ts/test/ci-tools.test.mjs
+
+  # ---- Gate 11: npm SBOM (CycloneDX) ---------------------------------------------------------------
+  # Production dependency tree of the npm package (AC-1.9). No Python, no scanner: `npm sbom` reads node_modules from the lockfile install.
+  sbom-npm:
+    name: gate 11 - npm SBOM (CycloneDX)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: '24'
+      - name: Install the locked dependencies without lifecycle scripts
+        run: npm ci --ignore-scripts --no-audit
+        timeout-minutes: 10
+      - name: Generate the CycloneDX SBOM (production dependencies only)
+        run: |
+          test ! -e .npmrc
+          npm sbom --sbom-format cyclonedx --omit=dev > sbom-npm.cdx.json
+      - name: Assert the npm SBOM is CycloneDX, non-empty and holds no dev dependency
+        run: jq -e '.bomFormat == "CycloneDX" and (.components | length) > 0 and ([.components[].name] | index("typescript") == null)' sbom-npm.cdx.json
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: sbom-npm
+          path: sbom-npm.cdx.json
+          if-no-files-found: error
+          retention-days: 30

@@ -33,6 +33,14 @@ import type {
 import { resolvePackagePath } from '../_pkgRoot.js';
 import { ACTIONS } from '../_types.js';
 import { matchView, normalize } from '../normalize/index.js';
+import {
+  AHO_CAP,
+  __ahoNoteLive,
+  buildScanner,
+  linearAny,
+  linearMatches,
+  linearCertain,
+} from './_aho.js';
 import type { SecretOptions } from '../secrets/index.js';
 import { encodeVariants, redactSecrets } from '../secrets/index.js';
 
@@ -315,14 +323,18 @@ function hasContiguousTokenRun(hay: readonly string[], needle: readonly string[]
   return false;
 }
 
-function matchesProtectedFragment(
+/**
+ * Step 1 (token N-grams) and the candidate list of step 2 for one fragment.
+ *
+ * @returns `true` when the N-gram step already matched, `false` for an empty fragment, otherwise
+ * the encode variants to look for in the output (the automaton scan of `checkOutput` decides).
+ */
+function fragmentHitOrVariants(
   frag: ProtectedFragment,
-  outRaw: string,
-  outNoCf: string,
   outWords: readonly string[],
   outNgrams: ReadonlySet<string>,
   ngramSize: number,
-): boolean {
+): boolean | string[] {
   if (frag.text.length === 0) {
     return false;
   }
@@ -373,15 +385,13 @@ function matchesProtectedFragment(
     }
   }
 
+  const variants: string[] = [];
   for (const cand of candidates) {
     for (const variant of encodeVariants(cand)) {
-      if (outRaw.includes(variant) || outNoCf.includes(variant)) {
-        return true;
-      }
+      variants.push(variant);
     }
   }
-
-  return false;
+  return variants;
 }
 
 // ---------------------------------------------------------------------------
@@ -2097,9 +2107,96 @@ export function checkOutput(out: string, opts?: CheckOutputOptions): readonly Fi
       outNgrams.add(outWords.slice(i, i + ngramSize).join(' '));
     }
 
-    for (const frag of protectedFragments) {
-      if (matchesProtectedFragment(frag, out, outNoCf, outWords, outNgrams, ngramSize)) {
-        findings.push(makeOutputFinding(`output:fragment:${frag.id}`));
+    // Fragments the N-gram step did not decide offer their encode variants. While the retained size
+    // (deduplicated variant units plus one unit per owner entry) stays within AHO_CAP, and an automaton
+    // can pay off for this output, the variants are collected into ONE scanner (WI-3: one build, one
+    // scan per distinct view). Past the cap, or when the output is too short for any automaton to
+    // pay off, the collected fragments are decided from the owner map and the rest are streamed: each
+    // fragment's variants are scanned linearly (raw view, then the no-format-chars view only if
+    // needed) and dropped. Retained memory is therefore bounded by AHO_CAP plus one fragment: no
+    // per-fragment variant list is kept, and repeated fragments add only owner entries, which count
+    // against the cap. Both ways give identical findings.
+    const hit: boolean[] = [];
+    const owners = new Map<string, number[]>();
+    const undecided = new Set<number>();
+    let total = 0;
+    let entries = 0;
+    let collecting = !linearCertain(out.length);
+    const stream = (f: number, variants: readonly string[]): void => {
+      const unique = [...new Set(variants)];
+      if (linearAny(out, unique) || (outNoCf !== out && linearAny(outNoCf, unique))) {
+        hit[f] = true;
+      }
+    };
+    for (let f = 0; f < protectedFragments.length; f += 1) {
+      const decided = fragmentHitOrVariants(protectedFragments[f]!, outWords, outNgrams, ngramSize);
+      hit.push(decided === true);
+      if (!Array.isArray(decided) || decided.length === 0) {
+        continue;
+      }
+      if (!collecting) {
+        let units = 0;
+        for (const variant of new Set(decided)) units += variant.length;
+        __ahoNoteLive(units);
+        stream(f, decided);
+        continue;
+      }
+      undecided.add(f);
+      for (const variant of decided) {
+        const list = owners.get(variant);
+        if (list === undefined) {
+          owners.set(variant, [f]);
+          total += variant.length;
+          entries += 1;
+        } else if (list[list.length - 1] !== f) {
+          list.push(f);
+          entries += 1;
+        }
+      }
+      __ahoNoteLive(total + entries);
+      if (total + entries > AHO_CAP) {
+        // No automaton is possible any more: decide what was collected, then stream the rest.
+        collecting = false;
+        // Decide the collected fragments from the owner map (its keys are bounded by the cap):
+        // raw view first, the no-format-chars view only for keys with a still undecided owner.
+        const keys = [...owners.keys()];
+        for (const m of linearMatches(out, keys)) {
+          for (const g of owners.get(m.pattern)!) {
+            hit[g] = true;
+            undecided.delete(g);
+          }
+        }
+        if (outNoCf !== out && undecided.size > 0) {
+          const rest = keys.filter((k) => owners.get(k)!.some((g) => undecided.has(g)));
+          for (const m of linearMatches(outNoCf, rest)) {
+            for (const g of owners.get(m.pattern)!) {
+              hit[g] = true;
+              undecided.delete(g);
+            }
+          }
+        }
+        owners.clear();
+        undecided.clear();
+        total = 0;
+        entries = 0;
+      }
+    }
+    if (owners.size > 0) {
+      const matcher = buildScanner([...owners.keys()]);
+      const views = outNoCf === out ? [out] : [out, outNoCf];
+      for (const view of views) {
+        if (undecided.size === 0) break;
+        for (const m of matcher.scan(view)) {
+          for (const f of owners.get(m.pattern)!) {
+            hit[f] = true;
+            undecided.delete(f);
+          }
+        }
+      }
+    }
+    for (let f = 0; f < protectedFragments.length; f += 1) {
+      if (hit[f]) {
+        findings.push(makeOutputFinding(`output:fragment:${protectedFragments[f]!.id}`));
       }
     }
   }

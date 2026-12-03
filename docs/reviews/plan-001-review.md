@@ -2,7 +2,7 @@
 
 - **Date:** 2026-11-28
 - **Reviewer:** Independent Plan Reviewer (`System/Agents/07_plan_reviewer_prompt.md`, subagent `382ecec5-1085-472a-909a-e93826fd8157`)
-- **Reviewed Artifacts:** [PLAN.md](../PLAN.md) (341 lines) and all 27 task files (`docs/tasks/task-001-01`..`task-001-26` incl. `task-001-18a`) against [TASK.md](../TASK.md) and [ARCHITECTURE.md](../ARCHITECTURE.md)
+- **Reviewed Artifacts:** [plan-001](../plans/plan-001-inguard-v1.md) (341 lines) and all 27 task files (`docs/tasks/task-001-01`..`task-001-26` incl. `task-001-18a`) against [task-001](../tasks/task-001-inguard-v1.md) and [ARCHITECTURE.md](../ARCHITECTURE.md)
 - **Approved Frozen Tree Fingerprint:** `db8fd55cc981` (verified unmodified on return; post-approval minor polish `R2-M1`..`R2-M3` re-verified at `be3036e42ff7`)
 - **Figures:** `Figures: 1 (generated plan-gantt) · lint 0 error · rendered 11.17.2 + 10.9.8 + dark: pass`
 - **Status:** APPROVED (`has_critical_issues: false`)

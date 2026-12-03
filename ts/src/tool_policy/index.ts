@@ -30,6 +30,7 @@ import { canonicalJson, sha256Canonical } from '../_canonical.js';
 import { checkRegexSafety } from '../_redos.js';
 import { validateSchema } from '../_schemas.js';
 import type { ApprovalReason } from '../_types.js';
+import { __countToolPolicyCompile, __setToolPolicySchemaCacheProbe } from './_stats.js';
 
 export type { ApprovalReason };
 
@@ -142,6 +143,9 @@ const META_SCHEMA = 'https://json-schema.org/draft/2020-12/schema';
 const MAX_JSON_DEPTH = 64;
 const MAX_JSON_NODES = 100_000;
 const MAX_TOOL_NAME_CODE_POINTS = 256;
+// Rule C-14 (Task 002-31, operator decision 2026-12-02): the compiled-policy cache is Python-only
+// (`TOOL_POLICY_CACHE_MAX_ENTRIES = 64` there). TS compiles the policy on every `check` call: its
+// compile is cheap (`compileUserSchema` caches schemas by content), and a digest per call cost more.
 /** Local `$ref` pointers only; no percent-encoding or exotic characters (parity with Python `referencing`). */
 const LOCAL_REF_RE = /^#(?:\/(?:[A-Za-z0-9_$.-]|~[01])*)+$/;
 const ARRAY_INDEX_RE = /^(?:0|[1-9][0-9]*)$/;
@@ -173,6 +177,7 @@ const VERDICT_RANK: Readonly<Record<ToolVerdictKind, number>> = Object.freeze({
 });
 
 const schemaCache = new Map<string, ValidateFunction>();
+__setToolPolicySchemaCacheProbe(() => schemaCache.values());
 
 type GlobToken = { readonly kind: 'lit'; readonly ch: string } | { readonly kind: 'star' | 'globstar' };
 
@@ -593,6 +598,7 @@ function parseDotPath(pathStr: string): readonly string[] | null {
 }
 
 function compilePolicy(rawPolicy: Record<string, unknown>): CompiledPolicy | null {
+  __countToolPolicyCompile();
   const sv = validateSchema('tool-policy', rawPolicy);
   if (!sv.ok) {
     return null;
@@ -749,10 +755,39 @@ function strictJsonEqual(a: unknown, b: unknown): boolean {
   return true;
 }
 
+/** Clears `errors` on a cached validator and on every `$ref` sub-validator ajv compiled for it. */
+function clearValidatorErrors(fn: ValidateFunction): void {
+  const seen = new Set<unknown>();
+  const stack: unknown[] = [fn];
+  while (stack.length > 0) {
+    const cur = stack.pop();
+    if (typeof cur !== 'function' || seen.has(cur)) continue;
+    seen.add(cur);
+    const v = cur as { errors?: unknown; schemaEnv?: { refs?: Record<string, unknown> } };
+    v.errors = null;
+    for (const ref of Object.values(v.schemaEnv?.refs ?? {})) {
+      stack.push(typeof ref === 'function' ? ref : (ref as { validate?: unknown } | null)?.validate);
+    }
+  }
+}
+
+/**
+ * Runs a cached ajv validator and clears its `errors` and those of its `$ref` sub-validators: after
+ * a failing call ajv keeps the error objects (`instancePath`, `params`) on the validator, which would
+ * keep the args key names reachable from the module-level schema cache.
+ */
+function runValidator(fn: ValidateFunction, args: Record<string, unknown>): boolean {
+  try {
+    return Boolean(fn(args));
+  } finally {
+    clearValidatorErrors(fn);
+  }
+}
+
 function evaluateDenyIf(pred: CompiledDenyIf, args: Record<string, unknown>): boolean {
   if (pred.kind === 'args_schema_not') {
     try {
-      return !pred.validate(args);
+      return !runValidator(pred.validate, args);
     } catch {
       return true;
     }
@@ -884,7 +919,7 @@ export function check(
       if (effective !== 'deny' && rule.argsSchema !== null) {
         let valid = false;
         try {
-          valid = Boolean(rule.argsSchema(args));
+          valid = runValidator(rule.argsSchema, args);
         } catch {
           valid = false;
         }

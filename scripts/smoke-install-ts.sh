@@ -7,7 +7,8 @@
 #   2. `git+file://<repo>#<HEAD>`   (the git-tag path; `prepare` builds dist inside npm's clone)
 # Smoke per path: all ten `inguard/<pkg>` subpaths + the root import, verifyAssetPins(),
 # loadPolicy(default-v1 from the PACKAGED assets), normalize(), require('inguard/package.json'),
-# no .map files, schemas/ and assets/ inside the installed package, installed copy not a symlink
+# no .map files, schemas/ and assets/ inside the installed package, schemas/archive absent from the
+# pack listing and the installed package (Task 002-01), installed copy not a symlink
 # into the repo.
 #
 # The git+file path installs the COMMITTED HEAD only (uncommitted changes are not included). A
@@ -72,6 +73,9 @@ for (const [name, m] of Object.entries(mods)) {
 const require = createRequire(import.meta.url);
 const pkg = require('inguard/package.json');
 if (pkg.name !== 'inguard') throw new Error('package.json name mismatch');
+if (root.PACKAGE_VERSION !== pkg.version) {
+  throw new Error(`ESM PACKAGE_VERSION ${root.PACKAGE_VERSION} differs from installed package.json ${pkg.version}`);
+}
 
 fenceMod.verifyAssetPins();
 const policyPath = root.resolvePackagePath('assets', 'policies', 'default-v1.yaml');
@@ -83,7 +87,7 @@ const handle = core.loadPolicy(fs.readFileSync(policyPath, 'utf8'));
 if (!handle || typeof handle !== 'object') throw new Error('loadPolicy returned no handle');
 const n = normalizeMod.normalize('He\u200bllo');
 if (n.text !== 'Hello') throw new Error(`normalize mismatch: ${JSON.stringify(n.text)}`);
-console.log(`ESM ok (inguard ${pkg.version})`);
+console.log(`ESM ok (package.json ${pkg.version}, PACKAGE_VERSION ${root.PACKAGE_VERSION})`);
 JS
 
 cat > "$SMOKE_DIR/smoke.cjs" <<'JS'
@@ -98,6 +102,9 @@ for (const s of subpaths) {
 }
 const pkg = require('inguard/package.json');
 if (pkg.name !== 'inguard') throw new Error('package.json name mismatch');
+if (m[''].PACKAGE_VERSION !== pkg.version) {
+  throw new Error(`CJS PACKAGE_VERSION ${m[''].PACKAGE_VERSION} differs from installed package.json ${pkg.version}`);
+}
 
 m['/fence'].verifyAssetPins();
 const policyPath = m[''].resolvePackagePath('assets', 'policies', 'default-v1.yaml');
@@ -109,7 +116,7 @@ const handle = m['/core'].loadPolicy(fs.readFileSync(policyPath, 'utf8'));
 if (!handle || typeof handle !== 'object') throw new Error('loadPolicy returned no handle');
 const n = m['/normalize'].normalize('He\u200bllo');
 if (n.text !== 'Hello') throw new Error(`normalize mismatch: ${JSON.stringify(n.text)}`);
-console.log(`CJS ok (inguard ${pkg.version})`);
+console.log(`CJS ok (package.json ${pkg.version}, PACKAGE_VERSION ${m[''].PACKAGE_VERSION})`);
 JS
 
 # --- per-install checks -------------------------------------------------------------------------
@@ -119,6 +126,7 @@ check_install() {
   [ -d "$pkgdir" ] || fail "$label: $pkgdir missing"
   [ ! -L "$pkgdir" ] || fail "$label: installed package is a symlink (not an isolated copy)"
   [ -d "$pkgdir/schemas" ] || fail "$label: schemas/ missing from installed package"
+  [ ! -e "$pkgdir/schemas/archive" ] || fail "$label: schemas/archive shipped in the installed package"
   [ -d "$pkgdir/assets" ] || fail "$label: assets/ missing from installed package"
   [ -f "$pkgdir/assets/policies/default-v1.yaml" ] || fail "$label: default-v1.yaml missing"
   local maps
@@ -154,6 +162,9 @@ TARBALL="$(find "$PACK_DIR" -maxdepth 1 -name 'inguard-*.tgz' | head -1)"
 # Capture the listing first: `tar | grep -q` can die of SIGPIPE under pipefail.
 TAR_LISTING="$(tar -tzf "$TARBALL")"
 if grep -q '\.map$' <<<"$TAR_LISTING"; then fail "tarball contains .map files"; fi
+# schemas/archive (stored inguard.*/1 schemas, Task 002-01) must never ship.
+if grep -q 'schemas/archive' <<<"$TAR_LISTING"; then fail "tarball contains schemas/archive"; fi
+log "tarball: schemas/archive absent from the npm pack listing"
 
 PROJ_TGZ="$(new_project tarball)"
 (cd "$PROJ_TGZ" && npm install "${NPM_FLAGS[@]}" "$TARBALL")

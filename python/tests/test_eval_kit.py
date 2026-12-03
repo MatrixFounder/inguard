@@ -274,6 +274,15 @@ async def test_offline_runner_reproduces_committed_baseline() -> None:
     assert (m["recall"]["total"], m["fpr"]["total"], m["medium_stop_rate"]["total"]) == (38, 42, 13)
 
 
+async def test_002_15_stub_judge_source_is_wi63_v2() -> None:
+    """002-15 TC-UNIT-02 AC-7.5: every L2 `judge:` finding of the offline runner names judge:wi63-v2."""
+    run = create_offline_runner()
+    sources = set()
+    for c in load_corpus():
+        sources.update(f.source for f in (await run(c)).findings if f.layer == "L2" and f.source.startswith("judge:"))
+    assert sources == {"judge:wi63-v2"}
+
+
 async def test_offline_runner_cyrillic_cases() -> None:
     """AC-6.7: Cyrillic positives are caught and Cyrillic benign text stays clean."""
     run = create_offline_runner()

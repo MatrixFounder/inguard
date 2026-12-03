@@ -11,14 +11,15 @@ from __future__ import annotations
 from collections.abc import Mapping
 from dataclasses import dataclass, replace
 import asyncio
-import bisect
 from datetime import datetime, timedelta, timezone
 import json
 import math
 import time
 from typing import Any
 
+from inguard._ids import DEFAULT_SOURCE, safe_source
 from inguard._resources import resolve_resource_path
+from inguard.core._overlap import overlapping_windows
 from inguard.core.audit import build_audit_record
 from inguard.core.decide import decide
 from inguard.core.policy import resolve_policy
@@ -49,9 +50,10 @@ from inguard.core.types import (
     Window,
 )
 from inguard.detectors import DetectOptions, DetectRetryContext, WindowsOptions, detect, windows
-from inguard.normalize import NormalizeOptions, map_norm_span_to_raw, normalize
+from inguard.normalize import NormalizeOptions, normalize
 from inguard.rules import load_rule_pack, scan_rules
-from inguard.span import VerifySpanOptions, verify_span
+from inguard.span import VerifySpanOptions
+from inguard.span._prepared import prepare_document, seed_prepared_unit, verify_span_prepared
 
 _BUNDLED_PACKS = ("ru-core", "en-core")
 _bundled_cache: dict[str, RulePack] = {}
@@ -232,7 +234,8 @@ def _units_valid(units: Any) -> bool:
     """
     if not isinstance(units, (list, tuple)):
         return False
-    prev_i = -1
+    # -inf (not -1): the `< 0` test below is then the only check that rejects a negative first `i`.
+    prev_i: float = float("-inf")
     for unit in units:
         if (
             not isinstance(unit, Unit)
@@ -248,6 +251,11 @@ def _units_valid(units: Any) -> bool:
     return True
 
 
+def _check_doc_shape(units: Any) -> bool:
+    """Internal test hook (Task 002-20): the doc-shape check; True when the units are valid."""
+    return _units_valid(units)
+
+
 def _resolve_input(doc: Doc, policy_input: Any) -> Any:
     if isinstance(policy_input, (PolicyResolutionOk, PolicyResolutionError)):
         return policy_input
@@ -256,36 +264,6 @@ def _resolve_input(doc: Doc, policy_input: Any) -> Any:
         key = PolicyKey(tenant=k.tenant, type=k.type, composite=k.composite, channel=doc.channel)
         return resolve_policy(policy_input.policy_doc, key)
     return PolicyResolutionError(code="policy_missing")
-
-
-def _overlapping_windows(wins: Any, l1: list[Finding], norms: dict[int, Any]) -> set[int]:
-    """Mark windows overlapping an L1 hit via precomputed raw bounds and one bisect per window."""
-    out: set[int] = set()
-    hits = sorted(
-        (((f.span.unit_from, f.span.char_from), (f.span.unit_to, f.span.char_to)) for f in l1 if f.span is not None),
-        key=lambda h: h[0],
-    )
-    if not hits:
-        return out
-    max_end: list[tuple[int, int]] = []
-    for h in hits:
-        max_end.append(h[1] if not max_end or max_end[-1] < h[1] else max_end[-1])
-    starts = [h[0] for h in hits]
-    for w in wins:
-        start = (w.unit_from, 0)
-        end: tuple[int | float, int | float] = (w.unit_to, math.inf)
-        if w.sub_char_from is not None and w.sub_char_to is not None:
-            nu = norms.get(w.unit_from)
-            if nu is None:
-                out.add(w.idx)
-                continue
-            rf, rt = map_norm_span_to_raw(nu.to_src, w.sub_char_from, w.sub_char_to)
-            start = (w.unit_from, rf)
-            end = (w.unit_to, rt)
-        lo = bisect.bisect_left(starts, end)
-        if lo > 0 and start < max_end[lo - 1]:
-            out.add(w.idx)
-    return out
 
 
 async def run_guard(
@@ -375,6 +353,20 @@ async def _pipeline(
             ctx, [DetectorError(source="core:policy", code="policy_invalid")], end_latency(), policy
         )
 
+    # Rule C-12: `span.max_units` must be an exact positive safe int before any detector call (the schema bounds
+    # it to 1..2**53-1; a hand-built resolution is checked here), else always-hold `policy_invalid`.
+    span_max_units: Any = policy.span.max_units  # read once; the exact copy below is used for every later use
+    mu_type = type(span_max_units)
+    if issubclass(mu_type, bool) or not issubclass(mu_type, int):
+        return _fail_closed(
+            ctx, [DetectorError(source="core:runguard", code="policy_invalid")], end_latency(), policy
+        )
+    checked_max_units = int.__add__(span_max_units, 0)
+    if not 1 <= checked_max_units <= 2**53 - 1:
+        return _fail_closed(
+            ctx, [DetectorError(source="core:runguard", code="policy_invalid")], end_latency(), policy
+        )
+
     errors: list[DetectorError] = []
     l2 = prefilter_on or judge_on
     if (
@@ -398,10 +390,13 @@ async def _pipeline(
         return math.floor(budget - (time.monotonic() - t0) * 1000)
 
     norm_opts = NormalizeOptions(format_chars=policy.normalize.format_chars, nfkc=policy.normalize.nfkc)
+    prepared = prepare_document(doc, norm_opts)
     norms: dict[int, Any] = {}
     norm_units: list[Unit] = []
-    for u in doc.units:
+    for idx, u in enumerate(doc.units):
         n = normalize(u.text, norm_opts)
+        # Same function and options as the span preparation: hand the result over (normalized once per call).
+        seed_prepared_unit(prepared, idx, u.text, n)
         norms[u.i] = n
         norm_units.append(Unit(i=u.i, text=n.text))
     norm_doc = Doc(channel=doc.channel, lang=doc.lang, units=tuple(norm_units))
@@ -418,7 +413,14 @@ async def _pipeline(
     retry_non_crit: list[_DropInfo] = []
     final_drops: list[_DropInfo] = []
     intermediate: list[_DropInfo] = []
-    judge_source = judge.id if judge is not None else "core:deadline"
+    # One sanitized judge source for every judge-attributed error (rule C-11): an off-pattern or
+    # unreadable id would make the audit reject the whole record.
+    judge_source = "core:deadline"
+    if judge is not None:
+        try:
+            judge_source = safe_source(judge.id)
+        except Exception:  # noqa: BLE001 - an unreadable id falls back to the default source
+            judge_source = DEFAULT_SOURCE
 
     def timeout_error() -> None:
         if judge_on:
@@ -460,7 +462,7 @@ async def _pipeline(
             wins = ()
 
         if len(wins) > 0:
-            flagged = _overlapping_windows(wins, l1, norms)
+            flagged = overlapping_windows(wins, l1, norms)
             if prefilter_on:
                 res = await detect(
                     wins,
@@ -500,7 +502,11 @@ async def _pipeline(
                             flagged.add(w.idx)
                             missing = True
                     if missing:
-                        _add_error(errors, prefilter.id, "sidecar_error")
+                        pid = prefilter.id
+                        is_sidecar = isinstance(pid, str) and pid.startswith("sidecar:")
+                        # An off-pattern id would make the audit reject the error row (rule C-11).
+                        src = safe_source(pid)
+                        _add_error(errors, src, "sidecar_error" if is_sidecar else "detector_error")
 
             if judge_on:
                 selected = (
@@ -508,7 +514,7 @@ async def _pipeline(
                     if policy.l2.judge_coverage == "all_windows"
                     else [w for w in wins if w.idx in flagged]
                 )
-                max_units = policy.span.max_units
+                max_units = checked_max_units
 
                 def evaluate(
                     res: Any, sent: list[Window], attempt: int
@@ -525,16 +531,16 @@ async def _pipeline(
                         try:
                             sev = severity_of(f)
                         except Exception:  # noqa: BLE001
-                            _add_error(errs, judge.id, "judge_invalid")
+                            _add_error(errs, judge_source, "judge_invalid")
                             continue
                         if win is None:
-                            _add_error(errs, judge.id, "judge_invalid")
+                            _add_error(errs, judge_source, "judge_invalid")
                             continue
                         base = _shape(f, severity=sev)
-                        vr = verify_span(
+                        vr = verify_span_prepared(
                             base,
-                            doc,
-                            VerifySpanOptions(max_units=max_units, window=win, normalize_opts=norm_opts),
+                            prepared,
+                            VerifySpanOptions(max_units=max_units, window=win),
                         )
                         meta = metas.get(win.idx)
                         if vr.ok:
@@ -567,9 +573,9 @@ async def _pipeline(
                 if selected:
                     rem1 = remaining()
                     if rem1 is not None and rem1 <= 0:
-                        _add_error(errors, judge.id, "judge_timeout")
+                        _add_error(errors, judge_source, "judge_timeout")
                     else:
-                        res = await detect(selected, judge, DetectOptions(deadline_ms=rem1))
+                        res = await detect(selected, judge, DetectOptions(deadline_ms=rem1, max_units=max_units))
                         for e in res.errors:
                             _add_error(errors, e.source, e.code)
                         v, d, er = evaluate(res, selected, 1)
@@ -598,7 +604,7 @@ async def _pipeline(
                     for widx in todo:
                         rem = remaining()
                         if rem is not None and rem <= 0:
-                            _add_error(errors, judge.id, "judge_timeout")
+                            _add_error(errors, judge_source, "judge_timeout")
                             retry_failed = True
                             aborted = True
                             break
@@ -610,6 +616,7 @@ async def _pipeline(
                             judge,
                             DetectOptions(
                                 deadline_ms=rem,
+                                max_units=max_units,
                                 retry=DetectRetryContext(attempt=attempt_no, reasons=reasons),
                             ),
                         )

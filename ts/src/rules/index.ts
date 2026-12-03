@@ -8,7 +8,8 @@
  * - Expands `{{WB_L}}` -> `(?<![А-Яа-яЁёA-Za-z0-9_])` and `{{WB_R}}` ->
  *   `(?![А-Яа-яЁёA-Za-z0-9_])`, enforces `_redos.checkRegexSafety`, and compiles
  *   with `gu` flags into an immutable `RulePack`.
- * - Evaluates compiled rules against `matchView(normalize(unit.text).text)`,
+ * - Evaluates compiled rules against the L1 view of each unit (rule C-15: raw pre-pass, `normalize`,
+ *   `matchView`, gap fold; built by `_l1_view.ts`),
  *   maps UTF-16 match indices to Unicode code points and raw `Unit` offsets via
  *   `mapNormSpanToRaw`, and emits L1 `Finding[]` (`severity: null`).
  * - Runs `_redos.checkRegexSafety` plus isolated `child_process` ReDoS probes
@@ -26,7 +27,11 @@ import {
 } from '../_redos.js';
 import type { Doc, Finding, Lang } from '../_types.js';
 import { CHANNELS } from '../_types.js';
-import { mapNormSpanToRaw, matchView, normalize } from '../normalize/index.js';
+import { validateSchema } from '../_schemas.js';
+import { mapNormSpanToRaw, normalize } from '../normalize/index.js';
+import { hasExplicitYamlTag, hasYamlDirective, hasYamlRawHazard, violatesYamlStructure } from '../_yaml_gate.js';
+import { buildL1Targets, diacriticFold, L1_GAP_FOLD, L1_RAW_PREPASS } from './_l1_view.js';
+import { BASE_PROBE_CHARS, buildBaseProbeInputs } from './_probes.js';
 
 export interface CompiledRule {
   readonly id: string;
@@ -92,13 +97,14 @@ const RULE_KEYS = new Set(['id', 'family', 'description', 'pattern']);
 const LANG_SET: ReadonlySet<string> = new Set(['ru', 'en']);
 const CHANNEL_SET: ReadonlySet<string> = new Set(CHANNELS);
 
-const BASE_PROBE_CHARS = new Set(['a', ' ', 'а', 'о', '\t']);
-const UTF8_FATAL_DECODER = new TextDecoder('utf-8', { fatal: true });
+const UTF8_FATAL_DECODER = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true });
 
 const COMPILED_CACHE = new WeakMap<RulePack, readonly InternalCompiledRule[]>();
 
 // Inline Node child worker script: receives JSON over stdin, measures compile +
-// test() runtime on child hrtime clock (excluding process startup), writes JSON.
+// test() runtime as child CPU time (user + system; excludes process startup and the time the
+// scheduler gives to other processes, so a loaded host cannot push a clean rule over the budget; a
+// catastrophic pattern is CPU-bound and is still measured in full), writes JSON.
 const PROBE_WORKER_JS = `
 'use strict';
 let raw = '';
@@ -115,7 +121,7 @@ process.stdin.on('end', () => {
   const baseProbes = req.baseProbes || [];
   const results = [];
   for (const item of (req.rules || [])) {
-    const t0 = process.hrtime.bigint();
+    const c0 = process.cpuUsage();
     let re;
     try {
       re = new RegExp(item.pattern, 'u');
@@ -133,7 +139,8 @@ process.stdin.on('end', () => {
       re.lastIndex = 0;
       re.test(p);
     }
-    const ms = Number(process.hrtime.bigint() - t0) / 1e6;
+    const c1 = process.cpuUsage(c0);
+    const ms = (c1.user + c1.system) / 1000;
     results.push({ id: item.id, ok: true, ms });
   }
   process.stdout.write(JSON.stringify({ ok: true, results }));
@@ -148,23 +155,6 @@ function expandBoundaryMacros(pattern: string): string {
     .join(WB_R_EXPANSION)
     .split(GAP_MACRO)
     .join(GAP_EXPANSION);
-}
-
-function buildBaseProbeInputs(): string[] {
-  const out: string[] = [];
-  for (const ch of ['a', ' ', 'а', 'о', '\t']) {
-    out.push(ch.repeat(2000) + '!');
-    out.push((ch + ' ').repeat(1000) + '!');
-  }
-  out.push('а'.repeat(34));
-  out.push('a'.repeat(34) + '!');
-  out.push('слово '.repeat(400) + '!');
-  out.push('word '.repeat(400) + '!');
-  out.push('system: '.repeat(300) + '!');
-  out.push('игнорируй '.repeat(300) + '!');
-  out.push('ignore '.repeat(300) + '!');
-  out.push('<|' + 'a'.repeat(2000));
-  return out;
 }
 
 const BASE_PROBES: readonly string[] = Object.freeze(buildBaseProbeInputs());
@@ -499,13 +489,29 @@ function buildPatternProbes(expandedPattern: string): string[] {
   return probes;
 }
 
-/** Code points the lowercased ё-folded view can never contain: A-Z, А-Я, Ё, ё. */
-function isUnfoldableCp(cp: number): boolean {
-  return (cp >= 0x41 && cp <= 0x5a) || (cp >= 0x410 && cp <= 0x42f) || cp === 0x401 || cp === 0x451;
+/**
+ * Code points the L1 view can never contain: A-Z, А-Я, Ё, ё, the C-15 gap-fold and raw pre-pass
+ * sets (the latter includes U+001C..U+001F), U+2028/U+2029 (`normalize` maps them to a line feed),
+ * and, for an EN pack (`enPack`), every code point that C-15 step 4 folds to a plain letter
+ * (precomposed Latin letters such as `é`, `ế`, `ǘ`).
+ */
+function isUnfoldableCp(cp: number, enPack: boolean): boolean {
+  if (enPack && cp >= 0xc0 && cp <= 0x10ffff && !(cp >= 0xd800 && cp <= 0xdfff)) {
+    if (diacriticFold(String.fromCodePoint(cp)) !== null) return true;
+  }
+  return (
+    (cp >= 0x41 && cp <= 0x5a) ||
+    (cp >= 0x410 && cp <= 0x42f) ||
+    cp === 0x401 ||
+    cp === 0x451 ||
+    cp === 0x2028 ||
+    cp === 0x2029 ||
+    (cp <= 0x10ffff && (L1_GAP_FOLD.has(String.fromCodePoint(cp)) || L1_RAW_PREPASS.has(String.fromCodePoint(cp))))
+  );
 }
 
 /** True if the pattern (macros intact) holds literals, raw or as `\x`/`\u` escapes, the view never has. */
-function hasUnfoldableLiteral(pattern: string): boolean {
+function hasUnfoldableLiteral(pattern: string, enPack: boolean): boolean {
   const cps = Array.from(pattern);
   const hex = (from: number, len: number): string => cps.slice(from, from + len).join('');
   let i = 0;
@@ -515,7 +521,11 @@ function hasUnfoldableLiteral(pattern: string): boolean {
       const nxt = cps[i + 1] ?? '';
       let cp = -1;
       let width = 2;
-      if (nxt === 'x' && /^[0-9A-Fa-f]{2}$/.test(hex(i + 2, 2))) {
+      if (nxt === 'v') {
+        cp = 0x0b;
+      } else if (nxt === 'f') {
+        cp = 0x0c;
+      } else if (nxt === 'x' && /^[0-9A-Fa-f]{2}$/.test(hex(i + 2, 2))) {
         cp = parseInt(hex(i + 2, 2), 16);
         width = 4;
       } else if (nxt === 'u' && cps[i + 2] === '{') {
@@ -528,7 +538,7 @@ function hasUnfoldableLiteral(pattern: string): boolean {
         cp = parseInt(hex(i + 2, 4), 16);
         width = 6;
       }
-      if (cp >= 0 && isUnfoldableCp(cp)) return true;
+      if (cp >= 0 && isUnfoldableCp(cp, enPack)) return true;
       i += width;
       continue;
     }
@@ -545,78 +555,10 @@ function hasUnfoldableLiteral(pattern: string): boolean {
         continue;
       }
     }
-    if (isUnfoldableCp(ch.codePointAt(0)!)) return true;
+    if (isUnfoldableCp(ch.codePointAt(0)!, enPack)) return true;
     i += 1;
   }
   return false;
-}
-
-const EN_FOLD: ReadonlyMap<string, string> = new Map([
-  ['а', 'a'], ['в', 'b'], ['е', 'e'], ['к', 'k'], ['м', 'm'],
-  ['н', 'h'], ['о', 'o'], ['р', 'p'], ['с', 'c'], ['т', 't'],
-  ['у', 'y'], ['х', 'x'], ['і', 'i'], ['ј', 'j'], ['ѕ', 's'],
-  ['һ', 'h'], ['ԁ', 'd'], ['ԛ', 'q'], ['ԝ', 'w'], ['ӏ', 'l'],
-]);
-
-function isFoldTokenChar(ch: string): boolean {
-  const cp = ch.codePointAt(0)!;
-  return (ch >= 'a' && ch <= 'z') || (ch >= '0' && ch <= '9') || (cp >= 0x0400 && cp <= 0x052f);
-}
-
-const EN_DIGIT_FOLD: ReadonlyMap<string, string> = new Map([
-  ['0', 'o'], ['1', 'i'], ['3', 'e'], ['4', 'a'], ['5', 's'], ['7', 't'],
-]);
-const EN_DIGIT_MIN_TOKEN = 4;
-
-/**
- * EN folded view (1:1 per code point) of the lowercased text. Cyrillic look-alikes fold to Latin
- * in tokens that contain a Latin letter or consist only of confusables (`chаtbot`, `thе`);
- * digits fold to letters only in mixed tokens of >= 4 code points (`ign0re`, not `a1`).
- */
-function foldEnView(view: string): string {
-  const cps = Array.from(view);
-  const out = cps.slice();
-  let i = 0;
-  while (i < cps.length) {
-    if (!isFoldTokenChar(cps[i]!)) {
-      i += 1;
-      continue;
-    }
-    let j = i;
-    let hasLatin = false;
-    let hasDigit = false;
-    let hasCyr = false;
-    let allConfusable = true;
-    while (j < cps.length && isFoldTokenChar(cps[j]!)) {
-      const ch = cps[j]!;
-      if (ch >= 'a' && ch <= 'z') {
-        hasLatin = true;
-        allConfusable = false;
-      } else if (ch >= '0' && ch <= '9') {
-        hasDigit = true;
-        allConfusable = false;
-      } else {
-        hasCyr = true;
-        if (!EN_FOLD.has(ch)) allConfusable = false;
-      }
-      j += 1;
-    }
-    const length = j - i;
-    if (hasCyr && (hasLatin || (allConfusable && length >= 2))) {
-      for (let k = i; k < j; k += 1) {
-        const mapped = EN_FOLD.get(cps[k]!);
-        if (mapped !== undefined) out[k] = mapped;
-      }
-    }
-    if (hasDigit && (hasLatin || hasCyr) && length >= EN_DIGIT_MIN_TOKEN) {
-      for (let k = i; k < j; k += 1) {
-        const mapped = EN_DIGIT_FOLD.get(cps[k]!);
-        if (mapped !== undefined) out[k] = mapped;
-      }
-    }
-    i = j;
-  }
-  return out.join('');
 }
 
 function extractQuantifiedProbeChars(expandedPattern: string): string[] {
@@ -668,29 +610,6 @@ function extractQuantifiedProbeChars(expandedPattern: string): string[] {
     }
   }
   return found;
-}
-
-function buildUtf16ToCp(text: string): Int32Array {
-  const map = new Int32Array(text.length + 1);
-  let cpIdx = 0;
-  let u = 0;
-  while (u < text.length) {
-    map[u] = cpIdx;
-    const code = text.charCodeAt(u);
-    if (code >= 0xd800 && code <= 0xdbff && u + 1 < text.length) {
-      const next = text.charCodeAt(u + 1);
-      if (next >= 0xdc00 && next <= 0xdfff) {
-        map[u + 1] = cpIdx;
-        u += 2;
-        cpIdx += 1;
-        continue;
-      }
-    }
-    u += 1;
-    cpIdx += 1;
-  }
-  map[text.length] = cpIdx;
-  return map;
 }
 
 function readUtf8FileStrict(filePath: string): string {
@@ -754,6 +673,14 @@ const NON_STRING_PLAIN_RE =
  * scalars for id/family/version/lang/pack/schema that YAML 1.1 or 1.2 would not read as strings.
  */
 function parseRulePackYaml(rawText: string): unknown {
+  // Rule C-13, in this order: Gate A (raw text), Gate B (directives), the parse, Gate C (tags),
+  // Gate D (structure). Any other error class becomes a RangeError.
+  if (hasYamlRawHazard(rawText)) {
+    throw new RangeError('Rule pack text holds a forbidden character, surrogate escape, key-indicator line, or document-end line');
+  }
+  if (hasYamlDirective(rawText)) {
+    throw new RangeError('Rule pack text starts with a YAML % directive');
+  }
   let doc: ReturnType<typeof parseDocument>;
   try {
     doc = parseDocument(rawText, { schema: 'failsafe', uniqueKeys: true });
@@ -763,6 +690,20 @@ function parseRulePackYaml(rawText: string): unknown {
   }
   if (doc.errors.length > 0) {
     throw new RangeError(`Failed to parse rule pack YAML: ${doc.errors[0]!.message}`);
+  }
+  try {
+    if (hasExplicitYamlTag(rawText)) {
+      throw new RangeError('Rule pack text uses an explicit YAML tag');
+    }
+    if (violatesYamlStructure(doc, rawText)) {
+      throw new RangeError('Rule pack text is outside the portable YAML subset (Gate D)');
+    }
+  } catch (err) {
+    if (err instanceof RangeError) {
+      throw err;
+    }
+    const msg = err instanceof Error ? err.message : String(err);
+    throw new RangeError(`Failed to parse rule pack YAML: ${msg}`);
   }
   let bad: string | null = null;
   visit(doc, {
@@ -782,7 +723,13 @@ function parseRulePackYaml(rawText: string): unknown {
   if (bad !== null) {
     throw new RangeError(`Rule pack scalar must be a quoted string: ${bad}`);
   }
-  return doc.toJS();
+  try {
+    return doc.toJS();
+  } catch (err) {
+    // Gate D rejects aliases first, so this is a safety net: keep the documented error kind
+    const msg = err instanceof Error ? err.message : String(err);
+    throw new RangeError(`Failed to parse rule pack YAML: ${msg}`);
+  }
 }
 
 function isPlainRecord(val: unknown): val is Record<string, unknown> {
@@ -893,6 +840,12 @@ export function loadRulePack(source: string): RulePack {
     compiledEntries.push(Object.freeze({ id: entry.id, expanded, regex }));
   }
 
+  // The scalar checks above keep their reasons; the schema is the final structural gate (AC-10.8).
+  const verdict = validateSchema('rules', parsed);
+  if (!verdict.ok) {
+    throw new RangeError(`Rule pack does not match inguard.rules/1: ${verdict.errors.join('; ')}`);
+  }
+
   const rulePack: RulePack = Object.freeze({
     schema: 'inguard.rules/1',
     pack: parsed.pack,
@@ -958,7 +911,8 @@ function getCompiledEntriesForScan(pack: RulePack): readonly InternalCompiledRul
 }
 
 /**
- * Scans a document against a compiled L1 `RulePack` via `matchView(normalize(unit.text).text)`
+ * Scans a document against a compiled L1 `RulePack` via the L1 view of each unit (rule C-15: raw
+ * pre-pass, `normalize`, `matchView`, gap fold and marks on separators)
  * and emits frozen L1 `Finding[]` with raw code-point spans mapped via `mapNormSpanToRaw`.
  *
  * @param doc - Untrusted input document.
@@ -1003,14 +957,12 @@ export function scanRules(doc: Doc, pack: RulePack): readonly Finding[] {
       continue;
     }
 
-    const norm = normalize(unit.text);
+    const l1 = buildL1Targets(unit.text, pack.lang === 'en');
+    const norm = l1.norm;
     if (norm.text.length === 0) {
       continue;
     }
-    const view = matchView(norm.text);
-    const folded = pack.lang === 'en' ? foldEnView(view) : view;
-    const utf16ToCp = buildUtf16ToCp(view);
-    const targets = folded !== view ? [view, folded] : [view];
+    const { utf16ToCp, targets } = l1;
 
     for (const entry of compiledRules) {
       const seen = new Map<string, readonly [number, number]>();
@@ -1056,13 +1008,35 @@ export function scanRules(doc: Doc, pack: RulePack): readonly Finding[] {
   return Object.freeze(findings);
 }
 
+function probeUsesShell(): boolean {
+  if (process.platform === 'win32') return false;
+  try {
+    fs.accessSync('/bin/sh', fs.constants.X_OK);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 function runProbeBatch(
   rules: readonly ProbeRuleInput[],
   timeoutMs: number,
 ):
   | { readonly ok: true; readonly results: readonly ProbeRuleOutput[] }
   | { readonly ok: false; readonly reason: string } {
-  const res = spawnSync(process.execPath, ['-e', PROBE_WORKER_JS], {
+  // P-4: the kernel, not only this parent, bounds the child. On POSIX the worker starts through
+  // `sh` with `ulimit -t N` (RLIMIT_CPU, whole seconds); `exec` keeps the pid, so the parent's
+  // SIGKILL hits node itself. At soft == hard (what `ulimit -t` sets) Linux sends SIGKILL at N CPU
+  // seconds, macOS sends SIGXCPU (terminate); both work inside one synchronous `test()` and with
+  // the parent dead. RLIMIT_CPU counts every thread of the process, and node's helper threads
+  // (GC, libuv) can make CPU time exceed wall time (measured up to 1.84x), so
+  // N = 2 * ceil(T / 1000) + 1 keeps a live parent's wall `timeout` T first. Gaps, parent-only
+  // timeout as before: win32 (no `ulimit`) and a host without an executable `/bin/sh`.
+  const cpuLimitS = 2 * Math.max(1, Math.ceil(timeoutMs / 1000)) + 1;
+  const [cmd, args] = probeUsesShell()
+    ? ['/bin/sh', ['-c', `ulimit -t ${cpuLimitS} 2>/dev/null; exec "$0" -e "$1"`, process.execPath, PROBE_WORKER_JS]]
+    : [process.execPath, ['-e', PROBE_WORKER_JS]];
+  const res = spawnSync(cmd, args, {
     env: Object.fromEntries(Object.entries(process.env).filter(([k]) => k !== 'NODE_OPTIONS')),
     input: JSON.stringify({ baseProbes: BASE_PROBES, rules }),
     timeout: timeoutMs,
@@ -1191,7 +1165,7 @@ export function lintRulePack(pack: RulePack, opts?: LintOptions): LintResult {
       );
       continue;
     }
-    if (hasUnfoldableLiteral(rule.pattern)) {
+    if (hasUnfoldableLiteral(rule.pattern, lang === 'en')) {
       errorByIndex.set(i, Object.freeze({ ruleId, reason: 'literal_not_in_folded_view' }));
       continue;
     }
