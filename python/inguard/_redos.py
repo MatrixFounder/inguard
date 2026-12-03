@@ -110,6 +110,8 @@ class _RepeatEntry:
     # Distinct structures of the required elements absorbed since the entry joined the chain (at
     # most `_ABSORBED_CAP`).
     blk: tuple = ()
+    # Structure ids of `blk`, for one lookup per absorbed element (rule 10 cost).
+    bids: frozenset[int] = frozenset()
 
 
 @dataclass(frozen=True)
@@ -193,7 +195,8 @@ def _advance(r: _RepeatEntry) -> _RepeatEntry:
     """Rotated copy (rule 6): a group entry entered in the middle of an iteration."""
     if r.req is None:
         return r
-    return _RepeatEntry(set=r.all, o=r.o, p=r.p, all=r.all, req=r.req, grp=r.grp, oo=r.oo, blk=r.blk)
+    return _RepeatEntry(set=r.all, o=r.o, p=r.p, all=r.all, req=r.req, grp=r.grp, oo=r.oo, blk=r.blk,
+                         bids=r.bids)
 
 
 class _Chain:
@@ -280,13 +283,13 @@ class _Chain:
         """`xs` joins the absorbed list of `r`; at `_ABSORBED_CAP` elements `r` stops absorbing."""
         if xs is None:
             return r
-        k = self.sid(xs)
-        if any(self.sid(b) == k for b in r.blk):
-            return r
         if len(r.blk) >= _ABSORBED_CAP:
             return r
+        k = self.sid(xs)
+        if k in r.bids:
+            return r
         return _RepeatEntry(set=r.set, o=r.o, p=r.p, all=r.all, req=r.req, grp=r.grp, oo=r.oo,
-                            blk=(*r.blk, xs))
+                            blk=(*r.blk, xs), bids=r.bids | {k})
 
     def cross_step(self, members: tuple, xs: tuple | None, var: bool) -> tuple:
         """Rule 2: the chain after the required element `xs` (`var`: its width is variable)."""
@@ -844,7 +847,7 @@ class _PortableRegexParser:
                     min_strict_idx = min(min_strict_idx, elem_idx)
             e_tail_p = tuple(
                 _RepeatEntry(set=t.set, o=t.o + in_o, p=t.p * in_p, all=t.all, req=t.req,
-                             grp=t.grp, oo=t.o >= 1, blk=t.blk)
+                             grp=t.grp, oo=t.o >= 1, blk=t.blk, bids=t.bids)
                 for t in e_tail
             )
             if elem.min_width > 0:
