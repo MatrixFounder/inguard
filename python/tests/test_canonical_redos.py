@@ -708,6 +708,7 @@ T3_CASES: list[tuple[str, str, str | None]] = [
     ("accept-t3-ac14-disjoint-bounded-separator", "[a-z]+[0-9]{1,3}[a-z]+!", None),
     ("accept-t3-ac14-end-guard-lookahead", r".*(?:password|secret).*(?=\s|$)", None),
     ("accept-t3-ac14-anchored-pair", "^.*(?:password|secret).*$", None),
+    ("accept-t3-ac34-anchor-in-leading-group", "(^.*)(?:password|secret).*$", None),
     ("accept-t3-ac14-lookahead-no-open-repeat", ".*(?=c{1,3}x)", None),
     ("accept-t3-ac22-separator-outside-group", "(?:ab)+c(?:ba)+!", None),
     ("accept-t3-ac22-separator-not-iteration-start", "(?:ab)+b(?:ba)+!", None),
@@ -756,13 +757,13 @@ def test_unit_t3_cases(vec_id: str, pattern: str, reason: str | None) -> None:
 
 
 def test_unit_t3_class_counts() -> None:
-    """AC-4.3 (003-03), EXPECTED_FAIL_REASON: 65 ids, unique, in four classes."""
+    """AC-4.3 (003-03), EXPECTED_FAIL_REASON: 66 ids, unique, in four classes."""
     ids = [c[0] for c in T3_CASES]
-    assert len(ids) == len(set(ids)) == 65
+    assert len(ids) == len(set(ids)) == 66
     assert sum(i.startswith("reject-t3-sec19-") for i in ids) == 26
     assert sum(i.startswith("reject-t3-sec1-false-") for i in ids) == 6
     assert sum(i.startswith("reject-t3-guard-") for i in ids) == 5
-    assert sum(i.startswith("accept-t3-") for i in ids) == 28
+    assert sum(i.startswith("accept-t3-") for i in ids) == 29
     # the cap vectors are built from 32 and 33 distinct characters
     assert len(set(L32)) == 32 and len(set(L33)) == 33
 
@@ -784,7 +785,6 @@ C2_EXAMPLES: list[tuple[str, str | None]] = [
     ("(?:[a-z0-9-]+\\.)+[a-z]{2,}$", None),
     (r"[^\s@]+@[^\s@]+\.[^\s@]+(?![a-z0-9])", None),
     # rule 4
-    ("(^.*)(?:password|secret).*$", None),
     ("^.*password.*$", None),
     ("^a*a*(?=b*x)", None),
     ("^a*a*a*$", PB),
