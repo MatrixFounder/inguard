@@ -847,15 +847,15 @@ const WRAP_ELEMENTS = {
 const t3Verdict = (reason) => (reason === null ? { ok: true } : { ok: false, reason });
 
 test('TC-E2E-02 (003-04), EXPECTED_FAIL_REASON at 0efbcf9 (37 rows red): the C-2 verdict of each AC-4.3 vector in ESM and CJS', async () => {
+  const bad = [];
   for (const [label, , redosMod] of await loadModules()) {
-    const bad = [];
     for (const [id, pattern, reason] of T3_CASES) {
-      if (Array.from(pattern).length > 512) bad.push(`${id}: longer than 512`);
+      if (Array.from(pattern).length > 512) bad.push(`${label}:${id}: longer than 512`);
       const got = redosMod.checkRegexSafety(pattern);
-      if (JSON.stringify(got) !== JSON.stringify(t3Verdict(reason))) bad.push(`${id}: ${JSON.stringify(got)}`);
+      if (JSON.stringify(got) !== JSON.stringify(t3Verdict(reason))) bad.push(`${label}:${id}: ${JSON.stringify(got)}`);
     }
-    assert.deepEqual(bad, [], `${label}: rows with another verdict`);
   }
+  assert.deepEqual(bad, [], 'rows with another verdict');
 });
 
 test('AC-4.3 (003-04): 69 ids, unique, in four classes (passes in the red run: it checks the list only)', () => {
@@ -883,14 +883,14 @@ test('TC-UNIT-04 (003-04): every T3_CASES id is in corpus/redos.json with the sa
 });
 
 test('TC-UNIT-01 (003-04), EXPECTED_FAIL_REASON: the verdict that the C-2 text gives for each C2_EXAMPLES pattern', async () => {
+  const bad = [];
   for (const [label, , redosMod] of await loadModules()) {
-    const bad = [];
     for (const [pattern, reason] of C2_EXAMPLES) {
       const got = redosMod.checkRegexSafety(pattern);
-      if (JSON.stringify(got) !== JSON.stringify(t3Verdict(reason))) bad.push(`${pattern}: ${JSON.stringify(got)}`);
+      if (JSON.stringify(got) !== JSON.stringify(t3Verdict(reason))) bad.push(`${label}: ${pattern}: ${JSON.stringify(got)}`);
     }
-    assert.deepEqual(bad, [], `${label}: examples with another verdict`);
   }
+  assert.deepEqual(bad, [], 'examples with another verdict');
 });
 
 /** `[pattern, form, rewritten]` for every split X, Y of the elements (X, Y non-empty, no lone assertion). */
@@ -923,14 +923,14 @@ test('TC-UNIT-01 (AC-3.4, 003-04), EXPECTED_FAIL_REASON: group wrapping keeps th
   // 215 wrapped forms: 43 splits of the 26 patterns, five forms each (the Python count of 003-03)
   assert.equal(wrapped.length, 215);
   assert.equal(wrapped.length, 43 * 5);
+  const bad = [];
   for (const [label, , redosMod] of await loadModules()) {
-    const bad = [];
     for (const [pattern, form, rewritten] of wrapped) {
       const got = JSON.stringify(redosMod.checkRegexSafety(rewritten));
-      if (got !== JSON.stringify(redosMod.checkRegexSafety(pattern))) bad.push(`${form} ${rewritten} vs ${pattern}: ${got}`);
+      if (got !== JSON.stringify(redosMod.checkRegexSafety(pattern))) bad.push(`${label}: ${form} ${rewritten} vs ${pattern}: ${got}`);
     }
-    assert.deepEqual(bad, [], `${label}: wrapped forms with another verdict`);
   }
+  assert.deepEqual(bad, [], 'wrapped forms with another verdict');
 });
 
 test('TC-UNIT-02 (AC-4.1, 003-04): the 81 delimiter cases are 81 distinct patterns', () => {
@@ -948,10 +948,13 @@ const MEMO_KEY_CASES = [
 ];
 
 test('C-2 rule 10 (003-04): the walk memo key holds a 17th prefix entry, in ESM and CJS', async () => {
+  const bad = [];
   for (const [label, , redosMod] of await loadModules()) {
-    const bad = MEMO_KEY_CASES.filter(
-      (p) => JSON.stringify(redosMod.checkRegexSafety(p)) !== JSON.stringify({ ok: false, reason: PB }),
-    );
-    assert.deepEqual(bad, [], `${label}: patterns not rejected`);
+    for (const p of MEMO_KEY_CASES) {
+      if (JSON.stringify(redosMod.checkRegexSafety(p)) !== JSON.stringify({ ok: false, reason: PB })) {
+        bad.push(`${label}: ${p}`);
+      }
+    }
   }
+  assert.deepEqual(bad, [], 'patterns not rejected');
 });
