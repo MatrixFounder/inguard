@@ -349,6 +349,13 @@ the recheck now.
 
   **Why.** The operator wants TASK 003 closed sooner. With R-08 inside, the task waits for the
   gate, and a go adds an adapter in two runtimes.
+- **D-19, 2026-12-03, operator (step 6 of Task 003-08):** `or-d1.1` does not run in the spike.
+  The cloud estimate of the three engines over (a), (b), (c) and (e) is 1.108 USD; `or-d1.1`
+  alone is 0.838 USD. The operator chose "Убрать or-d1.1". The cloud runs use `or-jev-1.14` and
+  `or-d1-latest`, estimate 0.271 USD. It amends the engine list of AC-6.2.
+
+  **Why.** AC-6.11 keeps the total spend below 1 USD. Without (c) `train`, an engine has no
+  AC-6.8 threshold, so a partial run of `or-d1.1` could not be judged by D-15.
 
 <!-- contract:use-cases -->
 

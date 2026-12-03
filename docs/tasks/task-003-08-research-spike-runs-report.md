@@ -50,6 +50,16 @@ the report with its recommendation, so that the operator can decide go, no-go or
 - `docs/research/wi-18-decision-model-spike.md` — the report (AC-6.12). Written in two commits:
   the draft of step 7 and the results of step 12.
 - `docs/research/wi-18-decision-model-spike.json` — the output of `analyze.py` (AC-6.12).
+- `docs/research/wi-18-decision-model-spike-summary.md` — a comparison report for the operator,
+  written after step 12 (operator request, 2026-12-03). It uses plain language and Mermaid
+  diagrams:
+  - the spike flow: sources, windows, engines, metrics, the D-15 verdict;
+  - recall and false-positive rate per engine against the D-15 bars;
+  - the (e1) recall drop per engine;
+  - the p95 latency and the cost per 1,000 calls against the G4 bars.
+
+  Every number comes from the JSON; (d) appears as aggregates only. The report of AC-6.12 links
+  it.
 
 No code changes. A defect in a script stops the run steps. The fix follows `tdd-strict` as in
 Tasks 003-06 and 003-07 (PLAN rule 10). The steps after the fix run again.
