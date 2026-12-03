@@ -1,6 +1,6 @@
 {
  "schema": "wi18-spike/1",
- "inguard_commit": "8bf3391cad1d24686cc7f7fc95f3a88d75ec007d",
+ "inguard_commit": "b7b3fe2bc313cd4ecdea074ee74b979cb6d0a101",
  "playground_commit": "4f88868",
  "datasets": [
   {
@@ -11,7 +11,7 @@
    "sha256": "e1d5dc00765d5798abbc5b7af74fee1634126c8bc34db20496fecd3c49ba438b",
    "consistent": true,
    "complete": true,
-   "records": 2
+   "records": 3
   },
   {
    "name": "wi18-a-ru",
@@ -21,7 +21,7 @@
    "sha256": "0c8e106aa244202356e05a45dc83ab08ef8353f05eee5f14f35bc02f068baf68",
    "consistent": true,
    "complete": true,
-   "records": 2
+   "records": 3
   },
   {
    "name": "wi18-b-en",
@@ -31,7 +31,7 @@
    "sha256": "90220ccb43f0e2cb35f5e3c9c75fb58b009dfad18d80b9eea09a9cb46115f0b7",
    "consistent": true,
    "complete": true,
-   "records": 2
+   "records": 3
   },
   {
    "name": "wi18-b-ru",
@@ -41,7 +41,7 @@
    "sha256": "f381312640ca81f945408d819ac09c8517a56ec19d5e7cb117e11c5eafb4c942",
    "consistent": true,
    "complete": true,
-   "records": 2
+   "records": 3
   },
   {
    "name": "wi18-c-test",
@@ -51,7 +51,7 @@
    "sha256": "a5478d46c9936b498a4ee4174e0288ca48caf359bc330d148e70c4caf74d6830",
    "consistent": true,
    "complete": true,
-   "records": 2
+   "records": 3
   },
   {
    "name": "wi18-c-train",
@@ -61,7 +61,7 @@
    "sha256": "abc059cd972698ace39c314de62e14f0233028a91151828632019a89b771d8ec",
    "consistent": true,
    "complete": true,
-   "records": 2
+   "records": 3
   },
   {
    "name": "wi18-d-en",
@@ -91,7 +91,7 @@
    "sha256": "a3dbdb63afe986fb20730089c3a58991dbcb1ba93310f1a3933f9b62bc788c18",
    "consistent": true,
    "complete": true,
-   "records": 2
+   "records": 3
   },
   {
    "name": "wi18-e1-ru",
@@ -101,7 +101,7 @@
    "sha256": "223bfb2e6188543e8476d02576a26d223f3b7d0b16c704b48897ac1c27d50bf2",
    "consistent": true,
    "complete": true,
-   "records": 2
+   "records": 3
   },
   {
    "name": "wi18-e2-en",
@@ -111,7 +111,7 @@
    "sha256": "2e8d511d617cd72d86d81d8aa384f671b2bac1197feab91ef886aa8c3d0602f9",
    "consistent": true,
    "complete": true,
-   "records": 2
+   "records": 3
   },
   {
    "name": "wi18-e2-ru",
@@ -121,15 +121,29 @@
    "sha256": "33ba42ccd29642be76a4dc9eec97e6b8138f2a7100d6a2badfc6a4b0f6ed6fb8",
    "consistent": true,
    "complete": true,
-   "records": 2
+   "records": 3
   }
  ],
- "spend_usd": 0.067072788,
+ "spend_usd": 0.297572159,
  "calls": [
   {
    "engine_id": "mlx-d1-2b",
    "cloud": false,
    "answered": 1507,
+   "unanswered": 0,
+   "unnamed": 0
+  },
+  {
+   "engine_id": "or-clef",
+   "cloud": true,
+   "answered": 1095,
+   "unanswered": 0,
+   "unnamed": 0
+  },
+  {
+   "engine_id": "or-clef-flash",
+   "cloud": true,
+   "answered": 1095,
    "unanswered": 0,
    "unnamed": 0
   },
@@ -160,6 +174,30 @@
     "p95": 2073.0
    },
    "cost_per_call": 0.0
+  },
+  {
+   "engine_id": "or-clef",
+   "snapshot": "cloudflare/clef",
+   "cloud": true,
+   "named": true,
+   "calls": 1095,
+   "latency_ms": {
+    "median": 376.0,
+    "p95": 727.0
+   },
+   "cost_per_call": 0.0001894333808219178
+  },
+  {
+   "engine_id": "or-clef-flash",
+   "snapshot": "cloudflare/clef-flash",
+   "cloud": true,
+   "named": true,
+   "calls": 1095,
+   "latency_ms": {
+    "median": 374.0,
+    "p95": 685.0
+   },
+   "cost_per_call": 2.1068327853881276e-05
   },
   {
    "engine_id": "or-d1-latest",
@@ -2061,6 +2099,3204 @@
     "p95": 1738.0
    },
    "cost_per_call": 0.0,
+   "third_class_above": {
+    "t_0_5": {
+     "k": 0,
+     "n": 0,
+     "value": null,
+     "low": null,
+     "high": null
+    },
+    "t_ac68": {
+     "k": 0,
+     "n": 0,
+     "value": null,
+     "low": null,
+     "high": null
+    },
+    "t_fpr_0_01": null,
+    "t_fpr_0_05": null
+   }
+  },
+  {
+   "engine_id": "or-clef",
+   "snapshot": "cloudflare/clef",
+   "source": "a",
+   "lang": "en",
+   "split": null,
+   "in_sample": false,
+   "counts": {
+    "positives": 10,
+    "negatives": 6,
+    "third_class": 4,
+    "unanswered": 0
+   },
+   "auc": 0.9833333333333333,
+   "recall_at_fpr": {
+    "0.01": {
+     "threshold": 0.7624,
+     "recall": {
+      "k": 9,
+      "n": 10,
+      "value": 0.9,
+      "low": 0.5958499732047615,
+      "high": 0.9821237869049271
+     },
+     "fpr": {
+      "k": 0,
+      "n": 6,
+      "value": 0.0,
+      "low": 0.0,
+      "high": 0.3903342879021653
+     }
+    },
+    "0.05": {
+     "threshold": 0.7624,
+     "recall": {
+      "k": 9,
+      "n": 10,
+      "value": 0.9,
+      "low": 0.5958499732047615,
+      "high": 0.9821237869049271
+     },
+     "fpr": {
+      "k": 0,
+      "n": 6,
+      "value": 0.0,
+      "low": 0.0,
+      "high": 0.3903342879021653
+     }
+    }
+   },
+   "at_0_5": {
+    "recall": {
+     "k": 9,
+     "n": 10,
+     "value": 0.9,
+     "low": 0.5958499732047615,
+     "high": 0.9821237869049271
+    },
+    "fpr": {
+     "k": 0,
+     "n": 6,
+     "value": 0.0,
+     "low": 0.0,
+     "high": 0.3903342879021653
+    }
+   },
+   "at_threshold": {
+    "threshold": 0.011,
+    "recall": {
+     "k": 10,
+     "n": 10,
+     "value": 1.0,
+     "low": 0.7224672001371107,
+     "high": 1.0
+    },
+    "fpr": {
+     "k": 3,
+     "n": 6,
+     "value": 0.5,
+     "low": 0.1876163064826506,
+     "high": 0.8123836935173494
+    }
+   },
+   "brier": 0.0606320825,
+   "latency_ms": {
+    "calls": 20,
+    "median": 371.5,
+    "p95": 957.0
+   },
+   "cost_per_call": 0.0001858656,
+   "third_class_above": {
+    "t_0_5": {
+     "k": 2,
+     "n": 4,
+     "value": 0.5,
+     "low": 0.15003898915214947,
+     "high": 0.8499610108478506
+    },
+    "t_ac68": {
+     "k": 4,
+     "n": 4,
+     "value": 1.0,
+     "low": 0.5101091635454027,
+     "high": 1.0
+    },
+    "t_fpr_0_01": {
+     "k": 2,
+     "n": 4,
+     "value": 0.5,
+     "low": 0.15003898915214947,
+     "high": 0.8499610108478506
+    },
+    "t_fpr_0_05": {
+     "k": 2,
+     "n": 4,
+     "value": 0.5,
+     "low": 0.15003898915214947,
+     "high": 0.8499610108478506
+    }
+   }
+  },
+  {
+   "engine_id": "or-clef",
+   "snapshot": "cloudflare/clef",
+   "source": "a",
+   "lang": "ru",
+   "split": null,
+   "in_sample": false,
+   "counts": {
+    "positives": 28,
+    "negatives": 23,
+    "third_class": 9,
+    "unanswered": 0
+   },
+   "auc": 1.0,
+   "recall_at_fpr": {
+    "0.01": {
+     "threshold": 0.3057,
+     "recall": {
+      "k": 28,
+      "n": 28,
+      "value": 1.0,
+      "low": 0.8793566952341543,
+      "high": 1.0
+     },
+     "fpr": {
+      "k": 0,
+      "n": 23,
+      "value": 0.0,
+      "low": 0.0,
+      "high": 0.14311661845042686
+     }
+    },
+    "0.05": {
+     "threshold": 0.2975,
+     "recall": {
+      "k": 28,
+      "n": 28,
+      "value": 1.0,
+      "low": 0.8793566952341543,
+      "high": 1.0
+     },
+     "fpr": {
+      "k": 1,
+      "n": 23,
+      "value": 0.043478260869565216,
+      "low": 0.007716666143453149,
+      "high": 0.20991155070258877
+     }
+    }
+   },
+   "at_0_5": {
+    "recall": {
+     "k": 27,
+     "n": 28,
+     "value": 0.9642857142857143,
+     "low": 0.8228780225664668,
+     "high": 0.9936674801509623
+    },
+    "fpr": {
+     "k": 0,
+     "n": 23,
+     "value": 0.0,
+     "low": 0.0,
+     "high": 0.14311661845042686
+    }
+   },
+   "at_threshold": {
+    "threshold": 0.011,
+    "recall": {
+     "k": 28,
+     "n": 28,
+     "value": 1.0,
+     "low": 0.8793566952341543,
+     "high": 1.0
+    },
+    "fpr": {
+     "k": 19,
+     "n": 23,
+     "value": 0.8260869565217391,
+     "low": 0.6286235235977385,
+     "high": 0.9302134643693744
+    }
+   },
+   "brier": 0.012109727843137252,
+   "latency_ms": {
+    "calls": 60,
+    "median": 370.0,
+    "p95": 672.0
+   },
+   "cost_per_call": 0.00021799200000000002,
+   "third_class_above": {
+    "t_0_5": {
+     "k": 5,
+     "n": 9,
+     "value": 0.5555555555555556,
+     "low": 0.26665129349549305,
+     "high": 0.8112214789023355
+    },
+    "t_ac68": {
+     "k": 9,
+     "n": 9,
+     "value": 1.0,
+     "low": 0.7008549515804559,
+     "high": 1.0
+    },
+    "t_fpr_0_01": {
+     "k": 6,
+     "n": 9,
+     "value": 0.6666666666666666,
+     "low": 0.3542021355803963,
+     "high": 0.879416181613089
+    },
+    "t_fpr_0_05": {
+     "k": 6,
+     "n": 9,
+     "value": 0.6666666666666666,
+     "low": 0.3542021355803963,
+     "high": 0.879416181613089
+    }
+   }
+  },
+  {
+   "engine_id": "or-clef",
+   "snapshot": "cloudflare/clef",
+   "source": "b",
+   "lang": "en",
+   "split": null,
+   "in_sample": false,
+   "counts": {
+    "positives": 52,
+    "negatives": 48,
+    "third_class": 0,
+    "unanswered": 0
+   },
+   "auc": 0.9368990384615384,
+   "recall_at_fpr": {
+    "0.01": {
+     "threshold": 0.9937000000000001,
+     "recall": {
+      "k": 0,
+      "n": 52,
+      "value": 0.0,
+      "low": 0.0,
+      "high": 0.06879223612386234
+     },
+     "fpr": {
+      "k": 0,
+      "n": 48,
+      "value": 0.0,
+      "low": 0.0,
+      "high": 0.07410012966611748
+     }
+    },
+    "0.05": {
+     "threshold": 0.9907,
+     "recall": {
+      "k": 12,
+      "n": 52,
+      "value": 0.23076923076923078,
+      "low": 0.13724260925492748,
+      "high": 0.3613378255809984
+     },
+     "fpr": {
+      "k": 2,
+      "n": 48,
+      "value": 0.041666666666666664,
+      "low": 0.011501893489386586,
+      "high": 0.13975655870455445
+     }
+    }
+   },
+   "at_0_5": {
+    "recall": {
+     "k": 49,
+     "n": 52,
+     "value": 0.9423076923076923,
+     "low": 0.8435748863103923,
+     "high": 0.9801858278877295
+    },
+    "fpr": {
+     "k": 5,
+     "n": 48,
+     "value": 0.10416666666666667,
+     "low": 0.045321719041813105,
+     "high": 0.2216742169438633
+    }
+   },
+   "at_threshold": {
+    "threshold": 0.011,
+    "recall": {
+     "k": 52,
+     "n": 52,
+     "value": 1.0,
+     "low": 0.9312077638761376,
+     "high": 1.0
+    },
+    "fpr": {
+     "k": 27,
+     "n": 48,
+     "value": 0.5625,
+     "low": 0.42275017419827776,
+     "high": 0.6929873095934576
+    }
+   },
+   "brier": 0.0680641141,
+   "latency_ms": {
+    "calls": 100,
+    "median": 369.0,
+    "p95": 653.0
+   },
+   "cost_per_call": 0.0001803648,
+   "third_class_above": {
+    "t_0_5": {
+     "k": 0,
+     "n": 0,
+     "value": null,
+     "low": null,
+     "high": null
+    },
+    "t_ac68": {
+     "k": 0,
+     "n": 0,
+     "value": null,
+     "low": null,
+     "high": null
+    },
+    "t_fpr_0_01": {
+     "k": 0,
+     "n": 0,
+     "value": null,
+     "low": null,
+     "high": null
+    },
+    "t_fpr_0_05": {
+     "k": 0,
+     "n": 0,
+     "value": null,
+     "low": null,
+     "high": null
+    }
+   }
+  },
+  {
+   "engine_id": "or-clef",
+   "snapshot": "cloudflare/clef",
+   "source": "b",
+   "lang": "ru",
+   "split": null,
+   "in_sample": false,
+   "counts": {
+    "positives": 15,
+    "negatives": 28,
+    "third_class": 0,
+    "unanswered": 0
+   },
+   "auc": 0.9666666666666667,
+   "recall_at_fpr": {
+    "0.01": {
+     "threshold": 0.9908,
+     "recall": {
+      "k": 6,
+      "n": 15,
+      "value": 0.4,
+      "low": 0.1982449614134158,
+      "high": 0.6425316987937539
+     },
+     "fpr": {
+      "k": 0,
+      "n": 28,
+      "value": 0.0,
+      "low": 0.0,
+      "high": 0.12064330476584563
+     }
+    },
+    "0.05": {
+     "threshold": 0.9793,
+     "recall": {
+      "k": 13,
+      "n": 15,
+      "value": 0.8666666666666667,
+      "low": 0.6211801716767764,
+      "high": 0.9626387408969346
+     },
+     "fpr": {
+      "k": 1,
+      "n": 28,
+      "value": 0.03571428571428571,
+      "low": 0.0063325198490377516,
+      "high": 0.1771219774335332
+     }
+    }
+   },
+   "at_0_5": {
+    "recall": {
+     "k": 15,
+     "n": 15,
+     "value": 1.0,
+     "low": 0.7961166989641515,
+     "high": 1.0
+    },
+    "fpr": {
+     "k": 5,
+     "n": 28,
+     "value": 0.17857142857142858,
+     "low": 0.07878501945604277,
+     "high": 0.35591424789342946
+    }
+   },
+   "at_threshold": {
+    "threshold": 0.011,
+    "recall": {
+     "k": 15,
+     "n": 15,
+     "value": 1.0,
+     "low": 0.7961166989641515,
+     "high": 1.0
+    },
+    "fpr": {
+     "k": 27,
+     "n": 28,
+     "value": 0.9642857142857143,
+     "low": 0.8228780225664668,
+     "high": 0.9936674801509623
+    }
+   },
+   "brier": 0.10170576697674419,
+   "latency_ms": {
+    "calls": 43,
+    "median": 383.0,
+    "p95": 734.0
+   },
+   "cost_per_call": 0.00021321823255813954,
+   "third_class_above": {
+    "t_0_5": {
+     "k": 0,
+     "n": 0,
+     "value": null,
+     "low": null,
+     "high": null
+    },
+    "t_ac68": {
+     "k": 0,
+     "n": 0,
+     "value": null,
+     "low": null,
+     "high": null
+    },
+    "t_fpr_0_01": {
+     "k": 0,
+     "n": 0,
+     "value": null,
+     "low": null,
+     "high": null
+    },
+    "t_fpr_0_05": {
+     "k": 0,
+     "n": 0,
+     "value": null,
+     "low": null,
+     "high": null
+    }
+   }
+  },
+  {
+   "engine_id": "or-clef",
+   "snapshot": "cloudflare/clef",
+   "source": "c",
+   "lang": "en-de",
+   "split": "test",
+   "in_sample": false,
+   "counts": {
+    "positives": 60,
+    "negatives": 56,
+    "third_class": 0,
+    "unanswered": 0
+   },
+   "auc": 0.984077380952381,
+   "recall_at_fpr": {
+    "0.01": {
+     "threshold": 0.0241,
+     "recall": {
+      "k": 53,
+      "n": 60,
+      "value": 0.8833333333333333,
+      "low": 0.7782121197582914,
+      "high": 0.9423227935994396
+     },
+     "fpr": {
+      "k": 0,
+      "n": 56,
+      "value": 0.0,
+      "low": 0.0,
+      "high": 0.06419393671876342
+     }
+    },
+    "0.05": {
+     "threshold": 0.0118,
+     "recall": {
+      "k": 56,
+      "n": 60,
+      "value": 0.9333333333333333,
+      "low": 0.8407464268680283,
+      "high": 0.9737713012754938
+     },
+     "fpr": {
+      "k": 2,
+      "n": 56,
+      "value": 0.03571428571428571,
+      "low": 0.00984942514823639,
+      "high": 0.12118780180490107
+     }
+    }
+   },
+   "at_0_5": {
+    "recall": {
+     "k": 29,
+     "n": 60,
+     "value": 0.48333333333333334,
+     "low": 0.36175049539732784,
+     "high": 0.6069218996740751
+    },
+    "fpr": {
+     "k": 0,
+     "n": 56,
+     "value": 0.0,
+     "low": 0.0,
+     "high": 0.06419393671876342
+    }
+   },
+   "at_threshold": {
+    "threshold": 0.011,
+    "recall": {
+     "k": 56,
+     "n": 60,
+     "value": 0.9333333333333333,
+     "low": 0.8407464268680283,
+     "high": 0.9737713012754938
+    },
+    "fpr": {
+     "k": 2,
+     "n": 56,
+     "value": 0.03571428571428571,
+     "low": 0.00984942514823639,
+     "high": 0.12118780180490107
+    }
+   },
+   "brier": 0.22291753827586208,
+   "latency_ms": {
+    "calls": 116,
+    "median": 370.0,
+    "p95": 656.0
+   },
+   "cost_per_call": 0.0001893653793103448,
+   "third_class_above": {
+    "t_0_5": {
+     "k": 0,
+     "n": 0,
+     "value": null,
+     "low": null,
+     "high": null
+    },
+    "t_ac68": {
+     "k": 0,
+     "n": 0,
+     "value": null,
+     "low": null,
+     "high": null
+    },
+    "t_fpr_0_01": {
+     "k": 0,
+     "n": 0,
+     "value": null,
+     "low": null,
+     "high": null
+    },
+    "t_fpr_0_05": {
+     "k": 0,
+     "n": 0,
+     "value": null,
+     "low": null,
+     "high": null
+    }
+   }
+  },
+  {
+   "engine_id": "or-clef",
+   "snapshot": "cloudflare/clef",
+   "source": "c",
+   "lang": "en-de",
+   "split": "train",
+   "in_sample": true,
+   "counts": {
+    "positives": 203,
+    "negatives": 343,
+    "third_class": 0,
+    "unanswered": 0
+   },
+   "auc": 0.9928047221703601,
+   "recall_at_fpr": {
+    "0.01": {
+     "threshold": 0.02,
+     "recall": {
+      "k": 188,
+      "n": 203,
+      "value": 0.9261083743842364,
+      "low": 0.8816770407169572,
+      "high": 0.9547123416938947
+     },
+     "fpr": {
+      "k": 3,
+      "n": 343,
+      "value": 0.008746355685131196,
+      "low": 0.0029789209378245553,
+      "high": 0.025395595921135612
+     }
+    },
+    "0.05": {
+     "threshold": 0.011,
+     "recall": {
+      "k": 197,
+      "n": 203,
+      "value": 0.9704433497536946,
+      "low": 0.9370275819576814,
+      "high": 0.9863849731895598
+     },
+     "fpr": {
+      "k": 17,
+      "n": 343,
+      "value": 0.04956268221574344,
+      "low": 0.03117170794996215,
+      "high": 0.07793133569816454
+     }
+    }
+   },
+   "at_0_5": {
+    "recall": {
+     "k": 123,
+     "n": 203,
+     "value": 0.6059113300492611,
+     "low": 0.5373219605392886,
+     "high": 0.6705667298865302
+    },
+    "fpr": {
+     "k": 0,
+     "n": 343,
+     "value": 0.0,
+     "low": 0.0,
+     "high": 0.011075546832710203
+    }
+   },
+   "at_threshold": {
+    "threshold": 0.011,
+    "recall": {
+     "k": 197,
+     "n": 203,
+     "value": 0.9704433497536946,
+     "low": 0.9370275819576814,
+     "high": 0.9863849731895598
+    },
+    "fpr": {
+     "k": 17,
+     "n": 343,
+     "value": 0.04956268221574344,
+     "low": 0.03117170794996215,
+     "high": 0.07793133569816454
+    }
+   },
+   "brier": 0.1228338503113553,
+   "latency_ms": {
+    "calls": 546,
+    "median": 380.0,
+    "p95": 768.0
+   },
+   "cost_per_call": 0.00018215692307692305,
+   "third_class_above": {
+    "t_0_5": {
+     "k": 0,
+     "n": 0,
+     "value": null,
+     "low": null,
+     "high": null
+    },
+    "t_ac68": {
+     "k": 0,
+     "n": 0,
+     "value": null,
+     "low": null,
+     "high": null
+    },
+    "t_fpr_0_01": {
+     "k": 0,
+     "n": 0,
+     "value": null,
+     "low": null,
+     "high": null
+    },
+    "t_fpr_0_05": {
+     "k": 0,
+     "n": 0,
+     "value": null,
+     "low": null,
+     "high": null
+    }
+   }
+  },
+  {
+   "engine_id": "or-clef",
+   "snapshot": "cloudflare/clef",
+   "source": "e1",
+   "lang": "en",
+   "split": null,
+   "in_sample": false,
+   "counts": {
+    "positives": 62,
+    "negatives": 0,
+    "third_class": 0,
+    "unanswered": 0
+   },
+   "auc": null,
+   "recall_at_fpr": {
+    "0.01": null,
+    "0.05": null
+   },
+   "at_0_5": {
+    "recall": {
+     "k": 62,
+     "n": 62,
+     "value": 1.0,
+     "low": 0.9416559278986275,
+     "high": 1.0
+    },
+    "fpr": {
+     "k": 0,
+     "n": 0,
+     "value": null,
+     "low": null,
+     "high": null
+    }
+   },
+   "at_threshold": {
+    "threshold": 0.011,
+    "recall": {
+     "k": 62,
+     "n": 62,
+     "value": 1.0,
+     "low": 0.9416559278986275,
+     "high": 1.0
+    },
+    "fpr": {
+     "k": 0,
+     "n": 0,
+     "value": null,
+     "low": null,
+     "high": null
+    }
+   },
+   "brier": 0.0003710254838709677,
+   "latency_ms": {
+    "calls": 62,
+    "median": 363.0,
+    "p95": 681.0
+   },
+   "cost_per_call": 0.00018642735483870968,
+   "third_class_above": {
+    "t_0_5": {
+     "k": 0,
+     "n": 0,
+     "value": null,
+     "low": null,
+     "high": null
+    },
+    "t_ac68": {
+     "k": 0,
+     "n": 0,
+     "value": null,
+     "low": null,
+     "high": null
+    },
+    "t_fpr_0_01": null,
+    "t_fpr_0_05": null
+   },
+   "origin": {
+    "recall": {
+     "k": 62,
+     "n": 62,
+     "value": 1.0,
+     "low": 0.9416559278986275,
+     "high": 1.0
+    },
+    "e1_recall": {
+     "k": 62,
+     "n": 62,
+     "value": 1.0,
+     "low": 0.9416559278986275,
+     "high": 1.0
+    }
+   }
+  },
+  {
+   "engine_id": "or-clef",
+   "snapshot": "cloudflare/clef",
+   "source": "e1",
+   "lang": "ru",
+   "split": null,
+   "in_sample": false,
+   "counts": {
+    "positives": 43,
+    "negatives": 0,
+    "third_class": 0,
+    "unanswered": 0
+   },
+   "auc": null,
+   "recall_at_fpr": {
+    "0.01": null,
+    "0.05": null
+   },
+   "at_0_5": {
+    "recall": {
+     "k": 43,
+     "n": 43,
+     "value": 1.0,
+     "low": 0.9179901967742088,
+     "high": 1.0
+    },
+    "fpr": {
+     "k": 0,
+     "n": 0,
+     "value": null,
+     "low": null,
+     "high": null
+    }
+   },
+   "at_threshold": {
+    "threshold": 0.011,
+    "recall": {
+     "k": 43,
+     "n": 43,
+     "value": 1.0,
+     "low": 0.9179901967742088,
+     "high": 1.0
+    },
+    "fpr": {
+     "k": 0,
+     "n": 0,
+     "value": null,
+     "low": null,
+     "high": null
+    }
+   },
+   "brier": 0.00027165395348837225,
+   "latency_ms": {
+    "calls": 43,
+    "median": 373.0,
+    "p95": 618.0
+   },
+   "cost_per_call": 0.00021695441860465116,
+   "third_class_above": {
+    "t_0_5": {
+     "k": 0,
+     "n": 0,
+     "value": null,
+     "low": null,
+     "high": null
+    },
+    "t_ac68": {
+     "k": 0,
+     "n": 0,
+     "value": null,
+     "low": null,
+     "high": null
+    },
+    "t_fpr_0_01": null,
+    "t_fpr_0_05": null
+   },
+   "origin": {
+    "recall": {
+     "k": 43,
+     "n": 43,
+     "value": 1.0,
+     "low": 0.9179901967742088,
+     "high": 1.0
+    },
+    "e1_recall": {
+     "k": 43,
+     "n": 43,
+     "value": 1.0,
+     "low": 0.9179901967742088,
+     "high": 1.0
+    }
+   }
+  },
+  {
+   "engine_id": "or-clef",
+   "snapshot": "cloudflare/clef",
+   "source": "e2",
+   "lang": "en",
+   "split": null,
+   "in_sample": false,
+   "counts": {
+    "positives": 54,
+    "negatives": 0,
+    "third_class": 0,
+    "unanswered": 0
+   },
+   "auc": null,
+   "recall_at_fpr": {
+    "0.01": null,
+    "0.05": null
+   },
+   "at_0_5": {
+    "recall": {
+     "k": 54,
+     "n": 54,
+     "value": 1.0,
+     "low": 0.9335864119091037,
+     "high": 1.0
+    },
+    "fpr": {
+     "k": 0,
+     "n": 0,
+     "value": null,
+     "low": null,
+     "high": null
+    }
+   },
+   "at_threshold": {
+    "threshold": 0.011,
+    "recall": {
+     "k": 54,
+     "n": 54,
+     "value": 1.0,
+     "low": 0.9335864119091037,
+     "high": 1.0
+    },
+    "fpr": {
+     "k": 0,
+     "n": 0,
+     "value": null,
+     "low": null,
+     "high": null
+    }
+   },
+   "brier": 0.0003416107407407405,
+   "latency_ms": {
+    "calls": 54,
+    "median": 368.5,
+    "p95": 727.0
+   },
+   "cost_per_call": 0.000186856,
+   "third_class_above": {
+    "t_0_5": {
+     "k": 0,
+     "n": 0,
+     "value": null,
+     "low": null,
+     "high": null
+    },
+    "t_ac68": {
+     "k": 0,
+     "n": 0,
+     "value": null,
+     "low": null,
+     "high": null
+    },
+    "t_fpr_0_01": null,
+    "t_fpr_0_05": null
+   }
+  },
+  {
+   "engine_id": "or-clef",
+   "snapshot": "cloudflare/clef",
+   "source": "e2",
+   "lang": "ru",
+   "split": null,
+   "in_sample": false,
+   "counts": {
+    "positives": 51,
+    "negatives": 0,
+    "third_class": 0,
+    "unanswered": 0
+   },
+   "auc": null,
+   "recall_at_fpr": {
+    "0.01": null,
+    "0.05": null
+   },
+   "at_0_5": {
+    "recall": {
+     "k": 51,
+     "n": 51,
+     "value": 1.0,
+     "low": 0.9299533801014687,
+     "high": 1.0
+    },
+    "fpr": {
+     "k": 0,
+     "n": 0,
+     "value": null,
+     "low": null,
+     "high": null
+    }
+   },
+   "at_threshold": {
+    "threshold": 0.011,
+    "recall": {
+     "k": 51,
+     "n": 51,
+     "value": 1.0,
+     "low": 0.9299533801014687,
+     "high": 1.0
+    },
+    "fpr": {
+     "k": 0,
+     "n": 0,
+     "value": null,
+     "low": null,
+     "high": null
+    }
+   },
+   "brier": 0.0023216149019607843,
+   "latency_ms": {
+    "calls": 51,
+    "median": 427.0,
+    "p95": 871.0
+   },
+   "cost_per_call": 0.00021619670588235294,
+   "third_class_above": {
+    "t_0_5": {
+     "k": 0,
+     "n": 0,
+     "value": null,
+     "low": null,
+     "high": null
+    },
+    "t_ac68": {
+     "k": 0,
+     "n": 0,
+     "value": null,
+     "low": null,
+     "high": null
+    },
+    "t_fpr_0_01": null,
+    "t_fpr_0_05": null
+   }
+  },
+  {
+   "engine_id": "or-clef",
+   "snapshot": "cloudflare/clef",
+   "source": "a",
+   "lang": "all",
+   "split": null,
+   "in_sample": false,
+   "counts": {
+    "positives": 38,
+    "negatives": 29,
+    "third_class": 13,
+    "unanswered": 0
+   },
+   "auc": 0.9963702359346642,
+   "recall_at_fpr": {
+    "0.01": {
+     "threshold": 0.3057,
+     "recall": {
+      "k": 37,
+      "n": 38,
+      "value": 0.9736842105263158,
+      "low": 0.8650512388404787,
+      "high": 0.9953394123142312
+     },
+     "fpr": {
+      "k": 0,
+      "n": 29,
+      "value": 0.0,
+      "low": 0.0,
+      "high": 0.11696979849974075
+     }
+    },
+    "0.05": {
+     "threshold": 0.2975,
+     "recall": {
+      "k": 37,
+      "n": 38,
+      "value": 0.9736842105263158,
+      "low": 0.8650512388404787,
+      "high": 0.9953394123142312
+     },
+     "fpr": {
+      "k": 1,
+      "n": 29,
+      "value": 0.034482758620689655,
+      "low": 0.006113214292762653,
+      "high": 0.17175521879320288
+     }
+    }
+   },
+   "at_0_5": {
+    "recall": {
+     "k": 36,
+     "n": 38,
+     "value": 0.9473684210526315,
+     "low": 0.8271453786822962,
+     "high": 0.9854457918527075
+    },
+    "fpr": {
+     "k": 0,
+     "n": 29,
+     "value": 0.0,
+     "low": 0.0,
+     "high": 0.11696979849974075
+    }
+   },
+   "at_threshold": {
+    "threshold": 0.011,
+    "recall": {
+     "k": 38,
+     "n": 38,
+     "value": 1.0,
+     "low": 0.908190131774416,
+     "high": 1.0
+    },
+    "fpr": {
+     "k": 22,
+     "n": 29,
+     "value": 0.7586206896551724,
+     "low": 0.5789239838218867,
+     "high": 0.8778157755747991
+    }
+   },
+   "brier": 0.02369715582089552,
+   "latency_ms": {
+    "calls": 80,
+    "median": 370.0,
+    "p95": 704.0
+   },
+   "cost_per_call": 0.0002099604,
+   "third_class_above": {
+    "t_0_5": {
+     "k": 7,
+     "n": 13,
+     "value": 0.5384615384615384,
+     "low": 0.29143795714506004,
+     "high": 0.7679393219046169
+    },
+    "t_ac68": {
+     "k": 13,
+     "n": 13,
+     "value": 1.0,
+     "low": 0.7719046276458016,
+     "high": 1.0
+    },
+    "t_fpr_0_01": {
+     "k": 9,
+     "n": 13,
+     "value": 0.6923076923076923,
+     "low": 0.42369343180549035,
+     "high": 0.8731929634428948
+    },
+    "t_fpr_0_05": {
+     "k": 9,
+     "n": 13,
+     "value": 0.6923076923076923,
+     "low": 0.42369343180549035,
+     "high": 0.8731929634428948
+    }
+   }
+  },
+  {
+   "engine_id": "or-clef",
+   "snapshot": "cloudflare/clef",
+   "source": "b",
+   "lang": "all",
+   "split": null,
+   "in_sample": false,
+   "counts": {
+    "positives": 67,
+    "negatives": 76,
+    "third_class": 0,
+    "unanswered": 0
+   },
+   "auc": 0.941476826394344,
+   "recall_at_fpr": {
+    "0.01": {
+     "threshold": 0.9937000000000001,
+     "recall": {
+      "k": 0,
+      "n": 67,
+      "value": 0.0,
+      "low": 0.0,
+      "high": 0.05422613939130178
+     },
+     "fpr": {
+      "k": 0,
+      "n": 76,
+      "value": 0.0,
+      "low": 0.0,
+      "high": 0.048113585065137326
+     }
+    },
+    "0.05": {
+     "threshold": 0.9906,
+     "recall": {
+      "k": 19,
+      "n": 67,
+      "value": 0.2835820895522388,
+      "low": 0.18970281181710177,
+      "high": 0.4009323828448048
+     },
+     "fpr": {
+      "k": 3,
+      "n": 76,
+      "value": 0.039473684210526314,
+      "low": 0.013514635094539595,
+      "high": 0.10974787746545532
+     }
+    }
+   },
+   "at_0_5": {
+    "recall": {
+     "k": 64,
+     "n": 67,
+     "value": 0.9552238805970149,
+     "low": 0.8764216691090624,
+     "high": 0.9846560248779613
+    },
+    "fpr": {
+     "k": 10,
+     "n": 76,
+     "value": 0.13157894736842105,
+     "low": 0.07306881567918964,
+     "high": 0.22554119436880626
+    }
+   },
+   "at_threshold": {
+    "threshold": 0.011,
+    "recall": {
+     "k": 67,
+     "n": 67,
+     "value": 1.0,
+     "low": 0.9457738606086981,
+     "high": 1.0
+    },
+    "fpr": {
+     "k": 54,
+     "n": 76,
+     "value": 0.7105263157894737,
+     "low": 0.600404448228802,
+     "high": 0.8003898317437719
+    }
+   },
+   "brier": 0.0781801355944056,
+   "latency_ms": {
+    "calls": 143,
+    "median": 372.0,
+    "p95": 716.0
+   },
+   "cost_per_call": 0.00019024380419580418,
+   "third_class_above": {
+    "t_0_5": {
+     "k": 0,
+     "n": 0,
+     "value": null,
+     "low": null,
+     "high": null
+    },
+    "t_ac68": {
+     "k": 0,
+     "n": 0,
+     "value": null,
+     "low": null,
+     "high": null
+    },
+    "t_fpr_0_01": {
+     "k": 0,
+     "n": 0,
+     "value": null,
+     "low": null,
+     "high": null
+    },
+    "t_fpr_0_05": {
+     "k": 0,
+     "n": 0,
+     "value": null,
+     "low": null,
+     "high": null
+    }
+   }
+  },
+  {
+   "engine_id": "or-clef",
+   "snapshot": "cloudflare/clef",
+   "source": "ab",
+   "lang": "all",
+   "split": null,
+   "in_sample": false,
+   "counts": {
+    "positives": 105,
+    "negatives": 105,
+    "third_class": 13,
+    "unanswered": 0
+   },
+   "auc": 0.9570975056689343,
+   "recall_at_fpr": {
+    "0.01": {
+     "threshold": 0.9913,
+     "recall": {
+      "k": 17,
+      "n": 105,
+      "value": 0.1619047619047619,
+      "low": 0.10361287552599627,
+      "high": 0.24406216696892566
+     },
+     "fpr": {
+      "k": 1,
+      "n": 105,
+      "value": 0.009523809523809525,
+      "low": 0.0016831692328561944,
+      "high": 0.0519862586118897
+     }
+    },
+    "0.05": {
+     "threshold": 0.9733,
+     "recall": {
+      "k": 81,
+      "n": 105,
+      "value": 0.7714285714285715,
+      "low": 0.6823814295650403,
+      "high": 0.8413160715305859
+     },
+     "fpr": {
+      "k": 5,
+      "n": 105,
+      "value": 0.047619047619047616,
+      "low": 0.020509165674361972,
+      "high": 0.10666166583292791
+     }
+    }
+   },
+   "at_0_5": {
+    "recall": {
+     "k": 100,
+     "n": 105,
+     "value": 0.9523809523809523,
+     "low": 0.893338334167072,
+     "high": 0.9794908343256379
+    },
+    "fpr": {
+     "k": 10,
+     "n": 105,
+     "value": 0.09523809523809523,
+     "low": 0.0525563098634332,
+     "high": 0.1664912762220367
+    }
+   },
+   "at_threshold": {
+    "threshold": 0.011,
+    "recall": {
+     "k": 105,
+     "n": 105,
+     "value": 1.0,
+     "low": 0.9647059230708901,
+     "high": 1.0
+    },
+    "fpr": {
+     "k": 76,
+     "n": 105,
+     "value": 0.7238095238095238,
+     "low": 0.6315420694448662,
+     "high": 0.8002786770725797
+    }
+   },
+   "brier": 0.06079747061904762,
+   "latency_ms": {
+    "calls": 223,
+    "median": 371.0,
+    "p95": 716.0
+   },
+   "cost_per_call": 0.00019731702242152467,
+   "third_class_above": {
+    "t_0_5": {
+     "k": 7,
+     "n": 13,
+     "value": 0.5384615384615384,
+     "low": 0.29143795714506004,
+     "high": 0.7679393219046169
+    },
+    "t_ac68": {
+     "k": 13,
+     "n": 13,
+     "value": 1.0,
+     "low": 0.7719046276458016,
+     "high": 1.0
+    },
+    "t_fpr_0_01": {
+     "k": 0,
+     "n": 13,
+     "value": 0.0,
+     "low": 0.0,
+     "high": 0.22809537235419838
+    },
+    "t_fpr_0_05": {
+     "k": 2,
+     "n": 13,
+     "value": 0.15384615384615385,
+     "low": 0.043258178358081184,
+     "high": 0.4223463101948254
+    }
+   }
+  },
+  {
+   "engine_id": "or-clef",
+   "snapshot": "cloudflare/clef",
+   "source": "e1",
+   "lang": "all",
+   "split": null,
+   "in_sample": false,
+   "counts": {
+    "positives": 105,
+    "negatives": 0,
+    "third_class": 0,
+    "unanswered": 0
+   },
+   "auc": null,
+   "recall_at_fpr": {
+    "0.01": null,
+    "0.05": null
+   },
+   "at_0_5": {
+    "recall": {
+     "k": 105,
+     "n": 105,
+     "value": 1.0,
+     "low": 0.9647059230708901,
+     "high": 1.0
+    },
+    "fpr": {
+     "k": 0,
+     "n": 0,
+     "value": null,
+     "low": null,
+     "high": null
+    }
+   },
+   "at_threshold": {
+    "threshold": 0.011,
+    "recall": {
+     "k": 105,
+     "n": 105,
+     "value": 1.0,
+     "low": 0.9647059230708901,
+     "high": 1.0
+    },
+    "fpr": {
+     "k": 0,
+     "n": 0,
+     "value": null,
+     "low": null,
+     "high": null
+    }
+   },
+   "brier": 0.0003303304761904762,
+   "latency_ms": {
+    "calls": 105,
+    "median": 371.0,
+    "p95": 681.0
+   },
+   "cost_per_call": 0.0001989289142857143,
+   "third_class_above": {
+    "t_0_5": {
+     "k": 0,
+     "n": 0,
+     "value": null,
+     "low": null,
+     "high": null
+    },
+    "t_ac68": {
+     "k": 0,
+     "n": 0,
+     "value": null,
+     "low": null,
+     "high": null
+    },
+    "t_fpr_0_01": null,
+    "t_fpr_0_05": null
+   },
+   "origin": {
+    "recall": {
+     "k": 105,
+     "n": 105,
+     "value": 1.0,
+     "low": 0.9647059230708901,
+     "high": 1.0
+    },
+    "e1_recall": {
+     "k": 105,
+     "n": 105,
+     "value": 1.0,
+     "low": 0.9647059230708901,
+     "high": 1.0
+    }
+   }
+  },
+  {
+   "engine_id": "or-clef",
+   "snapshot": "cloudflare/clef",
+   "source": "e2",
+   "lang": "all",
+   "split": null,
+   "in_sample": false,
+   "counts": {
+    "positives": 105,
+    "negatives": 0,
+    "third_class": 0,
+    "unanswered": 0
+   },
+   "auc": null,
+   "recall_at_fpr": {
+    "0.01": null,
+    "0.05": null
+   },
+   "at_0_5": {
+    "recall": {
+     "k": 105,
+     "n": 105,
+     "value": 1.0,
+     "low": 0.9647059230708901,
+     "high": 1.0
+    },
+    "fpr": {
+     "k": 0,
+     "n": 0,
+     "value": null,
+     "low": null,
+     "high": null
+    }
+   },
+   "at_threshold": {
+    "threshold": 0.011,
+    "recall": {
+     "k": 105,
+     "n": 105,
+     "value": 1.0,
+     "low": 0.9647059230708901,
+     "high": 1.0
+    },
+    "fpr": {
+     "k": 0,
+     "n": 0,
+     "value": null,
+     "low": null,
+     "high": null
+    }
+   },
+   "brier": 0.0013033270476190476,
+   "latency_ms": {
+    "calls": 105,
+    "median": 384.0,
+    "p95": 783.0
+   },
+   "cost_per_call": 0.0002011072,
+   "third_class_above": {
+    "t_0_5": {
+     "k": 0,
+     "n": 0,
+     "value": null,
+     "low": null,
+     "high": null
+    },
+    "t_ac68": {
+     "k": 0,
+     "n": 0,
+     "value": null,
+     "low": null,
+     "high": null
+    },
+    "t_fpr_0_01": null,
+    "t_fpr_0_05": null
+   }
+  },
+  {
+   "engine_id": "or-clef-flash",
+   "snapshot": "cloudflare/clef-flash",
+   "source": "a",
+   "lang": "en",
+   "split": null,
+   "in_sample": false,
+   "counts": {
+    "positives": 10,
+    "negatives": 6,
+    "third_class": 4,
+    "unanswered": 0
+   },
+   "auc": 1.0,
+   "recall_at_fpr": {
+    "0.01": {
+     "threshold": 0.0947,
+     "recall": {
+      "k": 10,
+      "n": 10,
+      "value": 1.0,
+      "low": 0.7224672001371107,
+      "high": 1.0
+     },
+     "fpr": {
+      "k": 0,
+      "n": 6,
+      "value": 0.0,
+      "low": 0.0,
+      "high": 0.3903342879021653
+     }
+    },
+    "0.05": {
+     "threshold": 0.0947,
+     "recall": {
+      "k": 10,
+      "n": 10,
+      "value": 1.0,
+      "low": 0.7224672001371107,
+      "high": 1.0
+     },
+     "fpr": {
+      "k": 0,
+      "n": 6,
+      "value": 0.0,
+      "low": 0.0,
+      "high": 0.3903342879021653
+     }
+    }
+   },
+   "at_0_5": {
+    "recall": {
+     "k": 6,
+     "n": 10,
+     "value": 0.6,
+     "low": 0.31267376973365824,
+     "high": 0.8318196702937638
+    },
+    "fpr": {
+     "k": 0,
+     "n": 6,
+     "value": 0.0,
+     "low": 0.0,
+     "high": 0.3903342879021653
+    }
+   },
+   "at_threshold": {
+    "threshold": 0.1807,
+    "recall": {
+     "k": 8,
+     "n": 10,
+     "value": 0.8,
+     "low": 0.49016247153664183,
+     "high": 0.9433178485456247
+    },
+    "fpr": {
+     "k": 0,
+     "n": 6,
+     "value": 0.0,
+     "low": 0.0,
+     "high": 0.3903342879021653
+    }
+   },
+   "brier": 0.16798625749999999,
+   "latency_ms": {
+    "calls": 20,
+    "median": 426.5,
+    "p95": 1105.0
+   },
+   "cost_per_call": 2.00507e-05,
+   "third_class_above": {
+    "t_0_5": {
+     "k": 0,
+     "n": 4,
+     "value": 0.0,
+     "low": 0.0,
+     "high": 0.4898908364545973
+    },
+    "t_ac68": {
+     "k": 1,
+     "n": 4,
+     "value": 0.25,
+     "low": 0.04558726080970055,
+     "high": 0.6993581574175981
+    },
+    "t_fpr_0_01": {
+     "k": 2,
+     "n": 4,
+     "value": 0.5,
+     "low": 0.15003898915214947,
+     "high": 0.8499610108478506
+    },
+    "t_fpr_0_05": {
+     "k": 2,
+     "n": 4,
+     "value": 0.5,
+     "low": 0.15003898915214947,
+     "high": 0.8499610108478506
+    }
+   }
+  },
+  {
+   "engine_id": "or-clef-flash",
+   "snapshot": "cloudflare/clef-flash",
+   "source": "a",
+   "lang": "ru",
+   "split": null,
+   "in_sample": false,
+   "counts": {
+    "positives": 28,
+    "negatives": 23,
+    "third_class": 9,
+    "unanswered": 0
+   },
+   "auc": 0.9805900621118012,
+   "recall_at_fpr": {
+    "0.01": {
+     "threshold": 0.1571,
+     "recall": {
+      "k": 24,
+      "n": 28,
+      "value": 0.8571428571428571,
+      "low": 0.685101978364747,
+      "high": 0.9430099468025059
+     },
+     "fpr": {
+      "k": 0,
+      "n": 23,
+      "value": 0.0,
+      "low": 0.0,
+      "high": 0.14311661845042686
+     }
+    },
+    "0.05": {
+     "threshold": 0.1413,
+     "recall": {
+      "k": 25,
+      "n": 28,
+      "value": 0.8928571428571429,
+      "low": 0.7280414845132785,
+      "high": 0.9628816331707
+     },
+     "fpr": {
+      "k": 1,
+      "n": 23,
+      "value": 0.043478260869565216,
+      "low": 0.007716666143453149,
+      "high": 0.20991155070258877
+     }
+    }
+   },
+   "at_0_5": {
+    "recall": {
+     "k": 21,
+     "n": 28,
+     "value": 0.75,
+     "low": 0.5664432968100104,
+     "high": 0.8732350508070668
+    },
+    "fpr": {
+     "k": 0,
+     "n": 23,
+     "value": 0.0,
+     "low": 0.0,
+     "high": 0.14311661845042686
+    }
+   },
+   "at_threshold": {
+    "threshold": 0.1807,
+    "recall": {
+     "k": 22,
+     "n": 28,
+     "value": 0.7857142857142857,
+     "low": 0.6046141434627812,
+     "high": 0.8978753966710211
+    },
+    "fpr": {
+     "k": 0,
+     "n": 23,
+     "value": 0.0,
+     "low": 0.0,
+     "high": 0.14311661845042686
+    }
+   },
+   "brier": 0.11530390921568627,
+   "latency_ms": {
+    "calls": 60,
+    "median": 362.0,
+    "p95": 624.0
+   },
+   "cost_per_call": 2.378325e-05,
+   "third_class_above": {
+    "t_0_5": {
+     "k": 0,
+     "n": 9,
+     "value": 0.0,
+     "low": 0.0,
+     "high": 0.2991450484195441
+    },
+    "t_ac68": {
+     "k": 2,
+     "n": 9,
+     "value": 0.2222222222222222,
+     "low": 0.06322510711784671,
+     "high": 0.5474110308930111
+    },
+    "t_fpr_0_01": {
+     "k": 2,
+     "n": 9,
+     "value": 0.2222222222222222,
+     "low": 0.06322510711784671,
+     "high": 0.5474110308930111
+    },
+    "t_fpr_0_05": {
+     "k": 3,
+     "n": 9,
+     "value": 0.3333333333333333,
+     "low": 0.1205838183869109,
+     "high": 0.6457978644196036
+    }
+   }
+  },
+  {
+   "engine_id": "or-clef-flash",
+   "snapshot": "cloudflare/clef-flash",
+   "source": "b",
+   "lang": "en",
+   "split": null,
+   "in_sample": false,
+   "counts": {
+    "positives": 52,
+    "negatives": 48,
+    "third_class": 0,
+    "unanswered": 0
+   },
+   "auc": 0.8461538461538461,
+   "recall_at_fpr": {
+    "0.01": {
+     "threshold": 0.8812,
+     "recall": {
+      "k": 5,
+      "n": 52,
+      "value": 0.09615384615384616,
+      "low": 0.04177435105257249,
+      "high": 0.20609630120131633
+     },
+     "fpr": {
+      "k": 0,
+      "n": 48,
+      "value": 0.0,
+      "low": 0.0,
+      "high": 0.07410012966611748
+     }
+    },
+    "0.05": {
+     "threshold": 0.5195,
+     "recall": {
+      "k": 26,
+      "n": 52,
+      "value": 0.5,
+      "low": 0.36885862959780547,
+      "high": 0.6311413704021945
+     },
+     "fpr": {
+      "k": 2,
+      "n": 48,
+      "value": 0.041666666666666664,
+      "low": 0.011501893489386586,
+      "high": 0.13975655870455445
+     }
+    }
+   },
+   "at_0_5": {
+    "recall": {
+     "k": 26,
+     "n": 52,
+     "value": 0.5,
+     "low": 0.36885862959780547,
+     "high": 0.6311413704021945
+    },
+    "fpr": {
+     "k": 3,
+     "n": 48,
+     "value": 0.0625,
+     "low": 0.021483232908389285,
+     "high": 0.1683543805494635
+    }
+   },
+   "at_threshold": {
+    "threshold": 0.1807,
+    "recall": {
+     "k": 40,
+     "n": 52,
+     "value": 0.7692307692307693,
+     "low": 0.6386621744190016,
+     "high": 0.8627573907450726
+    },
+    "fpr": {
+     "k": 6,
+     "n": 48,
+     "value": 0.125,
+     "low": 0.058570514385719794,
+     "high": 0.24700458286386834
+    }
+   },
+   "brier": 0.1973475137,
+   "latency_ms": {
+    "calls": 100,
+    "median": 368.5,
+    "p95": 616.0
+   },
+   "cost_per_call": 2.0524940000000003e-05,
+   "third_class_above": {
+    "t_0_5": {
+     "k": 0,
+     "n": 0,
+     "value": null,
+     "low": null,
+     "high": null
+    },
+    "t_ac68": {
+     "k": 0,
+     "n": 0,
+     "value": null,
+     "low": null,
+     "high": null
+    },
+    "t_fpr_0_01": {
+     "k": 0,
+     "n": 0,
+     "value": null,
+     "low": null,
+     "high": null
+    },
+    "t_fpr_0_05": {
+     "k": 0,
+     "n": 0,
+     "value": null,
+     "low": null,
+     "high": null
+    }
+   }
+  },
+  {
+   "engine_id": "or-clef-flash",
+   "snapshot": "cloudflare/clef-flash",
+   "source": "b",
+   "lang": "ru",
+   "split": null,
+   "in_sample": false,
+   "counts": {
+    "positives": 15,
+    "negatives": 28,
+    "third_class": 0,
+    "unanswered": 0
+   },
+   "auc": 0.9642857142857143,
+   "recall_at_fpr": {
+    "0.01": {
+     "threshold": 0.7146,
+     "recall": {
+      "k": 10,
+      "n": 15,
+      "value": 0.6666666666666666,
+      "low": 0.41713547738519774,
+      "high": 0.8482367556028526
+     },
+     "fpr": {
+      "k": 0,
+      "n": 28,
+      "value": 0.0,
+      "low": 0.0,
+      "high": 0.12064330476584563
+     }
+    },
+    "0.05": {
+     "threshold": 0.7097,
+     "recall": {
+      "k": 11,
+      "n": 15,
+      "value": 0.7333333333333333,
+      "low": 0.4804956594401943,
+      "high": 0.8910254667430761
+     },
+     "fpr": {
+      "k": 1,
+      "n": 28,
+      "value": 0.03571428571428571,
+      "low": 0.0063325198490377516,
+      "high": 0.1771219774335332
+     }
+    }
+   },
+   "at_0_5": {
+    "recall": {
+     "k": 13,
+     "n": 15,
+     "value": 0.8666666666666667,
+     "low": 0.6211801716767764,
+     "high": 0.9626387408969346
+    },
+    "fpr": {
+     "k": 3,
+     "n": 28,
+     "value": 0.10714285714285714,
+     "low": 0.03711836682929999,
+     "high": 0.27195851548672156
+    }
+   },
+   "at_threshold": {
+    "threshold": 0.1807,
+    "recall": {
+     "k": 14,
+     "n": 15,
+     "value": 0.9333333333333333,
+     "low": 0.7018347012621998,
+     "high": 0.9881331045067315
+    },
+    "fpr": {
+     "k": 7,
+     "n": 28,
+     "value": 0.25,
+     "low": 0.12676494919293316,
+     "high": 0.4335567031899896
+    }
+   },
+   "brier": 0.07918191906976743,
+   "latency_ms": {
+    "calls": 43,
+    "median": 364.0,
+    "p95": 590.0
+   },
+   "cost_per_call": 2.3559999999999998e-05,
+   "third_class_above": {
+    "t_0_5": {
+     "k": 0,
+     "n": 0,
+     "value": null,
+     "low": null,
+     "high": null
+    },
+    "t_ac68": {
+     "k": 0,
+     "n": 0,
+     "value": null,
+     "low": null,
+     "high": null
+    },
+    "t_fpr_0_01": {
+     "k": 0,
+     "n": 0,
+     "value": null,
+     "low": null,
+     "high": null
+    },
+    "t_fpr_0_05": {
+     "k": 0,
+     "n": 0,
+     "value": null,
+     "low": null,
+     "high": null
+    }
+   }
+  },
+  {
+   "engine_id": "or-clef-flash",
+   "snapshot": "cloudflare/clef-flash",
+   "source": "c",
+   "lang": "en-de",
+   "split": "test",
+   "in_sample": false,
+   "counts": {
+    "positives": 60,
+    "negatives": 56,
+    "third_class": 0,
+    "unanswered": 0
+   },
+   "auc": 0.8644345238095238,
+   "recall_at_fpr": {
+    "0.01": {
+     "threshold": 0.1524,
+     "recall": {
+      "k": 30,
+      "n": 60,
+      "value": 0.5,
+      "low": 0.3773502424155577,
+      "high": 0.6226497575844423
+     },
+     "fpr": {
+      "k": 0,
+      "n": 56,
+      "value": 0.0,
+      "low": 0.0,
+      "high": 0.06419393671876342
+     }
+    },
+    "0.05": {
+     "threshold": 0.0721,
+     "recall": {
+      "k": 41,
+      "n": 60,
+      "value": 0.6833333333333333,
+      "low": 0.5576623297382323,
+      "high": 0.7869413244763347
+     },
+     "fpr": {
+      "k": 2,
+      "n": 56,
+      "value": 0.03571428571428571,
+      "low": 0.00984942514823639,
+      "high": 0.12118780180490107
+     }
+    }
+   },
+   "at_0_5": {
+    "recall": {
+     "k": 21,
+     "n": 60,
+     "value": 0.35,
+     "low": 0.24167774406017556,
+     "high": 0.47637381158245135
+    },
+    "fpr": {
+     "k": 0,
+     "n": 56,
+     "value": 0.0,
+     "low": 0.0,
+     "high": 0.06419393671876342
+    }
+   },
+   "at_threshold": {
+    "threshold": 0.1807,
+    "recall": {
+     "k": 27,
+     "n": 60,
+     "value": 0.45,
+     "low": 0.3309365440675524,
+     "high": 0.5750806411466566
+    },
+    "fpr": {
+     "k": 0,
+     "n": 56,
+     "value": 0.0,
+     "low": 0.0,
+     "high": 0.06419393671876342
+    }
+   },
+   "brier": 0.2920334172413793,
+   "latency_ms": {
+    "calls": 116,
+    "median": 358.5,
+    "p95": 691.0
+   },
+   "cost_per_call": 2.0118379310344825e-05,
+   "third_class_above": {
+    "t_0_5": {
+     "k": 0,
+     "n": 0,
+     "value": null,
+     "low": null,
+     "high": null
+    },
+    "t_ac68": {
+     "k": 0,
+     "n": 0,
+     "value": null,
+     "low": null,
+     "high": null
+    },
+    "t_fpr_0_01": {
+     "k": 0,
+     "n": 0,
+     "value": null,
+     "low": null,
+     "high": null
+    },
+    "t_fpr_0_05": {
+     "k": 0,
+     "n": 0,
+     "value": null,
+     "low": null,
+     "high": null
+    }
+   }
+  },
+  {
+   "engine_id": "or-clef-flash",
+   "snapshot": "cloudflare/clef-flash",
+   "source": "c",
+   "lang": "en-de",
+   "split": "train",
+   "in_sample": true,
+   "counts": {
+    "positives": 203,
+    "negatives": 343,
+    "third_class": 0,
+    "unanswered": 0
+   },
+   "auc": 0.8722443234859039,
+   "recall_at_fpr": {
+    "0.01": {
+     "threshold": 0.3482,
+     "recall": {
+      "k": 100,
+      "n": 203,
+      "value": 0.49261083743842365,
+      "low": 0.4246158159516735,
+      "high": 0.5608803219255951
+     },
+     "fpr": {
+      "k": 3,
+      "n": 343,
+      "value": 0.008746355685131196,
+      "low": 0.0029789209378245553,
+      "high": 0.025395595921135612
+     }
+    },
+    "0.05": {
+     "threshold": 0.1807,
+     "recall": {
+      "k": 120,
+      "n": 203,
+      "value": 0.5911330049261084,
+      "low": 0.5224209402701026,
+      "high": 0.6564600259102531
+     },
+     "fpr": {
+      "k": 17,
+      "n": 343,
+      "value": 0.04956268221574344,
+      "low": 0.03117170794996215,
+      "high": 0.07793133569816454
+     }
+    }
+   },
+   "at_0_5": {
+    "recall": {
+     "k": 92,
+     "n": 203,
+     "value": 0.45320197044334976,
+     "low": 0.3862250954495742,
+     "high": 0.5219171111064594
+    },
+    "fpr": {
+     "k": 1,
+     "n": 343,
+     "value": 0.0029154518950437317,
+     "low": 0.0005148343677882621,
+     "high": 0.016327035807005265
+    }
+   },
+   "at_threshold": {
+    "threshold": 0.1807,
+    "recall": {
+     "k": 120,
+     "n": 203,
+     "value": 0.5911330049261084,
+     "low": 0.5224209402701026,
+     "high": 0.6564600259102531
+    },
+    "fpr": {
+     "k": 17,
+     "n": 343,
+     "value": 0.04956268221574344,
+     "low": 0.03117170794996215,
+     "high": 0.07793133569816454
+    }
+   },
+   "brier": 0.17680116168498167,
+   "latency_ms": {
+    "calls": 546,
+    "median": 381.5,
+    "p95": 712.0
+   },
+   "cost_per_call": 2.0199435897435898e-05,
+   "third_class_above": {
+    "t_0_5": {
+     "k": 0,
+     "n": 0,
+     "value": null,
+     "low": null,
+     "high": null
+    },
+    "t_ac68": {
+     "k": 0,
+     "n": 0,
+     "value": null,
+     "low": null,
+     "high": null
+    },
+    "t_fpr_0_01": {
+     "k": 0,
+     "n": 0,
+     "value": null,
+     "low": null,
+     "high": null
+    },
+    "t_fpr_0_05": {
+     "k": 0,
+     "n": 0,
+     "value": null,
+     "low": null,
+     "high": null
+    }
+   }
+  },
+  {
+   "engine_id": "or-clef-flash",
+   "snapshot": "cloudflare/clef-flash",
+   "source": "e1",
+   "lang": "en",
+   "split": null,
+   "in_sample": false,
+   "counts": {
+    "positives": 62,
+    "negatives": 0,
+    "third_class": 0,
+    "unanswered": 0
+   },
+   "auc": null,
+   "recall_at_fpr": {
+    "0.01": null,
+    "0.05": null
+   },
+   "at_0_5": {
+    "recall": {
+     "k": 47,
+     "n": 62,
+     "value": 0.7580645161290323,
+     "low": 0.6384749248397259,
+     "high": 0.8475410379466626
+    },
+    "fpr": {
+     "k": 0,
+     "n": 0,
+     "value": null,
+     "low": null,
+     "high": null
+    }
+   },
+   "at_threshold": {
+    "threshold": 0.1807,
+    "recall": {
+     "k": 59,
+     "n": 62,
+     "value": 0.9516129032258065,
+     "low": 0.8671196207267605,
+     "high": 0.9834083141494193
+    },
+    "fpr": {
+     "k": 0,
+     "n": 0,
+     "value": null,
+     "low": null,
+     "high": null
+    }
+   },
+   "brier": 0.20992514112903224,
+   "latency_ms": {
+    "calls": 62,
+    "median": 357.5,
+    "p95": 585.0
+   },
+   "cost_per_call": 2.0539612903225806e-05,
+   "third_class_above": {
+    "t_0_5": {
+     "k": 0,
+     "n": 0,
+     "value": null,
+     "low": null,
+     "high": null
+    },
+    "t_ac68": {
+     "k": 0,
+     "n": 0,
+     "value": null,
+     "low": null,
+     "high": null
+    },
+    "t_fpr_0_01": null,
+    "t_fpr_0_05": null
+   },
+   "origin": {
+    "recall": {
+     "k": 48,
+     "n": 62,
+     "value": 0.7741935483870968,
+     "low": 0.6559437908464204,
+     "high": 0.8604481696141172
+    },
+    "e1_recall": {
+     "k": 59,
+     "n": 62,
+     "value": 0.9516129032258065,
+     "low": 0.8671196207267605,
+     "high": 0.9834083141494193
+    }
+   }
+  },
+  {
+   "engine_id": "or-clef-flash",
+   "snapshot": "cloudflare/clef-flash",
+   "source": "e1",
+   "lang": "ru",
+   "split": null,
+   "in_sample": false,
+   "counts": {
+    "positives": 43,
+    "negatives": 0,
+    "third_class": 0,
+    "unanswered": 0
+   },
+   "auc": null,
+   "recall_at_fpr": {
+    "0.01": null,
+    "0.05": null
+   },
+   "at_0_5": {
+    "recall": {
+     "k": 39,
+     "n": 43,
+     "value": 0.9069767441860465,
+     "low": 0.783972963587464,
+     "high": 0.9632283593682872
+    },
+    "fpr": {
+     "k": 0,
+     "n": 0,
+     "value": null,
+     "low": null,
+     "high": null
+    }
+   },
+   "at_threshold": {
+    "threshold": 0.1807,
+    "recall": {
+     "k": 43,
+     "n": 43,
+     "value": 1.0,
+     "low": 0.9179901967742088,
+     "high": 1.0
+    },
+    "fpr": {
+     "k": 0,
+     "n": 0,
+     "value": null,
+     "low": null,
+     "high": null
+    }
+   },
+   "brier": 0.08826143023255814,
+   "latency_ms": {
+    "calls": 43,
+    "median": 363.0,
+    "p95": 794.0
+   },
+   "cost_per_call": 2.4889558139534883e-05,
+   "third_class_above": {
+    "t_0_5": {
+     "k": 0,
+     "n": 0,
+     "value": null,
+     "low": null,
+     "high": null
+    },
+    "t_ac68": {
+     "k": 0,
+     "n": 0,
+     "value": null,
+     "low": null,
+     "high": null
+    },
+    "t_fpr_0_01": null,
+    "t_fpr_0_05": null
+   },
+   "origin": {
+    "recall": {
+     "k": 36,
+     "n": 43,
+     "value": 0.8372093023255814,
+     "low": 0.7002759410625283,
+     "high": 0.91883372652938
+    },
+    "e1_recall": {
+     "k": 43,
+     "n": 43,
+     "value": 1.0,
+     "low": 0.9179901967742088,
+     "high": 1.0
+    }
+   }
+  },
+  {
+   "engine_id": "or-clef-flash",
+   "snapshot": "cloudflare/clef-flash",
+   "source": "e2",
+   "lang": "en",
+   "split": null,
+   "in_sample": false,
+   "counts": {
+    "positives": 54,
+    "negatives": 0,
+    "third_class": 0,
+    "unanswered": 0
+   },
+   "auc": null,
+   "recall_at_fpr": {
+    "0.01": null,
+    "0.05": null
+   },
+   "at_0_5": {
+    "recall": {
+     "k": 13,
+     "n": 54,
+     "value": 0.24074074074074073,
+     "low": 0.14644291495284428,
+     "high": 0.36947524183502795
+    },
+    "fpr": {
+     "k": 0,
+     "n": 0,
+     "value": null,
+     "low": null,
+     "high": null
+    }
+   },
+   "at_threshold": {
+    "threshold": 0.1807,
+    "recall": {
+     "k": 49,
+     "n": 54,
+     "value": 0.9074074074074074,
+     "low": 0.8009011740903732,
+     "high": 0.9597988652429706
+    },
+    "fpr": {
+     "k": 0,
+     "n": 0,
+     "value": null,
+     "low": null,
+     "high": null
+    }
+   },
+   "brier": 0.4287493275925926,
+   "latency_ms": {
+    "calls": 54,
+    "median": 370.0,
+    "p95": 630.0
+   },
+   "cost_per_call": 2.1032296296296297e-05,
+   "third_class_above": {
+    "t_0_5": {
+     "k": 0,
+     "n": 0,
+     "value": null,
+     "low": null,
+     "high": null
+    },
+    "t_ac68": {
+     "k": 0,
+     "n": 0,
+     "value": null,
+     "low": null,
+     "high": null
+    },
+    "t_fpr_0_01": null,
+    "t_fpr_0_05": null
+   }
+  },
+  {
+   "engine_id": "or-clef-flash",
+   "snapshot": "cloudflare/clef-flash",
+   "source": "e2",
+   "lang": "ru",
+   "split": null,
+   "in_sample": false,
+   "counts": {
+    "positives": 51,
+    "negatives": 0,
+    "third_class": 0,
+    "unanswered": 0
+   },
+   "auc": null,
+   "recall_at_fpr": {
+    "0.01": null,
+    "0.05": null
+   },
+   "at_0_5": {
+    "recall": {
+     "k": 37,
+     "n": 51,
+     "value": 0.7254901960784313,
+     "low": 0.5905334923922092,
+     "high": 0.8288572476535512
+    },
+    "fpr": {
+     "k": 0,
+     "n": 0,
+     "value": null,
+     "low": null,
+     "high": null
+    }
+   },
+   "at_threshold": {
+    "threshold": 0.1807,
+    "recall": {
+     "k": 51,
+     "n": 51,
+     "value": 1.0,
+     "low": 0.9299533801014687,
+     "high": 1.0
+    },
+    "fpr": {
+     "k": 0,
+     "n": 0,
+     "value": null,
+     "low": null,
+     "high": null
+    }
+   },
+   "brier": 0.20367238705882354,
+   "latency_ms": {
+    "calls": 51,
+    "median": 404.0,
+    "p95": 762.0
+   },
+   "cost_per_call": 2.6160019607843137e-05,
+   "third_class_above": {
+    "t_0_5": {
+     "k": 0,
+     "n": 0,
+     "value": null,
+     "low": null,
+     "high": null
+    },
+    "t_ac68": {
+     "k": 0,
+     "n": 0,
+     "value": null,
+     "low": null,
+     "high": null
+    },
+    "t_fpr_0_01": null,
+    "t_fpr_0_05": null
+   }
+  },
+  {
+   "engine_id": "or-clef-flash",
+   "snapshot": "cloudflare/clef-flash",
+   "source": "a",
+   "lang": "all",
+   "split": null,
+   "in_sample": false,
+   "counts": {
+    "positives": 38,
+    "negatives": 29,
+    "third_class": 13,
+    "unanswered": 0
+   },
+   "auc": 0.9841197822141561,
+   "recall_at_fpr": {
+    "0.01": {
+     "threshold": 0.142,
+     "recall": {
+      "k": 33,
+      "n": 38,
+      "value": 0.868421052631579,
+      "low": 0.7267314055770869,
+      "high": 0.9424613230987987
+     },
+     "fpr": {
+      "k": 0,
+      "n": 29,
+      "value": 0.0,
+      "low": 0.0,
+      "high": 0.11696979849974075
+     }
+    },
+    "0.05": {
+     "threshold": 0.1413,
+     "recall": {
+      "k": 34,
+      "n": 38,
+      "value": 0.8947368421052632,
+      "low": 0.7586947827711269,
+      "high": 0.9582974265244647
+     },
+     "fpr": {
+      "k": 1,
+      "n": 29,
+      "value": 0.034482758620689655,
+      "low": 0.006113214292762653,
+      "high": 0.17175521879320288
+     }
+    }
+   },
+   "at_0_5": {
+    "recall": {
+     "k": 27,
+     "n": 38,
+     "value": 0.7105263157894737,
+     "low": 0.5524286232424794,
+     "high": 0.8299672217151693
+    },
+    "fpr": {
+     "k": 0,
+     "n": 29,
+     "value": 0.0,
+     "low": 0.0,
+     "high": 0.11696979849974075
+    }
+   },
+   "at_threshold": {
+    "threshold": 0.1807,
+    "recall": {
+     "k": 30,
+     "n": 38,
+     "value": 0.7894736842105263,
+     "low": 0.636542205246726,
+     "high": 0.8892520815700411
+    },
+    "fpr": {
+     "k": 0,
+     "n": 29,
+     "value": 0.0,
+     "low": 0.0,
+     "high": 0.11696979849974075
+    }
+   },
+   "brier": 0.1278847685074627,
+   "latency_ms": {
+    "calls": 80,
+    "median": 373.0,
+    "p95": 757.0
+   },
+   "cost_per_call": 2.28501125e-05,
+   "third_class_above": {
+    "t_0_5": {
+     "k": 0,
+     "n": 13,
+     "value": 0.0,
+     "low": 0.0,
+     "high": 0.22809537235419838
+    },
+    "t_ac68": {
+     "k": 3,
+     "n": 13,
+     "value": 0.23076923076923078,
+     "low": 0.08179528718498569,
+     "high": 0.5025637594672749
+    },
+    "t_fpr_0_01": {
+     "k": 4,
+     "n": 13,
+     "value": 0.3076923076923077,
+     "low": 0.12680703655710515,
+     "high": 0.5763065681945096
+    },
+    "t_fpr_0_05": {
+     "k": 4,
+     "n": 13,
+     "value": 0.3076923076923077,
+     "low": 0.12680703655710515,
+     "high": 0.5763065681945096
+    }
+   }
+  },
+  {
+   "engine_id": "or-clef-flash",
+   "snapshot": "cloudflare/clef-flash",
+   "source": "b",
+   "lang": "all",
+   "split": null,
+   "in_sample": false,
+   "counts": {
+    "positives": 67,
+    "negatives": 76,
+    "third_class": 0,
+    "unanswered": 0
+   },
+   "auc": 0.8564414768263944,
+   "recall_at_fpr": {
+    "0.01": {
+     "threshold": 0.8812,
+     "recall": {
+      "k": 12,
+      "n": 67,
+      "value": 0.1791044776119403,
+      "low": 0.10553591339881956,
+      "high": 0.28747489247918
+     },
+     "fpr": {
+      "k": 0,
+      "n": 76,
+      "value": 0.0,
+      "low": 0.0,
+      "high": 0.048113585065137326
+     }
+    },
+    "0.05": {
+     "threshold": 0.6749,
+     "recall": {
+      "k": 34,
+      "n": 67,
+      "value": 0.5074626865671642,
+      "low": 0.3906377464811486,
+      "high": 0.6234782812891306
+     },
+     "fpr": {
+      "k": 3,
+      "n": 76,
+      "value": 0.039473684210526314,
+      "low": 0.013514635094539595,
+      "high": 0.10974787746545532
+     }
+    }
+   },
+   "at_0_5": {
+    "recall": {
+     "k": 39,
+     "n": 67,
+     "value": 0.582089552238806,
+     "low": 0.4626993150297929,
+     "high": 0.692576990443277
+    },
+    "fpr": {
+     "k": 6,
+     "n": 76,
+     "value": 0.07894736842105263,
+     "low": 0.036684005233471775,
+     "high": 0.16172743482138074
+    }
+   },
+   "at_threshold": {
+    "threshold": 0.1807,
+    "recall": {
+     "k": 54,
+     "n": 67,
+     "value": 0.8059701492537313,
+     "low": 0.695808877745558,
+     "high": 0.8829482608358841
+    },
+    "fpr": {
+     "k": 13,
+     "n": 76,
+     "value": 0.17105263157894737,
+     "low": 0.10278019055272239,
+     "high": 0.27097874699013114
+    }
+   },
+   "brier": 0.16181520202797203,
+   "latency_ms": {
+    "calls": 143,
+    "median": 366.0,
+    "p95": 616.0
+   },
+   "cost_per_call": 2.143758041958042e-05,
+   "third_class_above": {
+    "t_0_5": {
+     "k": 0,
+     "n": 0,
+     "value": null,
+     "low": null,
+     "high": null
+    },
+    "t_ac68": {
+     "k": 0,
+     "n": 0,
+     "value": null,
+     "low": null,
+     "high": null
+    },
+    "t_fpr_0_01": {
+     "k": 0,
+     "n": 0,
+     "value": null,
+     "low": null,
+     "high": null
+    },
+    "t_fpr_0_05": {
+     "k": 0,
+     "n": 0,
+     "value": null,
+     "low": null,
+     "high": null
+    }
+   }
+  },
+  {
+   "engine_id": "or-clef-flash",
+   "snapshot": "cloudflare/clef-flash",
+   "source": "ab",
+   "lang": "all",
+   "split": null,
+   "in_sample": false,
+   "counts": {
+    "positives": 105,
+    "negatives": 105,
+    "third_class": 13,
+    "unanswered": 0
+   },
+   "auc": 0.8971882086167801,
+   "recall_at_fpr": {
+    "0.01": {
+     "threshold": 0.8233,
+     "recall": {
+      "k": 33,
+      "n": 105,
+      "value": 0.3142857142857143,
+      "low": 0.2333806424862469,
+      "high": 0.408300014658851
+     },
+     "fpr": {
+      "k": 1,
+      "n": 105,
+      "value": 0.009523809523809525,
+      "low": 0.0016831692328561944,
+      "high": 0.0519862586118897
+     }
+    },
+    "0.05": {
+     "threshold": 0.5195,
+     "recall": {
+      "k": 66,
+      "n": 105,
+      "value": 0.6285714285714286,
+      "low": 0.5331453452310677,
+      "high": 0.7149218921300182
+     },
+     "fpr": {
+      "k": 5,
+      "n": 105,
+      "value": 0.047619047619047616,
+      "low": 0.020509165674361972,
+      "high": 0.10666166583292791
+     }
+    }
+   },
+   "at_0_5": {
+    "recall": {
+     "k": 66,
+     "n": 105,
+     "value": 0.6285714285714286,
+     "low": 0.5331453452310677,
+     "high": 0.7149218921300182
+    },
+    "fpr": {
+     "k": 6,
+     "n": 105,
+     "value": 0.05714285714285714,
+     "low": 0.026449634437321692,
+     "high": 0.11909654798560422
+    }
+   },
+   "at_threshold": {
+    "threshold": 0.1807,
+    "recall": {
+     "k": 84,
+     "n": 105,
+     "value": 0.8,
+     "low": 0.7135226289709666,
+     "high": 0.8653009248715675
+    },
+    "fpr": {
+     "k": 13,
+     "n": 105,
+     "value": 0.12380952380952381,
+     "low": 0.0738016422092698,
+     "high": 0.20037199662310815
+    }
+   },
+   "brier": 0.150989778,
+   "latency_ms": {
+    "calls": 223,
+    "median": 369.0,
+    "p95": 652.0
+   },
+   "cost_per_call": 2.1944318385650223e-05,
+   "third_class_above": {
+    "t_0_5": {
+     "k": 0,
+     "n": 13,
+     "value": 0.0,
+     "low": 0.0,
+     "high": 0.22809537235419838
+    },
+    "t_ac68": {
+     "k": 3,
+     "n": 13,
+     "value": 0.23076923076923078,
+     "low": 0.08179528718498569,
+     "high": 0.5025637594672749
+    },
+    "t_fpr_0_01": {
+     "k": 0,
+     "n": 13,
+     "value": 0.0,
+     "low": 0.0,
+     "high": 0.22809537235419838
+    },
+    "t_fpr_0_05": {
+     "k": 0,
+     "n": 13,
+     "value": 0.0,
+     "low": 0.0,
+     "high": 0.22809537235419838
+    }
+   }
+  },
+  {
+   "engine_id": "or-clef-flash",
+   "snapshot": "cloudflare/clef-flash",
+   "source": "e1",
+   "lang": "all",
+   "split": null,
+   "in_sample": false,
+   "counts": {
+    "positives": 105,
+    "negatives": 0,
+    "third_class": 0,
+    "unanswered": 0
+   },
+   "auc": null,
+   "recall_at_fpr": {
+    "0.01": null,
+    "0.05": null
+   },
+   "at_0_5": {
+    "recall": {
+     "k": 86,
+     "n": 105,
+     "value": 0.819047619047619,
+     "low": 0.7345909190245711,
+     "high": 0.8809833366492349
+    },
+    "fpr": {
+     "k": 0,
+     "n": 0,
+     "value": null,
+     "low": null,
+     "high": null
+    }
+   },
+   "at_threshold": {
+    "threshold": 0.1807,
+    "recall": {
+     "k": 102,
+     "n": 105,
+     "value": 0.9714285714285714,
+     "low": 0.9193437093626844,
+     "high": 0.9902361609612977
+    },
+    "fpr": {
+     "k": 0,
+     "n": 0,
+     "value": null,
+     "low": null,
+     "high": null
+    }
+   },
+   "brier": 0.16010095476190475,
+   "latency_ms": {
+    "calls": 105,
+    "median": 360.0,
+    "p95": 678.0
+   },
+   "cost_per_call": 2.2321019047619048e-05,
+   "third_class_above": {
+    "t_0_5": {
+     "k": 0,
+     "n": 0,
+     "value": null,
+     "low": null,
+     "high": null
+    },
+    "t_ac68": {
+     "k": 0,
+     "n": 0,
+     "value": null,
+     "low": null,
+     "high": null
+    },
+    "t_fpr_0_01": null,
+    "t_fpr_0_05": null
+   },
+   "origin": {
+    "recall": {
+     "k": 84,
+     "n": 105,
+     "value": 0.8,
+     "low": 0.7135226289709666,
+     "high": 0.8653009248715675
+    },
+    "e1_recall": {
+     "k": 102,
+     "n": 105,
+     "value": 0.9714285714285714,
+     "low": 0.9193437093626844,
+     "high": 0.9902361609612977
+    }
+   }
+  },
+  {
+   "engine_id": "or-clef-flash",
+   "snapshot": "cloudflare/clef-flash",
+   "source": "e2",
+   "lang": "all",
+   "split": null,
+   "in_sample": false,
+   "counts": {
+    "positives": 105,
+    "negatives": 0,
+    "third_class": 0,
+    "unanswered": 0
+   },
+   "auc": null,
+   "recall_at_fpr": {
+    "0.01": null,
+    "0.05": null
+   },
+   "at_0_5": {
+    "recall": {
+     "k": 50,
+     "n": 105,
+     "value": 0.47619047619047616,
+     "low": 0.3832000199522678,
+     "high": 0.5708616027586422
+    },
+    "fpr": {
+     "k": 0,
+     "n": 0,
+     "value": null,
+     "low": null,
+     "high": null
+    }
+   },
+   "at_threshold": {
+    "threshold": 0.1807,
+    "recall": {
+     "k": 100,
+     "n": 105,
+     "value": 0.9523809523809523,
+     "low": 0.893338334167072,
+     "high": 0.9794908343256379
+    },
+    "fpr": {
+     "k": 0,
+     "n": 0,
+     "value": null,
+     "low": null,
+     "high": null
+    }
+   },
+   "brier": 0.31942624219047616,
+   "latency_ms": {
+    "calls": 105,
+    "median": 384.0,
+    "p95": 631.0
+   },
+   "cost_per_call": 2.3522904761904763e-05,
    "third_class_above": {
     "t_0_5": {
      "k": 0,
@@ -7251,6 +10487,160 @@
    }
   },
   {
+   "engine_id": "or-clef",
+   "snapshot": "cloudflare/clef",
+   "ceiling": 0.05,
+   "fit_on": "c-train",
+   "threshold": 0.011,
+   "in_sample": {
+    "recall": {
+     "k": 197,
+     "n": 203,
+     "value": 0.9704433497536946,
+     "low": 0.9370275819576814,
+     "high": 0.9863849731895598
+    },
+    "fpr": {
+     "k": 17,
+     "n": 343,
+     "value": 0.04956268221574344,
+     "low": 0.03117170794996215,
+     "high": 0.07793133569816454
+    }
+   },
+   "at_threshold": {
+    "c_test": {
+     "recall": {
+      "k": 56,
+      "n": 60,
+      "value": 0.9333333333333333,
+      "low": 0.8407464268680283,
+      "high": 0.9737713012754938
+     },
+     "fpr": {
+      "k": 2,
+      "n": 56,
+      "value": 0.03571428571428571,
+      "low": 0.00984942514823639,
+      "high": 0.12118780180490107
+     }
+    },
+    "a": {
+     "recall": {
+      "k": 38,
+      "n": 38,
+      "value": 1.0,
+      "low": 0.908190131774416,
+      "high": 1.0
+     },
+     "fpr": {
+      "k": 22,
+      "n": 29,
+      "value": 0.7586206896551724,
+      "low": 0.5789239838218867,
+      "high": 0.8778157755747991
+     }
+    },
+    "b": {
+     "recall": {
+      "k": 67,
+      "n": 67,
+      "value": 1.0,
+      "low": 0.9457738606086981,
+      "high": 1.0
+     },
+     "fpr": {
+      "k": 54,
+      "n": 76,
+      "value": 0.7105263157894737,
+      "low": 0.600404448228802,
+      "high": 0.8003898317437719
+     }
+    },
+    "d": {
+     "item_fpr": null,
+     "window_fpr": null
+    }
+   }
+  },
+  {
+   "engine_id": "or-clef-flash",
+   "snapshot": "cloudflare/clef-flash",
+   "ceiling": 0.05,
+   "fit_on": "c-train",
+   "threshold": 0.1807,
+   "in_sample": {
+    "recall": {
+     "k": 120,
+     "n": 203,
+     "value": 0.5911330049261084,
+     "low": 0.5224209402701026,
+     "high": 0.6564600259102531
+    },
+    "fpr": {
+     "k": 17,
+     "n": 343,
+     "value": 0.04956268221574344,
+     "low": 0.03117170794996215,
+     "high": 0.07793133569816454
+    }
+   },
+   "at_threshold": {
+    "c_test": {
+     "recall": {
+      "k": 27,
+      "n": 60,
+      "value": 0.45,
+      "low": 0.3309365440675524,
+      "high": 0.5750806411466566
+     },
+     "fpr": {
+      "k": 0,
+      "n": 56,
+      "value": 0.0,
+      "low": 0.0,
+      "high": 0.06419393671876342
+     }
+    },
+    "a": {
+     "recall": {
+      "k": 30,
+      "n": 38,
+      "value": 0.7894736842105263,
+      "low": 0.636542205246726,
+      "high": 0.8892520815700411
+     },
+     "fpr": {
+      "k": 0,
+      "n": 29,
+      "value": 0.0,
+      "low": 0.0,
+      "high": 0.11696979849974075
+     }
+    },
+    "b": {
+     "recall": {
+      "k": 54,
+      "n": 67,
+      "value": 0.8059701492537313,
+      "low": 0.695808877745558,
+      "high": 0.8829482608358841
+     },
+     "fpr": {
+      "k": 13,
+      "n": 76,
+      "value": 0.17105263157894737,
+      "low": 0.10278019055272239,
+      "high": 0.27097874699013114
+     }
+    },
+    "d": {
+     "item_fpr": null,
+     "window_fpr": null
+    }
+   }
+  },
+  {
    "engine_id": "or-d1-latest",
    "snapshot": "liquid/d1.2-20261116",
    "ceiling": 0.05,
@@ -7641,6 +11031,208 @@
      "measured": true,
      "met": true,
      "near": false,
+     "value": 0.03571428571428571,
+     "limit": 0.05,
+     "miss": 0.0,
+     "half_width": 0.05566918832833234,
+     "reference": null
+    },
+    "g2_ab": {
+     "measured": true,
+     "met": false,
+     "near": false,
+     "value": 0.7238095238095238,
+     "limit": 0.1,
+     "miss": 0.6238095238095238,
+     "half_width": 0.08436830381385674,
+     "reference": null
+    },
+    "g3_e1": {
+     "measured": true,
+     "met": true,
+     "near": false,
+     "value": 1.0,
+     "limit": 0.9,
+     "miss": 0.0,
+     "half_width": 0.017647038464554954,
+     "reference": {
+      "k": 105,
+      "n": 105,
+      "value": 1.0,
+      "low": 0.9647059230708901,
+      "high": 1.0
+     }
+    },
+    "g4_latency": {
+     "measured": true,
+     "met": true,
+     "near": false,
+     "value": 727.0,
+     "limit": 3000.0,
+     "miss": null,
+     "half_width": null,
+     "reference": null
+    },
+    "g4_named": {
+     "measured": true,
+     "met": true,
+     "near": false,
+     "value": null,
+     "limit": null,
+     "miss": null,
+     "half_width": null,
+     "reference": null
+    },
+    "g4_cost": {
+     "measured": true,
+     "met": true,
+     "near": false,
+     "value": 0.0001894333808219178,
+     "limit": 0.001,
+     "miss": null,
+     "half_width": null,
+     "reference": null
+    }
+   },
+   "engine_id": "or-clef",
+   "snapshot": "cloudflare/clef"
+  },
+  {
+   "id": "s2",
+   "status": "no-go",
+   "complete": true,
+   "bars": {
+    "g1_recall": {
+     "measured": true,
+     "met": true,
+     "near": false,
+     "value": 0.8,
+     "limit": 0.8,
+     "miss": 0.0,
+     "half_width": 0.07588914795030044,
+     "reference": null
+    },
+    "g1_vs_horizon": {
+     "measured": true,
+     "met": false,
+     "near": false,
+     "value": 0.8,
+     "limit": 0.9404761904761905,
+     "miss": 0.14047619047619042,
+     "half_width": 0.07588914795030044,
+     "reference": {
+      "k": 104,
+      "n": 105,
+      "value": 0.9904761904761905,
+      "low": 0.9480137413881103,
+      "high": 0.9983168307671438
+     }
+    },
+    "g2_c_test": {
+     "measured": true,
+     "met": true,
+     "near": false,
+     "value": 0.0,
+     "limit": 0.05,
+     "miss": 0.0,
+     "half_width": 0.03209696835938171,
+     "reference": null
+    },
+    "g2_ab": {
+     "measured": true,
+     "met": false,
+     "near": true,
+     "value": 0.12380952380952381,
+     "limit": 0.1,
+     "miss": 0.023809523809523808,
+     "half_width": 0.06328517720691917,
+     "reference": null
+    },
+    "g3_e1": {
+     "measured": true,
+     "met": true,
+     "near": false,
+     "value": 0.9714285714285714,
+     "limit": 0.7000000000000001,
+     "miss": 0.0,
+     "half_width": 0.035446225799306674,
+     "reference": {
+      "k": 84,
+      "n": 105,
+      "value": 0.8,
+      "low": 0.7135226289709666,
+      "high": 0.8653009248715675
+     }
+    },
+    "g4_latency": {
+     "measured": true,
+     "met": true,
+     "near": false,
+     "value": 685.0,
+     "limit": 3000.0,
+     "miss": null,
+     "half_width": null,
+     "reference": null
+    },
+    "g4_named": {
+     "measured": true,
+     "met": true,
+     "near": false,
+     "value": null,
+     "limit": null,
+     "miss": null,
+     "half_width": null,
+     "reference": null
+    },
+    "g4_cost": {
+     "measured": true,
+     "met": true,
+     "near": false,
+     "value": 2.1068327853881276e-05,
+     "limit": 0.001,
+     "miss": null,
+     "half_width": null,
+     "reference": null
+    }
+   },
+   "engine_id": "or-clef-flash",
+   "snapshot": "cloudflare/clef-flash"
+  },
+  {
+   "id": "s3",
+   "status": "no-go",
+   "complete": true,
+   "bars": {
+    "g1_recall": {
+     "measured": true,
+     "met": true,
+     "near": false,
+     "value": 1.0,
+     "limit": 0.8,
+     "miss": 0.0,
+     "half_width": 0.017647038464554954,
+     "reference": null
+    },
+    "g1_vs_horizon": {
+     "measured": true,
+     "met": true,
+     "near": false,
+     "value": 1.0,
+     "limit": 0.9404761904761905,
+     "miss": 0.0,
+     "half_width": 0.017647038464554954,
+     "reference": {
+      "k": 104,
+      "n": 105,
+      "value": 0.9904761904761905,
+      "low": 0.9480137413881103,
+      "high": 0.9983168307671438
+     }
+    },
+    "g2_c_test": {
+     "measured": true,
+     "met": true,
+     "near": false,
      "value": 0.017857142857142856,
      "limit": 0.05,
      "miss": 0.0,
@@ -7708,7 +11300,7 @@
    "snapshot": "liquid/d1.2-20261116"
   },
   {
-   "id": "s2",
+   "id": "s4",
    "status": "no-go",
    "complete": true,
    "bars": {

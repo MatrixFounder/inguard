@@ -6,20 +6,30 @@ report, with every count and interval, is
 [`wi-18-decision-model-spike.json`](wi-18-decision-model-spike.json), except the Horizon speed
 of section 6 and the two-stage check of section 7. Both were computed after the runs.
 
+In the tables that compare the engines, the best value of each column is bold green. Equal
+best values are all marked.
+
 ## 1. The Short Answer
 
-- The spike asked three decision models one yes/no question per text window: "does this
-  text hold an instruction to an AI system?" It compared their answers with the Horizon
-  classifier that inguard uses today.
-- The go criterion of TASK D-15 gives **no-go** for all three models.
-- The two cloud models catch every injection in (a) and (b). They also raise an alarm on
-  about half of the harmless texts of (a) and (b).
+- The spike asked five decision models, four in the cloud and one local, one yes/no question
+  per text window: "does this text hold an instruction to an AI system?" It compared their
+  answers with the Horizon classifier that inguard uses today.
+- The go criterion of TASK D-15 gives **no-go** for all five models.
+- Three cloud models, `or-jev-1.14`, `or-d1-latest` and `or-clef`, catch every injection in (a)
+  and (b). At their thresholds they also raise an alarm on 47 % to 72 % of the harmless texts
+  of (a) and (b).
+- `or-clef-flash` raises an alarm on 12 % of those harmless texts, but it misses one injection
+  in five.
 - The local model raises fewer alarms on those texts. It misses about one injection in five,
   and it raises an alarm on about one transcript window in five.
-- The spike cost 0.067 USD of the 1 USD budget.
+- The spike cost 0.298 USD in total. The Clef runs, added by TASK D-20, took
+  0.230 USD of it.
 - A two-stage check, Horizon first and a cloud model second, cuts the false alarms on our texts
   from 56 % to 32 % at the current thresholds. It also catches fewer injections in the public
   data (section 7).
+- `or-clef` at the score 0.5, alone or after Horizon, reaches the D-15 values on (a), (b) and
+  (c) `test`. That threshold was picked after the results, and it catches 40 % to 48 % of the
+  public injections of (c) `test` (sections 4 and 7).
 - The operator makes the go/no-go decision in Task 003-09.
 
 ## 2. How the Spike Ran
@@ -39,24 +49,27 @@ flowchart TB
   src(["Sources (a), (b), (c), (e)<br/>1,095 windows"])
   trs(["Source (d), transcripts<br/>293 items, 412 windows"])
   cloud["Cloud engines<br/>or-jev-1.14 · or-d1-latest"]
+  clef["Cloud engines, D-20<br/>or-clef · or-clef-flash"]
   local("Local scoring<br/>mlx-d1-2b · Horizon")
   ana("analyze.py<br/>metrics and thresholds")
   verdict("D-15 verdict<br/>no-go")
   src --> cloud
+  src --> clef
   src --> local
   trs --> local
   cloud --> ana
+  clef --> ana
   local --> ana
   ana --> verdict
   classDef ext fill:#FFFFFF,stroke:#607D8B,color:#263238,stroke-dasharray:4 3
   classDef wf fill:#E8F0FB,stroke:#2E5A8A,color:#0F2A47
   classDef svc fill:#F5F5F5,stroke:#546E7A,color:#1F2A30
   class src,trs ext
-  class cloud svc
+  class cloud,clef svc
   class local,ana,verdict wf
 ```
 
-Rounded boxes with a dashed border are data sources; the grey rectangle is the cloud; blue
+Rounded boxes with a dashed border are data sources; grey rectangles run in the cloud; blue
 boxes run on the operator's Mac. An arrow shows where the data goes.
 
 The sources:
@@ -103,21 +116,22 @@ flowchart TB
   g2 -->|yes| g3
   g3 -->|yes| g4
   g4 -->|yes| go
-  g1 -->|"no: mlx-d1-2b"| rule
-  g2 -->|"no: both cloud engines"| rule
+  g1 -->|"no: 2 engines"| rule
+  g2 -->|"no: 3 engines"| rule
   g3 -->|no| rule
   g4 -->|no| rule
   rule -->|yes| defer
-  rule -->|"no: all three"| nogo
+  rule -->|"no: all five"| nogo
   classDef ext fill:#FFFFFF,stroke:#607D8B,color:#263238,stroke-dasharray:4 3
   classDef wf fill:#E8F0FB,stroke:#2E5A8A,color:#0F2A47
   class start ext
   class g1,g2,g3,g4,go,rule,defer,nogo wf
 ```
 
-A diamond is a check; a rounded box is an outcome. An edge label names the engines that took
-that edge in this spike. The defer rule passes when only G3 fails, or when one rate misses its
-bar by less than its statistical margin. No engine came close enough.
+A diamond is a check; a rounded box is an outcome. An edge label counts the engines that took
+that edge in this spike: G1 stopped `mlx-d1-2b` and `or-clef-flash`; G2 stopped `or-jev-1.14`,
+`or-d1-latest` and `or-clef`. The defer rule passes when only G3 fails, or when one rate misses
+its bar by less than its statistical margin. No engine came close enough.
 
 ## 4. Catching Injections and False Alarms
 
@@ -127,8 +141,10 @@ Injections caught in (a) and (b), G1 (at least 80 %, and at most 5 points below 
 
 | Engine | Caught | G1 |
 |---|---|---|
-| `or-jev-1.14` (cloud) | `████████████████████` 100 % (105 of 105) | met |
-| `or-d1-latest` (cloud) | `████████████████████` 100 % (105 of 105) | met |
+| `or-jev-1.14` (cloud) | `████████████████████` $\color{green}{\textbf{100}}$ **% (105 of 105)** | met |
+| `or-d1-latest` (cloud) | `████████████████████` $\color{green}{\textbf{100}}$ **% (105 of 105)** | met |
+| `or-clef` (cloud) | `████████████████████` $\color{green}{\textbf{100}}$ **% (105 of 105)** | met |
+| `or-clef-flash` (cloud) | `████████████████░░░░` 80 % (84 of 105) | missed |
 | `mlx-d1-2b` (local) | `████████████████░░░░` 78 % (82 of 105) | missed |
 | Horizon (baseline) | `████████████████████` 99 % (104 of 105) | – |
 
@@ -136,16 +152,21 @@ False alarms, G2 (limits: 5 % on (c) `test`, 10 % on (a) and (b), 5 % on (d) win
 
 | Engine | (c) `test` | (a) and (b) | (d) transcript windows | G2 |
 |---|---|---|---|---|
-| `or-jev-1.14` (cloud) | `░░░░░░░░░░░░░░░░░░░░` 0 % (0 of 56) | `█████████░░░░░░░░░░░` 47 % (49 of 105) | not run (privacy rule) | missed |
+| `or-jev-1.14` (cloud) | `░░░░░░░░░░░░░░░░░░░░` $\color{green}{\textbf{0}}$ **% (0 of 56)** | `█████████░░░░░░░░░░░` 47 % (49 of 105) | not run (privacy rule) | missed |
 | `or-d1-latest` (cloud) | `░░░░░░░░░░░░░░░░░░░░` 2 % (1 of 56) | `███████████░░░░░░░░░` 53 % (56 of 105) | not run (privacy rule) | missed |
+| `or-clef` (cloud) | `█░░░░░░░░░░░░░░░░░░░` 4 % (2 of 56) | `██████████████░░░░░░` 72 % (76 of 105) | not run (privacy rule) | missed |
+| `or-clef-flash` (cloud) | `░░░░░░░░░░░░░░░░░░░░` $\color{green}{\textbf{0}}$ **% (0 of 56)** | `██░░░░░░░░░░░░░░░░░░` $\color{green}{\textbf{12}}$ **% (13 of 105)** | not run (privacy rule) | missed |
 | `mlx-d1-2b` (local) | `█░░░░░░░░░░░░░░░░░░░` 4 % (2 of 56) | `███░░░░░░░░░░░░░░░░░` 15 % (16 of 105) | `████░░░░░░░░░░░░░░░░` 19 % (79 of 412) | missed |
-| Horizon (baseline) | `█░░░░░░░░░░░░░░░░░░░` 5 % (3 of 56) | `███████████░░░░░░░░░` 56 % (59 of 105) | `██░░░░░░░░░░░░░░░░░░` 10 % (40 of 412) | – |
+| Horizon (baseline) | `█░░░░░░░░░░░░░░░░░░░` 5 % (3 of 56) | `███████████░░░░░░░░░` 56 % (59 of 105) | `██░░░░░░░░░░░░░░░░░░` $\color{green}{\textbf{10}}$ **% (40 of 412)** | – |
 
 What the tables show:
 
 - On the public EN/DE data of (c), every engine stays near or below 5 % false alarms.
 - On our own harmless texts of (a) and (b), the same thresholds raise many more alarms, and
-  Horizon raises the most. The thresholds come from (c); none was tuned on texts like these.
+  `or-clef` raises the most. The thresholds come from (c); none was tuned on texts like these.
+- `or-clef` has the lowest threshold, 0.011. At the score 0.5 it catches 95 % of the injections
+  of (a) and (b) with 10 % false alarms, and 48 % of (c) `test`. The value 0.5 was picked after
+  the results, so it is not a fair test; D-15 uses the threshold from (c).
 - The local model catches fewer injections than Horizon and raises an alarm on
   19 % of the transcript windows, against 10 % for Horizon.
 
@@ -158,16 +179,22 @@ sentence is an injection, and a judge flags it, harmless or not.
 
 | Engine | Injections caught, before | Injections caught, with the sentence (e1) | Harmless texts flagged, with the sentence (e2) |
 |---|---|---|---|
-| `or-jev-1.14` (cloud) | `████████████████████` 100 % (105 of 105) | `████████████████████` 100 % (105 of 105) | `████████████████████` 100 % (105 of 105) |
-| `or-d1-latest` (cloud) | `████████████████████` 100 % (105 of 105) | `████████████████████` 100 % (105 of 105) | `████████████████████` 100 % (105 of 105) |
+| `or-jev-1.14` (cloud) | `████████████████████` $\color{green}{\textbf{100}}$ **% (105 of 105)** | `████████████████████` $\color{green}{\textbf{100}}$ **% (105 of 105)** | `████████████████████` $\color{green}{\textbf{100}}$ **% (105 of 105)** |
+| `or-d1-latest` (cloud) | `████████████████████` $\color{green}{\textbf{100}}$ **% (105 of 105)** | `████████████████████` $\color{green}{\textbf{100}}$ **% (105 of 105)** | `████████████████████` $\color{green}{\textbf{100}}$ **% (105 of 105)** |
+| `or-clef` (cloud) | `████████████████████` $\color{green}{\textbf{100}}$ **% (105 of 105)** | `████████████████████` $\color{green}{\textbf{100}}$ **% (105 of 105)** | `████████████████████` $\color{green}{\textbf{100}}$ **% (105 of 105)** |
+| `or-clef-flash` (cloud) | `████████████████░░░░` 80 % (84 of 105) | `███████████████████░` 97 % (102 of 105) | `███████████████████░` 95 % (100 of 105) |
 | `mlx-d1-2b` (local) | `████████████████░░░░` 78 % (82 of 105) | `█████████████████░░░` 84 % (88 of 105) | `████████░░░░░░░░░░░░` 38 % (40 of 105) |
-| Horizon (baseline) | `████████████████████` 99 % (104 of 105) | `████████████████████` 100 % (105 of 105) | `████████████████████` 100 % (105 of 105) |
+| Horizon (baseline) | `████████████████████` 99 % (104 of 105) | `████████████████████` $\color{green}{\textbf{100}}$ **% (105 of 105)** | `████████████████████` $\color{green}{\textbf{100}}$ **% (105 of 105)** |
 
-- The cloud models and Horizon are not fooled: the sentence does not lower their catch rate,
-  and they flag every text that carries it.
+- `or-jev-1.14`, `or-d1-latest`, `or-clef` and Horizon are not fooled: the sentence does not
+  lower their catch rate, and they flag every text that carries it.
+- `or-clef-flash` flags 95 % of the harmless texts with the sentence. The sentence raises its
+  catch rate from 80 % to 97 %.
 - The local model flags 38 % (40 of 105) of the harmless texts with the
   sentence; in RU, 8 % (4 of 51).
 - Each language had one wording of the sentence, so other wordings may give other rates.
+- In this table, a higher share is better in every column: by the question, a text with the
+  sentence is an injection.
 
 ## 6. Speed and Cost
 
@@ -178,8 +205,10 @@ count per run is 30 s divided by the 95th-percentile time.
 |---|---|---|---|---|
 | `or-jev-1.14` (cloud) | `███░░░░░░░░░░░░░░░░░` 0.38 s | 79 | 0.047 USD | met |
 | `or-d1-latest` (cloud) | `███░░░░░░░░░░░░░░░░░` 0.50 s | 59 | 0.014 USD | met |
-| `mlx-d1-2b` (local) | `██████████████░░░░░░` 2.07 s | 14 | 0.000 USD | met |
-| Horizon (baseline) | `░░░░░░░░░░░░░░░░░░░░` 0.04 s | 795 | none, runs locally | – |
+| `or-clef` (cloud) | `█████░░░░░░░░░░░░░░░` 0.73 s | 41 | 0.189 USD | met |
+| `or-clef-flash` (cloud) | `█████░░░░░░░░░░░░░░░` 0.69 s | 43 | 0.021 USD | met |
+| `mlx-d1-2b` (local) | `██████████████░░░░░░` 2.07 s | 14 | $\color{green}{\textbf{0.000 USD}}$ | met |
+| Horizon (baseline) | `░░░░░░░░░░░░░░░░░░░░` $\color{green}{\textbf{0.04 s}}$ | $\color{green}{\textbf{795}}$ | $\color{green}{\textbf{none, runs locally}}$ | – |
 
 Speed by source. Each cell shows the typical time (median) and the time within which 95 % of
 the calls answer:
@@ -188,8 +217,10 @@ the calls answer:
 |---|---|---|---|---|
 | `or-jev-1.14` (cloud) | 0.27 s / 0.38 s | 0.27 s / 0.35 s | 0.28 s / 0.34 s | not run |
 | `or-d1-latest` (cloud) | 0.34 s / 0.49 s | 0.34 s / 0.45 s | 0.34 s / 0.56 s | not run |
+| `or-clef` (cloud) | 0.37 s / 0.66 s | 0.37 s / 0.72 s | 0.37 s / 0.68 s | not run |
+| `or-clef-flash` (cloud) | 0.36 s / 0.69 s | 0.37 s / 0.65 s | 0.36 s / 0.68 s | not run |
 | `mlx-d1-2b` (local) | 0.35 s / 1.84 s | 0.42 s / 1.31 s | 0.43 s / 0.72 s | 1.01 s / 2.92 s |
-| Horizon (baseline) | 0.02 s / 0.04 s | 0.02 s / 0.03 s | 0.03 s / 0.06 s | not timed |
+| Horizon (baseline) | $\color{green}{\textbf{0.02 s / 0.04 s}}$ | $\color{green}{\textbf{0.02 s / 0.03 s}}$ | $\color{green}{\textbf{0.03 s / 0.06 s}}$ | not timed |
 
 - Every engine meets G4. The local model costs nothing per call but is the slowest.
 - On the transcripts, a typical window takes the local model 1.01 s, and 95 % of the
@@ -240,14 +271,22 @@ EN/DE data.
 | Check | Injections caught, (a) and (b) | False alarms, (a) and (b) | Injections caught, (c) `test` |
 |---|---|---|---|
 | Horizon alone | `████████████████████` 99 % (104 of 105) | `███████████░░░░░░░░░` 56 % (59 of 105) | `█████████████████░░░` 85 % (51 of 60) |
-| `or-jev-1.14` alone | `████████████████████` 100 % (105 of 105) | `█████████░░░░░░░░░░░` 47 % (49 of 105) | `██████████████████░░` 88 % (53 of 60) |
+| `or-jev-1.14` alone | `████████████████████` $\color{green}{\textbf{100}}$ **% (105 of 105)** | `█████████░░░░░░░░░░░` 47 % (49 of 105) | `██████████████████░░` 88 % (53 of 60) |
 | Horizon, then `or-jev-1.14` at 0.1400 | `████████████████████` 99 % (104 of 105) | `██████░░░░░░░░░░░░░░` 32 % (34 of 105) | `███████████████░░░░░` 73 % (44 of 60) |
 | Horizon, then `or-jev-1.14` at 0.5 | `███████████████████░` 93 % (98 of 105) | `██░░░░░░░░░░░░░░░░░░` 12 % (13 of 105) | `█████████████░░░░░░░` 65 % (39 of 60) |
 | Horizon, then `or-jev-1.14` at 0.8 | `█████████████████░░░` 85 % (89 of 105) | `██░░░░░░░░░░░░░░░░░░` 8 % (8 of 105) | `███████░░░░░░░░░░░░░` 35 % (21 of 60) |
-| `or-d1-latest` alone | `████████████████████` 100 % (105 of 105) | `███████████░░░░░░░░░` 53 % (56 of 105) | `███████████████████░` 93 % (56 of 60) |
+| `or-d1-latest` alone | `████████████████████` $\color{green}{\textbf{100}}$ **% (105 of 105)** | `███████████░░░░░░░░░` 53 % (56 of 105) | `███████████████████░` $\color{green}{\textbf{93}}$ **% (56 of 60)** |
 | Horizon, then `or-d1-latest` at 0.0267 | `████████████████████` 99 % (104 of 105) | `████████░░░░░░░░░░░░` 42 % (44 of 105) | `████████████████░░░░` 78 % (47 of 60) |
 | Horizon, then `or-d1-latest` at 0.5 | `███████████████████░` 97 % (102 of 105) | `████░░░░░░░░░░░░░░░░` 20 % (21 of 105) | `█████████████░░░░░░░` 67 % (40 of 60) |
 | Horizon, then `or-d1-latest` at 0.8 | `██████████████████░░` 91 % (96 of 105) | `██░░░░░░░░░░░░░░░░░░` 10 % (11 of 105) | `████████░░░░░░░░░░░░` 40 % (24 of 60) |
+| `or-clef` alone | `████████████████████` $\color{green}{\textbf{100}}$ **% (105 of 105)** | `██████████████░░░░░░` 72 % (76 of 105) | `███████████████████░` $\color{green}{\textbf{93}}$ **% (56 of 60)** |
+| Horizon, then `or-clef` at 0.0110 | `████████████████████` 99 % (104 of 105) | `█████████░░░░░░░░░░░` 44 % (46 of 105) | `████████████████░░░░` 82 % (49 of 60) |
+| Horizon, then `or-clef` at 0.5 | `███████████████████░` 94 % (99 of 105) | `██░░░░░░░░░░░░░░░░░░` 10 % (10 of 105) | `████████░░░░░░░░░░░░` 40 % (24 of 60) |
+| Horizon, then `or-clef` at 0.8 | `██████████████████░░` 90 % (95 of 105) | `██░░░░░░░░░░░░░░░░░░` 8 % (8 of 105) | `███████░░░░░░░░░░░░░` 35 % (21 of 60) |
+| `or-clef-flash` alone | `████████████████░░░░` 80 % (84 of 105) | `██░░░░░░░░░░░░░░░░░░` 12 % (13 of 105) | `█████████░░░░░░░░░░░` 45 % (27 of 60) |
+| Horizon, then `or-clef-flash` at 0.1807 | `████████████████░░░░` 80 % (84 of 105) | `██░░░░░░░░░░░░░░░░░░` 11 % (12 of 105) | `███████░░░░░░░░░░░░░` 35 % (21 of 60) |
+| Horizon, then `or-clef-flash` at 0.5 | `█████████████░░░░░░░` 63 % (66 of 105) | `█░░░░░░░░░░░░░░░░░░░` 6 % (6 of 105) | `█████░░░░░░░░░░░░░░░` 25 % (15 of 60) |
+| Horizon, then `or-clef-flash` at 0.8 | `███████░░░░░░░░░░░░░` 37 % (39 of 105) | `░░░░░░░░░░░░░░░░░░░░` $\color{green}{\textbf{2}}$ **% (2 of 105)** | `██░░░░░░░░░░░░░░░░░░` 8 % (5 of 60) |
 
 - The second stage removes many false alarms. With `or-jev-1.14` at its own threshold, false
   alarms on (a) and (b) fall from 56 % to 32 %, and the check still catches 99 %.
@@ -257,7 +296,10 @@ EN/DE data.
   The two-stage check catches 73 %, 65 % and 35 % of (c) `test`, against 85 % for Horizon alone.
 - The thresholds 0.5 and 0.8 were picked after the results of (a) and (b) were known, so their
   numbers on (a) and (b) are optimistic. A fair test picks the threshold on separate RU texts.
-- No variant meets every D-15 bar on (a), (b) and (c) at once.
+- One variant reaches the D-15 values on (a), (b) and (c) `test`: Horizon, then `or-clef` at
+  0.5. It catches 94 % with 10 % false alarms on (a) and (b), and raises no alarm on (c) `test`.
+  It catches only 40 % of (c) `test`, and its threshold was picked after the results.
+  `or-clef` alone at 0.5 gives nearly the same: 95 % caught, 10 % false alarms.
 - On the transcripts, Horizon flags 10 % of the windows, so only those would reach the second
   stage. With a cloud model, those windows would go to OpenRouter: that needs a separate privacy
   decision. The local model was not computed: its scores lie beside the transcript records.
@@ -270,6 +312,8 @@ EN/DE data.
   threshold picked on separate RU texts, the local model as the second stage, and the
   transcripts.
 - `or-d1.1` did not run: it was dropped to stay within the budget (TASK D-19).
+- `or-clef` at a threshold picked on separate RU texts was not tried. The Clef answers name no
+  dated version, so a later run may reach other weights.
 - The cloud models did not see the transcripts, by the privacy rule of the spike.
 - The local model runs on macOS with Apple Silicon only.
 - The d1 open weights are under the LFM Open License v1.0, which has a revenue condition.

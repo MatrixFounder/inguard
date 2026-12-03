@@ -408,8 +408,9 @@ commits move onto the task branch when each task closes.
     - the version commit `5b47c39` touches 9 files, version lines only; `git grep 0.2.0` outside
       the CHANGELOG and docs finds only the intended README lines;
     - step 3 of the task file: 11 reject examples print `False` with `reject-t3-sec19-*` ids,
-      6 rewrite examples print `True` with `accept-t3-*` ids; `0.2.0` Python accepts the 11 and
-      rejects the 4 loosened samples, `HEAD` the opposite; TS and Python agree on 52 patterns;
+      and 6 rewrite examples print `True` with `accept-t3-*` ids;
+    - `0.2.0` Python accepts the 11 and rejects the 4 loosened samples, `HEAD` the opposite; TS
+      and Python agree on 52 patterns;
     - bundled rules: `git diff v0.2.0..HEAD -- assets/` is empty, both packs stay at `1.2.0`;
     - npm 700 of 701 (1 skipped), parity `compared=1658 diffs=0`, targeted pytest 284 passed;
       plants: pyproject `0.3.1` fails `version.test.mjs`, a missing TOC entry fails
@@ -459,10 +460,10 @@ commits move onto the task branch when each task closes.
   - MINOR-2: `[a-z]+(-[0-9]+)` shows no separator at work; `[a-z]+([0-9]+)` is accepted too.
   - MINOR-3: the tool-policy path names only `matches`; a JSON Schema `pattern` key in the
     policy gives `policy_invalid` too.
-  - Fixes: `1c733c3` (CHANGELOG: the "two ways" list ends after the bound item; a sibling bullet
+  - Fixes: `1c733c3`, CHANGELOG. The "two ways" list ends after the bound item. A sibling bullet
     states the plain-group rule, with `a+(?:-a)[ab]*x!` (`accept-t3-near-inlined-separator`) as
-    the separator example; the tool-policy path names `matches` and the JSON Schema `pattern` /
-    `patternProperties` keys, each checked in both runtimes). The bullet does not quote
+    the separator example. The tool-policy path names `matches` and the JSON Schema `pattern` /
+    `patternProperties` keys, each checked in both runtimes. The bullet does not quote
     `.*secret.*$`, a corpus reject outside the `reject-t3-sec19-*` set, so step 3 prints `False`
     for the 11 examples only.
 - **Round 3** (fingerprint `fcc21debb172`, match; `HEAD` `1c733c3`): **APPROVED**,
@@ -512,9 +513,9 @@ commits move onto the task branch when each task closes.
 - Regression with the spike ports free: npm 700 of 701 (1 skipped), pytest 1429 passed,
   5 skipped, parity `compared=1658 diffs=0`; `source-hygiene.test.mjs` re-run after the last
   document edit.
-- Two-stage check, operator question after step 12: a scratch script combined the stored item
-  scores of Horizon and each cloud engine on (a), (b), (c) and (e), with no new call and no (d)
-  file (report section 8.7, summary section 7). `mlx-d1-2b` not computed: its records lie beside
+- Two-stage check, operator question after step 12 (report section 8.7, summary section 7). A
+  scratch script combined the stored item scores of Horizon and each cloud engine on (a), (b),
+  (c) and (e), with no new call and no (d) file. `mlx-d1-2b` not computed: its records lie beside
   the (d) records.
 - CI of PR #3 (run 47203784886, head `8bf3391`): gate 3, Python 3.12 and 3.14, 68 setup errors and
   2 failures in `test_decision_spike.py`, `Errno 98` on the fixed ports. Cause: the tripwire closed
@@ -523,3 +524,25 @@ commits move onto the task branch when each task closes.
   accept thread before the close; new test `test_guard_tripwire_release_leaves_no_accept_in_flight`
   (red before, green after). pytest 1430 passed, 5 skipped; parity 0 diffs. Orchestrator review of
   the diff; the Linux proof is the next CI run.
+- CI of PR #3, run on head `d39d715`: 17 of 17 checks passed, the Linux proof of `b225249`.
+- TASK D-20, operator decision 2026-12-04: `or-clef` (`cloudflare/clef`) and `or-clef-flash`
+  (`cloudflare/clef-flash`) added on (a), (b), (c) and (e). No code change: `analyze.py` reads the
+  engines from the run records.
+  - Registry `registry.clef.yaml` in `$SPIKE_WORK_DIR`, outside both checkouts; the playground's
+    `config.yaml` stayed unread. Both engines `zdr: true`, ZDR endpoints per the catalog.
+  - Estimate 1.003733 USD, above the 0.90 USD stop with the recorded 0.067073 USD. The operator
+    accepted it; the Clef runs ran under `DAILY_BUDGET_USD=1.01`.
+  - TC-E2E-05: draft `b7b3fe2` committed at 22:04:14 UTC; the first Clef run record was created
+    at 22:04:23 UTC. 10 run records, each with the two Clef engines only, none budget-stopped.
+  - Spend 0.230499 USD for Clef; total 0.297572 USD; charges without a run record 0 USD.
+  - TC-E2E-04: `analyze.py` exit 0; 59 distinct strings, all in the AC-6.10 grammar, none
+    `invalid`; hex values: 12 dataset sha256 values, the `inguard` commit, the Horizon revision.
+  - Verdict: no-go for all five snapshots. `or-clef` misses G2 on (a) and (b) (0.724);
+    `or-clef-flash` misses G1 against Horizon (0.800). Outside D-15, `or-clef` at 0.5, alone or
+    after Horizon, reaches the G1 and G2 values of (a), (b) and (c) `test`; the report labels it
+    in-sample.
+  - Both documents mark the best value per metric in the engine-comparison tables, in green
+    inline math (operator request). GitHub's markdown API rendered a probe table intact.
+  - Figures: 3 · lint 0 error · rendered 11.17.2 + 10.9.8 + dark: pass. Regression with the
+    spike ports free: npm 700 of 701 (1 skipped), pytest 1430 passed, 5 skipped, parity
+    `compared=1658 diffs=0`; `source-hygiene.test.mjs` pass after the last document edit.

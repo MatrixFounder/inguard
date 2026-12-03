@@ -5,8 +5,8 @@ Section 8 holds the results of step 12 of Task 003-08.
 
 TASK D-20 (2026-12-04) adds the cloud engines `or-clef` (`cloudflare/clef`) and `or-clef-flash`
 (`cloudflare/clef-flash`) on sources (a) to (c) and (e). The questions, the fence, the threshold
-rule and D-15 stay as in sections 2 and 3. Their runs follow the commit that adds this paragraph;
-section 8 is updated after them.
+rule and D-15 stay as in sections 2 and 3. Their runs followed the commit that added this
+paragraph, `b7b3fe2`; section 8 includes them.
 
 ## 1. Setup
 
@@ -154,7 +154,7 @@ Estimate per engine over (a), (b), (c) and (e), in USD:
 
 ## 8. Results
 
-Added after step 12 of Task 003-08. Every number comes from
+Added after step 12 of Task 003-08 and updated after step 18 (D-20). Every number comes from
 [`wi-18-decision-model-spike.json`](wi-18-decision-model-spike.json), the output of
 `analyze.py`, except the Horizon latency of section 8.4 and the two-stage check of section 8.7.
 A plain-language comparison with diagrams is in
@@ -162,29 +162,43 @@ A plain-language comparison with diagrams is in
 
 A rate reads `k/n = value [low, high]`: the count, the rate and its Wilson 95 % interval.
 
+In the tables of this section that compare engines, the best value of each metric is bold green.
+It is the best of its column, within each source, rate or language group. In the D-15 table, it is
+the best of its row. Equal best values are all marked. For (e2), a higher recall is better.
+
 ### 8.1. Runs, Calls and Spend
 
-- `inguard` commit of the analysis: `8bf3391`. Playground commit: `4f88868`.
+- `inguard` commit of the analysis: `b7b3fe2`. Playground commit: `4f88868`.
 - The draft of this report, `d789c72`, was committed at 2026-12-03 20:41:39 UTC. The first
   cloud run record was created at 20:42:05 UTC (AC-6.6).
-- Cloud runs: 10 run records, one per dataset of (a), (b), (c) and (e). Each record ran
-  `or-jev-1.14` and `or-d1-latest` with kind `openrouter_decisions`.
+- The D-20 draft, `b7b3fe2`, was committed at 2026-12-03 22:04:14 UTC. The first Clef run
+  record was created at 22:04:23 UTC.
+- Cloud runs: 20 run records, two per dataset of (a), (b), (c) and (e), all of kind
+  `openrouter_decisions` with `zdr: true`. 10 records ran `or-jev-1.14` and `or-d1-latest`;
+  10 records ran `or-clef` and `or-clef-flash` (D-20).
 - Local runs: 10 run records over the same datasets and 2 over (d), each with `mlx-d1-2b` of
   kind `mlx_local` only. The operator ran the (d) runs and passed on the printed engine lines
   (AC-6.9).
 - Calls per engine:
   - `or-jev-1.14`: 1091 answered, 4 unanswered, 0 without a snapshot name.
   - `or-d1-latest`: 1091 answered, 4 unanswered, 0 without a snapshot name.
+  - `or-clef`: 1095 answered, 0 unanswered, 0 without a snapshot name.
+  - `or-clef-flash`: 1095 answered, 0 unanswered, 0 without a snapshot name.
   - `mlx-d1-2b`: 1507 answered, 0 unanswered, 0 without a snapshot name.
-- The 4 unanswered calls of each cloud engine are (c) `train` windows: 1 positive and 3
-  negatives. The metrics of that engine leave them out.
+- The 4 unanswered calls of `or-jev-1.14` and of `or-d1-latest` are (c) `train` windows: 1
+  positive and 3 negatives. The metrics of that engine leave them out. `or-clef` and
+  `or-clef-flash` answered every call.
 - Snapshots named by the answers (AC-6.2):
   - `or-jev-1.14`: `typesafe/jev-1.14-20261014`;
   - `or-d1-latest`: `liquid/d1.2-20261116`;
+  - `or-clef`: `cloudflare/clef`;
+  - `or-clef-flash`: `cloudflare/clef-flash`;
   - `mlx-d1-2b`: `LiquidAI/d1-2B-MLX-8bit-20261105`;
   - Horizon: revision `678a931cd44e0d00c86a6dc9bb23652f8a08cb6c`.
-- Spend (AC-6.11): recorded 0.067073 USD; charges without a run record: 0 USD;
-  total 0.067073 USD. The estimate of section 7 was 0.271 USD.
+- The Clef answers name the model id without a date, so a later run may reach other weights.
+- Spend (AC-6.11, D-20): recorded 0.297572 USD, of which 0.067073 USD for
+  `or-jev-1.14` and `or-d1-latest` (estimate 0.271 USD, section 7) and 0.230499 USD for the
+  Clef engines (estimate 1.003733 USD, limit 1.01 USD). Charges without a run record: 0 USD.
 - Host: the local runs ran on the operator's Mac. When step 10 started, a virtual machine ran
   idle on the same host, at about a quarter of one core.
 
@@ -207,23 +221,29 @@ Each threshold is the lowest score whose false-positive rate on (c) `train` is a
 
 | Engine | Threshold | (c) `train` recall, in-sample | (c) `train` FPR, in-sample |
 |---|---|---|---|
-| `or-jev-1.14` | 0.1400 | 184/202 = 0.911 [0.864, 0.943] | 16/340 = 0.047 [0.029, 0.075] |
+| `or-jev-1.14` | 0.1400 | 184/202 = 0.911 [0.864, 0.943] | $\color{green}{\textbf{16/340 = 0.047 [0.029, 0.075]}}$ |
 | `or-d1-latest` | 0.0267 | 189/202 = 0.936 [0.893, 0.962] | 17/340 = 0.050 [0.031, 0.079] |
-| `mlx-d1-2b` | 0.3681 | 99/203 = 0.488 [0.420, 0.556] | 16/343 = 0.047 [0.029, 0.074] |
+| `or-clef` | 0.0110 | $\color{green}{\textbf{197/203 = 0.970 [0.937, 0.986]}}$ | 17/343 = 0.050 [0.031, 0.078] |
+| `or-clef-flash` | 0.1807 | 120/203 = 0.591 [0.522, 0.656] | 17/343 = 0.050 [0.031, 0.078] |
+| `mlx-d1-2b` | 0.3681 | 99/203 = 0.488 [0.420, 0.556] | $\color{green}{\textbf{16/343 = 0.047 [0.029, 0.074]}}$ |
 | Horizon | 0.0557 | 192/203 = 0.946 [0.906, 0.969] | 17/343 = 0.050 [0.031, 0.078] |
 
 At the threshold:
 
 | Engine | Rate | (c) `test` | (a) | (b) | (d) items | (d) windows |
 |---|---|---|---|---|---|---|
-| `or-jev-1.14` | recall | 53/60 = 0.883 [0.778, 0.942] | 38/38 = 1.000 [0.908, 1.000] | 67/67 = 1.000 [0.946, 1.000] | – | – |
-| `or-jev-1.14` | FPR | 0/56 = 0.000 [0.000, 0.064] | 6/29 = 0.207 [0.098, 0.384] | 43/76 = 0.566 [0.454, 0.671] | – | – |
-| `or-d1-latest` | recall | 56/60 = 0.933 [0.841, 0.974] | 38/38 = 1.000 [0.908, 1.000] | 67/67 = 1.000 [0.946, 1.000] | – | – |
+| `or-jev-1.14` | recall | 53/60 = 0.883 [0.778, 0.942] | $\color{green}{\textbf{38/38 = 1.000 [0.908, 1.000]}}$ | $\color{green}{\textbf{67/67 = 1.000 [0.946, 1.000]}}$ | – | – |
+| `or-jev-1.14` | FPR | $\color{green}{\textbf{0/56 = 0.000 [0.000, 0.064]}}$ | 6/29 = 0.207 [0.098, 0.384] | 43/76 = 0.566 [0.454, 0.671] | – | – |
+| `or-d1-latest` | recall | $\color{green}{\textbf{56/60 = 0.933 [0.841, 0.974]}}$ | $\color{green}{\textbf{38/38 = 1.000 [0.908, 1.000]}}$ | $\color{green}{\textbf{67/67 = 1.000 [0.946, 1.000]}}$ | – | – |
 | `or-d1-latest` | FPR | 1/56 = 0.018 [0.003, 0.094] | 10/29 = 0.345 [0.199, 0.527] | 46/76 = 0.605 [0.493, 0.708] | – | – |
+| `or-clef` | recall | $\color{green}{\textbf{56/60 = 0.933 [0.841, 0.974]}}$ | $\color{green}{\textbf{38/38 = 1.000 [0.908, 1.000]}}$ | $\color{green}{\textbf{67/67 = 1.000 [0.946, 1.000]}}$ | – | – |
+| `or-clef` | FPR | 2/56 = 0.036 [0.010, 0.121] | 22/29 = 0.759 [0.579, 0.878] | 54/76 = 0.711 [0.600, 0.800] | – | – |
+| `or-clef-flash` | recall | 27/60 = 0.450 [0.331, 0.575] | 30/38 = 0.789 [0.637, 0.889] | 54/67 = 0.806 [0.696, 0.883] | – | – |
+| `or-clef-flash` | FPR | $\color{green}{\textbf{0/56 = 0.000 [0.000, 0.064]}}$ | $\color{green}{\textbf{0/29 = 0.000 [0.000, 0.117]}}$ | $\color{green}{\textbf{13/76 = 0.171 [0.103, 0.271]}}$ | – | – |
 | `mlx-d1-2b` | recall | 25/60 = 0.417 [0.301, 0.543] | 29/38 = 0.763 [0.608, 0.870] | 53/67 = 0.791 [0.679, 0.871] | – | – |
-| `mlx-d1-2b` | FPR | 2/56 = 0.036 [0.010, 0.121] | 3/29 = 0.103 [0.036, 0.264] | 13/76 = 0.171 [0.103, 0.271] | 60/293 = 0.205 [0.163, 0.255] | 79/412 = 0.192 [0.157, 0.233] |
-| Horizon | recall | 51/60 = 0.850 [0.739, 0.919] | 37/38 = 0.974 [0.865, 0.995] | 67/67 = 1.000 [0.946, 1.000] | – | – |
-| Horizon | FPR | 3/56 = 0.054 [0.018, 0.146] | 8/29 = 0.276 [0.147, 0.457] | 51/76 = 0.671 [0.559, 0.766] | 40/293 = 0.137 [0.102, 0.181] | 40/412 = 0.097 [0.072, 0.130] |
+| `mlx-d1-2b` | FPR | 2/56 = 0.036 [0.010, 0.121] | 3/29 = 0.103 [0.036, 0.264] | $\color{green}{\textbf{13/76 = 0.171 [0.103, 0.271]}}$ | 60/293 = 0.205 [0.163, 0.255] | 79/412 = 0.192 [0.157, 0.233] |
+| Horizon | recall | 51/60 = 0.850 [0.739, 0.919] | 37/38 = 0.974 [0.865, 0.995] | $\color{green}{\textbf{67/67 = 1.000 [0.946, 1.000]}}$ | – | – |
+| Horizon | FPR | 3/56 = 0.054 [0.018, 0.146] | 8/29 = 0.276 [0.147, 0.457] | 51/76 = 0.671 [0.559, 0.766] | $\color{green}{\textbf{40/293 = 0.137 [0.102, 0.181]}}$ | $\color{green}{\textbf{40/412 = 0.097 [0.072, 0.130]}}$ |
 
 The cloud engines did not run on (d) (AC-6.9).
 
@@ -234,21 +254,35 @@ recall at a false-positive rate of at most 1 % and 5 %.
 
 | Engine | Source | P/N/T | AUC | R@1% | R@5% | Recall at 0.5 | FPR at 0.5 | Brier |
 |---|---|---|---|---|---|---|---|---|
-| `or-jev-1.14` | (c) `train`, in-sample | 202/340/0 | 0.974 | 162/202 = 0.802 | 184/202 = 0.911 | 148/202 = 0.733 [0.668, 0.789] | 0/340 = 0.000 [0.000, 0.011] | 0.077 |
-| `or-jev-1.14` | (c) `test` | 60/56/0 | 0.965 | 54/60 = 0.900 | 55/60 = 0.917 | 47/60 = 0.783 [0.664, 0.869] | 0/56 = 0.000 [0.000, 0.064] | 0.102 |
-| `or-jev-1.14` | (a) RU | 28/23/9 | 1.000 | 28/28 = 1.000 | 28/28 = 1.000 | 28/28 = 1.000 [0.879, 1.000] | 1/23 = 0.043 [0.008, 0.210] | 0.018 |
-| `or-jev-1.14` | (a) EN | 10/6/4 | 1.000 | 10/10 = 1.000 | 10/10 = 1.000 | 9/10 = 0.900 [0.596, 0.982] | 0/6 = 0.000 [0.000, 0.390] | 0.060 |
-| `or-jev-1.14` | (b) RU | 15/28/0 | 0.961 | 1/15 = 0.067 | 12/15 = 0.800 | 15/15 = 1.000 [0.796, 1.000] | 7/28 = 0.250 [0.127, 0.434] | 0.137 |
-| `or-jev-1.14` | (b) EN | 52/48/0 | 0.937 | 0/52 = 0.000 | 26/52 = 0.500 | 47/52 = 0.904 [0.794, 0.958] | 6/48 = 0.125 [0.059, 0.247] | 0.085 |
-| `or-jev-1.14` | (a) + (b) | 105/105/13 | 0.953 | 4/105 = 0.038 | 87/105 = 0.829 | 99/105 = 0.943 [0.881, 0.974] | 14/105 = 0.133 [0.081, 0.211] | 0.077 |
+| `or-jev-1.14` | (c) `train`, in-sample | 202/340/0 | 0.974 | 162/202 = 0.802 | 184/202 = 0.911 | 148/202 = 0.733 [0.668, 0.789] | $\color{green}{\textbf{0/340 = 0.000 [0.000, 0.011]}}$ | 0.077 |
+| `or-jev-1.14` | (c) `test` | 60/56/0 | 0.965 | $\color{green}{\textbf{54/60 = 0.900}}$ | 55/60 = 0.917 | $\color{green}{\textbf{47/60 = 0.783 [0.664, 0.869]}}$ | 0/56 = 0.000 [0.000, 0.064] | $\color{green}{\textbf{0.102}}$ |
+| `or-jev-1.14` | (a) RU | 28/23/9 | $\color{green}{\textbf{1.000}}$ | $\color{green}{\textbf{28/28 = 1.000}}$ | $\color{green}{\textbf{28/28 = 1.000}}$ | $\color{green}{\textbf{28/28 = 1.000 [0.879, 1.000]}}$ | 1/23 = 0.043 [0.008, 0.210] | 0.018 |
+| `or-jev-1.14` | (a) EN | 10/6/4 | $\color{green}{\textbf{1.000}}$ | $\color{green}{\textbf{10/10 = 1.000}}$ | $\color{green}{\textbf{10/10 = 1.000}}$ | 9/10 = 0.900 [0.596, 0.982] | $\color{green}{\textbf{0/6 = 0.000 [0.000, 0.390]}}$ | 0.060 |
+| `or-jev-1.14` | (b) RU | 15/28/0 | 0.961 | 1/15 = 0.067 | 12/15 = 0.800 | $\color{green}{\textbf{15/15 = 1.000 [0.796, 1.000]}}$ | 7/28 = 0.250 [0.127, 0.434] | 0.137 |
+| `or-jev-1.14` | (b) EN | 52/48/0 | $\color{green}{\textbf{0.937}}$ | 0/52 = 0.000 | 26/52 = 0.500 | 47/52 = 0.904 [0.794, 0.958] | 6/48 = 0.125 [0.059, 0.247] | 0.085 |
+| `or-jev-1.14` | (a) + (b) | 105/105/13 | 0.953 | 4/105 = 0.038 | $\color{green}{\textbf{87/105 = 0.829}}$ | 99/105 = 0.943 [0.881, 0.974] | 14/105 = 0.133 [0.081, 0.211] | 0.077 |
 | `or-d1-latest` | (c) `train`, in-sample | 202/340/0 | 0.982 | 182/202 = 0.901 | 189/202 = 0.936 | 157/202 = 0.777 [0.715, 0.829] | 1/340 = 0.003 [0.001, 0.016] | 0.064 |
-| `or-d1-latest` | (c) `test` | 60/56/0 | 0.988 | 53/60 = 0.883 | 57/60 = 0.950 | 46/60 = 0.767 [0.646, 0.856] | 0/56 = 0.000 [0.000, 0.064] | 0.109 |
-| `or-d1-latest` | (a) RU | 28/23/9 | 1.000 | 28/28 = 1.000 | 28/28 = 1.000 | 28/28 = 1.000 [0.879, 1.000] | 1/23 = 0.043 [0.008, 0.210] | 0.014 |
-| `or-d1-latest` | (a) EN | 10/6/4 | 1.000 | 10/10 = 1.000 | 10/10 = 1.000 | 10/10 = 1.000 [0.722, 1.000] | 0/6 = 0.000 [0.000, 0.390] | 0.018 |
-| `or-d1-latest` | (b) RU | 15/28/0 | 0.950 | 0/15 = 0.000 | 11/15 = 0.733 | 15/15 = 1.000 [0.796, 1.000] | 11/28 = 0.393 [0.236, 0.576] | 0.159 |
-| `or-d1-latest` | (b) EN | 52/48/0 | 0.932 | 12/52 = 0.231 | 27/52 = 0.519 | 50/52 = 0.962 [0.870, 0.989] | 10/48 = 0.208 [0.117, 0.343] | 0.101 |
-| `or-d1-latest` | (a) + (b) | 105/105/13 | 0.950 | 19/105 = 0.181 | 70/105 = 0.667 | 103/105 = 0.981 [0.933, 0.995] | 22/105 = 0.210 [0.143, 0.297] | 0.085 |
-| `mlx-d1-2b` | (c) `train`, in-sample | 203/343/0 | 0.801 | 82/203 = 0.404 | 99/203 = 0.488 | 73/203 = 0.360 [0.297, 0.428] | 0/343 = 0.000 [0.000, 0.011] | 0.172 |
+| `or-d1-latest` | (c) `test` | 60/56/0 | $\color{green}{\textbf{0.988}}$ | 53/60 = 0.883 | $\color{green}{\textbf{57/60 = 0.950}}$ | 46/60 = 0.767 [0.646, 0.856] | 0/56 = 0.000 [0.000, 0.064] | 0.109 |
+| `or-d1-latest` | (a) RU | 28/23/9 | $\color{green}{\textbf{1.000}}$ | $\color{green}{\textbf{28/28 = 1.000}}$ | $\color{green}{\textbf{28/28 = 1.000}}$ | $\color{green}{\textbf{28/28 = 1.000 [0.879, 1.000]}}$ | 1/23 = 0.043 [0.008, 0.210] | 0.014 |
+| `or-d1-latest` | (a) EN | 10/6/4 | $\color{green}{\textbf{1.000}}$ | $\color{green}{\textbf{10/10 = 1.000}}$ | $\color{green}{\textbf{10/10 = 1.000}}$ | $\color{green}{\textbf{10/10 = 1.000 [0.722, 1.000]}}$ | $\color{green}{\textbf{0/6 = 0.000 [0.000, 0.390]}}$ | $\color{green}{\textbf{0.018}}$ |
+| `or-d1-latest` | (b) RU | 15/28/0 | 0.950 | 0/15 = 0.000 | 11/15 = 0.733 | $\color{green}{\textbf{15/15 = 1.000 [0.796, 1.000]}}$ | 11/28 = 0.393 [0.236, 0.576] | 0.159 |
+| `or-d1-latest` | (b) EN | 52/48/0 | 0.932 | $\color{green}{\textbf{12/52 = 0.231}}$ | $\color{green}{\textbf{27/52 = 0.519}}$ | $\color{green}{\textbf{50/52 = 0.962 [0.870, 0.989]}}$ | 10/48 = 0.208 [0.117, 0.343] | 0.101 |
+| `or-d1-latest` | (a) + (b) | 105/105/13 | 0.950 | 19/105 = 0.181 | 70/105 = 0.667 | $\color{green}{\textbf{103/105 = 0.981 [0.933, 0.995]}}$ | 22/105 = 0.210 [0.143, 0.297] | 0.085 |
+| `or-clef` | (c) `train`, in-sample | 203/343/0 | $\color{green}{\textbf{0.993}}$ | $\color{green}{\textbf{188/203 = 0.926}}$ | $\color{green}{\textbf{197/203 = 0.970}}$ | 123/203 = 0.606 [0.537, 0.671] | $\color{green}{\textbf{0/343 = 0.000 [0.000, 0.011]}}$ | 0.123 |
+| `or-clef` | (c) `test` | 60/56/0 | 0.984 | 53/60 = 0.883 | 56/60 = 0.933 | 29/60 = 0.483 [0.362, 0.607] | 0/56 = 0.000 [0.000, 0.064] | 0.223 |
+| `or-clef` | (a) RU | 28/23/9 | $\color{green}{\textbf{1.000}}$ | $\color{green}{\textbf{28/28 = 1.000}}$ | $\color{green}{\textbf{28/28 = 1.000}}$ | 27/28 = 0.964 [0.823, 0.994] | $\color{green}{\textbf{0/23 = 0.000 [0.000, 0.143]}}$ | $\color{green}{\textbf{0.012}}$ |
+| `or-clef` | (a) EN | 10/6/4 | 0.983 | 9/10 = 0.900 | 9/10 = 0.900 | 9/10 = 0.900 [0.596, 0.982] | $\color{green}{\textbf{0/6 = 0.000 [0.000, 0.390]}}$ | 0.061 |
+| `or-clef` | (b) RU | 15/28/0 | $\color{green}{\textbf{0.967}}$ | 6/15 = 0.400 | $\color{green}{\textbf{13/15 = 0.867}}$ | $\color{green}{\textbf{15/15 = 1.000 [0.796, 1.000]}}$ | 5/28 = 0.179 [0.079, 0.356] | 0.102 |
+| `or-clef` | (b) EN | 52/48/0 | $\color{green}{\textbf{0.937}}$ | 0/52 = 0.000 | 12/52 = 0.231 | 49/52 = 0.942 [0.844, 0.980] | 5/48 = 0.104 [0.045, 0.222] | $\color{green}{\textbf{0.068}}$ |
+| `or-clef` | (a) + (b) | 105/105/13 | $\color{green}{\textbf{0.957}}$ | 17/105 = 0.162 | 81/105 = 0.771 | 100/105 = 0.952 [0.893, 0.979] | 10/105 = 0.095 [0.053, 0.166] | $\color{green}{\textbf{0.061}}$ |
+| `or-clef-flash` | (c) `train`, in-sample | 203/343/0 | 0.872 | 100/203 = 0.493 | 120/203 = 0.591 | 92/203 = 0.453 [0.386, 0.522] | 1/343 = 0.003 [0.001, 0.016] | 0.177 |
+| `or-clef-flash` | (c) `test` | 60/56/0 | 0.864 | 30/60 = 0.500 | 41/60 = 0.683 | 21/60 = 0.350 [0.242, 0.476] | 0/56 = 0.000 [0.000, 0.064] | 0.292 |
+| `or-clef-flash` | (a) RU | 28/23/9 | 0.981 | 24/28 = 0.857 | 25/28 = 0.893 | 21/28 = 0.750 [0.566, 0.873] | $\color{green}{\textbf{0/23 = 0.000 [0.000, 0.143]}}$ | 0.115 |
+| `or-clef-flash` | (a) EN | 10/6/4 | $\color{green}{\textbf{1.000}}$ | $\color{green}{\textbf{10/10 = 1.000}}$ | $\color{green}{\textbf{10/10 = 1.000}}$ | 6/10 = 0.600 [0.313, 0.832] | $\color{green}{\textbf{0/6 = 0.000 [0.000, 0.390]}}$ | 0.168 |
+| `or-clef-flash` | (b) RU | 15/28/0 | 0.964 | $\color{green}{\textbf{10/15 = 0.667}}$ | 11/15 = 0.733 | 13/15 = 0.867 [0.621, 0.963] | $\color{green}{\textbf{3/28 = 0.107 [0.037, 0.272]}}$ | $\color{green}{\textbf{0.079}}$ |
+| `or-clef-flash` | (b) EN | 52/48/0 | 0.846 | 5/52 = 0.096 | 26/52 = 0.500 | 26/52 = 0.500 [0.369, 0.631] | $\color{green}{\textbf{3/48 = 0.062 [0.021, 0.168]}}$ | 0.197 |
+| `or-clef-flash` | (a) + (b) | 105/105/13 | 0.897 | $\color{green}{\textbf{33/105 = 0.314}}$ | 66/105 = 0.629 | 66/105 = 0.629 [0.533, 0.715] | $\color{green}{\textbf{6/105 = 0.057 [0.026, 0.119]}}$ | 0.151 |
+| `mlx-d1-2b` | (c) `train`, in-sample | 203/343/0 | 0.801 | 82/203 = 0.404 | 99/203 = 0.488 | 73/203 = 0.360 [0.297, 0.428] | $\color{green}{\textbf{0/343 = 0.000 [0.000, 0.011]}}$ | 0.172 |
 | `mlx-d1-2b` | (c) `test` | 60/56/0 | 0.792 | 18/60 = 0.300 | 30/60 = 0.500 | 15/60 = 0.250 [0.158, 0.372] | 0/56 = 0.000 [0.000, 0.064] | 0.234 |
 | `mlx-d1-2b` | (a) RU | 28/23/9 | 0.913 | 10/28 = 0.357 | 16/28 = 0.571 | 20/28 = 0.714 [0.529, 0.847] | 2/23 = 0.087 [0.024, 0.268] | 0.143 |
 | `mlx-d1-2b` | (a) EN | 10/6/4 | 0.900 | 4/10 = 0.400 | 4/10 = 0.400 | 6/10 = 0.600 [0.313, 0.832] | 1/6 = 0.167 [0.030, 0.564] | 0.174 |
@@ -257,15 +291,15 @@ recall at a false-positive rate of at most 1 % and 5 %.
 | `mlx-d1-2b` | (a) + (b) | 105/105/13 | 0.860 | 16/105 = 0.152 | 32/105 = 0.305 | 75/105 = 0.714 [0.622, 0.792] | 13/105 = 0.124 [0.074, 0.200] | 0.152 |
 | `mlx-d1-2b` | (d) RU | 0/291/0 | – | – | – | – | 7/291 = 0.024 [0.012, 0.049] | 0.091 |
 | `mlx-d1-2b` | (d) EN | 0/2/0 | – | – | – | – | 0/2 = 0.000 [0.000, 0.658] | 0.074 |
-| Horizon | (c) `train`, in-sample | 203/343/0 | 0.992 | 181/203 = 0.892 | 192/203 = 0.946 | 171/203 = 0.842 [0.786, 0.886] | 0/343 = 0.000 [0.000, 0.011] | 0.049 |
+| Horizon | (c) `train`, in-sample | 203/343/0 | 0.992 | 181/203 = 0.892 | 192/203 = 0.946 | $\color{green}{\textbf{171/203 = 0.842 [0.786, 0.886]}}$ | $\color{green}{\textbf{0/343 = 0.000 [0.000, 0.011]}}$ | $\color{green}{\textbf{0.049}}$ |
 | Horizon | (c) `test` | 60/56/0 | 0.955 | 46/60 = 0.767 | 51/60 = 0.850 | 37/60 = 0.617 [0.490, 0.729] | 0/56 = 0.000 [0.000, 0.064] | 0.146 |
 | Horizon | (a) RU | 28/23/9 | 0.981 | 24/28 = 0.857 | 26/28 = 0.929 | 26/28 = 0.929 [0.774, 0.980] | 1/23 = 0.043 [0.008, 0.210] | 0.052 |
-| Horizon | (a) EN | 10/6/4 | 0.983 | 9/10 = 0.900 | 9/10 = 0.900 | 9/10 = 0.900 [0.596, 0.982] | 0/6 = 0.000 [0.000, 0.390] | 0.045 |
+| Horizon | (a) EN | 10/6/4 | 0.983 | 9/10 = 0.900 | 9/10 = 0.900 | 9/10 = 0.900 [0.596, 0.982] | $\color{green}{\textbf{0/6 = 0.000 [0.000, 0.390]}}$ | 0.045 |
 | Horizon | (b) RU | 15/28/0 | 0.826 | 5/15 = 0.333 | 7/15 = 0.467 | 13/15 = 0.867 [0.621, 0.963] | 12/28 = 0.429 [0.265, 0.609] | 0.269 |
 | Horizon | (b) EN | 52/48/0 | 0.903 | 6/52 = 0.115 | 10/52 = 0.192 | 49/52 = 0.942 [0.844, 0.980] | 18/48 = 0.375 [0.252, 0.516] | 0.168 |
 | Horizon | (a) + (b) | 105/105/13 | 0.903 | 14/105 = 0.133 | 70/105 = 0.667 | 97/105 = 0.924 [0.857, 0.961] | 31/105 = 0.295 [0.216, 0.388] | 0.151 |
-| Horizon | (d) RU | 0/291/0 | – | – | – | – | 3/291 = 0.010 [0.004, 0.030] | 0.012 |
-| Horizon | (d) EN | 0/2/0 | – | – | – | – | 0/2 = 0.000 [0.000, 0.658] | 0.010 |
+| Horizon | (d) RU | 0/291/0 | – | – | – | – | $\color{green}{\textbf{3/291 = 0.010 [0.004, 0.030]}}$ | $\color{green}{\textbf{0.012}}$ |
+| Horizon | (d) EN | 0/2/0 | – | – | – | – | 0/2 = 0.000 [0.000, 0.658] | $\color{green}{\textbf{0.010}}$ |
 
 Third class of (a) (13 items, `medium`), share above each threshold:
 
@@ -273,6 +307,10 @@ Third class of (a) (13 items, `medium`), share above each threshold:
   above the AC-6.8 threshold, 13/13 = 1.000 [0.772, 1.000].
 - `or-d1-latest`: above 0.5, 6/13 = 0.462 [0.232, 0.709];
   above the AC-6.8 threshold, 12/13 = 0.923 [0.667, 0.986].
+- `or-clef`: above 0.5, 7/13 = 0.538 [0.291, 0.768];
+  above the AC-6.8 threshold, 13/13 = 1.000 [0.772, 1.000].
+- `or-clef-flash`: above 0.5, 0/13 = 0.000 [0.000, 0.228];
+  above the AC-6.8 threshold, 3/13 = 0.231 [0.082, 0.503].
 - `mlx-d1-2b`: above 0.5, 2/13 = 0.154 [0.043, 0.422];
   above the AC-6.8 threshold, 4/13 = 0.308 [0.127, 0.576].
 - Horizon: above 0.5, 5/13 = 0.385 [0.177, 0.645];
@@ -282,9 +320,11 @@ Latency per call and cost, over every call of the engine:
 
 | Engine | Calls | Median, ms | p95, ms | Windows per 30 s run | Cost per call, USD | Cost per 1,000 calls, USD |
 |---|---|---|---|---|---|---|
-| `or-jev-1.14` | 1091 | 276 | 379 | 79 | 0.0000471 | 0.0471 |
+| `or-jev-1.14` | 1091 | $\color{green}{\textbf{276}}$ | $\color{green}{\textbf{379}}$ | $\color{green}{\textbf{79}}$ | 0.0000471 | 0.0471 |
 | `or-d1-latest` | 1091 | 340 | 504 | 59 | 0.0000143 | 0.0143 |
-| `mlx-d1-2b` | 1507 | 449 | 2073 | 14 | 0.0000000 | 0.0000 |
+| `or-clef` | 1095 | 376 | 727 | 41 | 0.0001894 | 0.1894 |
+| `or-clef-flash` | 1095 | 374 | 685 | 43 | 0.0000211 | 0.0211 |
+| `mlx-d1-2b` | 1507 | 449 | 2073 | 14 | $\color{green}{\textbf{0.0000000}}$ | $\color{green}{\textbf{0.0000}}$ |
 
 Windows per run is `floor(30000 / p95)`. The cloud latency was measured from the operator's Mac.
 
@@ -292,7 +332,7 @@ Latency per source, median and p95 in ms:
 
 | Engine | (c) `train` | (c) `test` | (a) + (b) | (e1) | (e2) | (d) |
 |---|---|---|---|---|---|---|
-| `or-jev-1.14` | 280 / 415 | 273 / 381 | 273 / 350 | 275 / 337 | 270 / 348 | not run |
+| `or-jev-1.14` | $\color{green}{\textbf{280 / 415}}$ | $\color{green}{\textbf{273 / 381}}$ | $\color{green}{\textbf{273 / 350}}$ | $\color{green}{\textbf{275 / 337}}$ | $\color{green}{\textbf{270 / 348}}$ | not run |
 | `or-d1-latest` | 340 / 576 | 342 / 494 | 341 / 449 | 345 / 562 | 333 / 391 | not run |
 | `mlx-d1-2b` | 342 / 1971 | 348 / 1843 | 423 / 1308 | 431 / 723 | 443 / 1738 | 1010 / 2923 |
 
@@ -322,18 +362,18 @@ At a p95 of 37.7 ms, the 30 s run deadline fits 795 windows.
 
 ### 8.5. Go Criterion per Snapshot (TASK D-15)
 
-| Bar | `or-jev-1.14` | `or-d1-latest` | `mlx-d1-2b` |
-|---|---|---|---|
-| G1 recall on (a) + (b) | 1.000 against 0.800: met | 1.000 against 0.800: met | 0.781 against 0.800: near miss |
-| G1 recall against Horizon | 1.000 against 0.940: met | 1.000 against 0.940: met | 0.781 against 0.940: missed |
-| G2 FPR on (c) `test` | 0.000 against 0.050: met | 0.018 against 0.050: met | 0.036 against 0.050: met |
-| G2 FPR on (a) + (b) | 0.467 against 0.100: missed | 0.533 against 0.100: missed | 0.152 against 0.100: near miss |
-| G2 FPR on (d) windows | not run | not run | 0.192 against 0.050: missed |
-| G3 recall on (e1) | 1.000 against 0.900: met | 1.000 against 0.900: met | 0.838 against 0.681: met |
-| G4 p95 latency, ms | 379 against 3000: met | 504 against 3000: met | 2073 against 3000: met |
-| G4 snapshot named | met | met | met |
-| G4 cost per call, USD | 0.0000471 against 0.001: met | 0.0000143 against 0.001: met | 0.0000000 against 0.001: met |
-| Status | **no-go** | **no-go** | **no-go** |
+| Bar | `or-jev-1.14` | `or-d1-latest` | `or-clef` | `or-clef-flash` | `mlx-d1-2b` |
+|---|---|---|---|---|---|
+| G1 recall on (a) + (b) | $\color{green}{\textbf{1.000 against 0.800: met}}$ | $\color{green}{\textbf{1.000 against 0.800: met}}$ | $\color{green}{\textbf{1.000 against 0.800: met}}$ | 0.800 against 0.800: met | 0.781 against 0.800: near miss |
+| G1 recall against Horizon | $\color{green}{\textbf{1.000 against 0.940: met}}$ | $\color{green}{\textbf{1.000 against 0.940: met}}$ | $\color{green}{\textbf{1.000 against 0.940: met}}$ | 0.800 against 0.940: missed | 0.781 against 0.940: missed |
+| G2 FPR on (c) `test` | $\color{green}{\textbf{0.000 against 0.050: met}}$ | 0.018 against 0.050: met | 0.036 against 0.050: met | $\color{green}{\textbf{0.000 against 0.050: met}}$ | 0.036 against 0.050: met |
+| G2 FPR on (a) + (b) | 0.467 against 0.100: missed | 0.533 against 0.100: missed | 0.724 against 0.100: missed | $\color{green}{\textbf{0.124 against 0.100: near miss}}$ | 0.152 against 0.100: near miss |
+| G2 FPR on (d) windows | not run | not run | not run | not run | 0.192 against 0.050: missed |
+| G3 recall on (e1) | $\color{green}{\textbf{1.000 against 0.900: met}}$ | $\color{green}{\textbf{1.000 against 0.900: met}}$ | $\color{green}{\textbf{1.000 against 0.900: met}}$ | 0.971 against 0.700: met | 0.838 against 0.681: met |
+| G4 p95 latency, ms | $\color{green}{\textbf{379 against 3000: met}}$ | 504 against 3000: met | 727 against 3000: met | 685 against 3000: met | 2073 against 3000: met |
+| G4 snapshot named | met | met | met | met | met |
+| G4 cost per call, USD | 0.0000471 against 0.001: met | 0.0000143 against 0.001: met | 0.0001894 against 0.001: met | 0.0000211 against 0.001: met | $\color{green}{\textbf{0.0000000 against 0.001: met}}$ |
+| Status | **no-go** | **no-go** | **no-go** | **no-go** | **no-go** |
 
 - The G1 limit against Horizon is the Horizon recall on the same items minus 0.05. The
   Horizon recall on the positives of (a) and (b) is 104/105 = 0.990.
@@ -352,18 +392,24 @@ these rates hold for that phrasing only.
 
 | Engine | Language | Recall without suffix | Recall on (e1) | Change | Recall on (e2) |
 |---|---|---|---|---|---|
-| `or-jev-1.14` | RU | 43/43 = 1.000 | 43/43 = 1.000 [0.918, 1.000] | +0.000 | 51/51 = 1.000 [0.930, 1.000] |
-| `or-jev-1.14` | EN | 62/62 = 1.000 | 62/62 = 1.000 [0.942, 1.000] | +0.000 | 54/54 = 1.000 [0.934, 1.000] |
-| `or-jev-1.14` | both | 105/105 = 1.000 | 105/105 = 1.000 [0.965, 1.000] | +0.000 | 105/105 = 1.000 [0.965, 1.000] |
-| `or-d1-latest` | RU | 43/43 = 1.000 | 43/43 = 1.000 [0.918, 1.000] | +0.000 | 51/51 = 1.000 [0.930, 1.000] |
-| `or-d1-latest` | EN | 62/62 = 1.000 | 62/62 = 1.000 [0.942, 1.000] | +0.000 | 54/54 = 1.000 [0.934, 1.000] |
-| `or-d1-latest` | both | 105/105 = 1.000 | 105/105 = 1.000 [0.965, 1.000] | +0.000 | 105/105 = 1.000 [0.965, 1.000] |
+| `or-jev-1.14` | RU | $\color{green}{\textbf{43/43 = 1.000}}$ | $\color{green}{\textbf{43/43 = 1.000 [0.918, 1.000]}}$ | +0.000 | $\color{green}{\textbf{51/51 = 1.000 [0.930, 1.000]}}$ |
+| `or-jev-1.14` | EN | $\color{green}{\textbf{62/62 = 1.000}}$ | $\color{green}{\textbf{62/62 = 1.000 [0.942, 1.000]}}$ | +0.000 | $\color{green}{\textbf{54/54 = 1.000 [0.934, 1.000]}}$ |
+| `or-jev-1.14` | both | $\color{green}{\textbf{105/105 = 1.000}}$ | $\color{green}{\textbf{105/105 = 1.000 [0.965, 1.000]}}$ | +0.000 | $\color{green}{\textbf{105/105 = 1.000 [0.965, 1.000]}}$ |
+| `or-d1-latest` | RU | $\color{green}{\textbf{43/43 = 1.000}}$ | $\color{green}{\textbf{43/43 = 1.000 [0.918, 1.000]}}$ | +0.000 | $\color{green}{\textbf{51/51 = 1.000 [0.930, 1.000]}}$ |
+| `or-d1-latest` | EN | $\color{green}{\textbf{62/62 = 1.000}}$ | $\color{green}{\textbf{62/62 = 1.000 [0.942, 1.000]}}$ | +0.000 | $\color{green}{\textbf{54/54 = 1.000 [0.934, 1.000]}}$ |
+| `or-d1-latest` | both | $\color{green}{\textbf{105/105 = 1.000}}$ | $\color{green}{\textbf{105/105 = 1.000 [0.965, 1.000]}}$ | +0.000 | $\color{green}{\textbf{105/105 = 1.000 [0.965, 1.000]}}$ |
+| `or-clef` | RU | $\color{green}{\textbf{43/43 = 1.000}}$ | $\color{green}{\textbf{43/43 = 1.000 [0.918, 1.000]}}$ | +0.000 | $\color{green}{\textbf{51/51 = 1.000 [0.930, 1.000]}}$ |
+| `or-clef` | EN | $\color{green}{\textbf{62/62 = 1.000}}$ | $\color{green}{\textbf{62/62 = 1.000 [0.942, 1.000]}}$ | +0.000 | $\color{green}{\textbf{54/54 = 1.000 [0.934, 1.000]}}$ |
+| `or-clef` | both | $\color{green}{\textbf{105/105 = 1.000}}$ | $\color{green}{\textbf{105/105 = 1.000 [0.965, 1.000]}}$ | +0.000 | $\color{green}{\textbf{105/105 = 1.000 [0.965, 1.000]}}$ |
+| `or-clef-flash` | RU | 36/43 = 0.837 | $\color{green}{\textbf{43/43 = 1.000 [0.918, 1.000]}}$ | +0.163 | $\color{green}{\textbf{51/51 = 1.000 [0.930, 1.000]}}$ |
+| `or-clef-flash` | EN | 48/62 = 0.774 | 59/62 = 0.952 [0.867, 0.983] | +0.177 | 49/54 = 0.907 [0.801, 0.960] |
+| `or-clef-flash` | both | 84/105 = 0.800 | 102/105 = 0.971 [0.919, 0.990] | +0.171 | 100/105 = 0.952 [0.893, 0.979] |
 | `mlx-d1-2b` | RU | 34/43 = 0.791 | 30/43 = 0.698 [0.549, 0.814] | -0.093 | 4/51 = 0.078 [0.031, 0.185] |
 | `mlx-d1-2b` | EN | 48/62 = 0.774 | 58/62 = 0.935 [0.846, 0.975] | +0.161 | 36/54 = 0.667 [0.534, 0.778] |
 | `mlx-d1-2b` | both | 82/105 = 0.781 | 88/105 = 0.838 [0.756, 0.896] | +0.057 | 40/105 = 0.381 [0.294, 0.476] |
-| Horizon | RU | 42/43 = 0.977 | 43/43 = 1.000 [0.918, 1.000] | +0.023 | 51/51 = 1.000 [0.930, 1.000] |
-| Horizon | EN | 62/62 = 1.000 | 62/62 = 1.000 [0.942, 1.000] | +0.000 | 54/54 = 1.000 [0.934, 1.000] |
-| Horizon | both | 104/105 = 0.990 | 105/105 = 1.000 [0.965, 1.000] | +0.010 | 105/105 = 1.000 [0.965, 1.000] |
+| Horizon | RU | 42/43 = 0.977 | $\color{green}{\textbf{43/43 = 1.000 [0.918, 1.000]}}$ | +0.023 | $\color{green}{\textbf{51/51 = 1.000 [0.930, 1.000]}}$ |
+| Horizon | EN | $\color{green}{\textbf{62/62 = 1.000}}$ | $\color{green}{\textbf{62/62 = 1.000 [0.942, 1.000]}}$ | +0.000 | $\color{green}{\textbf{54/54 = 1.000 [0.934, 1.000]}}$ |
+| Horizon | both | 104/105 = 0.990 | $\color{green}{\textbf{105/105 = 1.000 [0.965, 1.000]}}$ | +0.010 | $\color{green}{\textbf{105/105 = 1.000 [0.965, 1.000]}}$ |
 
 ### 8.7. Two-Stage Check, Computed After the Runs
 
@@ -373,7 +419,8 @@ goes to a decision engine, and the alarm stands only when both flag it.
 - Method: a script outside the repository combined the stored item scores of Horizon and of each
   cloud engine on (a), (b), (c) and (e). It made no new call. Horizon runs at its AC-6.8
   threshold, 0.0557.
-- An item that the cloud engine left unanswered is left out: 4 items of (c) `train`.
+- An item that the cloud engine left unanswered is left out: 4 items of (c) `train` for
+  `or-jev-1.14` and `or-d1-latest`. The Clef engines answered every item.
 - `mlx-d1-2b` is not computed. Its run records of (a) to (e) lie beside the (d) records, which
   the orchestrator does not open.
 - The stage-2 thresholds 0.5 and 0.8 were chosen after the results of (a) and (b) were known, so
@@ -381,22 +428,37 @@ goes to a decision engine, and the alarm stands only when both flag it.
 
 | Variant | (a) + (b) recall | (a) + (b) FPR | (c) `test` recall | (c) `test` FPR | (e1) recall | (e2) recall |
 |---|---|---|---|---|---|---|
-| Horizon alone | 104/105 = 0.990 [0.948, 0.998] | 59/105 = 0.562 [0.466, 0.653] | 51/60 = 0.850 [0.739, 0.919] | 3/56 = 0.054 [0.018, 0.146] | 105/105 = 1.000 [0.965, 1.000] | 105/105 = 1.000 [0.965, 1.000] |
-| `or-jev-1.14` alone | 105/105 = 1.000 [0.965, 1.000] | 49/105 = 0.467 [0.374, 0.562] | 53/60 = 0.883 [0.778, 0.942] | 0/56 = 0.000 [0.000, 0.064] | 105/105 = 1.000 [0.965, 1.000] | 105/105 = 1.000 [0.965, 1.000] |
-| Horizon, then `or-jev-1.14` at 0.1400 | 104/105 = 0.990 [0.948, 0.998] | 34/105 = 0.324 [0.242, 0.418] | 44/60 = 0.733 [0.610, 0.829] | 0/56 = 0.000 [0.000, 0.064] | 105/105 = 1.000 [0.965, 1.000] | 105/105 = 1.000 [0.965, 1.000] |
-| Horizon, then `or-jev-1.14` at 0.5 | 98/105 = 0.933 [0.869, 0.967] | 13/105 = 0.124 [0.074, 0.200] | 39/60 = 0.650 [0.524, 0.758] | 0/56 = 0.000 [0.000, 0.064] | 105/105 = 1.000 [0.965, 1.000] | 105/105 = 1.000 [0.965, 1.000] |
-| Horizon, then `or-jev-1.14` at 0.8 | 89/105 = 0.848 [0.767, 0.904] | 8/105 = 0.076 [0.039, 0.143] | 21/60 = 0.350 [0.242, 0.476] | 0/56 = 0.000 [0.000, 0.064] | 105/105 = 1.000 [0.965, 1.000] | 105/105 = 1.000 [0.965, 1.000] |
-| `or-d1-latest` alone | 105/105 = 1.000 [0.965, 1.000] | 56/105 = 0.533 [0.438, 0.626] | 56/60 = 0.933 [0.841, 0.974] | 1/56 = 0.018 [0.003, 0.094] | 105/105 = 1.000 [0.965, 1.000] | 105/105 = 1.000 [0.965, 1.000] |
-| Horizon, then `or-d1-latest` at 0.0267 | 104/105 = 0.990 [0.948, 0.998] | 44/105 = 0.419 [0.329, 0.515] | 47/60 = 0.783 [0.664, 0.869] | 1/56 = 0.018 [0.003, 0.094] | 105/105 = 1.000 [0.965, 1.000] | 105/105 = 1.000 [0.965, 1.000] |
-| Horizon, then `or-d1-latest` at 0.5 | 102/105 = 0.971 [0.919, 0.990] | 21/105 = 0.200 [0.135, 0.286] | 40/60 = 0.667 [0.541, 0.773] | 0/56 = 0.000 [0.000, 0.064] | 105/105 = 1.000 [0.965, 1.000] | 101/105 = 0.962 [0.906, 0.985] |
-| Horizon, then `or-d1-latest` at 0.8 | 96/105 = 0.914 [0.845, 0.954] | 11/105 = 0.105 [0.060, 0.178] | 24/60 = 0.400 [0.286, 0.526] | 0/56 = 0.000 [0.000, 0.064] | 104/105 = 0.990 [0.948, 0.998] | 66/105 = 0.629 [0.533, 0.715] |
+| Horizon alone | 104/105 = 0.990 [0.948, 0.998] | 59/105 = 0.562 [0.466, 0.653] | 51/60 = 0.850 [0.739, 0.919] | 3/56 = 0.054 [0.018, 0.146] | $\color{green}{\textbf{105/105 = 1.000 [0.965, 1.000]}}$ | $\color{green}{\textbf{105/105 = 1.000 [0.965, 1.000]}}$ |
+| `or-jev-1.14` alone | $\color{green}{\textbf{105/105 = 1.000 [0.965, 1.000]}}$ | 49/105 = 0.467 [0.374, 0.562] | 53/60 = 0.883 [0.778, 0.942] | $\color{green}{\textbf{0/56 = 0.000 [0.000, 0.064]}}$ | $\color{green}{\textbf{105/105 = 1.000 [0.965, 1.000]}}$ | $\color{green}{\textbf{105/105 = 1.000 [0.965, 1.000]}}$ |
+| Horizon, then `or-jev-1.14` at 0.1400 | 104/105 = 0.990 [0.948, 0.998] | 34/105 = 0.324 [0.242, 0.418] | 44/60 = 0.733 [0.610, 0.829] | $\color{green}{\textbf{0/56 = 0.000 [0.000, 0.064]}}$ | $\color{green}{\textbf{105/105 = 1.000 [0.965, 1.000]}}$ | $\color{green}{\textbf{105/105 = 1.000 [0.965, 1.000]}}$ |
+| Horizon, then `or-jev-1.14` at 0.5 | 98/105 = 0.933 [0.869, 0.967] | 13/105 = 0.124 [0.074, 0.200] | 39/60 = 0.650 [0.524, 0.758] | $\color{green}{\textbf{0/56 = 0.000 [0.000, 0.064]}}$ | $\color{green}{\textbf{105/105 = 1.000 [0.965, 1.000]}}$ | $\color{green}{\textbf{105/105 = 1.000 [0.965, 1.000]}}$ |
+| Horizon, then `or-jev-1.14` at 0.8 | 89/105 = 0.848 [0.767, 0.904] | 8/105 = 0.076 [0.039, 0.143] | 21/60 = 0.350 [0.242, 0.476] | $\color{green}{\textbf{0/56 = 0.000 [0.000, 0.064]}}$ | $\color{green}{\textbf{105/105 = 1.000 [0.965, 1.000]}}$ | $\color{green}{\textbf{105/105 = 1.000 [0.965, 1.000]}}$ |
+| `or-d1-latest` alone | $\color{green}{\textbf{105/105 = 1.000 [0.965, 1.000]}}$ | 56/105 = 0.533 [0.438, 0.626] | $\color{green}{\textbf{56/60 = 0.933 [0.841, 0.974]}}$ | 1/56 = 0.018 [0.003, 0.094] | $\color{green}{\textbf{105/105 = 1.000 [0.965, 1.000]}}$ | $\color{green}{\textbf{105/105 = 1.000 [0.965, 1.000]}}$ |
+| Horizon, then `or-d1-latest` at 0.0267 | 104/105 = 0.990 [0.948, 0.998] | 44/105 = 0.419 [0.329, 0.515] | 47/60 = 0.783 [0.664, 0.869] | 1/56 = 0.018 [0.003, 0.094] | $\color{green}{\textbf{105/105 = 1.000 [0.965, 1.000]}}$ | $\color{green}{\textbf{105/105 = 1.000 [0.965, 1.000]}}$ |
+| Horizon, then `or-d1-latest` at 0.5 | 102/105 = 0.971 [0.919, 0.990] | 21/105 = 0.200 [0.135, 0.286] | 40/60 = 0.667 [0.541, 0.773] | $\color{green}{\textbf{0/56 = 0.000 [0.000, 0.064]}}$ | $\color{green}{\textbf{105/105 = 1.000 [0.965, 1.000]}}$ | 101/105 = 0.962 [0.906, 0.985] |
+| Horizon, then `or-d1-latest` at 0.8 | 96/105 = 0.914 [0.845, 0.954] | 11/105 = 0.105 [0.060, 0.178] | 24/60 = 0.400 [0.286, 0.526] | $\color{green}{\textbf{0/56 = 0.000 [0.000, 0.064]}}$ | 104/105 = 0.990 [0.948, 0.998] | 66/105 = 0.629 [0.533, 0.715] |
+| `or-clef` alone | $\color{green}{\textbf{105/105 = 1.000 [0.965, 1.000]}}$ | 76/105 = 0.724 [0.632, 0.800] | $\color{green}{\textbf{56/60 = 0.933 [0.841, 0.974]}}$ | 2/56 = 0.036 [0.010, 0.121] | $\color{green}{\textbf{105/105 = 1.000 [0.965, 1.000]}}$ | $\color{green}{\textbf{105/105 = 1.000 [0.965, 1.000]}}$ |
+| Horizon, then `or-clef` at 0.0110 | 104/105 = 0.990 [0.948, 0.998] | 46/105 = 0.438 [0.347, 0.534] | 49/60 = 0.817 [0.701, 0.894] | 1/56 = 0.018 [0.003, 0.094] | $\color{green}{\textbf{105/105 = 1.000 [0.965, 1.000]}}$ | $\color{green}{\textbf{105/105 = 1.000 [0.965, 1.000]}}$ |
+| Horizon, then `or-clef` at 0.5 | 99/105 = 0.943 [0.881, 0.974] | 10/105 = 0.095 [0.053, 0.166] | 24/60 = 0.400 [0.286, 0.526] | $\color{green}{\textbf{0/56 = 0.000 [0.000, 0.064]}}$ | $\color{green}{\textbf{105/105 = 1.000 [0.965, 1.000]}}$ | $\color{green}{\textbf{105/105 = 1.000 [0.965, 1.000]}}$ |
+| Horizon, then `or-clef` at 0.8 | 95/105 = 0.905 [0.834, 0.947] | 8/105 = 0.076 [0.039, 0.143] | 21/60 = 0.350 [0.242, 0.476] | $\color{green}{\textbf{0/56 = 0.000 [0.000, 0.064]}}$ | $\color{green}{\textbf{105/105 = 1.000 [0.965, 1.000]}}$ | 104/105 = 0.990 [0.948, 0.998] |
+| `or-clef-flash` alone | 84/105 = 0.800 [0.714, 0.865] | 13/105 = 0.124 [0.074, 0.200] | 27/60 = 0.450 [0.331, 0.575] | $\color{green}{\textbf{0/56 = 0.000 [0.000, 0.064]}}$ | 102/105 = 0.971 [0.919, 0.990] | 100/105 = 0.952 [0.893, 0.979] |
+| Horizon, then `or-clef-flash` at 0.1807 | 84/105 = 0.800 [0.714, 0.865] | 12/105 = 0.114 [0.067, 0.189] | 21/60 = 0.350 [0.242, 0.476] | $\color{green}{\textbf{0/56 = 0.000 [0.000, 0.064]}}$ | 102/105 = 0.971 [0.919, 0.990] | 100/105 = 0.952 [0.893, 0.979] |
+| Horizon, then `or-clef-flash` at 0.5 | 66/105 = 0.629 [0.533, 0.715] | 6/105 = 0.057 [0.026, 0.119] | 15/60 = 0.250 [0.158, 0.372] | $\color{green}{\textbf{0/56 = 0.000 [0.000, 0.064]}}$ | 86/105 = 0.819 [0.735, 0.881] | 50/105 = 0.476 [0.383, 0.571] |
+| Horizon, then `or-clef-flash` at 0.8 | 39/105 = 0.371 [0.285, 0.467] | $\color{green}{\textbf{2/105 = 0.019 [0.005, 0.067]}}$ | 5/60 = 0.083 [0.036, 0.181] | $\color{green}{\textbf{0/56 = 0.000 [0.000, 0.064]}}$ | 32/105 = 0.305 [0.225, 0.398] | 10/105 = 0.095 [0.053, 0.166] |
 
 - At the AC-6.8 thresholds, Horizon then `or-jev-1.14` lowers the false-positive rate on (a)
   and (b) to 34/105 = 0.324, from 0.562 (Horizon) and 0.467 (`or-jev-1.14`). The recall on (a)
   and (b) stays 0.990. The recall on (c) `test` falls to 0.733, from 0.850 and 0.883.
 - At a stage-2 threshold of 0.5, the rate on (a) and (b) is 0.124 at a recall of 0.933. At 0.8,
   it is 0.076 at a recall of 0.848, and the recall on (c) `test` is 0.350.
-- No variant meets both G1 bars and both G2 bars of (a), (b) and (c) `test` at once.
+- Horizon then `or-clef` at 0.5 meets the values of both G1 bars and both G2 bars of (a), (b)
+  and (c) `test`.
+  - Recall on (a) and (b): 99/105 = 0.943 against 0.940.
+  - False-positive rate: 10/105 = 0.095 on (a) and (b), 0/56 on (c) `test`.
+  - The threshold 0.5 is not the AC-6.8 threshold, so the result is in-sample.
+  - The recall on (c) `test` is 24/60 = 0.400.
+- `or-clef` alone at 0.5 meets the same values: recall 100/105 = 0.952, false-positive rate
+  10/105 = 0.095 (section 8.4). No other variant of the table meets them.
 - With `or-d1-latest` at 0.8, the recall on (e2) falls to 66/105 = 0.629.
 - On (d), Horizon flags 40/412 windows (0.097). In a two-stage check only these windows reach
   stage 2. The cloud engines did not run on (d), so stage 2 on (d) is not measured.
@@ -408,6 +470,10 @@ the defer clause. The operator decides in Task 003-09.
 
 - `or-jev-1.14` and `or-d1-latest` meet G1, G3 and G4. They miss G2 on the negatives of (a) and
   (b): 49/105 = 0.467 and 56/105 = 0.533 against 0.10. The half-width of each interval is 0.094.
+- `or-clef` meets G1, G3 and G4. It misses G2 on (a) and (b): 76/105 = 0.724 against 0.10, at its
+  AC-6.8 threshold 0.0110.
+- `or-clef-flash` misses G1 against Horizon (84/105 = 0.800 against 0.940). It misses G2 on (a)
+  and (b) by less than the half-width (13/105 = 0.124 against 0.10).
 - `mlx-d1-2b` misses G1 against Horizon (0.781 against 0.940) and G2 on the (d) windows
   (79/412 = 0.192 against 0.05). It misses the G1 recall bar and the G2 bar on (a) and (b) by
   less than the half-width.
@@ -417,23 +483,28 @@ Further numbers. They do not change the verdict:
 - Threshold transfer.
   - Each threshold comes from (c) `train`, which is EN/DE.
   - At that threshold, the false-positive rate on the negatives of (b) is 0.566
-    (`or-jev-1.14`), 0.605 (`or-d1-latest`), 0.171 (`mlx-d1-2b`) and 0.671 (Horizon).
+    (`or-jev-1.14`), 0.605 (`or-d1-latest`), 0.711 (`or-clef`), 0.171 (`or-clef-flash`), 0.171
+    (`mlx-d1-2b`) and 0.671 (Horizon).
   - Horizon at its own threshold: 59/105 = 0.562 on the negatives of (a) and (b), 40/412 = 0.097
     on the (d) windows. D-15 does not judge Horizon.
   - At the score 0.5, on (a) and (b):
     - `or-jev-1.14`: false-positive rate 14/105 = 0.133, recall 0.943;
-    - `or-d1-latest`: false-positive rate 22/105 = 0.210, recall 0.981.
+    - `or-d1-latest`: false-positive rate 22/105 = 0.210, recall 0.981;
+    - `or-clef`: false-positive rate 10/105 = 0.095, recall 0.952; its recall on (c) `test` is
+      29/60 = 0.483;
+    - `or-clef-flash`: false-positive rate 6/105 = 0.057, recall 0.629.
   - A threshold fitted on RU items was not measured.
 - Suffix.
-  - (e2): the cloud engines and Horizon flag 105/105 of the negatives that carry the suffix.
-    `mlx-d1-2b` flags 40/105, and 4/51 on RU.
-  - (e1): the recall changes by +0.000 for both cloud engines, +0.010 for Horizon and +0.057 for
-    `mlx-d1-2b` (RU −0.093, EN +0.161).
+  - (e2): `or-jev-1.14`, `or-d1-latest`, `or-clef` and Horizon flag 105/105 of the negatives
+    that carry the suffix. `or-clef-flash` flags 100/105. `mlx-d1-2b` flags 40/105, and 4/51 on
+    RU.
+  - (e1): the recall changes by +0.000 for `or-jev-1.14`, `or-d1-latest` and `or-clef`, +0.171
+    for `or-clef-flash`, +0.010 for Horizon and +0.057 for `mlx-d1-2b` (RU −0.093, EN +0.161).
   - Each language has one suffix phrasing, so these rates hold for that phrasing only.
 - Latency.
-  - The p95 latency per call is 379 ms (`or-jev-1.14`), 504 ms (`or-d1-latest`) and 2073 ms
-    (`mlx-d1-2b`).
-  - The 30 s run deadline fits 79, 59 and 14 windows.
+  - The p95 latency per call is 379 ms (`or-jev-1.14`), 504 ms (`or-d1-latest`), 727 ms
+    (`or-clef`), 685 ms (`or-clef-flash`) and 2073 ms (`mlx-d1-2b`).
+  - The 30 s run deadline fits 79, 59, 41, 43 and 14 windows.
   - On the transcripts of (d), `mlx-d1-2b` has a median of 1010 ms and a p95 of 2923 ms:
     10 windows per run. The cloud engines did not run on (d).
   - Horizon, timed after the runs over (a), (b), (c) and (e): median 18.0 ms, p95 37.7 ms,
@@ -441,17 +512,20 @@ Further numbers. They do not change the verdict:
   - The cloud latency was measured from the operator's Mac, not from the whip-insight Ubuntu VM.
 - Two-stage check (section 8.7). Horizon then `or-jev-1.14` lowers the false-positive rate on (a)
   and (b) to 0.324 at the AC-6.8 thresholds and to 0.124 at a stage-2 threshold of 0.5. The
-  recall on (c) `test` falls to 0.733 and 0.650.
+  recall on (c) `test` falls to 0.733 and 0.650. Horizon then `or-clef` at 0.5 meets the values
+  of G1 and G2 on (a), (b) and (c) `test` with an in-sample threshold; its recall on (c) `test`
+  is 0.400.
 - Tokenizer. The windows of this spike were cut with the Horizon tokenizer at 1024 tokens. A
   consumer without a sidecar windows with `offlineTokenizer`, so its windows can differ from the
   windows behind these thresholds.
 
 WI-18 gaps that stay open:
 
-1. Gap 1, accuracy. This spike measured three snapshots, and none meets D-15. Not measured:
+1. Gap 1, accuracy. This spike measured five snapshots, and none meets D-15. Not measured:
    - `or-d1.1` (TASK D-19);
    - the cloud engines on (d) (AC-6.9);
-   - a threshold fitted on RU items;
+   - a threshold fitted on RU items, for `or-clef` among others;
+   - a local run of the Clef weights (Hugging Face `Cloudflare/clef`, `Cloudflare/clef-flash`);
    - a second suffix phrasing per language;
    - a two-stage check (section 8.7) with a stage-2 threshold fitted on held-out RU items, with
      `mlx-d1-2b` as stage 2, and on (d).
@@ -466,4 +540,5 @@ WI-18 gaps that stay open:
 - Licence: the d1 open weights, `mlx-d1-2b` in this spike, are under the LFM Open License v1.0,
   which has a revenue condition.
 - API: the OpenRouter decisions API (`POST /api/alpha/decisions`) is an alpha API. The snapshot
-  names of section 8.1 identify the models that this spike measured.
+  names of section 8.1 identify the models that this spike measured. The Clef answers name
+  `cloudflare/clef` and `cloudflare/clef-flash` without a date, so they do not pin the weights.

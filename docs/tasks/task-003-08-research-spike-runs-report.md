@@ -312,7 +312,7 @@ before step 4 or after step 12.
 - [x] AC-6.11: TC-E2E-03 holds; the report states the total spend.
 - [x] AC-7.1, AC-7.2: the report ends with the recommendation, its numbers, the open gaps and the
   two constraints.
-- [ ] D-20: steps 14 to 18 ran; TC-E2E-04 and TC-E2E-05 hold for the five engines.
+- [x] D-20: steps 14 to 18 ran; TC-E2E-04 and TC-E2E-05 hold for the five engines.
 
 ## Hand-back Evidence
 
