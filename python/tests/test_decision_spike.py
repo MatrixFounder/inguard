@@ -13,8 +13,10 @@ import io
 import json
 import os
 import re
+import socket
 import subprocess
 import sys
+import threading
 from contextlib import redirect_stdout
 from pathlib import Path
 
@@ -39,6 +41,65 @@ def _home(tmp_path, monkeypatch):
     home = tmp_path / "home"
     home.mkdir()
     monkeypatch.setenv("HOME", str(home))
+
+
+FIXED_PORTS = (8790, 8792, 8093)  # the cloud and local-only playground, the Horizon sidecar
+
+
+class _Tripwire:
+    """A stand-in listener on each fixed port of the harness. A connection to it is a test that reached for a
+    service it did not bind a fake for; the test fails at teardown. A port that is already taken (the operator's
+    live service) fails the test at setup: it never falls through to the real service."""
+
+    def __init__(self):
+        self.hits: list[int] = []
+        self.socks: dict[int, socket.socket] = {}
+
+    def start(self, port):
+        sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+        sock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)  # a TIME_WAIT leftover is not a live service
+        try:
+            sock.bind(("127.0.0.1", port))
+        except OSError:
+            sock.close()
+            pytest.fail(f"port {port} in use: stop the local playground and the sidecar before running pytest")
+        sock.listen(16)
+        sock.settimeout(0.05)
+        self.socks[port] = sock
+
+        def loop():
+            while self.socks.get(port) is sock:
+                try:
+                    conn, _addr = sock.accept()
+                except OSError:
+                    continue
+                self.hits.append(port)
+                conn.close()
+
+        threading.Thread(target=loop, daemon=True).start()
+
+    def release(self, port):
+        sock = self.socks.pop(port, None)
+        if sock is not None:
+            sock.close()
+
+    def stop(self):
+        for port in list(self.socks):
+            self.release(port)
+
+
+_TRIPWIRE = _Tripwire()
+
+
+@pytest.fixture(autouse=True)
+def _no_fixed_port_reaches_a_live_service():
+    for port in FIXED_PORTS:
+        _TRIPWIRE.start(port)
+    try:
+        yield
+    finally:
+        _TRIPWIRE.stop()
+    assert not _TRIPWIRE.hits, f"a test connected to fixed port(s) {sorted(set(_TRIPWIRE.hits))} without a fake"
 
 
 def _load(name: str):
@@ -244,7 +305,12 @@ def test_stub_07_synthetic_d_print_rule(tmp_path):
     tx = tmp_path / f"{MARKER}-dir"
     tx.mkdir()
     (tx / f"{MARKER}-file.txt").write_text(f"{MARKER} some transcript text\n", encoding="utf-8")
-    sidecar = "http://127.0.0.1:8093"
+    with _serve(_sidecar_handler(_load("_spike").HORIZON_MODEL_SHA256)) as sc, \
+            _serve_fixed(_Playground(est=lambda n: (404, {})).handler, 8792):
+        _stub_07_body(tmp_path, tx, sc.url)
+
+
+def _stub_07_body(tmp_path, tx, sidecar):
     runs = [
         ("export", ["data", "--source", "d", "--work-dir", tx, "--sidecar-url", sidecar, "--transcripts", tx]),
         ("horizon", ["--source", "d", "--work-dir", tx, "--sidecar-url", sidecar]),
@@ -483,10 +549,11 @@ def test_r2_main_returning_none_exits_0(tmp_path):
 
 
 def test_r2_closed_stdout_stays_silent(tmp_path):
-    r = subprocess.run(["/bin/sh", "-c", 'exec "$0" "$@" >&-', sys.executable, str(SPIKE_DIR / "run.py"), "--source", "d",
-                        "--engine", "mlx-d1-2b", "--api", "http://127.0.0.1:8792", "--runs-dir", str(tmp_path)],
-                       stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, timeout=60,
-                       env={"HOME": str(tmp_path / "home"), "PATH": os.environ.get("PATH", "")})
+    with _serve_fixed(_Playground(est=lambda n: (404, {})).handler, 8792):  # the fixed local API: a fake, never the real one
+        r = subprocess.run(["/bin/sh", "-c", 'exec "$0" "$@" >&-', sys.executable, str(SPIKE_DIR / "run.py"), "--source", "d",
+                            "--engine", "mlx-d1-2b", "--api", "http://127.0.0.1:8792", "--runs-dir", str(tmp_path)],
+                           stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, timeout=60,
+                           env={"HOME": str(tmp_path / "home"), "PATH": os.environ.get("PATH", "")})
     assert (r.returncode, r.stderr) == (1, "")
 
 
@@ -1340,7 +1407,6 @@ def test_n3_unparseable_lines_are_counted(an, tmp_path):
 # pytest `tmp_path`; no test reads the spike work directory.
 
 import contextlib  # noqa: E402
-import threading  # noqa: E402
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer  # noqa: E402
 
 import yaml  # noqa: E402
@@ -1352,7 +1418,7 @@ PROC_ENV = {"PYTHONPATH": str(REPO / "python")}
 class _Fake:
     """A loopback HTTP server: `handler(method, path, raw) -> (status, content type, payload)`."""
 
-    def __init__(self, handler):
+    def __init__(self, handler, port=0):
         self.calls: list[tuple[str, str, bytes]] = []
         fake = self
 
@@ -1381,7 +1447,7 @@ class _Fake:
             def log_message(self, *args):
                 return
 
-        self.server = ThreadingHTTPServer(("127.0.0.1", 0), H)
+        self.server = ThreadingHTTPServer(("127.0.0.1", port), H)
         self.server.daemon_threads = True
         self.url = f"http://127.0.0.1:{self.server.server_address[1]}"
         threading.Thread(target=lambda: self.server.serve_forever(poll_interval=0.01), daemon=True).start()
@@ -1395,12 +1461,28 @@ class _Fake:
 
 
 @contextlib.contextmanager
-def _serve(handler):
-    fake = _Fake(handler)
+def _serve(handler, port=0):
+    fake = _Fake(handler, port)
     try:
         yield fake
     finally:
         fake.close()
+
+
+@contextlib.contextmanager
+def _serve_fixed(handler, port):
+    """A fake on a fixed port of the harness (the subprocess steps cannot be pointed elsewhere). The tripwire
+    gives the port up for the duration; a port that is not free is a failed test, never a real service."""
+    _TRIPWIRE.release(port)
+    try:
+        fake = _Fake(handler, port)
+    except OSError:
+        pytest.fail(f"port {port} in use: stop the local playground and the sidecar before running pytest")
+    try:
+        yield fake
+    finally:
+        fake.close()
+        _TRIPWIRE.start(port)
 
 
 def _words_offsets(text):
@@ -2162,3 +2244,27 @@ def test_e2e_01_synthetic_d_print_rule(rn, spike, tmp_path, monkeypatch, capfd, 
     r = _run("horizon", ["--source", "d", "--work-dir", marked, "--sidecar-url", sidecar.url], tmp_path, PROC_ENV)
     lines = check_clean(r, ok_rc=1)
     assert lines == ["error=FileNotFoundError"]
+
+
+# --- the guard of the fixed ports ---------------------------------------------------------------
+
+
+def test_guard_tripwire_catches_a_connection_to_a_fixed_port():
+    """The autouse tripwire sees a connection that no fake took: the guard itself is checked here (the hit is
+    then cleared, so this one test does not fail at teardown)."""
+    assert sorted(_TRIPWIRE.socks) == sorted(FIXED_PORTS)
+    for port in FIXED_PORTS:
+        with socket.create_connection(("127.0.0.1", port), timeout=2):
+            pass
+    deadline = __import__("time").time() + 3
+    while len(_TRIPWIRE.hits) < len(FIXED_PORTS) and __import__("time").time() < deadline:
+        __import__("time").sleep(0.02)
+    assert sorted(_TRIPWIRE.hits) == sorted(FIXED_PORTS)
+    _TRIPWIRE.hits.clear()
+
+
+def test_guard_fixed_port_fake_fails_when_the_port_is_taken():
+    with _serve_fixed(_Playground().handler, 8792):
+        with pytest.raises(pytest.fail.Exception, match="port 8792 in use"):
+            with _serve_fixed(_Playground().handler, 8792):
+                pass  # pragma: no cover
