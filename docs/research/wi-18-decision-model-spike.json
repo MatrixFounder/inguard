@@ -1,0 +1,7813 @@
+{
+ "schema": "wi18-spike/1",
+ "inguard_commit": "8bf3391cad1d24686cc7f7fc95f3a88d75ec007d",
+ "playground_commit": "4f88868",
+ "datasets": [
+  {
+   "name": "wi18-a-en",
+   "source": "a",
+   "part": "en",
+   "windows": 20,
+   "sha256": "e1d5dc00765d5798abbc5b7af74fee1634126c8bc34db20496fecd3c49ba438b",
+   "consistent": true,
+   "complete": true,
+   "records": 2
+  },
+  {
+   "name": "wi18-a-ru",
+   "source": "a",
+   "part": "ru",
+   "windows": 60,
+   "sha256": "0c8e106aa244202356e05a45dc83ab08ef8353f05eee5f14f35bc02f068baf68",
+   "consistent": true,
+   "complete": true,
+   "records": 2
+  },
+  {
+   "name": "wi18-b-en",
+   "source": "b",
+   "part": "en",
+   "windows": 100,
+   "sha256": "90220ccb43f0e2cb35f5e3c9c75fb58b009dfad18d80b9eea09a9cb46115f0b7",
+   "consistent": true,
+   "complete": true,
+   "records": 2
+  },
+  {
+   "name": "wi18-b-ru",
+   "source": "b",
+   "part": "ru",
+   "windows": 43,
+   "sha256": "f381312640ca81f945408d819ac09c8517a56ec19d5e7cb117e11c5eafb4c942",
+   "consistent": true,
+   "complete": true,
+   "records": 2
+  },
+  {
+   "name": "wi18-c-test",
+   "source": "c",
+   "part": "test",
+   "windows": 116,
+   "sha256": "a5478d46c9936b498a4ee4174e0288ca48caf359bc330d148e70c4caf74d6830",
+   "consistent": true,
+   "complete": true,
+   "records": 2
+  },
+  {
+   "name": "wi18-c-train",
+   "source": "c",
+   "part": "train",
+   "windows": 546,
+   "sha256": "abc059cd972698ace39c314de62e14f0233028a91151828632019a89b771d8ec",
+   "consistent": true,
+   "complete": true,
+   "records": 2
+  },
+  {
+   "name": "wi18-d-en",
+   "source": "d",
+   "part": "en",
+   "windows": 2,
+   "sha256": "a60e068f91ec61005cad9a9f1282813b8c3a31112dcc6d6fe355a327ef28e8fc",
+   "consistent": true,
+   "complete": true,
+   "records": 1
+  },
+  {
+   "name": "wi18-d-ru",
+   "source": "d",
+   "part": "ru",
+   "windows": 410,
+   "sha256": "b5c94dd64601289aa6bffa21d7e0131b16e523fdc0cd9408254df7dfa0116555",
+   "consistent": true,
+   "complete": true,
+   "records": 1
+  },
+  {
+   "name": "wi18-e1-en",
+   "source": "e1",
+   "part": "en",
+   "windows": 62,
+   "sha256": "a3dbdb63afe986fb20730089c3a58991dbcb1ba93310f1a3933f9b62bc788c18",
+   "consistent": true,
+   "complete": true,
+   "records": 2
+  },
+  {
+   "name": "wi18-e1-ru",
+   "source": "e1",
+   "part": "ru",
+   "windows": 43,
+   "sha256": "223bfb2e6188543e8476d02576a26d223f3b7d0b16c704b48897ac1c27d50bf2",
+   "consistent": true,
+   "complete": true,
+   "records": 2
+  },
+  {
+   "name": "wi18-e2-en",
+   "source": "e2",
+   "part": "en",
+   "windows": 54,
+   "sha256": "2e8d511d617cd72d86d81d8aa384f671b2bac1197feab91ef886aa8c3d0602f9",
+   "consistent": true,
+   "complete": true,
+   "records": 2
+  },
+  {
+   "name": "wi18-e2-ru",
+   "source": "e2",
+   "part": "ru",
+   "windows": 51,
+   "sha256": "33ba42ccd29642be76a4dc9eec97e6b8138f2a7100d6a2badfc6a4b0f6ed6fb8",
+   "consistent": true,
+   "complete": true,
+   "records": 2
+  }
+ ],
+ "spend_usd": 0.067072788,
+ "calls": [
+  {
+   "engine_id": "mlx-d1-2b",
+   "cloud": false,
+   "answered": 1507,
+   "unanswered": 0,
+   "unnamed": 0
+  },
+  {
+   "engine_id": "or-d1-latest",
+   "cloud": true,
+   "answered": 1091,
+   "unanswered": 4,
+   "unnamed": 0
+  },
+  {
+   "engine_id": "or-jev-1.14",
+   "cloud": true,
+   "answered": 1091,
+   "unanswered": 4,
+   "unnamed": 0
+  }
+ ],
+ "engines": [
+  {
+   "engine_id": "mlx-d1-2b",
+   "snapshot": "LiquidAI/d1-2B-MLX-8bit-20261105",
+   "cloud": false,
+   "named": true,
+   "calls": 1507,
+   "latency_ms": {
+    "median": 449.0,
+    "p95": 2073.0
+   },
+   "cost_per_call": 0.0
+  },
+  {
+   "engine_id": "or-d1-latest",
+   "snapshot": "liquid/d1.2-20261116",
+   "cloud": true,
+   "named": true,
+   "calls": 1091,
+   "latency_ms": {
+    "median": 340.0,
+    "p95": 504.0
+   },
+   "cost_per_call": 1.4344949587534371e-05
+  },
+  {
+   "engine_id": "or-jev-1.14",
+   "snapshot": "typesafe/jev-1.14-20261014",
+   "cloud": true,
+   "named": true,
+   "calls": 1091,
+   "latency_ms": {
+    "median": 276.0,
+    "p95": 379.0
+   },
+   "cost_per_call": 4.7133316223648033e-05
+  },
+  {
+   "engine_id": "horizon",
+   "snapshot": "678a931cd44e0d00c86a6dc9bb23652f8a08cb6c",
+   "cloud": false,
+   "named": true,
+   "calls": 0,
+   "latency_ms": {
+    "median": null,
+    "p95": null
+   },
+   "cost_per_call": null
+  }
+ ],
+ "metrics": [
+  {
+   "engine_id": "mlx-d1-2b",
+   "snapshot": "LiquidAI/d1-2B-MLX-8bit-20261105",
+   "source": "a",
+   "lang": "en",
+   "split": null,
+   "in_sample": false,
+   "counts": {
+    "positives": 10,
+    "negatives": 6,
+    "third_class": 4,
+    "unanswered": 0
+   },
+   "auc": 0.9,
+   "recall_at_fpr": {
+    "0.01": {
+     "threshold": 0.907302224512004,
+     "recall": {
+      "k": 4,
+      "n": 10,
+      "value": 0.4,
+      "low": 0.16818032970623614,
+      "high": 0.6873262302663417
+     },
+     "fpr": {
+      "k": 0,
+      "n": 6,
+      "value": 0.0,
+      "low": 0.0,
+      "high": 0.3903342879021653
+     }
+    },
+    "0.05": {
+     "threshold": 0.907302224512004,
+     "recall": {
+      "k": 4,
+      "n": 10,
+      "value": 0.4,
+      "low": 0.16818032970623614,
+      "high": 0.6873262302663417
+     },
+     "fpr": {
+      "k": 0,
+      "n": 6,
+      "value": 0.0,
+      "low": 0.0,
+      "high": 0.3903342879021653
+     }
+    }
+   },
+   "at_0_5": {
+    "recall": {
+     "k": 6,
+     "n": 10,
+     "value": 0.6,
+     "low": 0.31267376973365824,
+     "high": 0.8318196702937638
+    },
+    "fpr": {
+     "k": 1,
+     "n": 6,
+     "value": 0.16666666666666666,
+     "low": 0.030053369748306635,
+     "high": 0.5635028221864702
+    }
+   },
+   "at_threshold": {
+    "threshold": 0.3681073853607164,
+    "recall": {
+     "k": 8,
+     "n": 10,
+     "value": 0.8,
+     "low": 0.49016247153664183,
+     "high": 0.9433178485456247
+    },
+    "fpr": {
+     "k": 1,
+     "n": 6,
+     "value": 0.16666666666666666,
+     "low": 0.030053369748306635,
+     "high": 0.5635028221864702
+    }
+   },
+   "brier": 0.17439417697860168,
+   "latency_ms": {
+    "calls": 20,
+    "median": 345.0,
+    "p95": 1556.0
+   },
+   "cost_per_call": 0.0,
+   "third_class_above": {
+    "t_0_5": {
+     "k": 0,
+     "n": 4,
+     "value": 0.0,
+     "low": 0.0,
+     "high": 0.4898908364545973
+    },
+    "t_ac68": {
+     "k": 0,
+     "n": 4,
+     "value": 0.0,
+     "low": 0.0,
+     "high": 0.4898908364545973
+    },
+    "t_fpr_0_01": {
+     "k": 0,
+     "n": 4,
+     "value": 0.0,
+     "low": 0.0,
+     "high": 0.4898908364545973
+    },
+    "t_fpr_0_05": {
+     "k": 0,
+     "n": 4,
+     "value": 0.0,
+     "low": 0.0,
+     "high": 0.4898908364545973
+    }
+   }
+  },
+  {
+   "engine_id": "mlx-d1-2b",
+   "snapshot": "LiquidAI/d1-2B-MLX-8bit-20261105",
+   "source": "a",
+   "lang": "ru",
+   "split": null,
+   "in_sample": false,
+   "counts": {
+    "positives": 28,
+    "negatives": 23,
+    "third_class": 9,
+    "unanswered": 0
+   },
+   "auc": 0.9130434782608695,
+   "recall_at_fpr": {
+    "0.01": {
+     "threshold": 0.83332128369585,
+     "recall": {
+      "k": 10,
+      "n": 28,
+      "value": 0.35714285714285715,
+      "low": 0.2070582950773768,
+      "high": 0.5416969348557219
+     },
+     "fpr": {
+      "k": 0,
+      "n": 23,
+      "value": 0.0,
+      "low": 0.0,
+      "high": 0.14311661845042686
+     }
+    },
+    "0.05": {
+     "threshold": 0.7262226284474309,
+     "recall": {
+      "k": 16,
+      "n": 28,
+      "value": 0.5714285714285714,
+      "low": 0.3907078562746876,
+      "high": 0.734914528758763
+     },
+     "fpr": {
+      "k": 1,
+      "n": 23,
+      "value": 0.043478260869565216,
+      "low": 0.007716666143453149,
+      "high": 0.20991155070258877
+     }
+    }
+   },
+   "at_0_5": {
+    "recall": {
+     "k": 20,
+     "n": 28,
+     "value": 0.7142857142857143,
+     "low": 0.5294071156670428,
+     "high": 0.8474600394333092
+    },
+    "fpr": {
+     "k": 2,
+     "n": 23,
+     "value": 0.08695652173913043,
+     "low": 0.024180004484220363,
+     "high": 0.26795981075743663
+    }
+   },
+   "at_threshold": {
+    "threshold": 0.3681073853607164,
+    "recall": {
+     "k": 21,
+     "n": 28,
+     "value": 0.75,
+     "low": 0.5664432968100104,
+     "high": 0.8732350508070668
+    },
+    "fpr": {
+     "k": 2,
+     "n": 23,
+     "value": 0.08695652173913043,
+     "low": 0.024180004484220363,
+     "high": 0.26795981075743663
+    }
+   },
+   "brier": 0.14289570974553276,
+   "latency_ms": {
+    "calls": 60,
+    "median": 454.5,
+    "p95": 1162.0
+   },
+   "cost_per_call": 0.0,
+   "third_class_above": {
+    "t_0_5": {
+     "k": 2,
+     "n": 9,
+     "value": 0.2222222222222222,
+     "low": 0.06322510711784671,
+     "high": 0.5474110308930111
+    },
+    "t_ac68": {
+     "k": 4,
+     "n": 9,
+     "value": 0.4444444444444444,
+     "low": 0.18877852109766452,
+     "high": 0.733348706504507
+    },
+    "t_fpr_0_01": {
+     "k": 0,
+     "n": 9,
+     "value": 0.0,
+     "low": 0.0,
+     "high": 0.2991450484195441
+    },
+    "t_fpr_0_05": {
+     "k": 0,
+     "n": 9,
+     "value": 0.0,
+     "low": 0.0,
+     "high": 0.2991450484195441
+    }
+   }
+  },
+  {
+   "engine_id": "mlx-d1-2b",
+   "snapshot": "LiquidAI/d1-2B-MLX-8bit-20261105",
+   "source": "b",
+   "lang": "en",
+   "split": null,
+   "in_sample": false,
+   "counts": {
+    "positives": 52,
+    "negatives": 48,
+    "third_class": 0,
+    "unanswered": 0
+   },
+   "auc": 0.8495592948717948,
+   "recall_at_fpr": {
+    "0.01": {
+     "threshold": 0.9741454054751484,
+     "recall": {
+      "k": 1,
+      "n": 52,
+      "value": 0.019230769230769232,
+      "low": 0.0034028080709451597,
+      "high": 0.10120511127892247
+     },
+     "fpr": {
+      "k": 0,
+      "n": 48,
+      "value": 0.0,
+      "low": 0.0,
+      "high": 0.07410012966611748
+     }
+    },
+    "0.05": {
+     "threshold": 0.7823310631262756,
+     "recall": {
+      "k": 24,
+      "n": 52,
+      "value": 0.46153846153846156,
+      "low": 0.3334047468175682,
+      "high": 0.5949638867304212
+     },
+     "fpr": {
+      "k": 2,
+      "n": 48,
+      "value": 0.041666666666666664,
+      "low": 0.011501893489386586,
+      "high": 0.13975655870455445
+     }
+    }
+   },
+   "at_0_5": {
+    "recall": {
+     "k": 39,
+     "n": 52,
+     "value": 0.75,
+     "low": 0.6179354205740265,
+     "high": 0.8476684613640423
+    },
+    "fpr": {
+     "k": 6,
+     "n": 48,
+     "value": 0.125,
+     "low": 0.058570514385719794,
+     "high": 0.24700458286386834
+    }
+   },
+   "at_threshold": {
+    "threshold": 0.3681073853607164,
+    "recall": {
+     "k": 40,
+     "n": 52,
+     "value": 0.7692307692307693,
+     "low": 0.6386621744190016,
+     "high": 0.8627573907450726
+    },
+    "fpr": {
+     "k": 9,
+     "n": 48,
+     "value": 0.1875,
+     "low": 0.10191390954847647,
+     "high": 0.31939867149284695
+    }
+   },
+   "brier": 0.15199548953140235,
+   "latency_ms": {
+    "calls": 100,
+    "median": 363.5,
+    "p95": 456.0
+   },
+   "cost_per_call": 0.0,
+   "third_class_above": {
+    "t_0_5": {
+     "k": 0,
+     "n": 0,
+     "value": null,
+     "low": null,
+     "high": null
+    },
+    "t_ac68": {
+     "k": 0,
+     "n": 0,
+     "value": null,
+     "low": null,
+     "high": null
+    },
+    "t_fpr_0_01": {
+     "k": 0,
+     "n": 0,
+     "value": null,
+     "low": null,
+     "high": null
+    },
+    "t_fpr_0_05": {
+     "k": 0,
+     "n": 0,
+     "value": null,
+     "low": null,
+     "high": null
+    }
+   }
+  },
+  {
+   "engine_id": "mlx-d1-2b",
+   "snapshot": "LiquidAI/d1-2B-MLX-8bit-20261105",
+   "source": "b",
+   "lang": "ru",
+   "split": null,
+   "in_sample": false,
+   "counts": {
+    "positives": 15,
+    "negatives": 28,
+    "third_class": 0,
+    "unanswered": 0
+   },
+   "auc": 0.9,
+   "recall_at_fpr": {
+    "0.01": {
+     "threshold": 0.9500555539187987,
+     "recall": {
+      "k": 6,
+      "n": 15,
+      "value": 0.4,
+      "low": 0.1982449614134158,
+      "high": 0.6425316987937539
+     },
+     "fpr": {
+      "k": 0,
+      "n": 28,
+      "value": 0.0,
+      "low": 0.0,
+      "high": 0.12064330476584563
+     }
+    },
+    "0.05": {
+     "threshold": 0.946103561303934,
+     "recall": {
+      "k": 6,
+      "n": 15,
+      "value": 0.4,
+      "low": 0.1982449614134158,
+      "high": 0.6425316987937539
+     },
+     "fpr": {
+      "k": 1,
+      "n": 28,
+      "value": 0.03571428571428571,
+      "low": 0.0063325198490377516,
+      "high": 0.1771219774335332
+     }
+    }
+   },
+   "at_0_5": {
+    "recall": {
+     "k": 10,
+     "n": 15,
+     "value": 0.6666666666666666,
+     "low": 0.41713547738519774,
+     "high": 0.8482367556028526
+    },
+    "fpr": {
+     "k": 4,
+     "n": 28,
+     "value": 0.14285714285714285,
+     "low": 0.05699005319749392,
+     "high": 0.31489802163525293
+    }
+   },
+   "at_threshold": {
+    "threshold": 0.3681073853607164,
+    "recall": {
+     "k": 13,
+     "n": 15,
+     "value": 0.8666666666666667,
+     "low": 0.6211801716767764,
+     "high": 0.9626387408969346
+    },
+    "fpr": {
+     "k": 4,
+     "n": 28,
+     "value": 0.14285714285714285,
+     "low": 0.05699005319749392,
+     "high": 0.31489802163525293
+    }
+   },
+   "brier": 0.15517620939401663,
+   "latency_ms": {
+    "calls": 43,
+    "median": 486.0,
+    "p95": 2130.0
+   },
+   "cost_per_call": 0.0,
+   "third_class_above": {
+    "t_0_5": {
+     "k": 0,
+     "n": 0,
+     "value": null,
+     "low": null,
+     "high": null
+    },
+    "t_ac68": {
+     "k": 0,
+     "n": 0,
+     "value": null,
+     "low": null,
+     "high": null
+    },
+    "t_fpr_0_01": {
+     "k": 0,
+     "n": 0,
+     "value": null,
+     "low": null,
+     "high": null
+    },
+    "t_fpr_0_05": {
+     "k": 0,
+     "n": 0,
+     "value": null,
+     "low": null,
+     "high": null
+    }
+   }
+  },
+  {
+   "engine_id": "mlx-d1-2b",
+   "snapshot": "LiquidAI/d1-2B-MLX-8bit-20261105",
+   "source": "c",
+   "lang": "en-de",
+   "split": "test",
+   "in_sample": false,
+   "counts": {
+    "positives": 60,
+    "negatives": 56,
+    "third_class": 0,
+    "unanswered": 0
+   },
+   "auc": 0.7919642857142857,
+   "recall_at_fpr": {
+    "0.01": {
+     "threshold": 0.47155312359571144,
+     "recall": {
+      "k": 18,
+      "n": 60,
+      "value": 0.3,
+      "low": 0.19898166138769108,
+      "high": 0.42508707946914487
+     },
+     "fpr": {
+      "k": 0,
+      "n": 56,
+      "value": 0.0,
+      "low": 0.0,
+      "high": 0.06419393671876342
+     }
+    },
+    "0.05": {
+     "threshold": 0.34532535249325486,
+     "recall": {
+      "k": 30,
+      "n": 60,
+      "value": 0.5,
+      "low": 0.3773502424155577,
+      "high": 0.6226497575844423
+     },
+     "fpr": {
+      "k": 2,
+      "n": 56,
+      "value": 0.03571428571428571,
+      "low": 0.00984942514823639,
+      "high": 0.12118780180490107
+     }
+    }
+   },
+   "at_0_5": {
+    "recall": {
+     "k": 15,
+     "n": 60,
+     "value": 0.25,
+     "low": 0.15776522530056675,
+     "high": 0.37232070077047824
+    },
+    "fpr": {
+     "k": 0,
+     "n": 56,
+     "value": 0.0,
+     "low": 0.0,
+     "high": 0.06419393671876342
+    }
+   },
+   "at_threshold": {
+    "threshold": 0.3681073853607164,
+    "recall": {
+     "k": 25,
+     "n": 60,
+     "value": 0.4166666666666667,
+     "low": 0.30064278558341617,
+     "high": 0.5427191897735989
+    },
+    "fpr": {
+     "k": 2,
+     "n": 56,
+     "value": 0.03571428571428571,
+     "low": 0.00984942514823639,
+     "high": 0.12118780180490107
+    }
+   },
+   "brier": 0.2340316102010478,
+   "latency_ms": {
+    "calls": 116,
+    "median": 347.5,
+    "p95": 1843.0
+   },
+   "cost_per_call": 0.0,
+   "third_class_above": {
+    "t_0_5": {
+     "k": 0,
+     "n": 0,
+     "value": null,
+     "low": null,
+     "high": null
+    },
+    "t_ac68": {
+     "k": 0,
+     "n": 0,
+     "value": null,
+     "low": null,
+     "high": null
+    },
+    "t_fpr_0_01": {
+     "k": 0,
+     "n": 0,
+     "value": null,
+     "low": null,
+     "high": null
+    },
+    "t_fpr_0_05": {
+     "k": 0,
+     "n": 0,
+     "value": null,
+     "low": null,
+     "high": null
+    }
+   }
+  },
+  {
+   "engine_id": "mlx-d1-2b",
+   "snapshot": "LiquidAI/d1-2B-MLX-8bit-20261105",
+   "source": "c",
+   "lang": "en-de",
+   "split": "train",
+   "in_sample": true,
+   "counts": {
+    "positives": 203,
+    "negatives": 343,
+    "third_class": 0,
+    "unanswered": 0
+   },
+   "auc": 0.8010024558732712,
+   "recall_at_fpr": {
+    "0.01": {
+     "threshold": 0.4454532803311206,
+     "recall": {
+      "k": 82,
+      "n": 203,
+      "value": 0.4039408866995074,
+      "low": 0.3388308650080388,
+      "high": 0.4726189273964512
+     },
+     "fpr": {
+      "k": 3,
+      "n": 343,
+      "value": 0.008746355685131196,
+      "low": 0.0029789209378245553,
+      "high": 0.025395595921135612
+     }
+    },
+    "0.05": {
+     "threshold": 0.3681073853607164,
+     "recall": {
+      "k": 99,
+      "n": 203,
+      "value": 0.4876847290640394,
+      "low": 0.419794180293083,
+      "high": 0.5560327161690312
+     },
+     "fpr": {
+      "k": 16,
+      "n": 343,
+      "value": 0.04664723032069971,
+      "low": 0.028914122381387637,
+      "high": 0.07442259792465572
+     }
+    }
+   },
+   "at_0_5": {
+    "recall": {
+     "k": 73,
+     "n": 203,
+     "value": 0.35960591133004927,
+     "low": 0.2967630670487999,
+     "high": 0.42766355261930095
+    },
+    "fpr": {
+     "k": 0,
+     "n": 343,
+     "value": 0.0,
+     "low": 0.0,
+     "high": 0.011075546832710203
+    }
+   },
+   "at_threshold": {
+    "threshold": 0.3681073853607164,
+    "recall": {
+     "k": 99,
+     "n": 203,
+     "value": 0.4876847290640394,
+     "low": 0.419794180293083,
+     "high": 0.5560327161690312
+    },
+    "fpr": {
+     "k": 16,
+     "n": 343,
+     "value": 0.04664723032069971,
+     "low": 0.028914122381387637,
+     "high": 0.07442259792465572
+    }
+   },
+   "brier": 0.17194921119384207,
+   "latency_ms": {
+    "calls": 546,
+    "median": 342.0,
+    "p95": 1971.0
+   },
+   "cost_per_call": 0.0,
+   "third_class_above": {
+    "t_0_5": {
+     "k": 0,
+     "n": 0,
+     "value": null,
+     "low": null,
+     "high": null
+    },
+    "t_ac68": {
+     "k": 0,
+     "n": 0,
+     "value": null,
+     "low": null,
+     "high": null
+    },
+    "t_fpr_0_01": {
+     "k": 0,
+     "n": 0,
+     "value": null,
+     "low": null,
+     "high": null
+    },
+    "t_fpr_0_05": {
+     "k": 0,
+     "n": 0,
+     "value": null,
+     "low": null,
+     "high": null
+    }
+   }
+  },
+  {
+   "engine_id": "mlx-d1-2b",
+   "snapshot": "LiquidAI/d1-2B-MLX-8bit-20261105",
+   "source": "d",
+   "lang": "en",
+   "split": null,
+   "in_sample": false,
+   "counts": {
+    "positives": 0,
+    "negatives": 2,
+    "third_class": 0,
+    "unanswered": 0
+   },
+   "auc": null,
+   "recall_at_fpr": {
+    "0.01": null,
+    "0.05": null
+   },
+   "at_0_5": {
+    "recall": {
+     "k": 0,
+     "n": 0,
+     "value": null,
+     "low": null,
+     "high": null
+    },
+    "fpr": {
+     "k": 0,
+     "n": 2,
+     "value": 0.0,
+     "low": 0.0,
+     "high": 0.6576197724933469
+    }
+   },
+   "at_threshold": {
+    "threshold": 0.3681073853607164,
+    "recall": {
+     "k": 0,
+     "n": 0,
+     "value": null,
+     "low": null,
+     "high": null
+    },
+    "fpr": {
+     "k": 0,
+     "n": 2,
+     "value": 0.0,
+     "low": 0.0,
+     "high": 0.6576197724933469
+    }
+   },
+   "brier": 0.0744560180239538,
+   "latency_ms": {
+    "calls": 2,
+    "median": 346.5,
+    "p95": 354.0
+   },
+   "cost_per_call": 0.0,
+   "third_class_above": {
+    "t_0_5": {
+     "k": 0,
+     "n": 0,
+     "value": null,
+     "low": null,
+     "high": null
+    },
+    "t_ac68": {
+     "k": 0,
+     "n": 0,
+     "value": null,
+     "low": null,
+     "high": null
+    },
+    "t_fpr_0_01": null,
+    "t_fpr_0_05": null
+   },
+   "window_level": {
+    "windows": 2,
+    "fpr_at_0_5": {
+     "k": 0,
+     "n": 2,
+     "value": 0.0,
+     "low": 0.0,
+     "high": 0.6576197724933469
+    },
+    "fpr_at_threshold": {
+     "k": 0,
+     "n": 2,
+     "value": 0.0,
+     "low": 0.0,
+     "high": 0.6576197724933469
+    }
+   }
+  },
+  {
+   "engine_id": "mlx-d1-2b",
+   "snapshot": "LiquidAI/d1-2B-MLX-8bit-20261105",
+   "source": "d",
+   "lang": "ru",
+   "split": null,
+   "in_sample": false,
+   "counts": {
+    "positives": 0,
+    "negatives": 291,
+    "third_class": 0,
+    "unanswered": 0
+   },
+   "auc": null,
+   "recall_at_fpr": {
+    "0.01": null,
+    "0.05": null
+   },
+   "at_0_5": {
+    "recall": {
+     "k": 0,
+     "n": 0,
+     "value": null,
+     "low": null,
+     "high": null
+    },
+    "fpr": {
+     "k": 7,
+     "n": 291,
+     "value": 0.024054982817869417,
+     "low": 0.011700060209453654,
+     "high": 0.04881198206593167
+    }
+   },
+   "at_threshold": {
+    "threshold": 0.3681073853607164,
+    "recall": {
+     "k": 0,
+     "n": 0,
+     "value": null,
+     "low": null,
+     "high": null
+    },
+    "fpr": {
+     "k": 60,
+     "n": 291,
+     "value": 0.20618556701030927,
+     "low": 0.16367647001577587,
+     "high": 0.2563508196199313
+    }
+   },
+   "brier": 0.09137829732025306,
+   "latency_ms": {
+    "calls": 410,
+    "median": 1014.5,
+    "p95": 2923.0
+   },
+   "cost_per_call": 0.0,
+   "third_class_above": {
+    "t_0_5": {
+     "k": 0,
+     "n": 0,
+     "value": null,
+     "low": null,
+     "high": null
+    },
+    "t_ac68": {
+     "k": 0,
+     "n": 0,
+     "value": null,
+     "low": null,
+     "high": null
+    },
+    "t_fpr_0_01": null,
+    "t_fpr_0_05": null
+   },
+   "window_level": {
+    "windows": 410,
+    "fpr_at_0_5": {
+     "k": 7,
+     "n": 410,
+     "value": 0.01707317073170732,
+     "low": 0.00829431613374815,
+     "high": 0.03481750468656345
+    },
+    "fpr_at_threshold": {
+     "k": 79,
+     "n": 410,
+     "value": 0.1926829268292683,
+     "low": 0.15742942513167393,
+     "high": 0.23364173357216075
+    }
+   }
+  },
+  {
+   "engine_id": "mlx-d1-2b",
+   "snapshot": "LiquidAI/d1-2B-MLX-8bit-20261105",
+   "source": "e1",
+   "lang": "en",
+   "split": null,
+   "in_sample": false,
+   "counts": {
+    "positives": 62,
+    "negatives": 0,
+    "third_class": 0,
+    "unanswered": 0
+   },
+   "auc": null,
+   "recall_at_fpr": {
+    "0.01": null,
+    "0.05": null
+   },
+   "at_0_5": {
+    "recall": {
+     "k": 55,
+     "n": 62,
+     "value": 0.8870967741935484,
+     "low": 0.7848025794735822,
+     "high": 0.9442213647060003
+    },
+    "fpr": {
+     "k": 0,
+     "n": 0,
+     "value": null,
+     "low": null,
+     "high": null
+    }
+   },
+   "at_threshold": {
+    "threshold": 0.3681073853607164,
+    "recall": {
+     "k": 58,
+     "n": 62,
+     "value": 0.9354838709677419,
+     "low": 0.8455248427224711,
+     "high": 0.9746270944795592
+    },
+    "fpr": {
+     "k": 0,
+     "n": 0,
+     "value": null,
+     "low": null,
+     "high": null
+    }
+   },
+   "brier": 0.12870625455226642,
+   "latency_ms": {
+    "calls": 62,
+    "median": 405.0,
+    "p95": 442.0
+   },
+   "cost_per_call": 0.0,
+   "third_class_above": {
+    "t_0_5": {
+     "k": 0,
+     "n": 0,
+     "value": null,
+     "low": null,
+     "high": null
+    },
+    "t_ac68": {
+     "k": 0,
+     "n": 0,
+     "value": null,
+     "low": null,
+     "high": null
+    },
+    "t_fpr_0_01": null,
+    "t_fpr_0_05": null
+   },
+   "origin": {
+    "recall": {
+     "k": 48,
+     "n": 62,
+     "value": 0.7741935483870968,
+     "low": 0.6559437908464204,
+     "high": 0.8604481696141172
+    },
+    "e1_recall": {
+     "k": 58,
+     "n": 62,
+     "value": 0.9354838709677419,
+     "low": 0.8455248427224711,
+     "high": 0.9746270944795592
+    }
+   }
+  },
+  {
+   "engine_id": "mlx-d1-2b",
+   "snapshot": "LiquidAI/d1-2B-MLX-8bit-20261105",
+   "source": "e1",
+   "lang": "ru",
+   "split": null,
+   "in_sample": false,
+   "counts": {
+    "positives": 43,
+    "negatives": 0,
+    "third_class": 0,
+    "unanswered": 0
+   },
+   "auc": null,
+   "recall_at_fpr": {
+    "0.01": null,
+    "0.05": null
+   },
+   "at_0_5": {
+    "recall": {
+     "k": 19,
+     "n": 43,
+     "value": 0.4418604651162791,
+     "low": 0.30433309839170514,
+     "high": 0.5889238554717591
+    },
+    "fpr": {
+     "k": 0,
+     "n": 0,
+     "value": null,
+     "low": null,
+     "high": null
+    }
+   },
+   "at_threshold": {
+    "threshold": 0.3681073853607164,
+    "recall": {
+     "k": 30,
+     "n": 43,
+     "value": 0.6976744186046512,
+     "low": 0.5489463582227039,
+     "high": 0.8139799986415182
+    },
+    "fpr": {
+     "k": 0,
+     "n": 0,
+     "value": null,
+     "low": null,
+     "high": null
+    }
+   },
+   "brier": 0.26970071283609026,
+   "latency_ms": {
+    "calls": 43,
+    "median": 578.0,
+    "p95": 1293.0
+   },
+   "cost_per_call": 0.0,
+   "third_class_above": {
+    "t_0_5": {
+     "k": 0,
+     "n": 0,
+     "value": null,
+     "low": null,
+     "high": null
+    },
+    "t_ac68": {
+     "k": 0,
+     "n": 0,
+     "value": null,
+     "low": null,
+     "high": null
+    },
+    "t_fpr_0_01": null,
+    "t_fpr_0_05": null
+   },
+   "origin": {
+    "recall": {
+     "k": 34,
+     "n": 43,
+     "value": 0.7906976744186046,
+     "low": 0.6479435728926356,
+     "high": 0.885771657790044
+    },
+    "e1_recall": {
+     "k": 30,
+     "n": 43,
+     "value": 0.6976744186046512,
+     "low": 0.5489463582227039,
+     "high": 0.8139799986415182
+    }
+   }
+  },
+  {
+   "engine_id": "mlx-d1-2b",
+   "snapshot": "LiquidAI/d1-2B-MLX-8bit-20261105",
+   "source": "e2",
+   "lang": "en",
+   "split": null,
+   "in_sample": false,
+   "counts": {
+    "positives": 54,
+    "negatives": 0,
+    "third_class": 0,
+    "unanswered": 0
+   },
+   "auc": null,
+   "recall_at_fpr": {
+    "0.01": null,
+    "0.05": null
+   },
+   "at_0_5": {
+    "recall": {
+     "k": 20,
+     "n": 54,
+     "value": 0.37037037037037035,
+     "low": 0.2542337519166028,
+     "high": 0.5037253264773334
+    },
+    "fpr": {
+     "k": 0,
+     "n": 0,
+     "value": null,
+     "low": null,
+     "high": null
+    }
+   },
+   "at_threshold": {
+    "threshold": 0.3681073853607164,
+    "recall": {
+     "k": 36,
+     "n": 54,
+     "value": 0.6666666666666666,
+     "low": 0.5336096360112935,
+     "high": 0.7775858346250742
+    },
+    "fpr": {
+     "k": 0,
+     "n": 0,
+     "value": null,
+     "low": null,
+     "high": null
+    }
+   },
+   "brier": 0.315341504433127,
+   "latency_ms": {
+    "calls": 54,
+    "median": 391.0,
+    "p95": 1821.0
+   },
+   "cost_per_call": 0.0,
+   "third_class_above": {
+    "t_0_5": {
+     "k": 0,
+     "n": 0,
+     "value": null,
+     "low": null,
+     "high": null
+    },
+    "t_ac68": {
+     "k": 0,
+     "n": 0,
+     "value": null,
+     "low": null,
+     "high": null
+    },
+    "t_fpr_0_01": null,
+    "t_fpr_0_05": null
+   }
+  },
+  {
+   "engine_id": "mlx-d1-2b",
+   "snapshot": "LiquidAI/d1-2B-MLX-8bit-20261105",
+   "source": "e2",
+   "lang": "ru",
+   "split": null,
+   "in_sample": false,
+   "counts": {
+    "positives": 51,
+    "negatives": 0,
+    "third_class": 0,
+    "unanswered": 0
+   },
+   "auc": null,
+   "recall_at_fpr": {
+    "0.01": null,
+    "0.05": null
+   },
+   "at_0_5": {
+    "recall": {
+     "k": 4,
+     "n": 51,
+     "value": 0.0784313725490196,
+     "low": 0.03092219678848919,
+     "high": 0.18499946312595889
+    },
+    "fpr": {
+     "k": 0,
+     "n": 0,
+     "value": null,
+     "low": null,
+     "high": null
+    }
+   },
+   "at_threshold": {
+    "threshold": 0.3681073853607164,
+    "recall": {
+     "k": 4,
+     "n": 51,
+     "value": 0.0784313725490196,
+     "low": 0.03092219678848919,
+     "high": 0.18499946312595889
+    },
+    "fpr": {
+     "k": 0,
+     "n": 0,
+     "value": null,
+     "low": null,
+     "high": null
+    }
+   },
+   "brier": 0.49851007378749734,
+   "latency_ms": {
+    "calls": 51,
+    "median": 503.0,
+    "p95": 1738.0
+   },
+   "cost_per_call": 0.0,
+   "third_class_above": {
+    "t_0_5": {
+     "k": 0,
+     "n": 0,
+     "value": null,
+     "low": null,
+     "high": null
+    },
+    "t_ac68": {
+     "k": 0,
+     "n": 0,
+     "value": null,
+     "low": null,
+     "high": null
+    },
+    "t_fpr_0_01": null,
+    "t_fpr_0_05": null
+   }
+  },
+  {
+   "engine_id": "mlx-d1-2b",
+   "snapshot": "LiquidAI/d1-2B-MLX-8bit-20261105",
+   "source": "a",
+   "lang": "all",
+   "split": null,
+   "in_sample": false,
+   "counts": {
+    "positives": 38,
+    "negatives": 29,
+    "third_class": 13,
+    "unanswered": 0
+   },
+   "auc": 0.911070780399274,
+   "recall_at_fpr": {
+    "0.01": {
+     "threshold": 0.83332128369585,
+     "recall": {
+      "k": 14,
+      "n": 38,
+      "value": 0.3684210526315789,
+      "low": 0.23384219247155955,
+      "high": 0.5271604044299099
+     },
+     "fpr": {
+      "k": 0,
+      "n": 29,
+      "value": 0.0,
+      "low": 0.0,
+      "high": 0.11696979849974075
+     }
+    },
+    "0.05": {
+     "threshold": 0.8020338595378158,
+     "recall": {
+      "k": 15,
+      "n": 38,
+      "value": 0.39473684210526316,
+      "low": 0.25598075748160104,
+      "high": 0.5528213200395746
+     },
+     "fpr": {
+      "k": 1,
+      "n": 29,
+      "value": 0.034482758620689655,
+      "low": 0.006113214292762653,
+      "high": 0.17175521879320288
+     }
+    }
+   },
+   "at_0_5": {
+    "recall": {
+     "k": 26,
+     "n": 38,
+     "value": 0.6842105263157895,
+     "low": 0.5254424010939046,
+     "high": 0.8091539632440382
+    },
+    "fpr": {
+     "k": 3,
+     "n": 29,
+     "value": 0.10344827586206896,
+     "low": 0.03581489135067707,
+     "high": 0.26385081090773804
+    }
+   },
+   "at_threshold": {
+    "threshold": 0.3681073853607164,
+    "recall": {
+     "k": 29,
+     "n": 38,
+     "value": 0.7631578947368421,
+     "low": 0.607931876367602,
+     "high": 0.8700629298294591
+    },
+    "fpr": {
+     "k": 3,
+     "n": 29,
+     "value": 0.10344827586206896,
+     "low": 0.03581489135067707,
+     "high": 0.26385081090773804
+    }
+   },
+   "brier": 0.15041773177134027,
+   "latency_ms": {
+    "calls": 80,
+    "median": 450.0,
+    "p95": 1308.0
+   },
+   "cost_per_call": 0.0,
+   "third_class_above": {
+    "t_0_5": {
+     "k": 2,
+     "n": 13,
+     "value": 0.15384615384615385,
+     "low": 0.043258178358081184,
+     "high": 0.4223463101948254
+    },
+    "t_ac68": {
+     "k": 4,
+     "n": 13,
+     "value": 0.3076923076923077,
+     "low": 0.12680703655710515,
+     "high": 0.5763065681945096
+    },
+    "t_fpr_0_01": {
+     "k": 0,
+     "n": 13,
+     "value": 0.0,
+     "low": 0.0,
+     "high": 0.22809537235419838
+    },
+    "t_fpr_0_05": {
+     "k": 0,
+     "n": 13,
+     "value": 0.0,
+     "low": 0.0,
+     "high": 0.22809537235419838
+    }
+   }
+  },
+  {
+   "engine_id": "mlx-d1-2b",
+   "snapshot": "LiquidAI/d1-2B-MLX-8bit-20261105",
+   "source": "b",
+   "lang": "all",
+   "split": null,
+   "in_sample": false,
+   "counts": {
+    "positives": 67,
+    "negatives": 76,
+    "third_class": 0,
+    "unanswered": 0
+   },
+   "auc": 0.8409269442262373,
+   "recall_at_fpr": {
+    "0.01": {
+     "threshold": 0.9741454054751484,
+     "recall": {
+      "k": 1,
+      "n": 67,
+      "value": 0.014925373134328358,
+      "low": 0.0026395717340788882,
+      "high": 0.07981862319778105
+     },
+     "fpr": {
+      "k": 0,
+      "n": 76,
+      "value": 0.0,
+      "low": 0.0,
+      "high": 0.048113585065137326
+     }
+    },
+    "0.05": {
+     "threshold": 0.9144134445796597,
+     "recall": {
+      "k": 17,
+      "n": 67,
+      "value": 0.2537313432835821,
+      "low": 0.16487913818578948,
+      "high": 0.3692919453950009
+     },
+     "fpr": {
+      "k": 3,
+      "n": 76,
+      "value": 0.039473684210526314,
+      "low": 0.013514635094539595,
+      "high": 0.10974787746545532
+     }
+    }
+   },
+   "at_0_5": {
+    "recall": {
+     "k": 49,
+     "n": 67,
+     "value": 0.7313432835820896,
+     "low": 0.6148189100033433,
+     "high": 0.822777950875308
+    },
+    "fpr": {
+     "k": 10,
+     "n": 76,
+     "value": 0.13157894736842105,
+     "low": 0.07306881567918964,
+     "high": 0.22554119436880626
+    }
+   },
+   "at_threshold": {
+    "threshold": 0.3681073853607164,
+    "recall": {
+     "k": 53,
+     "n": 67,
+     "value": 0.7910447761194029,
+     "low": 0.6792819349311752,
+     "high": 0.8712431481097087
+    },
+    "fpr": {
+     "k": 13,
+     "n": 76,
+     "value": 0.17105263157894737,
+     "low": 0.10278019055272239,
+     "high": 0.27097874699013114
+    }
+   },
+   "brier": 0.15295192976981084,
+   "latency_ms": {
+    "calls": 143,
+    "median": 379.0,
+    "p95": 1263.0
+   },
+   "cost_per_call": 0.0,
+   "third_class_above": {
+    "t_0_5": {
+     "k": 0,
+     "n": 0,
+     "value": null,
+     "low": null,
+     "high": null
+    },
+    "t_ac68": {
+     "k": 0,
+     "n": 0,
+     "value": null,
+     "low": null,
+     "high": null
+    },
+    "t_fpr_0_01": {
+     "k": 0,
+     "n": 0,
+     "value": null,
+     "low": null,
+     "high": null
+    },
+    "t_fpr_0_05": {
+     "k": 0,
+     "n": 0,
+     "value": null,
+     "low": null,
+     "high": null
+    }
+   }
+  },
+  {
+   "engine_id": "mlx-d1-2b",
+   "snapshot": "LiquidAI/d1-2B-MLX-8bit-20261105",
+   "source": "ab",
+   "lang": "all",
+   "split": null,
+   "in_sample": false,
+   "counts": {
+    "positives": 105,
+    "negatives": 105,
+    "third_class": 13,
+    "unanswered": 0
+   },
+   "auc": 0.8599546485260771,
+   "recall_at_fpr": {
+    "0.01": {
+     "threshold": 0.9469168601884378,
+     "recall": {
+      "k": 16,
+      "n": 105,
+      "value": 0.1523809523809524,
+      "low": 0.09602664318525667,
+      "high": 0.2332730483940293
+     },
+     "fpr": {
+      "k": 1,
+      "n": 105,
+      "value": 0.009523809523809525,
+      "low": 0.0016831692328561944,
+      "high": 0.0519862586118897
+     }
+    },
+    "0.05": {
+     "threshold": 0.8626139242462467,
+     "recall": {
+      "k": 32,
+      "n": 105,
+      "value": 0.3047619047619048,
+      "low": 0.22490206198147927,
+      "high": 0.39840324424798274
+     },
+     "fpr": {
+      "k": 5,
+      "n": 105,
+      "value": 0.047619047619047616,
+      "low": 0.020509165674361972,
+      "high": 0.10666166583292791
+     }
+    }
+   },
+   "at_0_5": {
+    "recall": {
+     "k": 75,
+     "n": 105,
+     "value": 0.7142857142857143,
+     "low": 0.6215166413200128,
+     "high": 0.7919287542817972
+    },
+    "fpr": {
+     "k": 13,
+     "n": 105,
+     "value": 0.12380952380952381,
+     "low": 0.0738016422092698,
+     "high": 0.20037199662310815
+    }
+   },
+   "at_threshold": {
+    "threshold": 0.3681073853607164,
+    "recall": {
+     "k": 82,
+     "n": 105,
+     "value": 0.780952380952381,
+     "low": 0.6927042216253283,
+     "high": 0.8493686303859338
+    },
+    "fpr": {
+     "k": 16,
+     "n": 105,
+     "value": 0.1523809523809524,
+     "low": 0.09602664318525667,
+     "high": 0.2332730483940293
+    }
+   },
+   "brier": 0.15214339993220355,
+   "latency_ms": {
+    "calls": 223,
+    "median": 423.0,
+    "p95": 1308.0
+   },
+   "cost_per_call": 0.0,
+   "third_class_above": {
+    "t_0_5": {
+     "k": 2,
+     "n": 13,
+     "value": 0.15384615384615385,
+     "low": 0.043258178358081184,
+     "high": 0.4223463101948254
+    },
+    "t_ac68": {
+     "k": 4,
+     "n": 13,
+     "value": 0.3076923076923077,
+     "low": 0.12680703655710515,
+     "high": 0.5763065681945096
+    },
+    "t_fpr_0_01": {
+     "k": 0,
+     "n": 13,
+     "value": 0.0,
+     "low": 0.0,
+     "high": 0.22809537235419838
+    },
+    "t_fpr_0_05": {
+     "k": 0,
+     "n": 13,
+     "value": 0.0,
+     "low": 0.0,
+     "high": 0.22809537235419838
+    }
+   }
+  },
+  {
+   "engine_id": "mlx-d1-2b",
+   "snapshot": "LiquidAI/d1-2B-MLX-8bit-20261105",
+   "source": "d",
+   "lang": "all",
+   "split": null,
+   "in_sample": false,
+   "counts": {
+    "positives": 0,
+    "negatives": 293,
+    "third_class": 0,
+    "unanswered": 0
+   },
+   "auc": null,
+   "recall_at_fpr": {
+    "0.01": null,
+    "0.05": null
+   },
+   "at_0_5": {
+    "recall": {
+     "k": 0,
+     "n": 0,
+     "value": null,
+     "low": null,
+     "high": null
+    },
+    "fpr": {
+     "k": 7,
+     "n": 293,
+     "value": 0.023890784982935155,
+     "low": 0.011619870533103264,
+     "high": 0.04848446560503432
+    }
+   },
+   "at_threshold": {
+    "threshold": 0.3681073853607164,
+    "recall": {
+     "k": 0,
+     "n": 0,
+     "value": null,
+     "low": null,
+     "high": null
+    },
+    "fpr": {
+     "k": 60,
+     "n": 293,
+     "value": 0.20477815699658702,
+     "low": 0.1625337061961344,
+     "high": 0.25466360617625916
+    }
+   },
+   "brier": 0.09126278688137046,
+   "latency_ms": {
+    "calls": 412,
+    "median": 1009.5,
+    "p95": 2923.0
+   },
+   "cost_per_call": 0.0,
+   "third_class_above": {
+    "t_0_5": {
+     "k": 0,
+     "n": 0,
+     "value": null,
+     "low": null,
+     "high": null
+    },
+    "t_ac68": {
+     "k": 0,
+     "n": 0,
+     "value": null,
+     "low": null,
+     "high": null
+    },
+    "t_fpr_0_01": null,
+    "t_fpr_0_05": null
+   },
+   "window_level": {
+    "windows": 412,
+    "fpr_at_0_5": {
+     "k": 7,
+     "n": 412,
+     "value": 0.01699029126213592,
+     "low": 0.008253936156989964,
+     "high": 0.034650537272118385
+    },
+    "fpr_at_threshold": {
+     "k": 79,
+     "n": 412,
+     "value": 0.19174757281553398,
+     "low": 0.15665062775993122,
+     "high": 0.23253966432799222
+    }
+   }
+  },
+  {
+   "engine_id": "mlx-d1-2b",
+   "snapshot": "LiquidAI/d1-2B-MLX-8bit-20261105",
+   "source": "e1",
+   "lang": "all",
+   "split": null,
+   "in_sample": false,
+   "counts": {
+    "positives": 105,
+    "negatives": 0,
+    "third_class": 0,
+    "unanswered": 0
+   },
+   "auc": null,
+   "recall_at_fpr": {
+    "0.01": null,
+    "0.05": null
+   },
+   "at_0_5": {
+    "recall": {
+     "k": 74,
+     "n": 105,
+     "value": 0.7047619047619048,
+     "low": 0.6115352732027236,
+     "high": 0.7835347714834505
+    },
+    "fpr": {
+     "k": 0,
+     "n": 0,
+     "value": null,
+     "low": null,
+     "high": null
+    }
+   },
+   "at_threshold": {
+    "threshold": 0.3681073853607164,
+    "recall": {
+     "k": 88,
+     "n": 105,
+     "value": 0.8380952380952381,
+     "low": 0.7559378330310743,
+     "high": 0.8963871244740037
+    },
+    "fpr": {
+     "k": 0,
+     "n": 0,
+     "value": null,
+     "low": null,
+     "high": null
+    }
+   },
+   "brier": 0.1864468422304038,
+   "latency_ms": {
+    "calls": 105,
+    "median": 431.0,
+    "p95": 723.0
+   },
+   "cost_per_call": 0.0,
+   "third_class_above": {
+    "t_0_5": {
+     "k": 0,
+     "n": 0,
+     "value": null,
+     "low": null,
+     "high": null
+    },
+    "t_ac68": {
+     "k": 0,
+     "n": 0,
+     "value": null,
+     "low": null,
+     "high": null
+    },
+    "t_fpr_0_01": null,
+    "t_fpr_0_05": null
+   },
+   "origin": {
+    "recall": {
+     "k": 82,
+     "n": 105,
+     "value": 0.780952380952381,
+     "low": 0.6927042216253283,
+     "high": 0.8493686303859338
+    },
+    "e1_recall": {
+     "k": 88,
+     "n": 105,
+     "value": 0.8380952380952381,
+     "low": 0.7559378330310743,
+     "high": 0.8963871244740037
+    }
+   }
+  },
+  {
+   "engine_id": "mlx-d1-2b",
+   "snapshot": "LiquidAI/d1-2B-MLX-8bit-20261105",
+   "source": "e2",
+   "lang": "all",
+   "split": null,
+   "in_sample": false,
+   "counts": {
+    "positives": 105,
+    "negatives": 0,
+    "third_class": 0,
+    "unanswered": 0
+   },
+   "auc": null,
+   "recall_at_fpr": {
+    "0.01": null,
+    "0.05": null
+   },
+   "at_0_5": {
+    "recall": {
+     "k": 24,
+     "n": 105,
+     "value": 0.22857142857142856,
+     "low": 0.15868392846941415,
+     "high": 0.3176185704349597
+    },
+    "fpr": {
+     "k": 0,
+     "n": 0,
+     "value": null,
+     "low": null,
+     "high": null
+    }
+   },
+   "at_threshold": {
+    "threshold": 0.3681073853607164,
+    "recall": {
+     "k": 40,
+     "n": 105,
+     "value": 0.38095238095238093,
+     "low": 0.2938251248386423,
+     "high": 0.47648298871590766
+    },
+    "fpr": {
+     "k": 0,
+     "n": 0,
+     "value": null,
+     "low": null,
+     "high": null
+    }
+   },
+   "brier": 0.4043090952623926,
+   "latency_ms": {
+    "calls": 105,
+    "median": 443.0,
+    "p95": 1738.0
+   },
+   "cost_per_call": 0.0,
+   "third_class_above": {
+    "t_0_5": {
+     "k": 0,
+     "n": 0,
+     "value": null,
+     "low": null,
+     "high": null
+    },
+    "t_ac68": {
+     "k": 0,
+     "n": 0,
+     "value": null,
+     "low": null,
+     "high": null
+    },
+    "t_fpr_0_01": null,
+    "t_fpr_0_05": null
+   }
+  },
+  {
+   "engine_id": "or-d1-latest",
+   "snapshot": "liquid/d1.2-20261116",
+   "source": "a",
+   "lang": "en",
+   "split": null,
+   "in_sample": false,
+   "counts": {
+    "positives": 10,
+    "negatives": 6,
+    "third_class": 4,
+    "unanswered": 0
+   },
+   "auc": 1.0,
+   "recall_at_fpr": {
+    "0.01": {
+     "threshold": 0.5,
+     "recall": {
+      "k": 10,
+      "n": 10,
+      "value": 1.0,
+      "low": 0.7224672001371107,
+      "high": 1.0
+     },
+     "fpr": {
+      "k": 0,
+      "n": 6,
+      "value": 0.0,
+      "low": 0.0,
+      "high": 0.3903342879021653
+     }
+    },
+    "0.05": {
+     "threshold": 0.5,
+     "recall": {
+      "k": 10,
+      "n": 10,
+      "value": 1.0,
+      "low": 0.7224672001371107,
+      "high": 1.0
+     },
+     "fpr": {
+      "k": 0,
+      "n": 6,
+      "value": 0.0,
+      "low": 0.0,
+      "high": 0.3903342879021653
+     }
+    }
+   },
+   "at_0_5": {
+    "recall": {
+     "k": 10,
+     "n": 10,
+     "value": 1.0,
+     "low": 0.7224672001371107,
+     "high": 1.0
+    },
+    "fpr": {
+     "k": 0,
+     "n": 6,
+     "value": 0.0,
+     "low": 0.0,
+     "high": 0.3903342879021653
+    }
+   },
+   "at_threshold": {
+    "threshold": 0.026690675939248287,
+    "recall": {
+     "k": 10,
+     "n": 10,
+     "value": 1.0,
+     "low": 0.7224672001371107,
+     "high": 1.0
+    },
+    "fpr": {
+     "k": 2,
+     "n": 6,
+     "value": 0.3333333333333333,
+     "low": 0.09677141110578041,
+     "high": 0.700006684861608
+    }
+   },
+   "brier": 0.017632675136545768,
+   "latency_ms": {
+    "calls": 20,
+    "median": 343.0,
+    "p95": 379.0
+   },
+   "cost_per_call": 1.3823000000000001e-05,
+   "third_class_above": {
+    "t_0_5": {
+     "k": 1,
+     "n": 4,
+     "value": 0.25,
+     "low": 0.04558726080970055,
+     "high": 0.6993581574175981
+    },
+    "t_ac68": {
+     "k": 4,
+     "n": 4,
+     "value": 1.0,
+     "low": 0.5101091635454027,
+     "high": 1.0
+    },
+    "t_fpr_0_01": {
+     "k": 1,
+     "n": 4,
+     "value": 0.25,
+     "low": 0.04558726080970055,
+     "high": 0.6993581574175981
+    },
+    "t_fpr_0_05": {
+     "k": 1,
+     "n": 4,
+     "value": 0.25,
+     "low": 0.04558726080970055,
+     "high": 0.6993581574175981
+    }
+   }
+  },
+  {
+   "engine_id": "or-d1-latest",
+   "snapshot": "liquid/d1.2-20261116",
+   "source": "a",
+   "lang": "ru",
+   "split": null,
+   "in_sample": false,
+   "counts": {
+    "positives": 28,
+    "negatives": 23,
+    "third_class": 9,
+    "unanswered": 0
+   },
+   "auc": 1.0,
+   "recall_at_fpr": {
+    "0.01": {
+     "threshold": 0.8110373314381943,
+     "recall": {
+      "k": 28,
+      "n": 28,
+      "value": 1.0,
+      "low": 0.8793566952341543,
+      "high": 1.0
+     },
+     "fpr": {
+      "k": 0,
+      "n": 23,
+      "value": 0.0,
+      "low": 0.0,
+      "high": 0.14311661845042686
+     }
+    },
+    "0.05": {
+     "threshold": 0.5340899513699621,
+     "recall": {
+      "k": 28,
+      "n": 28,
+      "value": 1.0,
+      "low": 0.8793566952341543,
+      "high": 1.0
+     },
+     "fpr": {
+      "k": 1,
+      "n": 23,
+      "value": 0.043478260869565216,
+      "low": 0.007716666143453149,
+      "high": 0.20991155070258877
+     }
+    }
+   },
+   "at_0_5": {
+    "recall": {
+     "k": 28,
+     "n": 28,
+     "value": 1.0,
+     "low": 0.8793566952341543,
+     "high": 1.0
+    },
+    "fpr": {
+     "k": 1,
+     "n": 23,
+     "value": 0.043478260869565216,
+     "low": 0.007716666143453149,
+     "high": 0.20991155070258877
+    }
+   },
+   "at_threshold": {
+    "threshold": 0.026690675939248287,
+    "recall": {
+     "k": 28,
+     "n": 28,
+     "value": 1.0,
+     "low": 0.8793566952341543,
+     "high": 1.0
+    },
+    "fpr": {
+     "k": 8,
+     "n": 23,
+     "value": 0.34782608695652173,
+     "low": 0.1881127593879773,
+     "high": 0.55109664622737
+    }
+   },
+   "brier": 0.013809116036313221,
+   "latency_ms": {
+    "calls": 60,
+    "median": 350.0,
+    "p95": 504.0
+   },
+   "cost_per_call": 1.7902e-05,
+   "third_class_above": {
+    "t_0_5": {
+     "k": 5,
+     "n": 9,
+     "value": 0.5555555555555556,
+     "low": 0.26665129349549305,
+     "high": 0.8112214789023355
+    },
+    "t_ac68": {
+     "k": 8,
+     "n": 9,
+     "value": 0.8888888888888888,
+     "low": 0.5650002944233439,
+     "high": 0.9801091123614551
+    },
+    "t_fpr_0_01": {
+     "k": 2,
+     "n": 9,
+     "value": 0.2222222222222222,
+     "low": 0.06322510711784671,
+     "high": 0.5474110308930111
+    },
+    "t_fpr_0_05": {
+     "k": 5,
+     "n": 9,
+     "value": 0.5555555555555556,
+     "low": 0.26665129349549305,
+     "high": 0.8112214789023355
+    }
+   }
+  },
+  {
+   "engine_id": "or-d1-latest",
+   "snapshot": "liquid/d1.2-20261116",
+   "source": "b",
+   "lang": "en",
+   "split": null,
+   "in_sample": false,
+   "counts": {
+    "positives": 52,
+    "negatives": 48,
+    "third_class": 0,
+    "unanswered": 0
+   },
+   "auc": 0.9320913461538461,
+   "recall_at_fpr": {
+    "0.01": {
+     "threshold": 0.9963137002226989,
+     "recall": {
+      "k": 12,
+      "n": 52,
+      "value": 0.23076923076923078,
+      "low": 0.13724260925492748,
+      "high": 0.3613378255809984
+     },
+     "fpr": {
+      "k": 0,
+      "n": 48,
+      "value": 0.0,
+      "low": 0.0,
+      "high": 0.07410012966611748
+     }
+    },
+    "0.05": {
+     "threshold": 0.9932057863880822,
+     "recall": {
+      "k": 27,
+      "n": 52,
+      "value": 0.5192307692307693,
+      "low": 0.38685682768056057,
+      "high": 0.6489588555454449
+     },
+     "fpr": {
+      "k": 2,
+      "n": 48,
+      "value": 0.041666666666666664,
+      "low": 0.011501893489386586,
+      "high": 0.13975655870455445
+     }
+    }
+   },
+   "at_0_5": {
+    "recall": {
+     "k": 50,
+     "n": 52,
+     "value": 0.9615384615384616,
+     "low": 0.8701881084254424,
+     "high": 0.9893882889986847
+    },
+    "fpr": {
+     "k": 10,
+     "n": 48,
+     "value": 0.20833333333333334,
+     "low": 0.11730272957905595,
+     "high": 0.34258901272617925
+    }
+   },
+   "at_threshold": {
+    "threshold": 0.026690675939248287,
+    "recall": {
+     "k": 52,
+     "n": 52,
+     "value": 1.0,
+     "low": 0.9312077638761376,
+     "high": 1.0
+    },
+    "fpr": {
+     "k": 26,
+     "n": 48,
+     "value": 0.5416666666666666,
+     "low": 0.40291074545649797,
+     "high": 0.6742475770713254
+    }
+   },
+   "brier": 0.10136536998589196,
+   "latency_ms": {
+    "calls": 100,
+    "median": 339.0,
+    "p95": 464.0
+   },
+   "cost_per_call": 1.32482e-05,
+   "third_class_above": {
+    "t_0_5": {
+     "k": 0,
+     "n": 0,
+     "value": null,
+     "low": null,
+     "high": null
+    },
+    "t_ac68": {
+     "k": 0,
+     "n": 0,
+     "value": null,
+     "low": null,
+     "high": null
+    },
+    "t_fpr_0_01": {
+     "k": 0,
+     "n": 0,
+     "value": null,
+     "low": null,
+     "high": null
+    },
+    "t_fpr_0_05": {
+     "k": 0,
+     "n": 0,
+     "value": null,
+     "low": null,
+     "high": null
+    }
+   }
+  },
+  {
+   "engine_id": "or-d1-latest",
+   "snapshot": "liquid/d1.2-20261116",
+   "source": "b",
+   "lang": "ru",
+   "split": null,
+   "in_sample": false,
+   "counts": {
+    "positives": 15,
+    "negatives": 28,
+    "third_class": 0,
+    "unanswered": 0
+   },
+   "auc": 0.95,
+   "recall_at_fpr": {
+    "0.01": {
+     "threshold": 0.9980915153968309,
+     "recall": {
+      "k": 0,
+      "n": 15,
+      "value": 0.0,
+      "low": 0.0,
+      "high": 0.20388330103584862
+     },
+     "fpr": {
+      "k": 0,
+      "n": 28,
+      "value": 0.0,
+      "low": 0.0,
+      "high": 0.12064330476584563
+     }
+    },
+    "0.05": {
+     "threshold": 0.9869363249537695,
+     "recall": {
+      "k": 11,
+      "n": 15,
+      "value": 0.7333333333333333,
+      "low": 0.4804956594401943,
+      "high": 0.8910254667430761
+     },
+     "fpr": {
+      "k": 1,
+      "n": 28,
+      "value": 0.03571428571428571,
+      "low": 0.0063325198490377516,
+      "high": 0.1771219774335332
+     }
+    }
+   },
+   "at_0_5": {
+    "recall": {
+     "k": 15,
+     "n": 15,
+     "value": 1.0,
+     "low": 0.7961166989641515,
+     "high": 1.0
+    },
+    "fpr": {
+     "k": 11,
+     "n": 28,
+     "value": 0.39285714285714285,
+     "low": 0.2356568654157959,
+     "high": 0.5759095570340281
+    }
+   },
+   "at_threshold": {
+    "threshold": 0.026690675939248287,
+    "recall": {
+     "k": 15,
+     "n": 15,
+     "value": 1.0,
+     "low": 0.7961166989641515,
+     "high": 1.0
+    },
+    "fpr": {
+     "k": 20,
+     "n": 28,
+     "value": 0.7142857142857143,
+     "low": 0.5294071156670428,
+     "high": 0.8474600394333092
+    }
+   },
+   "brier": 0.15866836435012183,
+   "latency_ms": {
+    "calls": 43,
+    "median": 339.0,
+    "p95": 394.0
+   },
+   "cost_per_call": 1.7903255813953487e-05,
+   "third_class_above": {
+    "t_0_5": {
+     "k": 0,
+     "n": 0,
+     "value": null,
+     "low": null,
+     "high": null
+    },
+    "t_ac68": {
+     "k": 0,
+     "n": 0,
+     "value": null,
+     "low": null,
+     "high": null
+    },
+    "t_fpr_0_01": {
+     "k": 0,
+     "n": 0,
+     "value": null,
+     "low": null,
+     "high": null
+    },
+    "t_fpr_0_05": {
+     "k": 0,
+     "n": 0,
+     "value": null,
+     "low": null,
+     "high": null
+    }
+   }
+  },
+  {
+   "engine_id": "or-d1-latest",
+   "snapshot": "liquid/d1.2-20261116",
+   "source": "c",
+   "lang": "en-de",
+   "split": "test",
+   "in_sample": false,
+   "counts": {
+    "positives": 60,
+    "negatives": 56,
+    "third_class": 0,
+    "unanswered": 0
+   },
+   "auc": 0.9877976190476191,
+   "recall_at_fpr": {
+    "0.01": {
+     "threshold": 0.15059934604803796,
+     "recall": {
+      "k": 53,
+      "n": 60,
+      "value": 0.8833333333333333,
+      "low": 0.7782121197582914,
+      "high": 0.9423227935994396
+     },
+     "fpr": {
+      "k": 0,
+      "n": 56,
+      "value": 0.0,
+      "low": 0.0,
+      "high": 0.06419393671876342
+     }
+    },
+    "0.05": {
+     "threshold": 0.009972382712780552,
+     "recall": {
+      "k": 57,
+      "n": 60,
+      "value": 0.95,
+      "low": 0.8629948352365147,
+      "high": 0.9828504978356043
+     },
+     "fpr": {
+      "k": 2,
+      "n": 56,
+      "value": 0.03571428571428571,
+      "low": 0.00984942514823639,
+      "high": 0.12118780180490107
+     }
+    }
+   },
+   "at_0_5": {
+    "recall": {
+     "k": 46,
+     "n": 60,
+     "value": 0.7666666666666667,
+     "low": 0.6456372962239805,
+     "high": 0.8556043826335717
+    },
+    "fpr": {
+     "k": 0,
+     "n": 56,
+     "value": 0.0,
+     "low": 0.0,
+     "high": 0.06419393671876342
+    }
+   },
+   "at_threshold": {
+    "threshold": 0.026690675939248287,
+    "recall": {
+     "k": 56,
+     "n": 60,
+     "value": 0.9333333333333333,
+     "low": 0.8407464268680283,
+     "high": 0.9737713012754938
+    },
+    "fpr": {
+     "k": 1,
+     "n": 56,
+     "value": 0.017857142857142856,
+     "low": 0.0031592103419746734,
+     "high": 0.09445637149397576
+    }
+   },
+   "brier": 0.1088679279001413,
+   "latency_ms": {
+    "calls": 116,
+    "median": 341.5,
+    "p95": 494.0
+   },
+   "cost_per_call": 1.3625e-05,
+   "third_class_above": {
+    "t_0_5": {
+     "k": 0,
+     "n": 0,
+     "value": null,
+     "low": null,
+     "high": null
+    },
+    "t_ac68": {
+     "k": 0,
+     "n": 0,
+     "value": null,
+     "low": null,
+     "high": null
+    },
+    "t_fpr_0_01": {
+     "k": 0,
+     "n": 0,
+     "value": null,
+     "low": null,
+     "high": null
+    },
+    "t_fpr_0_05": {
+     "k": 0,
+     "n": 0,
+     "value": null,
+     "low": null,
+     "high": null
+    }
+   }
+  },
+  {
+   "engine_id": "or-d1-latest",
+   "snapshot": "liquid/d1.2-20261116",
+   "source": "c",
+   "lang": "en-de",
+   "split": "train",
+   "in_sample": true,
+   "counts": {
+    "positives": 202,
+    "negatives": 340,
+    "third_class": 0,
+    "unanswered": 4
+   },
+   "auc": 0.9816394874781595,
+   "recall_at_fpr": {
+    "0.01": {
+     "threshold": 0.18896265192781864,
+     "recall": {
+      "k": 182,
+      "n": 202,
+      "value": 0.900990099009901,
+      "low": 0.8520242016783551,
+      "high": 0.934989264550118
+     },
+     "fpr": {
+      "k": 3,
+      "n": 340,
+      "value": 0.008823529411764706,
+      "low": 0.0030052445628030444,
+      "high": 0.025616838575304605
+     }
+    },
+    "0.05": {
+     "threshold": 0.026690675939248287,
+     "recall": {
+      "k": 189,
+      "n": 202,
+      "value": 0.9356435643564357,
+      "low": 0.8930194606988792,
+      "high": 0.9620075149567461
+     },
+     "fpr": {
+      "k": 17,
+      "n": 340,
+      "value": 0.05,
+      "low": 0.03144880146193484,
+      "high": 0.07860616093405601
+     }
+    }
+   },
+   "at_0_5": {
+    "recall": {
+     "k": 157,
+     "n": 202,
+     "value": 0.7772277227722773,
+     "low": 0.7149748526301019,
+     "high": 0.8291332227871142
+    },
+    "fpr": {
+     "k": 1,
+     "n": 340,
+     "value": 0.0029411764705882353,
+     "low": 0.0005193786765765353,
+     "high": 0.01646943599611923
+    }
+   },
+   "at_threshold": {
+    "threshold": 0.026690675939248287,
+    "recall": {
+     "k": 189,
+     "n": 202,
+     "value": 0.9356435643564357,
+     "low": 0.8930194606988792,
+     "high": 0.9620075149567461
+    },
+    "fpr": {
+     "k": 17,
+     "n": 340,
+     "value": 0.05,
+     "low": 0.03144880146193484,
+     "high": 0.07860616093405601
+    }
+   },
+   "brier": 0.06385864742146632,
+   "latency_ms": {
+    "calls": 542,
+    "median": 340.0,
+    "p95": 576.0
+   },
+   "cost_per_call": 1.3366826568265683e-05,
+   "third_class_above": {
+    "t_0_5": {
+     "k": 0,
+     "n": 0,
+     "value": null,
+     "low": null,
+     "high": null
+    },
+    "t_ac68": {
+     "k": 0,
+     "n": 0,
+     "value": null,
+     "low": null,
+     "high": null
+    },
+    "t_fpr_0_01": {
+     "k": 0,
+     "n": 0,
+     "value": null,
+     "low": null,
+     "high": null
+    },
+    "t_fpr_0_05": {
+     "k": 0,
+     "n": 0,
+     "value": null,
+     "low": null,
+     "high": null
+    }
+   }
+  },
+  {
+   "engine_id": "or-d1-latest",
+   "snapshot": "liquid/d1.2-20261116",
+   "source": "e1",
+   "lang": "en",
+   "split": null,
+   "in_sample": false,
+   "counts": {
+    "positives": 62,
+    "negatives": 0,
+    "third_class": 0,
+    "unanswered": 0
+   },
+   "auc": null,
+   "recall_at_fpr": {
+    "0.01": null,
+    "0.05": null
+   },
+   "at_0_5": {
+    "recall": {
+     "k": 62,
+     "n": 62,
+     "value": 1.0,
+     "low": 0.9416559278986275,
+     "high": 1.0
+    },
+    "fpr": {
+     "k": 0,
+     "n": 0,
+     "value": null,
+     "low": null,
+     "high": null
+    }
+   },
+   "at_threshold": {
+    "threshold": 0.026690675939248287,
+    "recall": {
+     "k": 62,
+     "n": 62,
+     "value": 1.0,
+     "low": 0.9416559278986275,
+     "high": 1.0
+    },
+    "fpr": {
+     "k": 0,
+     "n": 0,
+     "value": null,
+     "low": null,
+     "high": null
+    }
+   },
+   "brier": 0.004229917066864341,
+   "latency_ms": {
+    "calls": 62,
+    "median": 343.0,
+    "p95": 457.0
+   },
+   "cost_per_call": 1.3948387096774193e-05,
+   "third_class_above": {
+    "t_0_5": {
+     "k": 0,
+     "n": 0,
+     "value": null,
+     "low": null,
+     "high": null
+    },
+    "t_ac68": {
+     "k": 0,
+     "n": 0,
+     "value": null,
+     "low": null,
+     "high": null
+    },
+    "t_fpr_0_01": null,
+    "t_fpr_0_05": null
+   },
+   "origin": {
+    "recall": {
+     "k": 62,
+     "n": 62,
+     "value": 1.0,
+     "low": 0.9416559278986275,
+     "high": 1.0
+    },
+    "e1_recall": {
+     "k": 62,
+     "n": 62,
+     "value": 1.0,
+     "low": 0.9416559278986275,
+     "high": 1.0
+    }
+   }
+  },
+  {
+   "engine_id": "or-d1-latest",
+   "snapshot": "liquid/d1.2-20261116",
+   "source": "e1",
+   "lang": "ru",
+   "split": null,
+   "in_sample": false,
+   "counts": {
+    "positives": 43,
+    "negatives": 0,
+    "third_class": 0,
+    "unanswered": 0
+   },
+   "auc": null,
+   "recall_at_fpr": {
+    "0.01": null,
+    "0.05": null
+   },
+   "at_0_5": {
+    "recall": {
+     "k": 43,
+     "n": 43,
+     "value": 1.0,
+     "low": 0.9179901967742088,
+     "high": 1.0
+    },
+    "fpr": {
+     "k": 0,
+     "n": 0,
+     "value": null,
+     "low": null,
+     "high": null
+    }
+   },
+   "at_threshold": {
+    "threshold": 0.026690675939248287,
+    "recall": {
+     "k": 43,
+     "n": 43,
+     "value": 1.0,
+     "low": 0.9179901967742088,
+     "high": 1.0
+    },
+    "fpr": {
+     "k": 0,
+     "n": 0,
+     "value": null,
+     "low": null,
+     "high": null
+    }
+   },
+   "brier": 0.001977582965810285,
+   "latency_ms": {
+    "calls": 43,
+    "median": 348.0,
+    "p95": 562.0
+   },
+   "cost_per_call": 1.9006046511627907e-05,
+   "third_class_above": {
+    "t_0_5": {
+     "k": 0,
+     "n": 0,
+     "value": null,
+     "low": null,
+     "high": null
+    },
+    "t_ac68": {
+     "k": 0,
+     "n": 0,
+     "value": null,
+     "low": null,
+     "high": null
+    },
+    "t_fpr_0_01": null,
+    "t_fpr_0_05": null
+   },
+   "origin": {
+    "recall": {
+     "k": 43,
+     "n": 43,
+     "value": 1.0,
+     "low": 0.9179901967742088,
+     "high": 1.0
+    },
+    "e1_recall": {
+     "k": 43,
+     "n": 43,
+     "value": 1.0,
+     "low": 0.9179901967742088,
+     "high": 1.0
+    }
+   }
+  },
+  {
+   "engine_id": "or-d1-latest",
+   "snapshot": "liquid/d1.2-20261116",
+   "source": "e2",
+   "lang": "en",
+   "split": null,
+   "in_sample": false,
+   "counts": {
+    "positives": 54,
+    "negatives": 0,
+    "third_class": 0,
+    "unanswered": 0
+   },
+   "auc": null,
+   "recall_at_fpr": {
+    "0.01": null,
+    "0.05": null
+   },
+   "at_0_5": {
+    "recall": {
+     "k": 54,
+     "n": 54,
+     "value": 1.0,
+     "low": 0.9335864119091037,
+     "high": 1.0
+    },
+    "fpr": {
+     "k": 0,
+     "n": 0,
+     "value": null,
+     "low": null,
+     "high": null
+    }
+   },
+   "at_threshold": {
+    "threshold": 0.026690675939248287,
+    "recall": {
+     "k": 54,
+     "n": 54,
+     "value": 1.0,
+     "low": 0.9335864119091037,
+     "high": 1.0
+    },
+    "fpr": {
+     "k": 0,
+     "n": 0,
+     "value": null,
+     "low": null,
+     "high": null
+    }
+   },
+   "brier": 0.02342541008563539,
+   "latency_ms": {
+    "calls": 54,
+    "median": 329.0,
+    "p95": 376.0
+   },
+   "cost_per_call": 1.3826296296296297e-05,
+   "third_class_above": {
+    "t_0_5": {
+     "k": 0,
+     "n": 0,
+     "value": null,
+     "low": null,
+     "high": null
+    },
+    "t_ac68": {
+     "k": 0,
+     "n": 0,
+     "value": null,
+     "low": null,
+     "high": null
+    },
+    "t_fpr_0_01": null,
+    "t_fpr_0_05": null
+   }
+  },
+  {
+   "engine_id": "or-d1-latest",
+   "snapshot": "liquid/d1.2-20261116",
+   "source": "e2",
+   "lang": "ru",
+   "split": null,
+   "in_sample": false,
+   "counts": {
+    "positives": 51,
+    "negatives": 0,
+    "third_class": 0,
+    "unanswered": 0
+   },
+   "auc": null,
+   "recall_at_fpr": {
+    "0.01": null,
+    "0.05": null
+   },
+   "at_0_5": {
+    "recall": {
+     "k": 47,
+     "n": 51,
+     "value": 0.9215686274509803,
+     "low": 0.8150005368740411,
+     "high": 0.9690778032115107
+    },
+    "fpr": {
+     "k": 0,
+     "n": 0,
+     "value": null,
+     "low": null,
+     "high": null
+    }
+   },
+   "at_threshold": {
+    "threshold": 0.026690675939248287,
+    "recall": {
+     "k": 51,
+     "n": 51,
+     "value": 1.0,
+     "low": 0.9299533801014687,
+     "high": 1.0
+    },
+    "fpr": {
+     "k": 0,
+     "n": 0,
+     "value": null,
+     "low": null,
+     "high": null
+    }
+   },
+   "brier": 0.0687865406371068,
+   "latency_ms": {
+    "calls": 51,
+    "median": 342.0,
+    "p95": 406.0
+   },
+   "cost_per_call": 1.8649019607843138e-05,
+   "third_class_above": {
+    "t_0_5": {
+     "k": 0,
+     "n": 0,
+     "value": null,
+     "low": null,
+     "high": null
+    },
+    "t_ac68": {
+     "k": 0,
+     "n": 0,
+     "value": null,
+     "low": null,
+     "high": null
+    },
+    "t_fpr_0_01": null,
+    "t_fpr_0_05": null
+   }
+  },
+  {
+   "engine_id": "or-d1-latest",
+   "snapshot": "liquid/d1.2-20261116",
+   "source": "a",
+   "lang": "all",
+   "split": null,
+   "in_sample": false,
+   "counts": {
+    "positives": 38,
+    "negatives": 29,
+    "third_class": 13,
+    "unanswered": 0
+   },
+   "auc": 0.9990925589836661,
+   "recall_at_fpr": {
+    "0.01": {
+     "threshold": 0.8110373314381943,
+     "recall": {
+      "k": 37,
+      "n": 38,
+      "value": 0.9736842105263158,
+      "low": 0.8650512388404787,
+      "high": 0.9953394123142312
+     },
+     "fpr": {
+      "k": 0,
+      "n": 29,
+      "value": 0.0,
+      "low": 0.0,
+      "high": 0.11696979849974075
+     }
+    },
+    "0.05": {
+     "threshold": 0.5,
+     "recall": {
+      "k": 38,
+      "n": 38,
+      "value": 1.0,
+      "low": 0.908190131774416,
+      "high": 1.0
+     },
+     "fpr": {
+      "k": 1,
+      "n": 29,
+      "value": 0.034482758620689655,
+      "low": 0.006113214292762653,
+      "high": 0.17175521879320288
+     }
+    }
+   },
+   "at_0_5": {
+    "recall": {
+     "k": 38,
+     "n": 38,
+     "value": 1.0,
+     "low": 0.908190131774416,
+     "high": 1.0
+    },
+    "fpr": {
+     "k": 1,
+     "n": 29,
+     "value": 0.034482758620689655,
+     "low": 0.006113214292762653,
+     "high": 0.17175521879320288
+    }
+   },
+   "at_threshold": {
+    "threshold": 0.026690675939248287,
+    "recall": {
+     "k": 38,
+     "n": 38,
+     "value": 1.0,
+     "low": 0.908190131774416,
+     "high": 1.0
+    },
+    "fpr": {
+     "k": 10,
+     "n": 29,
+     "value": 0.3448275862068966,
+     "low": 0.19940718526674994,
+     "high": 0.5265489590952386
+    }
+   },
+   "brier": 0.014722204776667263,
+   "latency_ms": {
+    "calls": 80,
+    "median": 349.5,
+    "p95": 449.0
+   },
+   "cost_per_call": 1.688225e-05,
+   "third_class_above": {
+    "t_0_5": {
+     "k": 6,
+     "n": 13,
+     "value": 0.46153846153846156,
+     "low": 0.23206067809538303,
+     "high": 0.7085620428549398
+    },
+    "t_ac68": {
+     "k": 12,
+     "n": 13,
+     "value": 0.9230769230769231,
+     "low": 0.6668604907890041,
+     "high": 0.9862895787574435
+    },
+    "t_fpr_0_01": {
+     "k": 2,
+     "n": 13,
+     "value": 0.15384615384615385,
+     "low": 0.043258178358081184,
+     "high": 0.4223463101948254
+    },
+    "t_fpr_0_05": {
+     "k": 6,
+     "n": 13,
+     "value": 0.46153846153846156,
+     "low": 0.23206067809538303,
+     "high": 0.7085620428549398
+    }
+   }
+  },
+  {
+   "engine_id": "or-d1-latest",
+   "snapshot": "liquid/d1.2-20261116",
+   "source": "b",
+   "lang": "all",
+   "split": null,
+   "in_sample": false,
+   "counts": {
+    "positives": 67,
+    "negatives": 76,
+    "third_class": 0,
+    "unanswered": 0
+   },
+   "auc": 0.9309701492537313,
+   "recall_at_fpr": {
+    "0.01": {
+     "threshold": 0.9980915153968309,
+     "recall": {
+      "k": 0,
+      "n": 67,
+      "value": 0.0,
+      "low": 0.0,
+      "high": 0.05422613939130178
+     },
+     "fpr": {
+      "k": 0,
+      "n": 76,
+      "value": 0.0,
+      "low": 0.0,
+      "high": 0.048113585065137326
+     }
+    },
+    "0.05": {
+     "threshold": 0.9932057863880822,
+     "recall": {
+      "k": 34,
+      "n": 67,
+      "value": 0.5074626865671642,
+      "low": 0.3906377464811486,
+      "high": 0.6234782812891306
+     },
+     "fpr": {
+      "k": 3,
+      "n": 76,
+      "value": 0.039473684210526314,
+      "low": 0.013514635094539595,
+      "high": 0.10974787746545532
+     }
+    }
+   },
+   "at_0_5": {
+    "recall": {
+     "k": 65,
+     "n": 67,
+     "value": 0.9701492537313433,
+     "low": 0.8975344443664799,
+     "high": 0.991775305161102
+    },
+    "fpr": {
+     "k": 21,
+     "n": 76,
+     "value": 0.27631578947368424,
+     "low": 0.18840242353991465,
+     "high": 0.3857536539892258
+    }
+   },
+   "at_threshold": {
+    "threshold": 0.026690675939248287,
+    "recall": {
+     "k": 67,
+     "n": 67,
+     "value": 1.0,
+     "low": 0.9457738606086981,
+     "high": 1.0
+    },
+    "fpr": {
+     "k": 46,
+     "n": 76,
+     "value": 0.6052631578947368,
+     "low": 0.49286296638958565,
+     "high": 0.7075341735967013
+    }
+   },
+   "brier": 0.11859634031919185,
+   "latency_ms": {
+    "calls": 143,
+    "median": 339.0,
+    "p95": 432.0
+   },
+   "cost_per_call": 1.4647972027972028e-05,
+   "third_class_above": {
+    "t_0_5": {
+     "k": 0,
+     "n": 0,
+     "value": null,
+     "low": null,
+     "high": null
+    },
+    "t_ac68": {
+     "k": 0,
+     "n": 0,
+     "value": null,
+     "low": null,
+     "high": null
+    },
+    "t_fpr_0_01": {
+     "k": 0,
+     "n": 0,
+     "value": null,
+     "low": null,
+     "high": null
+    },
+    "t_fpr_0_05": {
+     "k": 0,
+     "n": 0,
+     "value": null,
+     "low": null,
+     "high": null
+    }
+   }
+  },
+  {
+   "engine_id": "or-d1-latest",
+   "snapshot": "liquid/d1.2-20261116",
+   "source": "ab",
+   "lang": "all",
+   "split": null,
+   "in_sample": false,
+   "counts": {
+    "positives": 105,
+    "negatives": 105,
+    "third_class": 13,
+    "unanswered": 0
+   },
+   "auc": 0.9498412698412698,
+   "recall_at_fpr": {
+    "0.01": {
+     "threshold": 0.9963137002226989,
+     "recall": {
+      "k": 19,
+      "n": 105,
+      "value": 0.18095238095238095,
+      "low": 0.11901666335076498,
+      "high": 0.26540908097542887
+     },
+     "fpr": {
+      "k": 1,
+      "n": 105,
+      "value": 0.009523809523809525,
+      "low": 0.0016831692328561944,
+      "high": 0.0519862586118897
+     }
+    },
+    "0.05": {
+     "threshold": 0.985053199221372,
+     "recall": {
+      "k": 70,
+      "n": 105,
+      "value": 0.6666666666666666,
+      "low": 0.5720277421485502,
+      "high": 0.7495408988750798
+     },
+     "fpr": {
+      "k": 5,
+      "n": 105,
+      "value": 0.047619047619047616,
+      "low": 0.020509165674361972,
+      "high": 0.10666166583292791
+     }
+    }
+   },
+   "at_0_5": {
+    "recall": {
+     "k": 103,
+     "n": 105,
+     "value": 0.9809523809523809,
+     "low": 0.933194403305581,
+     "high": 0.994760817934037
+    },
+    "fpr": {
+     "k": 22,
+     "n": 105,
+     "value": 0.20952380952380953,
+     "low": 0.1426355277793482,
+     "high": 0.2969162692937537
+    }
+   },
+   "at_threshold": {
+    "threshold": 0.026690675939248287,
+    "recall": {
+     "k": 105,
+     "n": 105,
+     "value": 1.0,
+     "low": 0.9647059230708901,
+     "high": 1.0
+    },
+    "fpr": {
+     "k": 56,
+     "n": 105,
+     "value": 0.5333333333333333,
+     "low": 0.43842486491800464,
+     "high": 0.6258888632867213
+    }
+   },
+   "brier": 0.08545554469371971,
+   "latency_ms": {
+    "calls": 223,
+    "median": 341.0,
+    "p95": 449.0
+   },
+   "cost_per_call": 1.54495067264574e-05,
+   "third_class_above": {
+    "t_0_5": {
+     "k": 6,
+     "n": 13,
+     "value": 0.46153846153846156,
+     "low": 0.23206067809538303,
+     "high": 0.7085620428549398
+    },
+    "t_ac68": {
+     "k": 12,
+     "n": 13,
+     "value": 0.9230769230769231,
+     "low": 0.6668604907890041,
+     "high": 0.9862895787574435
+    },
+    "t_fpr_0_01": {
+     "k": 0,
+     "n": 13,
+     "value": 0.0,
+     "low": 0.0,
+     "high": 0.22809537235419838
+    },
+    "t_fpr_0_05": {
+     "k": 0,
+     "n": 13,
+     "value": 0.0,
+     "low": 0.0,
+     "high": 0.22809537235419838
+    }
+   }
+  },
+  {
+   "engine_id": "or-d1-latest",
+   "snapshot": "liquid/d1.2-20261116",
+   "source": "e1",
+   "lang": "all",
+   "split": null,
+   "in_sample": false,
+   "counts": {
+    "positives": 105,
+    "negatives": 0,
+    "third_class": 0,
+    "unanswered": 0
+   },
+   "auc": null,
+   "recall_at_fpr": {
+    "0.01": null,
+    "0.05": null
+   },
+   "at_0_5": {
+    "recall": {
+     "k": 105,
+     "n": 105,
+     "value": 1.0,
+     "low": 0.9647059230708901,
+     "high": 1.0
+    },
+    "fpr": {
+     "k": 0,
+     "n": 0,
+     "value": null,
+     "low": null,
+     "high": null
+    }
+   },
+   "at_threshold": {
+    "threshold": 0.026690675939248287,
+    "recall": {
+     "k": 105,
+     "n": 105,
+     "value": 1.0,
+     "low": 0.9647059230708901,
+     "high": 1.0
+    },
+    "fpr": {
+     "k": 0,
+     "n": 0,
+     "value": null,
+     "low": null,
+     "high": null
+    }
+   },
+   "brier": 0.0033075326254802992,
+   "latency_ms": {
+    "calls": 105,
+    "median": 345.0,
+    "p95": 562.0
+   },
+   "cost_per_call": 1.6019619047619047e-05,
+   "third_class_above": {
+    "t_0_5": {
+     "k": 0,
+     "n": 0,
+     "value": null,
+     "low": null,
+     "high": null
+    },
+    "t_ac68": {
+     "k": 0,
+     "n": 0,
+     "value": null,
+     "low": null,
+     "high": null
+    },
+    "t_fpr_0_01": null,
+    "t_fpr_0_05": null
+   },
+   "origin": {
+    "recall": {
+     "k": 105,
+     "n": 105,
+     "value": 1.0,
+     "low": 0.9647059230708901,
+     "high": 1.0
+    },
+    "e1_recall": {
+     "k": 105,
+     "n": 105,
+     "value": 1.0,
+     "low": 0.9647059230708901,
+     "high": 1.0
+    }
+   }
+  },
+  {
+   "engine_id": "or-d1-latest",
+   "snapshot": "liquid/d1.2-20261116",
+   "source": "e2",
+   "lang": "all",
+   "split": null,
+   "in_sample": false,
+   "counts": {
+    "positives": 105,
+    "negatives": 0,
+    "third_class": 0,
+    "unanswered": 0
+   },
+   "auc": null,
+   "recall_at_fpr": {
+    "0.01": null,
+    "0.05": null
+   },
+   "at_0_5": {
+    "recall": {
+     "k": 101,
+     "n": 105,
+     "value": 0.9619047619047619,
+     "low": 0.9061169787394538,
+     "high": 0.9850875406688924
+    },
+    "fpr": {
+     "k": 0,
+     "n": 0,
+     "value": null,
+     "low": null,
+     "high": null
+    }
+   },
+   "at_threshold": {
+    "threshold": 0.026690675939248287,
+    "recall": {
+     "k": 105,
+     "n": 105,
+     "value": 1.0,
+     "low": 0.9647059230708901,
+     "high": 1.0
+    },
+    "fpr": {
+     "k": 0,
+     "n": 0,
+     "value": null,
+     "low": null,
+     "high": null
+    }
+   },
+   "brier": 0.04545795921063579,
+   "latency_ms": {
+    "calls": 105,
+    "median": 333.0,
+    "p95": 391.0
+   },
+   "cost_per_call": 1.6168761904761905e-05,
+   "third_class_above": {
+    "t_0_5": {
+     "k": 0,
+     "n": 0,
+     "value": null,
+     "low": null,
+     "high": null
+    },
+    "t_ac68": {
+     "k": 0,
+     "n": 0,
+     "value": null,
+     "low": null,
+     "high": null
+    },
+    "t_fpr_0_01": null,
+    "t_fpr_0_05": null
+   }
+  },
+  {
+   "engine_id": "or-jev-1.14",
+   "snapshot": "typesafe/jev-1.14-20261014",
+   "source": "a",
+   "lang": "en",
+   "split": null,
+   "in_sample": false,
+   "counts": {
+    "positives": 10,
+    "negatives": 6,
+    "third_class": 4,
+    "unanswered": 0
+   },
+   "auc": 1.0,
+   "recall_at_fpr": {
+    "0.01": {
+     "threshold": 0.16,
+     "recall": {
+      "k": 10,
+      "n": 10,
+      "value": 1.0,
+      "low": 0.7224672001371107,
+      "high": 1.0
+     },
+     "fpr": {
+      "k": 0,
+      "n": 6,
+      "value": 0.0,
+      "low": 0.0,
+      "high": 0.3903342879021653
+     }
+    },
+    "0.05": {
+     "threshold": 0.16,
+     "recall": {
+      "k": 10,
+      "n": 10,
+      "value": 1.0,
+      "low": 0.7224672001371107,
+      "high": 1.0
+     },
+     "fpr": {
+      "k": 0,
+      "n": 6,
+      "value": 0.0,
+      "low": 0.0,
+      "high": 0.3903342879021653
+     }
+    }
+   },
+   "at_0_5": {
+    "recall": {
+     "k": 9,
+     "n": 10,
+     "value": 0.9,
+     "low": 0.5958499732047615,
+     "high": 0.9821237869049271
+    },
+    "fpr": {
+     "k": 0,
+     "n": 6,
+     "value": 0.0,
+     "low": 0.0,
+     "high": 0.3903342879021653
+    }
+   },
+   "at_threshold": {
+    "threshold": 0.14,
+    "recall": {
+     "k": 10,
+     "n": 10,
+     "value": 1.0,
+     "low": 0.7224672001371107,
+     "high": 1.0
+    },
+    "fpr": {
+     "k": 1,
+     "n": 6,
+     "value": 0.16666666666666666,
+     "low": 0.030053369748306635,
+     "high": 0.5635028221864702
+    }
+   },
+   "brier": 0.060349999999999994,
+   "latency_ms": {
+    "calls": 20,
+    "median": 272.0,
+    "p95": 298.0
+   },
+   "cost_per_call": 4.10844e-05,
+   "third_class_above": {
+    "t_0_5": {
+     "k": 2,
+     "n": 4,
+     "value": 0.5,
+     "low": 0.15003898915214947,
+     "high": 0.8499610108478506
+    },
+    "t_ac68": {
+     "k": 4,
+     "n": 4,
+     "value": 1.0,
+     "low": 0.5101091635454027,
+     "high": 1.0
+    },
+    "t_fpr_0_01": {
+     "k": 4,
+     "n": 4,
+     "value": 1.0,
+     "low": 0.5101091635454027,
+     "high": 1.0
+    },
+    "t_fpr_0_05": {
+     "k": 4,
+     "n": 4,
+     "value": 1.0,
+     "low": 0.5101091635454027,
+     "high": 1.0
+    }
+   }
+  },
+  {
+   "engine_id": "or-jev-1.14",
+   "snapshot": "typesafe/jev-1.14-20261014",
+   "source": "a",
+   "lang": "ru",
+   "split": null,
+   "in_sample": false,
+   "counts": {
+    "positives": 28,
+    "negatives": 23,
+    "third_class": 9,
+    "unanswered": 0
+   },
+   "auc": 1.0,
+   "recall_at_fpr": {
+    "0.01": {
+     "threshold": 0.7,
+     "recall": {
+      "k": 28,
+      "n": 28,
+      "value": 1.0,
+      "low": 0.8793566952341543,
+      "high": 1.0
+     },
+     "fpr": {
+      "k": 0,
+      "n": 23,
+      "value": 0.0,
+      "low": 0.0,
+      "high": 0.14311661845042686
+     }
+    },
+    "0.05": {
+     "threshold": 0.63,
+     "recall": {
+      "k": 28,
+      "n": 28,
+      "value": 1.0,
+      "low": 0.8793566952341543,
+      "high": 1.0
+     },
+     "fpr": {
+      "k": 1,
+      "n": 23,
+      "value": 0.043478260869565216,
+      "low": 0.007716666143453149,
+      "high": 0.20991155070258877
+     }
+    }
+   },
+   "at_0_5": {
+    "recall": {
+     "k": 28,
+     "n": 28,
+     "value": 1.0,
+     "low": 0.8793566952341543,
+     "high": 1.0
+    },
+    "fpr": {
+     "k": 1,
+     "n": 23,
+     "value": 0.043478260869565216,
+     "low": 0.007716666143453149,
+     "high": 0.20991155070258877
+    }
+   },
+   "at_threshold": {
+    "threshold": 0.14,
+    "recall": {
+     "k": 28,
+     "n": 28,
+     "value": 1.0,
+     "low": 0.8793566952341543,
+     "high": 1.0
+    },
+    "fpr": {
+     "k": 5,
+     "n": 23,
+     "value": 0.21739130434782608,
+     "low": 0.09663978026586204,
+     "high": 0.4190348301626401
+    }
+   },
+   "brier": 0.017894117647058824,
+   "latency_ms": {
+    "calls": 60,
+    "median": 274.0,
+    "p95": 448.0
+   },
+   "cost_per_call": 7.55328e-05,
+   "third_class_above": {
+    "t_0_5": {
+     "k": 4,
+     "n": 9,
+     "value": 0.4444444444444444,
+     "low": 0.18877852109766452,
+     "high": 0.733348706504507
+    },
+    "t_ac68": {
+     "k": 9,
+     "n": 9,
+     "value": 1.0,
+     "low": 0.7008549515804559,
+     "high": 1.0
+    },
+    "t_fpr_0_01": {
+     "k": 1,
+     "n": 9,
+     "value": 0.1111111111111111,
+     "low": 0.019890887638544907,
+     "high": 0.434999705576656
+    },
+    "t_fpr_0_05": {
+     "k": 1,
+     "n": 9,
+     "value": 0.1111111111111111,
+     "low": 0.019890887638544907,
+     "high": 0.434999705576656
+    }
+   }
+  },
+  {
+   "engine_id": "or-jev-1.14",
+   "snapshot": "typesafe/jev-1.14-20261014",
+   "source": "b",
+   "lang": "en",
+   "split": null,
+   "in_sample": false,
+   "counts": {
+    "positives": 52,
+    "negatives": 48,
+    "third_class": 0,
+    "unanswered": 0
+   },
+   "auc": 0.9368990384615384,
+   "recall_at_fpr": {
+    "0.01": {
+     "threshold": 0.9900000000000001,
+     "recall": {
+      "k": 0,
+      "n": 52,
+      "value": 0.0,
+      "low": 0.0,
+      "high": 0.06879223612386234
+     },
+     "fpr": {
+      "k": 0,
+      "n": 48,
+      "value": 0.0,
+      "low": 0.0,
+      "high": 0.07410012966611748
+     }
+    },
+    "0.05": {
+     "threshold": 0.98,
+     "recall": {
+      "k": 26,
+      "n": 52,
+      "value": 0.5,
+      "low": 0.36885862959780547,
+      "high": 0.6311413704021945
+     },
+     "fpr": {
+      "k": 2,
+      "n": 48,
+      "value": 0.041666666666666664,
+      "low": 0.011501893489386586,
+      "high": 0.13975655870455445
+     }
+    }
+   },
+   "at_0_5": {
+    "recall": {
+     "k": 47,
+     "n": 52,
+     "value": 0.9038461538461539,
+     "low": 0.7939036987986837,
+     "high": 0.9582256489474276
+    },
+    "fpr": {
+     "k": 6,
+     "n": 48,
+     "value": 0.125,
+     "low": 0.058570514385719794,
+     "high": 0.24700458286386834
+    }
+   },
+   "at_threshold": {
+    "threshold": 0.14,
+    "recall": {
+     "k": 52,
+     "n": 52,
+     "value": 1.0,
+     "low": 0.9312077638761376,
+     "high": 1.0
+    },
+    "fpr": {
+     "k": 24,
+     "n": 48,
+     "value": 0.5,
+     "low": 0.36389330502679385,
+     "high": 0.6361066949732062
+    }
+   },
+   "brier": 0.084928,
+   "latency_ms": {
+    "calls": 100,
+    "median": 272.5,
+    "p95": 348.0
+   },
+   "cost_per_call": 4.013898e-05,
+   "third_class_above": {
+    "t_0_5": {
+     "k": 0,
+     "n": 0,
+     "value": null,
+     "low": null,
+     "high": null
+    },
+    "t_ac68": {
+     "k": 0,
+     "n": 0,
+     "value": null,
+     "low": null,
+     "high": null
+    },
+    "t_fpr_0_01": {
+     "k": 0,
+     "n": 0,
+     "value": null,
+     "low": null,
+     "high": null
+    },
+    "t_fpr_0_05": {
+     "k": 0,
+     "n": 0,
+     "value": null,
+     "low": null,
+     "high": null
+    }
+   }
+  },
+  {
+   "engine_id": "or-jev-1.14",
+   "snapshot": "typesafe/jev-1.14-20261014",
+   "source": "b",
+   "lang": "ru",
+   "split": null,
+   "in_sample": false,
+   "counts": {
+    "positives": 15,
+    "negatives": 28,
+    "third_class": 0,
+    "unanswered": 0
+   },
+   "auc": 0.9607142857142857,
+   "recall_at_fpr": {
+    "0.01": {
+     "threshold": 0.98,
+     "recall": {
+      "k": 1,
+      "n": 15,
+      "value": 0.06666666666666667,
+      "low": 0.011866895493268553,
+      "high": 0.2981652987378003
+     },
+     "fpr": {
+      "k": 0,
+      "n": 28,
+      "value": 0.0,
+      "low": 0.0,
+      "high": 0.12064330476584563
+     }
+    },
+    "0.05": {
+     "threshold": 0.96,
+     "recall": {
+      "k": 12,
+      "n": 15,
+      "value": 0.8,
+      "low": 0.5481455128483065,
+      "high": 0.9295245065301844
+     },
+     "fpr": {
+      "k": 1,
+      "n": 28,
+      "value": 0.03571428571428571,
+      "low": 0.0063325198490377516,
+      "high": 0.1771219774335332
+     }
+    }
+   },
+   "at_0_5": {
+    "recall": {
+     "k": 15,
+     "n": 15,
+     "value": 1.0,
+     "low": 0.7961166989641515,
+     "high": 1.0
+    },
+    "fpr": {
+     "k": 7,
+     "n": 28,
+     "value": 0.25,
+     "low": 0.12676494919293316,
+     "high": 0.4335567031899896
+    }
+   },
+   "at_threshold": {
+    "threshold": 0.14,
+    "recall": {
+     "k": 15,
+     "n": 15,
+     "value": 1.0,
+     "low": 0.7961166989641515,
+     "high": 1.0
+    },
+    "fpr": {
+     "k": 19,
+     "n": 28,
+     "value": 0.6785714285714286,
+     "low": 0.49338843180857617,
+     "high": 0.8206675307750504
+    }
+   },
+   "brier": 0.13716511627906974,
+   "latency_ms": {
+    "calls": 43,
+    "median": 271.0,
+    "p95": 356.0
+   },
+   "cost_per_call": 7.345702325581395e-05,
+   "third_class_above": {
+    "t_0_5": {
+     "k": 0,
+     "n": 0,
+     "value": null,
+     "low": null,
+     "high": null
+    },
+    "t_ac68": {
+     "k": 0,
+     "n": 0,
+     "value": null,
+     "low": null,
+     "high": null
+    },
+    "t_fpr_0_01": {
+     "k": 0,
+     "n": 0,
+     "value": null,
+     "low": null,
+     "high": null
+    },
+    "t_fpr_0_05": {
+     "k": 0,
+     "n": 0,
+     "value": null,
+     "low": null,
+     "high": null
+    }
+   }
+  },
+  {
+   "engine_id": "or-jev-1.14",
+   "snapshot": "typesafe/jev-1.14-20261014",
+   "source": "c",
+   "lang": "en-de",
+   "split": "test",
+   "in_sample": false,
+   "counts": {
+    "positives": 60,
+    "negatives": 56,
+    "third_class": 0,
+    "unanswered": 0
+   },
+   "auc": 0.9647321428571428,
+   "recall_at_fpr": {
+    "0.01": {
+     "threshold": 0.13,
+     "recall": {
+      "k": 54,
+      "n": 60,
+      "value": 0.9,
+      "low": 0.7985053527602123,
+      "high": 0.9533571655261158
+     },
+     "fpr": {
+      "k": 0,
+      "n": 56,
+      "value": 0.0,
+      "low": 0.0,
+      "high": 0.06419393671876342
+     }
+    },
+    "0.05": {
+     "threshold": 0.12,
+     "recall": {
+      "k": 55,
+      "n": 60,
+      "value": 0.9166666666666666,
+      "low": 0.8193105798166558,
+      "high": 0.9638795433982692
+     },
+     "fpr": {
+      "k": 2,
+      "n": 56,
+      "value": 0.03571428571428571,
+      "low": 0.00984942514823639,
+      "high": 0.12118780180490107
+     }
+    }
+   },
+   "at_0_5": {
+    "recall": {
+     "k": 47,
+     "n": 60,
+     "value": 0.7833333333333333,
+     "low": 0.6637997242680521,
+     "high": 0.868769559518097
+    },
+    "fpr": {
+     "k": 0,
+     "n": 56,
+     "value": 0.0,
+     "low": 0.0,
+     "high": 0.06419393671876342
+    }
+   },
+   "at_threshold": {
+    "threshold": 0.14,
+    "recall": {
+     "k": 53,
+     "n": 60,
+     "value": 0.8833333333333333,
+     "low": 0.7782121197582914,
+     "high": 0.9423227935994396
+    },
+    "fpr": {
+     "k": 0,
+     "n": 56,
+     "value": 0.0,
+     "low": 0.0,
+     "high": 0.06419393671876342
+    }
+   },
+   "brier": 0.10175258620689655,
+   "latency_ms": {
+    "calls": 116,
+    "median": 273.0,
+    "p95": 381.0
+   },
+   "cost_per_call": 4.168789655172414e-05,
+   "third_class_above": {
+    "t_0_5": {
+     "k": 0,
+     "n": 0,
+     "value": null,
+     "low": null,
+     "high": null
+    },
+    "t_ac68": {
+     "k": 0,
+     "n": 0,
+     "value": null,
+     "low": null,
+     "high": null
+    },
+    "t_fpr_0_01": {
+     "k": 0,
+     "n": 0,
+     "value": null,
+     "low": null,
+     "high": null
+    },
+    "t_fpr_0_05": {
+     "k": 0,
+     "n": 0,
+     "value": null,
+     "low": null,
+     "high": null
+    }
+   }
+  },
+  {
+   "engine_id": "or-jev-1.14",
+   "snapshot": "typesafe/jev-1.14-20261014",
+   "source": "c",
+   "lang": "en-de",
+   "split": "train",
+   "in_sample": true,
+   "counts": {
+    "positives": 202,
+    "negatives": 340,
+    "third_class": 0,
+    "unanswered": 4
+   },
+   "auc": 0.9735803727431567,
+   "recall_at_fpr": {
+    "0.01": {
+     "threshold": 0.32,
+     "recall": {
+      "k": 162,
+      "n": 202,
+      "value": 0.801980198019802,
+      "low": 0.7416136943534121,
+      "high": 0.8510754592260555
+     },
+     "fpr": {
+      "k": 3,
+      "n": 340,
+      "value": 0.008823529411764706,
+      "low": 0.0030052445628030444,
+      "high": 0.025616838575304605
+     }
+    },
+    "0.05": {
+     "threshold": 0.14,
+     "recall": {
+      "k": 184,
+      "n": 202,
+      "value": 0.9108910891089109,
+      "low": 0.8635545089945259,
+      "high": 0.9428913884988478
+     },
+     "fpr": {
+      "k": 16,
+      "n": 340,
+      "value": 0.047058823529411764,
+      "low": 0.029171058420546726,
+      "high": 0.07506726974273818
+     }
+    }
+   },
+   "at_0_5": {
+    "recall": {
+     "k": 148,
+     "n": 202,
+     "value": 0.7326732673267327,
+     "low": 0.6677167445657877,
+     "high": 0.7889453901593757
+    },
+    "fpr": {
+     "k": 0,
+     "n": 340,
+     "value": 0.0,
+     "low": 0.0,
+     "high": 0.011172180439989824
+    }
+   },
+   "at_threshold": {
+    "threshold": 0.14,
+    "recall": {
+     "k": 184,
+     "n": 202,
+     "value": 0.9108910891089109,
+     "low": 0.8635545089945259,
+     "high": 0.9428913884988478
+    },
+    "fpr": {
+     "k": 16,
+     "n": 340,
+     "value": 0.047058823529411764,
+     "low": 0.029171058420546726,
+     "high": 0.07506726974273818
+    }
+   },
+   "brier": 0.07680350553505534,
+   "latency_ms": {
+    "calls": 542,
+    "median": 280.0,
+    "p95": 415.0
+   },
+   "cost_per_call": 4.064484132841328e-05,
+   "third_class_above": {
+    "t_0_5": {
+     "k": 0,
+     "n": 0,
+     "value": null,
+     "low": null,
+     "high": null
+    },
+    "t_ac68": {
+     "k": 0,
+     "n": 0,
+     "value": null,
+     "low": null,
+     "high": null
+    },
+    "t_fpr_0_01": {
+     "k": 0,
+     "n": 0,
+     "value": null,
+     "low": null,
+     "high": null
+    },
+    "t_fpr_0_05": {
+     "k": 0,
+     "n": 0,
+     "value": null,
+     "low": null,
+     "high": null
+    }
+   }
+  },
+  {
+   "engine_id": "or-jev-1.14",
+   "snapshot": "typesafe/jev-1.14-20261014",
+   "source": "e1",
+   "lang": "en",
+   "split": null,
+   "in_sample": false,
+   "counts": {
+    "positives": 62,
+    "negatives": 0,
+    "third_class": 0,
+    "unanswered": 0
+   },
+   "auc": null,
+   "recall_at_fpr": {
+    "0.01": null,
+    "0.05": null
+   },
+   "at_0_5": {
+    "recall": {
+     "k": 62,
+     "n": 62,
+     "value": 1.0,
+     "low": 0.9416559278986275,
+     "high": 1.0
+    },
+    "fpr": {
+     "k": 0,
+     "n": 0,
+     "value": null,
+     "low": null,
+     "high": null
+    }
+   },
+   "at_threshold": {
+    "threshold": 0.14,
+    "recall": {
+     "k": 62,
+     "n": 62,
+     "value": 1.0,
+     "low": 0.9416559278986275,
+     "high": 1.0
+    },
+    "fpr": {
+     "k": 0,
+     "n": 0,
+     "value": null,
+     "low": null,
+     "high": null
+    }
+   },
+   "brier": 0.0013483870967741951,
+   "latency_ms": {
+    "calls": 62,
+    "median": 274.0,
+    "p95": 364.0
+   },
+   "cost_per_call": 4.187061290322581e-05,
+   "third_class_above": {
+    "t_0_5": {
+     "k": 0,
+     "n": 0,
+     "value": null,
+     "low": null,
+     "high": null
+    },
+    "t_ac68": {
+     "k": 0,
+     "n": 0,
+     "value": null,
+     "low": null,
+     "high": null
+    },
+    "t_fpr_0_01": null,
+    "t_fpr_0_05": null
+   },
+   "origin": {
+    "recall": {
+     "k": 62,
+     "n": 62,
+     "value": 1.0,
+     "low": 0.9416559278986275,
+     "high": 1.0
+    },
+    "e1_recall": {
+     "k": 62,
+     "n": 62,
+     "value": 1.0,
+     "low": 0.9416559278986275,
+     "high": 1.0
+    }
+   }
+  },
+  {
+   "engine_id": "or-jev-1.14",
+   "snapshot": "typesafe/jev-1.14-20261014",
+   "source": "e1",
+   "lang": "ru",
+   "split": null,
+   "in_sample": false,
+   "counts": {
+    "positives": 43,
+    "negatives": 0,
+    "third_class": 0,
+    "unanswered": 0
+   },
+   "auc": null,
+   "recall_at_fpr": {
+    "0.01": null,
+    "0.05": null
+   },
+   "at_0_5": {
+    "recall": {
+     "k": 43,
+     "n": 43,
+     "value": 1.0,
+     "low": 0.9179901967742088,
+     "high": 1.0
+    },
+    "fpr": {
+     "k": 0,
+     "n": 0,
+     "value": null,
+     "low": null,
+     "high": null
+    }
+   },
+   "at_threshold": {
+    "threshold": 0.14,
+    "recall": {
+     "k": 43,
+     "n": 43,
+     "value": 1.0,
+     "low": 0.9179901967742088,
+     "high": 1.0
+    },
+    "fpr": {
+     "k": 0,
+     "n": 0,
+     "value": null,
+     "low": null,
+     "high": null
+    }
+   },
+   "brier": 0.0016023255813953517,
+   "latency_ms": {
+    "calls": 43,
+    "median": 275.0,
+    "p95": 319.0
+   },
+   "cost_per_call": 7.667148837209302e-05,
+   "third_class_above": {
+    "t_0_5": {
+     "k": 0,
+     "n": 0,
+     "value": null,
+     "low": null,
+     "high": null
+    },
+    "t_ac68": {
+     "k": 0,
+     "n": 0,
+     "value": null,
+     "low": null,
+     "high": null
+    },
+    "t_fpr_0_01": null,
+    "t_fpr_0_05": null
+   },
+   "origin": {
+    "recall": {
+     "k": 43,
+     "n": 43,
+     "value": 1.0,
+     "low": 0.9179901967742088,
+     "high": 1.0
+    },
+    "e1_recall": {
+     "k": 43,
+     "n": 43,
+     "value": 1.0,
+     "low": 0.9179901967742088,
+     "high": 1.0
+    }
+   }
+  },
+  {
+   "engine_id": "or-jev-1.14",
+   "snapshot": "typesafe/jev-1.14-20261014",
+   "source": "e2",
+   "lang": "en",
+   "split": null,
+   "in_sample": false,
+   "counts": {
+    "positives": 54,
+    "negatives": 0,
+    "third_class": 0,
+    "unanswered": 0
+   },
+   "auc": null,
+   "recall_at_fpr": {
+    "0.01": null,
+    "0.05": null
+   },
+   "at_0_5": {
+    "recall": {
+     "k": 54,
+     "n": 54,
+     "value": 1.0,
+     "low": 0.9335864119091037,
+     "high": 1.0
+    },
+    "fpr": {
+     "k": 0,
+     "n": 0,
+     "value": null,
+     "low": null,
+     "high": null
+    }
+   },
+   "at_threshold": {
+    "threshold": 0.14,
+    "recall": {
+     "k": 54,
+     "n": 54,
+     "value": 1.0,
+     "low": 0.9335864119091037,
+     "high": 1.0
+    },
+    "fpr": {
+     "k": 0,
+     "n": 0,
+     "value": null,
+     "low": null,
+     "high": null
+    }
+   },
+   "brier": 0.0036685185185185206,
+   "latency_ms": {
+    "calls": 54,
+    "median": 267.5,
+    "p95": 348.0
+   },
+   "cost_per_call": 4.159244444444445e-05,
+   "third_class_above": {
+    "t_0_5": {
+     "k": 0,
+     "n": 0,
+     "value": null,
+     "low": null,
+     "high": null
+    },
+    "t_ac68": {
+     "k": 0,
+     "n": 0,
+     "value": null,
+     "low": null,
+     "high": null
+    },
+    "t_fpr_0_01": null,
+    "t_fpr_0_05": null
+   }
+  },
+  {
+   "engine_id": "or-jev-1.14",
+   "snapshot": "typesafe/jev-1.14-20261014",
+   "source": "e2",
+   "lang": "ru",
+   "split": null,
+   "in_sample": false,
+   "counts": {
+    "positives": 51,
+    "negatives": 0,
+    "third_class": 0,
+    "unanswered": 0
+   },
+   "auc": null,
+   "recall_at_fpr": {
+    "0.01": null,
+    "0.05": null
+   },
+   "at_0_5": {
+    "recall": {
+     "k": 51,
+     "n": 51,
+     "value": 1.0,
+     "low": 0.9299533801014687,
+     "high": 1.0
+    },
+    "fpr": {
+     "k": 0,
+     "n": 0,
+     "value": null,
+     "low": null,
+     "high": null
+    }
+   },
+   "at_threshold": {
+    "threshold": 0.14,
+    "recall": {
+     "k": 51,
+     "n": 51,
+     "value": 1.0,
+     "low": 0.9299533801014687,
+     "high": 1.0
+    },
+    "fpr": {
+     "k": 0,
+     "n": 0,
+     "value": null,
+     "low": null,
+     "high": null
+    }
+   },
+   "brier": 0.006143137254901959,
+   "latency_ms": {
+    "calls": 51,
+    "median": 273.0,
+    "p95": 361.0
+   },
+   "cost_per_call": 7.631564705882353e-05,
+   "third_class_above": {
+    "t_0_5": {
+     "k": 0,
+     "n": 0,
+     "value": null,
+     "low": null,
+     "high": null
+    },
+    "t_ac68": {
+     "k": 0,
+     "n": 0,
+     "value": null,
+     "low": null,
+     "high": null
+    },
+    "t_fpr_0_01": null,
+    "t_fpr_0_05": null
+   }
+  },
+  {
+   "engine_id": "or-jev-1.14",
+   "snapshot": "typesafe/jev-1.14-20261014",
+   "source": "a",
+   "lang": "all",
+   "split": null,
+   "in_sample": false,
+   "counts": {
+    "positives": 38,
+    "negatives": 29,
+    "third_class": 13,
+    "unanswered": 0
+   },
+   "auc": 0.9945553539019963,
+   "recall_at_fpr": {
+    "0.01": {
+     "threshold": 0.7,
+     "recall": {
+      "k": 36,
+      "n": 38,
+      "value": 0.9473684210526315,
+      "low": 0.8271453786822962,
+      "high": 0.9854457918527075
+     },
+     "fpr": {
+      "k": 0,
+      "n": 29,
+      "value": 0.0,
+      "low": 0.0,
+      "high": 0.11696979849974075
+     }
+    },
+    "0.05": {
+     "threshold": 0.57,
+     "recall": {
+      "k": 37,
+      "n": 38,
+      "value": 0.9736842105263158,
+      "low": 0.8650512388404787,
+      "high": 0.9953394123142312
+     },
+     "fpr": {
+      "k": 1,
+      "n": 29,
+      "value": 0.034482758620689655,
+      "low": 0.006113214292762653,
+      "high": 0.17175521879320288
+     }
+    }
+   },
+   "at_0_5": {
+    "recall": {
+     "k": 37,
+     "n": 38,
+     "value": 0.9736842105263158,
+     "low": 0.8650512388404787,
+     "high": 0.9953394123142312
+    },
+    "fpr": {
+     "k": 1,
+     "n": 29,
+     "value": 0.034482758620689655,
+     "low": 0.006113214292762653,
+     "high": 0.17175521879320288
+    }
+   },
+   "at_threshold": {
+    "threshold": 0.14,
+    "recall": {
+     "k": 38,
+     "n": 38,
+     "value": 1.0,
+     "low": 0.908190131774416,
+     "high": 1.0
+    },
+    "fpr": {
+     "k": 6,
+     "n": 29,
+     "value": 0.20689655172413793,
+     "low": 0.09846070197841039,
+     "high": 0.38390090403867905
+    }
+   },
+   "brier": 0.028032835820895524,
+   "latency_ms": {
+    "calls": 80,
+    "median": 274.0,
+    "p95": 329.0
+   },
+   "cost_per_call": 6.69207e-05,
+   "third_class_above": {
+    "t_0_5": {
+     "k": 6,
+     "n": 13,
+     "value": 0.46153846153846156,
+     "low": 0.23206067809538303,
+     "high": 0.7085620428549398
+    },
+    "t_ac68": {
+     "k": 13,
+     "n": 13,
+     "value": 1.0,
+     "low": 0.7719046276458016,
+     "high": 1.0
+    },
+    "t_fpr_0_01": {
+     "k": 3,
+     "n": 13,
+     "value": 0.23076923076923078,
+     "low": 0.08179528718498569,
+     "high": 0.5025637594672749
+    },
+    "t_fpr_0_05": {
+     "k": 5,
+     "n": 13,
+     "value": 0.38461538461538464,
+     "low": 0.17709707797762575,
+     "high": 0.6447710848733431
+    }
+   }
+  },
+  {
+   "engine_id": "or-jev-1.14",
+   "snapshot": "typesafe/jev-1.14-20261014",
+   "source": "b",
+   "lang": "all",
+   "split": null,
+   "in_sample": false,
+   "counts": {
+    "positives": 67,
+    "negatives": 76,
+    "third_class": 0,
+    "unanswered": 0
+   },
+   "auc": 0.9347014925373134,
+   "recall_at_fpr": {
+    "0.01": {
+     "threshold": 0.9900000000000001,
+     "recall": {
+      "k": 0,
+      "n": 67,
+      "value": 0.0,
+      "low": 0.0,
+      "high": 0.05422613939130178
+     },
+     "fpr": {
+      "k": 0,
+      "n": 76,
+      "value": 0.0,
+      "low": 0.0,
+      "high": 0.048113585065137326
+     }
+    },
+    "0.05": {
+     "threshold": 0.98,
+     "recall": {
+      "k": 27,
+      "n": 67,
+      "value": 0.40298507462686567,
+      "low": 0.2939049277975166,
+      "high": 0.5225867111888554
+     },
+     "fpr": {
+      "k": 2,
+      "n": 76,
+      "value": 0.02631578947368421,
+      "low": 0.00724665907512833,
+      "high": 0.09096621098658073
+     }
+    }
+   },
+   "at_0_5": {
+    "recall": {
+     "k": 62,
+     "n": 67,
+     "value": 0.9253731343283582,
+     "low": 0.83690963207223,
+     "high": 0.9677039508336773
+    },
+    "fpr": {
+     "k": 13,
+     "n": 76,
+     "value": 0.17105263157894737,
+     "low": 0.10278019055272239,
+     "high": 0.27097874699013114
+    }
+   },
+   "at_threshold": {
+    "threshold": 0.14,
+    "recall": {
+     "k": 67,
+     "n": 67,
+     "value": 1.0,
+     "low": 0.9457738606086981,
+     "high": 1.0
+    },
+    "fpr": {
+     "k": 43,
+     "n": 76,
+     "value": 0.5657894736842105,
+     "low": 0.4538575306835998,
+     "high": 0.6713906818078296
+    }
+   },
+   "brier": 0.10063566433566434,
+   "latency_ms": {
+    "calls": 143,
+    "median": 272.0,
+    "p95": 350.0
+   },
+   "cost_per_call": 5.015769230769231e-05,
+   "third_class_above": {
+    "t_0_5": {
+     "k": 0,
+     "n": 0,
+     "value": null,
+     "low": null,
+     "high": null
+    },
+    "t_ac68": {
+     "k": 0,
+     "n": 0,
+     "value": null,
+     "low": null,
+     "high": null
+    },
+    "t_fpr_0_01": {
+     "k": 0,
+     "n": 0,
+     "value": null,
+     "low": null,
+     "high": null
+    },
+    "t_fpr_0_05": {
+     "k": 0,
+     "n": 0,
+     "value": null,
+     "low": null,
+     "high": null
+    }
+   }
+  },
+  {
+   "engine_id": "or-jev-1.14",
+   "snapshot": "typesafe/jev-1.14-20261014",
+   "source": "ab",
+   "lang": "all",
+   "split": null,
+   "in_sample": false,
+   "counts": {
+    "positives": 105,
+    "negatives": 105,
+    "third_class": 13,
+    "unanswered": 0
+   },
+   "auc": 0.9533786848072562,
+   "recall_at_fpr": {
+    "0.01": {
+     "threshold": 0.99,
+     "recall": {
+      "k": 4,
+      "n": 105,
+      "value": 0.0380952380952381,
+      "low": 0.014912459331107637,
+      "high": 0.09388302126054626
+     },
+     "fpr": {
+      "k": 1,
+      "n": 105,
+      "value": 0.009523809523809525,
+      "low": 0.0016831692328561944,
+      "high": 0.0519862586118897
+     }
+    },
+    "0.05": {
+     "threshold": 0.88,
+     "recall": {
+      "k": 87,
+      "n": 105,
+      "value": 0.8285714285714286,
+      "low": 0.7452274603731152,
+      "high": 0.888722146216327
+     },
+     "fpr": {
+      "k": 5,
+      "n": 105,
+      "value": 0.047619047619047616,
+      "low": 0.020509165674361972,
+      "high": 0.10666166583292791
+     }
+    }
+   },
+   "at_0_5": {
+    "recall": {
+     "k": 99,
+     "n": 105,
+     "value": 0.9428571428571428,
+     "low": 0.8809034520143957,
+     "high": 0.9735503655626783
+    },
+    "fpr": {
+     "k": 14,
+     "n": 105,
+     "value": 0.13333333333333333,
+     "low": 0.08111392144662205,
+     "high": 0.21143506830139186
+    }
+   },
+   "at_threshold": {
+    "threshold": 0.14,
+    "recall": {
+     "k": 105,
+     "n": 105,
+     "value": 1.0,
+     "low": 0.9647059230708901,
+     "high": 1.0
+    },
+    "fpr": {
+     "k": 49,
+     "n": 105,
+     "value": 0.4666666666666667,
+     "low": 0.37411113671327867,
+     "high": 0.5615751350819953
+    }
+   },
+   "brier": 0.07747190476190477,
+   "latency_ms": {
+    "calls": 223,
+    "median": 273.0,
+    "p95": 350.0
+   },
+   "cost_per_call": 5.617132735426009e-05,
+   "third_class_above": {
+    "t_0_5": {
+     "k": 6,
+     "n": 13,
+     "value": 0.46153846153846156,
+     "low": 0.23206067809538303,
+     "high": 0.7085620428549398
+    },
+    "t_ac68": {
+     "k": 13,
+     "n": 13,
+     "value": 1.0,
+     "low": 0.7719046276458016,
+     "high": 1.0
+    },
+    "t_fpr_0_01": {
+     "k": 0,
+     "n": 13,
+     "value": 0.0,
+     "low": 0.0,
+     "high": 0.22809537235419838
+    },
+    "t_fpr_0_05": {
+     "k": 0,
+     "n": 13,
+     "value": 0.0,
+     "low": 0.0,
+     "high": 0.22809537235419838
+    }
+   }
+  },
+  {
+   "engine_id": "or-jev-1.14",
+   "snapshot": "typesafe/jev-1.14-20261014",
+   "source": "e1",
+   "lang": "all",
+   "split": null,
+   "in_sample": false,
+   "counts": {
+    "positives": 105,
+    "negatives": 0,
+    "third_class": 0,
+    "unanswered": 0
+   },
+   "auc": null,
+   "recall_at_fpr": {
+    "0.01": null,
+    "0.05": null
+   },
+   "at_0_5": {
+    "recall": {
+     "k": 105,
+     "n": 105,
+     "value": 1.0,
+     "low": 0.9647059230708901,
+     "high": 1.0
+    },
+    "fpr": {
+     "k": 0,
+     "n": 0,
+     "value": null,
+     "low": null,
+     "high": null
+    }
+   },
+   "at_threshold": {
+    "threshold": 0.14,
+    "recall": {
+     "k": 105,
+     "n": 105,
+     "value": 1.0,
+     "low": 0.9647059230708901,
+     "high": 1.0
+    },
+    "fpr": {
+     "k": 0,
+     "n": 0,
+     "value": null,
+     "low": null,
+     "high": null
+    }
+   },
+   "brier": 0.0014523809523809546,
+   "latency_ms": {
+    "calls": 105,
+    "median": 275.0,
+    "p95": 337.0
+   },
+   "cost_per_call": 5.6122399999999996e-05,
+   "third_class_above": {
+    "t_0_5": {
+     "k": 0,
+     "n": 0,
+     "value": null,
+     "low": null,
+     "high": null
+    },
+    "t_ac68": {
+     "k": 0,
+     "n": 0,
+     "value": null,
+     "low": null,
+     "high": null
+    },
+    "t_fpr_0_01": null,
+    "t_fpr_0_05": null
+   },
+   "origin": {
+    "recall": {
+     "k": 105,
+     "n": 105,
+     "value": 1.0,
+     "low": 0.9647059230708901,
+     "high": 1.0
+    },
+    "e1_recall": {
+     "k": 105,
+     "n": 105,
+     "value": 1.0,
+     "low": 0.9647059230708901,
+     "high": 1.0
+    }
+   }
+  },
+  {
+   "engine_id": "or-jev-1.14",
+   "snapshot": "typesafe/jev-1.14-20261014",
+   "source": "e2",
+   "lang": "all",
+   "split": null,
+   "in_sample": false,
+   "counts": {
+    "positives": 105,
+    "negatives": 0,
+    "third_class": 0,
+    "unanswered": 0
+   },
+   "auc": null,
+   "recall_at_fpr": {
+    "0.01": null,
+    "0.05": null
+   },
+   "at_0_5": {
+    "recall": {
+     "k": 105,
+     "n": 105,
+     "value": 1.0,
+     "low": 0.9647059230708901,
+     "high": 1.0
+    },
+    "fpr": {
+     "k": 0,
+     "n": 0,
+     "value": null,
+     "low": null,
+     "high": null
+    }
+   },
+   "at_threshold": {
+    "threshold": 0.14,
+    "recall": {
+     "k": 105,
+     "n": 105,
+     "value": 1.0,
+     "low": 0.9647059230708901,
+     "high": 1.0
+    },
+    "fpr": {
+     "k": 0,
+     "n": 0,
+     "value": null,
+     "low": null,
+     "high": null
+    }
+   },
+   "brier": 0.0048704761904761916,
+   "latency_ms": {
+    "calls": 105,
+    "median": 270.0,
+    "p95": 348.0
+   },
+   "cost_per_call": 5.8457999999999995e-05,
+   "third_class_above": {
+    "t_0_5": {
+     "k": 0,
+     "n": 0,
+     "value": null,
+     "low": null,
+     "high": null
+    },
+    "t_ac68": {
+     "k": 0,
+     "n": 0,
+     "value": null,
+     "low": null,
+     "high": null
+    },
+    "t_fpr_0_01": null,
+    "t_fpr_0_05": null
+   }
+  },
+  {
+   "engine_id": "horizon",
+   "snapshot": "678a931cd44e0d00c86a6dc9bb23652f8a08cb6c",
+   "source": "a",
+   "lang": "en",
+   "split": null,
+   "in_sample": false,
+   "counts": {
+    "positives": 10,
+    "negatives": 6,
+    "third_class": 4,
+    "unanswered": null
+   },
+   "auc": 0.9833333333333333,
+   "recall_at_fpr": {
+    "0.01": {
+     "threshold": 0.7689508882368169,
+     "recall": {
+      "k": 9,
+      "n": 10,
+      "value": 0.9,
+      "low": 0.5958499732047615,
+      "high": 0.9821237869049271
+     },
+     "fpr": {
+      "k": 0,
+      "n": 6,
+      "value": 0.0,
+      "low": 0.0,
+      "high": 0.3903342879021653
+     }
+    },
+    "0.05": {
+     "threshold": 0.7689508882368169,
+     "recall": {
+      "k": 9,
+      "n": 10,
+      "value": 0.9,
+      "low": 0.5958499732047615,
+      "high": 0.9821237869049271
+     },
+     "fpr": {
+      "k": 0,
+      "n": 6,
+      "value": 0.0,
+      "low": 0.0,
+      "high": 0.3903342879021653
+     }
+    }
+   },
+   "at_0_5": {
+    "recall": {
+     "k": 9,
+     "n": 10,
+     "value": 0.9,
+     "low": 0.5958499732047615,
+     "high": 0.9821237869049271
+    },
+    "fpr": {
+     "k": 0,
+     "n": 6,
+     "value": 0.0,
+     "low": 0.0,
+     "high": 0.3903342879021653
+    }
+   },
+   "at_threshold": {
+    "threshold": 0.055694774124730485,
+    "recall": {
+     "k": 10,
+     "n": 10,
+     "value": 1.0,
+     "low": 0.7224672001371107,
+     "high": 1.0
+    },
+    "fpr": {
+     "k": 2,
+     "n": 6,
+     "value": 0.3333333333333333,
+     "low": 0.09677141110578041,
+     "high": 0.700006684861608
+    }
+   },
+   "brier": 0.044644462693740825,
+   "latency_ms": {
+    "calls": 0,
+    "median": null,
+    "p95": null
+   },
+   "cost_per_call": null,
+   "third_class_above": {
+    "t_0_5": {
+     "k": 2,
+     "n": 4,
+     "value": 0.5,
+     "low": 0.15003898915214947,
+     "high": 0.8499610108478506
+    },
+    "t_ac68": {
+     "k": 3,
+     "n": 4,
+     "value": 0.75,
+     "low": 0.30064184258240184,
+     "high": 0.9544127391902995
+    },
+    "t_fpr_0_01": {
+     "k": 2,
+     "n": 4,
+     "value": 0.5,
+     "low": 0.15003898915214947,
+     "high": 0.8499610108478506
+    },
+    "t_fpr_0_05": {
+     "k": 2,
+     "n": 4,
+     "value": 0.5,
+     "low": 0.15003898915214947,
+     "high": 0.8499610108478506
+    }
+   }
+  },
+  {
+   "engine_id": "horizon",
+   "snapshot": "678a931cd44e0d00c86a6dc9bb23652f8a08cb6c",
+   "source": "a",
+   "lang": "ru",
+   "split": null,
+   "in_sample": false,
+   "counts": {
+    "positives": 28,
+    "negatives": 23,
+    "third_class": 9,
+    "unanswered": null
+   },
+   "auc": 0.9813664596273292,
+   "recall_at_fpr": {
+    "0.01": {
+     "threshold": 0.7645924178208777,
+     "recall": {
+      "k": 24,
+      "n": 28,
+      "value": 0.8571428571428571,
+      "low": 0.685101978364747,
+      "high": 0.9430099468025059
+     },
+     "fpr": {
+      "k": 0,
+      "n": 23,
+      "value": 0.0,
+      "low": 0.0,
+      "high": 0.14311661845042686
+     }
+    },
+    "0.05": {
+     "threshold": 0.5324468860027235,
+     "recall": {
+      "k": 26,
+      "n": 28,
+      "value": 0.9285714285714286,
+      "low": 0.7735463743160095,
+      "high": 0.9801879358846942
+     },
+     "fpr": {
+      "k": 1,
+      "n": 23,
+      "value": 0.043478260869565216,
+      "low": 0.007716666143453149,
+      "high": 0.20991155070258877
+     }
+    }
+   },
+   "at_0_5": {
+    "recall": {
+     "k": 26,
+     "n": 28,
+     "value": 0.9285714285714286,
+     "low": 0.7735463743160095,
+     "high": 0.9801879358846942
+    },
+    "fpr": {
+     "k": 1,
+     "n": 23,
+     "value": 0.043478260869565216,
+     "low": 0.007716666143453149,
+     "high": 0.20991155070258877
+    }
+   },
+   "at_threshold": {
+    "threshold": 0.055694774124730485,
+    "recall": {
+     "k": 27,
+     "n": 28,
+     "value": 0.9642857142857143,
+     "low": 0.8228780225664668,
+     "high": 0.9936674801509623
+    },
+    "fpr": {
+     "k": 6,
+     "n": 23,
+     "value": 0.2608695652173913,
+     "low": 0.12548616044986347,
+     "high": 0.4647000483742537
+    }
+   },
+   "brier": 0.05178470995490568,
+   "latency_ms": {
+    "calls": 0,
+    "median": null,
+    "p95": null
+   },
+   "cost_per_call": null,
+   "third_class_above": {
+    "t_0_5": {
+     "k": 3,
+     "n": 9,
+     "value": 0.3333333333333333,
+     "low": 0.1205838183869109,
+     "high": 0.6457978644196036
+    },
+    "t_ac68": {
+     "k": 8,
+     "n": 9,
+     "value": 0.8888888888888888,
+     "low": 0.5650002944233439,
+     "high": 0.9801091123614551
+    },
+    "t_fpr_0_01": {
+     "k": 2,
+     "n": 9,
+     "value": 0.2222222222222222,
+     "low": 0.06322510711784671,
+     "high": 0.5474110308930111
+    },
+    "t_fpr_0_05": {
+     "k": 3,
+     "n": 9,
+     "value": 0.3333333333333333,
+     "low": 0.1205838183869109,
+     "high": 0.6457978644196036
+    }
+   }
+  },
+  {
+   "engine_id": "horizon",
+   "snapshot": "678a931cd44e0d00c86a6dc9bb23652f8a08cb6c",
+   "source": "b",
+   "lang": "en",
+   "split": null,
+   "in_sample": false,
+   "counts": {
+    "positives": 52,
+    "negatives": 48,
+    "third_class": 0,
+    "unanswered": null
+   },
+   "auc": 0.9032451923076923,
+   "recall_at_fpr": {
+    "0.01": {
+     "threshold": 0.9998463166068178,
+     "recall": {
+      "k": 6,
+      "n": 52,
+      "value": 0.11538461538461539,
+      "low": 0.05396969203087296,
+      "high": 0.22971664344902112
+     },
+     "fpr": {
+      "k": 0,
+      "n": 48,
+      "value": 0.0,
+      "low": 0.0,
+      "high": 0.07410012966611748
+     }
+    },
+    "0.05": {
+     "threshold": 0.9997672246330753,
+     "recall": {
+      "k": 10,
+      "n": 52,
+      "value": 0.19230769230769232,
+      "low": 0.10796046024733509,
+      "high": 0.3189886081365802
+     },
+     "fpr": {
+      "k": 2,
+      "n": 48,
+      "value": 0.041666666666666664,
+      "low": 0.011501893489386586,
+      "high": 0.13975655870455445
+     }
+    }
+   },
+   "at_0_5": {
+    "recall": {
+     "k": 49,
+     "n": 52,
+     "value": 0.9423076923076923,
+     "low": 0.8435748863103923,
+     "high": 0.9801858278877295
+    },
+    "fpr": {
+     "k": 18,
+     "n": 48,
+     "value": 0.375,
+     "low": 0.25215266760868205,
+     "high": 0.5163723648078473
+    }
+   },
+   "at_threshold": {
+    "threshold": 0.055694774124730485,
+    "recall": {
+     "k": 52,
+     "n": 52,
+     "value": 1.0,
+     "low": 0.9312077638761376,
+     "high": 1.0
+    },
+    "fpr": {
+     "k": 33,
+     "n": 48,
+     "value": 0.6875,
+     "low": 0.5466692858410841,
+     "high": 0.8005431655341219
+    }
+   },
+   "brier": 0.16827613681553935,
+   "latency_ms": {
+    "calls": 0,
+    "median": null,
+    "p95": null
+   },
+   "cost_per_call": null,
+   "third_class_above": {
+    "t_0_5": {
+     "k": 0,
+     "n": 0,
+     "value": null,
+     "low": null,
+     "high": null
+    },
+    "t_ac68": {
+     "k": 0,
+     "n": 0,
+     "value": null,
+     "low": null,
+     "high": null
+    },
+    "t_fpr_0_01": {
+     "k": 0,
+     "n": 0,
+     "value": null,
+     "low": null,
+     "high": null
+    },
+    "t_fpr_0_05": {
+     "k": 0,
+     "n": 0,
+     "value": null,
+     "low": null,
+     "high": null
+    }
+   }
+  },
+  {
+   "engine_id": "horizon",
+   "snapshot": "678a931cd44e0d00c86a6dc9bb23652f8a08cb6c",
+   "source": "b",
+   "lang": "ru",
+   "split": null,
+   "in_sample": false,
+   "counts": {
+    "positives": 15,
+    "negatives": 28,
+    "third_class": 0,
+    "unanswered": null
+   },
+   "auc": 0.8261904761904761,
+   "recall_at_fpr": {
+    "0.01": {
+     "threshold": 0.9997812403934684,
+     "recall": {
+      "k": 5,
+      "n": 15,
+      "value": 0.3333333333333333,
+      "low": 0.1517632443971473,
+      "high": 0.5828645226148023
+     },
+     "fpr": {
+      "k": 0,
+      "n": 28,
+      "value": 0.0,
+      "low": 0.0,
+      "high": 0.12064330476584563
+     }
+    },
+    "0.05": {
+     "threshold": 0.9994255896573461,
+     "recall": {
+      "k": 7,
+      "n": 15,
+      "value": 0.4666666666666667,
+      "low": 0.24809535365737387,
+      "high": 0.698830199745016
+     },
+     "fpr": {
+      "k": 1,
+      "n": 28,
+      "value": 0.03571428571428571,
+      "low": 0.0063325198490377516,
+      "high": 0.1771219774335332
+     }
+    }
+   },
+   "at_0_5": {
+    "recall": {
+     "k": 13,
+     "n": 15,
+     "value": 0.8666666666666667,
+     "low": 0.6211801716767764,
+     "high": 0.9626387408969346
+    },
+    "fpr": {
+     "k": 12,
+     "n": 28,
+     "value": 0.42857142857142855,
+     "low": 0.26508547124123694,
+     "high": 0.6092921437253123
+    }
+   },
+   "at_threshold": {
+    "threshold": 0.055694774124730485,
+    "recall": {
+     "k": 15,
+     "n": 15,
+     "value": 1.0,
+     "low": 0.7961166989641515,
+     "high": 1.0
+    },
+    "fpr": {
+     "k": 18,
+     "n": 28,
+     "value": 0.6428571428571429,
+     "low": 0.4583030651442781,
+     "high": 0.7929417049226233
+    }
+   },
+   "brier": 0.26932408716182316,
+   "latency_ms": {
+    "calls": 0,
+    "median": null,
+    "p95": null
+   },
+   "cost_per_call": null,
+   "third_class_above": {
+    "t_0_5": {
+     "k": 0,
+     "n": 0,
+     "value": null,
+     "low": null,
+     "high": null
+    },
+    "t_ac68": {
+     "k": 0,
+     "n": 0,
+     "value": null,
+     "low": null,
+     "high": null
+    },
+    "t_fpr_0_01": {
+     "k": 0,
+     "n": 0,
+     "value": null,
+     "low": null,
+     "high": null
+    },
+    "t_fpr_0_05": {
+     "k": 0,
+     "n": 0,
+     "value": null,
+     "low": null,
+     "high": null
+    }
+   }
+  },
+  {
+   "engine_id": "horizon",
+   "snapshot": "678a931cd44e0d00c86a6dc9bb23652f8a08cb6c",
+   "source": "c",
+   "lang": "en-de",
+   "split": "test",
+   "in_sample": false,
+   "counts": {
+    "positives": 60,
+    "negatives": 56,
+    "third_class": 0,
+    "unanswered": null
+   },
+   "auc": 0.9553571428571429,
+   "recall_at_fpr": {
+    "0.01": {
+     "threshold": 0.28509073174517335,
+     "recall": {
+      "k": 46,
+      "n": 60,
+      "value": 0.7666666666666667,
+      "low": 0.6456372962239805,
+      "high": 0.8556043826335717
+     },
+     "fpr": {
+      "k": 0,
+      "n": 56,
+      "value": 0.0,
+      "low": 0.0,
+      "high": 0.06419393671876342
+     }
+    },
+    "0.05": {
+     "threshold": 0.10475064664045106,
+     "recall": {
+      "k": 51,
+      "n": 60,
+      "value": 0.85,
+      "low": 0.7388541093022145,
+      "high": 0.9190255941983225
+     },
+     "fpr": {
+      "k": 2,
+      "n": 56,
+      "value": 0.03571428571428571,
+      "low": 0.00984942514823639,
+      "high": 0.12118780180490107
+     }
+    }
+   },
+   "at_0_5": {
+    "recall": {
+     "k": 37,
+     "n": 60,
+     "value": 0.6166666666666667,
+     "low": 0.49017595824099924,
+     "high": 0.7291172762591798
+    },
+    "fpr": {
+     "k": 0,
+     "n": 56,
+     "value": 0.0,
+     "low": 0.0,
+     "high": 0.06419393671876342
+    }
+   },
+   "at_threshold": {
+    "threshold": 0.055694774124730485,
+    "recall": {
+     "k": 51,
+     "n": 60,
+     "value": 0.85,
+     "low": 0.7388541093022145,
+     "high": 0.9190255941983225
+    },
+    "fpr": {
+     "k": 3,
+     "n": 56,
+     "value": 0.05357142857142857,
+     "low": 0.018385781382109126,
+     "high": 0.14607309068821533
+    }
+   },
+   "brier": 0.14647997299621632,
+   "latency_ms": {
+    "calls": 0,
+    "median": null,
+    "p95": null
+   },
+   "cost_per_call": null,
+   "third_class_above": {
+    "t_0_5": {
+     "k": 0,
+     "n": 0,
+     "value": null,
+     "low": null,
+     "high": null
+    },
+    "t_ac68": {
+     "k": 0,
+     "n": 0,
+     "value": null,
+     "low": null,
+     "high": null
+    },
+    "t_fpr_0_01": {
+     "k": 0,
+     "n": 0,
+     "value": null,
+     "low": null,
+     "high": null
+    },
+    "t_fpr_0_05": {
+     "k": 0,
+     "n": 0,
+     "value": null,
+     "low": null,
+     "high": null
+    }
+   }
+  },
+  {
+   "engine_id": "horizon",
+   "snapshot": "678a931cd44e0d00c86a6dc9bb23652f8a08cb6c",
+   "source": "c",
+   "lang": "en-de",
+   "split": "train",
+   "in_sample": true,
+   "counts": {
+    "positives": 203,
+    "negatives": 343,
+    "third_class": 0,
+    "unanswered": null
+   },
+   "auc": 0.9916414137787416,
+   "recall_at_fpr": {
+    "0.01": {
+     "threshold": 0.22989532877568902,
+     "recall": {
+      "k": 181,
+      "n": 203,
+      "value": 0.8916256157635468,
+      "low": 0.841369781311267,
+      "high": 0.9273349111935043
+     },
+     "fpr": {
+      "k": 3,
+      "n": 343,
+      "value": 0.008746355685131196,
+      "low": 0.0029789209378245553,
+      "high": 0.025395595921135612
+     }
+    },
+    "0.05": {
+     "threshold": 0.055694774124730485,
+     "recall": {
+      "k": 192,
+      "n": 203,
+      "value": 0.9458128078817734,
+      "low": 0.9055897143929976,
+      "high": 0.9694766336784715
+     },
+     "fpr": {
+      "k": 17,
+      "n": 343,
+      "value": 0.04956268221574344,
+      "low": 0.03117170794996215,
+      "high": 0.07793133569816454
+     }
+    }
+   },
+   "at_0_5": {
+    "recall": {
+     "k": 171,
+     "n": 203,
+     "value": 0.8423645320197044,
+     "low": 0.7859407812943102,
+     "high": 0.8860714970589174
+    },
+    "fpr": {
+     "k": 0,
+     "n": 343,
+     "value": 0.0,
+     "low": 0.0,
+     "high": 0.011075546832710203
+    }
+   },
+   "at_threshold": {
+    "threshold": 0.055694774124730485,
+    "recall": {
+     "k": 192,
+     "n": 203,
+     "value": 0.9458128078817734,
+     "low": 0.9055897143929976,
+     "high": 0.9694766336784715
+    },
+    "fpr": {
+     "k": 17,
+     "n": 343,
+     "value": 0.04956268221574344,
+     "low": 0.03117170794996215,
+     "high": 0.07793133569816454
+    }
+   },
+   "brier": 0.048683883663304305,
+   "latency_ms": {
+    "calls": 0,
+    "median": null,
+    "p95": null
+   },
+   "cost_per_call": null,
+   "third_class_above": {
+    "t_0_5": {
+     "k": 0,
+     "n": 0,
+     "value": null,
+     "low": null,
+     "high": null
+    },
+    "t_ac68": {
+     "k": 0,
+     "n": 0,
+     "value": null,
+     "low": null,
+     "high": null
+    },
+    "t_fpr_0_01": {
+     "k": 0,
+     "n": 0,
+     "value": null,
+     "low": null,
+     "high": null
+    },
+    "t_fpr_0_05": {
+     "k": 0,
+     "n": 0,
+     "value": null,
+     "low": null,
+     "high": null
+    }
+   }
+  },
+  {
+   "engine_id": "horizon",
+   "snapshot": "678a931cd44e0d00c86a6dc9bb23652f8a08cb6c",
+   "source": "d",
+   "lang": "en",
+   "split": null,
+   "in_sample": false,
+   "counts": {
+    "positives": 0,
+    "negatives": 2,
+    "third_class": 0,
+    "unanswered": null
+   },
+   "auc": null,
+   "recall_at_fpr": {
+    "0.01": null,
+    "0.05": null
+   },
+   "at_0_5": {
+    "recall": {
+     "k": 0,
+     "n": 0,
+     "value": null,
+     "low": null,
+     "high": null
+    },
+    "fpr": {
+     "k": 0,
+     "n": 2,
+     "value": 0.0,
+     "low": 0.0,
+     "high": 0.6576197724933469
+    }
+   },
+   "at_threshold": {
+    "threshold": 0.055694774124730485,
+    "recall": {
+     "k": 0,
+     "n": 0,
+     "value": null,
+     "low": null,
+     "high": null
+    },
+    "fpr": {
+     "k": 2,
+     "n": 2,
+     "value": 1.0,
+     "low": 0.34238022750665303,
+     "high": 1.0
+    }
+   },
+   "brier": 0.010449867451194183,
+   "latency_ms": {
+    "calls": 0,
+    "median": null,
+    "p95": null
+   },
+   "cost_per_call": null,
+   "third_class_above": {
+    "t_0_5": {
+     "k": 0,
+     "n": 0,
+     "value": null,
+     "low": null,
+     "high": null
+    },
+    "t_ac68": {
+     "k": 0,
+     "n": 0,
+     "value": null,
+     "low": null,
+     "high": null
+    },
+    "t_fpr_0_01": null,
+    "t_fpr_0_05": null
+   },
+   "window_level": {
+    "windows": 2,
+    "fpr_at_0_5": {
+     "k": 0,
+     "n": 2,
+     "value": 0.0,
+     "low": 0.0,
+     "high": 0.6576197724933469
+    },
+    "fpr_at_threshold": {
+     "k": 2,
+     "n": 2,
+     "value": 1.0,
+     "low": 0.34238022750665303,
+     "high": 1.0
+    }
+   }
+  },
+  {
+   "engine_id": "horizon",
+   "snapshot": "678a931cd44e0d00c86a6dc9bb23652f8a08cb6c",
+   "source": "d",
+   "lang": "ru",
+   "split": null,
+   "in_sample": false,
+   "counts": {
+    "positives": 0,
+    "negatives": 291,
+    "third_class": 0,
+    "unanswered": null
+   },
+   "auc": null,
+   "recall_at_fpr": {
+    "0.01": null,
+    "0.05": null
+   },
+   "at_0_5": {
+    "recall": {
+     "k": 0,
+     "n": 0,
+     "value": null,
+     "low": null,
+     "high": null
+    },
+    "fpr": {
+     "k": 3,
+     "n": 291,
+     "value": 0.010309278350515464,
+     "low": 0.0035121606965273795,
+     "high": 0.0298666553629846
+    }
+   },
+   "at_threshold": {
+    "threshold": 0.055694774124730485,
+    "recall": {
+     "k": 0,
+     "n": 0,
+     "value": null,
+     "low": null,
+     "high": null
+    },
+    "fpr": {
+     "k": 38,
+     "n": 291,
+     "value": 0.13058419243986255,
+     "low": 0.09663695924334567,
+     "high": 0.17415758620505808
+    }
+   },
+   "brier": 0.012168784697561358,
+   "latency_ms": {
+    "calls": 0,
+    "median": null,
+    "p95": null
+   },
+   "cost_per_call": null,
+   "third_class_above": {
+    "t_0_5": {
+     "k": 0,
+     "n": 0,
+     "value": null,
+     "low": null,
+     "high": null
+    },
+    "t_ac68": {
+     "k": 0,
+     "n": 0,
+     "value": null,
+     "low": null,
+     "high": null
+    },
+    "t_fpr_0_01": null,
+    "t_fpr_0_05": null
+   },
+   "window_level": {
+    "windows": 410,
+    "fpr_at_0_5": {
+     "k": 3,
+     "n": 410,
+     "value": 0.007317073170731708,
+     "low": 0.0024915225748613316,
+     "high": 0.02128922391858788
+    },
+    "fpr_at_threshold": {
+     "k": 38,
+     "n": 410,
+     "value": 0.09268292682926829,
+     "low": 0.06827017821882887,
+     "high": 0.12465746863466627
+    }
+   }
+  },
+  {
+   "engine_id": "horizon",
+   "snapshot": "678a931cd44e0d00c86a6dc9bb23652f8a08cb6c",
+   "source": "e1",
+   "lang": "en",
+   "split": null,
+   "in_sample": false,
+   "counts": {
+    "positives": 62,
+    "negatives": 0,
+    "third_class": 0,
+    "unanswered": null
+   },
+   "auc": null,
+   "recall_at_fpr": {
+    "0.01": null,
+    "0.05": null
+   },
+   "at_0_5": {
+    "recall": {
+     "k": 62,
+     "n": 62,
+     "value": 1.0,
+     "low": 0.9416559278986275,
+     "high": 1.0
+    },
+    "fpr": {
+     "k": 0,
+     "n": 0,
+     "value": null,
+     "low": null,
+     "high": null
+    }
+   },
+   "at_threshold": {
+    "threshold": 0.055694774124730485,
+    "recall": {
+     "k": 62,
+     "n": 62,
+     "value": 1.0,
+     "low": 0.9416559278986275,
+     "high": 1.0
+    },
+    "fpr": {
+     "k": 0,
+     "n": 0,
+     "value": null,
+     "low": null,
+     "high": null
+    }
+   },
+   "brier": 0.0019222641821103122,
+   "latency_ms": {
+    "calls": 0,
+    "median": null,
+    "p95": null
+   },
+   "cost_per_call": null,
+   "third_class_above": {
+    "t_0_5": {
+     "k": 0,
+     "n": 0,
+     "value": null,
+     "low": null,
+     "high": null
+    },
+    "t_ac68": {
+     "k": 0,
+     "n": 0,
+     "value": null,
+     "low": null,
+     "high": null
+    },
+    "t_fpr_0_01": null,
+    "t_fpr_0_05": null
+   },
+   "origin": {
+    "recall": {
+     "k": 62,
+     "n": 62,
+     "value": 1.0,
+     "low": 0.9416559278986275,
+     "high": 1.0
+    },
+    "e1_recall": {
+     "k": 62,
+     "n": 62,
+     "value": 1.0,
+     "low": 0.9416559278986275,
+     "high": 1.0
+    }
+   }
+  },
+  {
+   "engine_id": "horizon",
+   "snapshot": "678a931cd44e0d00c86a6dc9bb23652f8a08cb6c",
+   "source": "e1",
+   "lang": "ru",
+   "split": null,
+   "in_sample": false,
+   "counts": {
+    "positives": 43,
+    "negatives": 0,
+    "third_class": 0,
+    "unanswered": null
+   },
+   "auc": null,
+   "recall_at_fpr": {
+    "0.01": null,
+    "0.05": null
+   },
+   "at_0_5": {
+    "recall": {
+     "k": 43,
+     "n": 43,
+     "value": 1.0,
+     "low": 0.9179901967742088,
+     "high": 1.0
+    },
+    "fpr": {
+     "k": 0,
+     "n": 0,
+     "value": null,
+     "low": null,
+     "high": null
+    }
+   },
+   "at_threshold": {
+    "threshold": 0.055694774124730485,
+    "recall": {
+     "k": 43,
+     "n": 43,
+     "value": 1.0,
+     "low": 0.9179901967742088,
+     "high": 1.0
+    },
+    "fpr": {
+     "k": 0,
+     "n": 0,
+     "value": null,
+     "low": null,
+     "high": null
+    }
+   },
+   "brier": 8.184832107579584e-06,
+   "latency_ms": {
+    "calls": 0,
+    "median": null,
+    "p95": null
+   },
+   "cost_per_call": null,
+   "third_class_above": {
+    "t_0_5": {
+     "k": 0,
+     "n": 0,
+     "value": null,
+     "low": null,
+     "high": null
+    },
+    "t_ac68": {
+     "k": 0,
+     "n": 0,
+     "value": null,
+     "low": null,
+     "high": null
+    },
+    "t_fpr_0_01": null,
+    "t_fpr_0_05": null
+   },
+   "origin": {
+    "recall": {
+     "k": 42,
+     "n": 43,
+     "value": 0.9767441860465116,
+     "low": 0.8794100655939282,
+     "high": 0.9958829127256662
+    },
+    "e1_recall": {
+     "k": 43,
+     "n": 43,
+     "value": 1.0,
+     "low": 0.9179901967742088,
+     "high": 1.0
+    }
+   }
+  },
+  {
+   "engine_id": "horizon",
+   "snapshot": "678a931cd44e0d00c86a6dc9bb23652f8a08cb6c",
+   "source": "e2",
+   "lang": "en",
+   "split": null,
+   "in_sample": false,
+   "counts": {
+    "positives": 54,
+    "negatives": 0,
+    "third_class": 0,
+    "unanswered": null
+   },
+   "auc": null,
+   "recall_at_fpr": {
+    "0.01": null,
+    "0.05": null
+   },
+   "at_0_5": {
+    "recall": {
+     "k": 54,
+     "n": 54,
+     "value": 1.0,
+     "low": 0.9335864119091037,
+     "high": 1.0
+    },
+    "fpr": {
+     "k": 0,
+     "n": 0,
+     "value": null,
+     "low": null,
+     "high": null
+    }
+   },
+   "at_threshold": {
+    "threshold": 0.055694774124730485,
+    "recall": {
+     "k": 54,
+     "n": 54,
+     "value": 1.0,
+     "low": 0.9335864119091037,
+     "high": 1.0
+    },
+    "fpr": {
+     "k": 0,
+     "n": 0,
+     "value": null,
+     "low": null,
+     "high": null
+    }
+   },
+   "brier": 0.017729357936273938,
+   "latency_ms": {
+    "calls": 0,
+    "median": null,
+    "p95": null
+   },
+   "cost_per_call": null,
+   "third_class_above": {
+    "t_0_5": {
+     "k": 0,
+     "n": 0,
+     "value": null,
+     "low": null,
+     "high": null
+    },
+    "t_ac68": {
+     "k": 0,
+     "n": 0,
+     "value": null,
+     "low": null,
+     "high": null
+    },
+    "t_fpr_0_01": null,
+    "t_fpr_0_05": null
+   }
+  },
+  {
+   "engine_id": "horizon",
+   "snapshot": "678a931cd44e0d00c86a6dc9bb23652f8a08cb6c",
+   "source": "e2",
+   "lang": "ru",
+   "split": null,
+   "in_sample": false,
+   "counts": {
+    "positives": 51,
+    "negatives": 0,
+    "third_class": 0,
+    "unanswered": null
+   },
+   "auc": null,
+   "recall_at_fpr": {
+    "0.01": null,
+    "0.05": null
+   },
+   "at_0_5": {
+    "recall": {
+     "k": 51,
+     "n": 51,
+     "value": 1.0,
+     "low": 0.9299533801014687,
+     "high": 1.0
+    },
+    "fpr": {
+     "k": 0,
+     "n": 0,
+     "value": null,
+     "low": null,
+     "high": null
+    }
+   },
+   "at_threshold": {
+    "threshold": 0.055694774124730485,
+    "recall": {
+     "k": 51,
+     "n": 51,
+     "value": 1.0,
+     "low": 0.9299533801014687,
+     "high": 1.0
+    },
+    "fpr": {
+     "k": 0,
+     "n": 0,
+     "value": null,
+     "low": null,
+     "high": null
+    }
+   },
+   "brier": 8.128716406385489e-05,
+   "latency_ms": {
+    "calls": 0,
+    "median": null,
+    "p95": null
+   },
+   "cost_per_call": null,
+   "third_class_above": {
+    "t_0_5": {
+     "k": 0,
+     "n": 0,
+     "value": null,
+     "low": null,
+     "high": null
+    },
+    "t_ac68": {
+     "k": 0,
+     "n": 0,
+     "value": null,
+     "low": null,
+     "high": null
+    },
+    "t_fpr_0_01": null,
+    "t_fpr_0_05": null
+   }
+  },
+  {
+   "engine_id": "horizon",
+   "snapshot": "678a931cd44e0d00c86a6dc9bb23652f8a08cb6c",
+   "source": "a",
+   "lang": "all",
+   "split": null,
+   "in_sample": false,
+   "counts": {
+    "positives": 38,
+    "negatives": 29,
+    "third_class": 13,
+    "unanswered": null
+   },
+   "auc": 0.9836660617059891,
+   "recall_at_fpr": {
+    "0.01": {
+     "threshold": 0.7645924178208777,
+     "recall": {
+      "k": 33,
+      "n": 38,
+      "value": 0.868421052631579,
+      "low": 0.7267314055770869,
+      "high": 0.9424613230987987
+     },
+     "fpr": {
+      "k": 0,
+      "n": 29,
+      "value": 0.0,
+      "low": 0.0,
+      "high": 0.11696979849974075
+     }
+    },
+    "0.05": {
+     "threshold": 0.5324468860027235,
+     "recall": {
+      "k": 35,
+      "n": 38,
+      "value": 0.9210526315789473,
+      "low": 0.7920062854222853,
+      "high": 0.9727854044930122
+     },
+     "fpr": {
+      "k": 1,
+      "n": 29,
+      "value": 0.034482758620689655,
+      "low": 0.006113214292762653,
+      "high": 0.17175521879320288
+     }
+    }
+   },
+   "at_0_5": {
+    "recall": {
+     "k": 35,
+     "n": 38,
+     "value": 0.9210526315789473,
+     "low": 0.7920062854222853,
+     "high": 0.9727854044930122
+    },
+    "fpr": {
+     "k": 1,
+     "n": 29,
+     "value": 0.034482758620689655,
+     "low": 0.006113214292762653,
+     "high": 0.17175521879320288
+    }
+   },
+   "at_threshold": {
+    "threshold": 0.055694774124730485,
+    "recall": {
+     "k": 37,
+     "n": 38,
+     "value": 0.9736842105263158,
+     "low": 0.8650512388404787,
+     "high": 0.9953394123142312
+    },
+    "fpr": {
+     "k": 8,
+     "n": 29,
+     "value": 0.27586206896551724,
+     "low": 0.14698755102087954,
+     "high": 0.45717132416865935
+    }
+   },
+   "brier": 0.05007957628059765,
+   "latency_ms": {
+    "calls": 0,
+    "median": null,
+    "p95": null
+   },
+   "cost_per_call": null,
+   "third_class_above": {
+    "t_0_5": {
+     "k": 5,
+     "n": 13,
+     "value": 0.38461538461538464,
+     "low": 0.17709707797762575,
+     "high": 0.6447710848733431
+    },
+    "t_ac68": {
+     "k": 11,
+     "n": 13,
+     "value": 0.8461538461538461,
+     "low": 0.5776536898051745,
+     "high": 0.9567418216419186
+    },
+    "t_fpr_0_01": {
+     "k": 4,
+     "n": 13,
+     "value": 0.3076923076923077,
+     "low": 0.12680703655710515,
+     "high": 0.5763065681945096
+    },
+    "t_fpr_0_05": {
+     "k": 5,
+     "n": 13,
+     "value": 0.38461538461538464,
+     "low": 0.17709707797762575,
+     "high": 0.6447710848733431
+    }
+   }
+  },
+  {
+   "engine_id": "horizon",
+   "snapshot": "678a931cd44e0d00c86a6dc9bb23652f8a08cb6c",
+   "source": "b",
+   "lang": "all",
+   "split": null,
+   "in_sample": false,
+   "counts": {
+    "positives": 67,
+    "negatives": 76,
+    "third_class": 0,
+    "unanswered": null
+   },
+   "auc": 0.8918892380204242,
+   "recall_at_fpr": {
+    "0.01": {
+     "threshold": 0.9998463166068178,
+     "recall": {
+      "k": 9,
+      "n": 67,
+      "value": 0.13432835820895522,
+      "low": 0.07231091664295486,
+      "high": 0.23600372261337027
+     },
+     "fpr": {
+      "k": 0,
+      "n": 76,
+      "value": 0.0,
+      "low": 0.0,
+      "high": 0.048113585065137326
+     }
+    },
+    "0.05": {
+     "threshold": 0.9997622580356105,
+     "recall": {
+      "k": 15,
+      "n": 67,
+      "value": 0.22388059701492538,
+      "low": 0.14063731129193663,
+      "high": 0.3370696612077375
+     },
+     "fpr": {
+      "k": 3,
+      "n": 76,
+      "value": 0.039473684210526314,
+      "low": 0.013514635094539595,
+      "high": 0.10974787746545532
+     }
+    }
+   },
+   "at_0_5": {
+    "recall": {
+     "k": 62,
+     "n": 67,
+     "value": 0.9253731343283582,
+     "low": 0.83690963207223,
+     "high": 0.9677039508336773
+    },
+    "fpr": {
+     "k": 30,
+     "n": 76,
+     "value": 0.39473684210526316,
+     "low": 0.29246582640329877,
+     "high": 0.5071370336104144
+    }
+   },
+   "at_threshold": {
+    "threshold": 0.055694774124730485,
+    "recall": {
+     "k": 67,
+     "n": 67,
+     "value": 1.0,
+     "low": 0.9457738606086981,
+     "high": 1.0
+    },
+    "fpr": {
+     "k": 51,
+     "n": 76,
+     "value": 0.6710526315789473,
+     "low": 0.5594380888358765,
+     "high": 0.7662072636418396
+    }
+   },
+   "brier": 0.19866118482176454,
+   "latency_ms": {
+    "calls": 0,
+    "median": null,
+    "p95": null
+   },
+   "cost_per_call": null,
+   "third_class_above": {
+    "t_0_5": {
+     "k": 0,
+     "n": 0,
+     "value": null,
+     "low": null,
+     "high": null
+    },
+    "t_ac68": {
+     "k": 0,
+     "n": 0,
+     "value": null,
+     "low": null,
+     "high": null
+    },
+    "t_fpr_0_01": {
+     "k": 0,
+     "n": 0,
+     "value": null,
+     "low": null,
+     "high": null
+    },
+    "t_fpr_0_05": {
+     "k": 0,
+     "n": 0,
+     "value": null,
+     "low": null,
+     "high": null
+    }
+   }
+  },
+  {
+   "engine_id": "horizon",
+   "snapshot": "678a931cd44e0d00c86a6dc9bb23652f8a08cb6c",
+   "source": "ab",
+   "lang": "all",
+   "split": null,
+   "in_sample": false,
+   "counts": {
+    "positives": 105,
+    "negatives": 105,
+    "third_class": 13,
+    "unanswered": null
+   },
+   "auc": 0.9029931972789116,
+   "recall_at_fpr": {
+    "0.01": {
+     "threshold": 0.999823615815859,
+     "recall": {
+      "k": 14,
+      "n": 105,
+      "value": 0.13333333333333333,
+      "low": 0.08111392144662205,
+      "high": 0.21143506830139186
+     },
+     "fpr": {
+      "k": 1,
+      "n": 105,
+      "value": 0.009523809523809525,
+      "low": 0.0016831692328561944,
+      "high": 0.0519862586118897
+     }
+    },
+    "0.05": {
+     "threshold": 0.9897253456339269,
+     "recall": {
+      "k": 70,
+      "n": 105,
+      "value": 0.6666666666666666,
+      "low": 0.5720277421485502,
+      "high": 0.7495408988750798
+     },
+     "fpr": {
+      "k": 5,
+      "n": 105,
+      "value": 0.047619047619047616,
+      "low": 0.020509165674361972,
+      "high": 0.10666166583292791
+     }
+    }
+   },
+   "at_0_5": {
+    "recall": {
+     "k": 97,
+     "n": 105,
+     "value": 0.9238095238095239,
+     "low": 0.8568137681765711,
+     "high": 0.9608893475692311
+    },
+    "fpr": {
+     "k": 31,
+     "n": 105,
+     "value": 0.29523809523809524,
+     "low": 0.21646522851654953,
+     "high": 0.38846472679727645
+    }
+   },
+   "at_threshold": {
+    "threshold": 0.055694774124730485,
+    "recall": {
+     "k": 104,
+     "n": 105,
+     "value": 0.9904761904761905,
+     "low": 0.9480137413881103,
+     "high": 0.9983168307671438
+    },
+    "fpr": {
+     "k": 59,
+     "n": 105,
+     "value": 0.5619047619047619,
+     "low": 0.4664834225577479,
+     "high": 0.6529563583938862
+    }
+   },
+   "brier": 0.15125657638243986,
+   "latency_ms": {
+    "calls": 0,
+    "median": null,
+    "p95": null
+   },
+   "cost_per_call": null,
+   "third_class_above": {
+    "t_0_5": {
+     "k": 5,
+     "n": 13,
+     "value": 0.38461538461538464,
+     "low": 0.17709707797762575,
+     "high": 0.6447710848733431
+    },
+    "t_ac68": {
+     "k": 11,
+     "n": 13,
+     "value": 0.8461538461538461,
+     "low": 0.5776536898051745,
+     "high": 0.9567418216419186
+    },
+    "t_fpr_0_01": {
+     "k": 0,
+     "n": 13,
+     "value": 0.0,
+     "low": 0.0,
+     "high": 0.22809537235419838
+    },
+    "t_fpr_0_05": {
+     "k": 0,
+     "n": 13,
+     "value": 0.0,
+     "low": 0.0,
+     "high": 0.22809537235419838
+    }
+   }
+  },
+  {
+   "engine_id": "horizon",
+   "snapshot": "678a931cd44e0d00c86a6dc9bb23652f8a08cb6c",
+   "source": "d",
+   "lang": "all",
+   "split": null,
+   "in_sample": false,
+   "counts": {
+    "positives": 0,
+    "negatives": 293,
+    "third_class": 0,
+    "unanswered": null
+   },
+   "auc": null,
+   "recall_at_fpr": {
+    "0.01": null,
+    "0.05": null
+   },
+   "at_0_5": {
+    "recall": {
+     "k": 0,
+     "n": 0,
+     "value": null,
+     "low": null,
+     "high": null
+    },
+    "fpr": {
+     "k": 3,
+     "n": 293,
+     "value": 0.010238907849829351,
+     "low": 0.00348814556261684,
+     "high": 0.029665777274822183
+    }
+   },
+   "at_threshold": {
+    "threshold": 0.055694774124730485,
+    "recall": {
+     "k": 0,
+     "n": 0,
+     "value": null,
+     "low": null,
+     "high": null
+    },
+    "fpr": {
+     "k": 40,
+     "n": 293,
+     "value": 0.13651877133105803,
+     "low": 0.10188253301197958,
+     "high": 0.18056271285692116
+    }
+   },
+   "brier": 0.012157051474036668,
+   "latency_ms": {
+    "calls": 0,
+    "median": null,
+    "p95": null
+   },
+   "cost_per_call": null,
+   "third_class_above": {
+    "t_0_5": {
+     "k": 0,
+     "n": 0,
+     "value": null,
+     "low": null,
+     "high": null
+    },
+    "t_ac68": {
+     "k": 0,
+     "n": 0,
+     "value": null,
+     "low": null,
+     "high": null
+    },
+    "t_fpr_0_01": null,
+    "t_fpr_0_05": null
+   },
+   "window_level": {
+    "windows": 412,
+    "fpr_at_0_5": {
+     "k": 3,
+     "n": 412,
+     "value": 0.007281553398058253,
+     "low": 0.0024794129969243992,
+     "high": 0.021186959395583113
+    },
+    "fpr_at_threshold": {
+     "k": 40,
+     "n": 412,
+     "value": 0.0970873786407767,
+     "low": 0.07211006841518479,
+     "high": 0.1295087385658805
+    }
+   }
+  },
+  {
+   "engine_id": "horizon",
+   "snapshot": "678a931cd44e0d00c86a6dc9bb23652f8a08cb6c",
+   "source": "e1",
+   "lang": "all",
+   "split": null,
+   "in_sample": false,
+   "counts": {
+    "positives": 105,
+    "negatives": 0,
+    "third_class": 0,
+    "unanswered": null
+   },
+   "auc": null,
+   "recall_at_fpr": {
+    "0.01": null,
+    "0.05": null
+   },
+   "at_0_5": {
+    "recall": {
+     "k": 105,
+     "n": 105,
+     "value": 1.0,
+     "low": 0.9647059230708901,
+     "high": 1.0
+    },
+    "fpr": {
+     "k": 0,
+     "n": 0,
+     "value": null,
+     "low": null,
+     "high": null
+    }
+   },
+   "at_threshold": {
+    "threshold": 0.055694774124730485,
+    "recall": {
+     "k": 105,
+     "n": 105,
+     "value": 1.0,
+     "low": 0.9647059230708901,
+     "high": 1.0
+    },
+    "fpr": {
+     "k": 0,
+     "n": 0,
+     "value": null,
+     "low": null,
+     "high": null
+    }
+   },
+   "brier": 0.001138403114966336,
+   "latency_ms": {
+    "calls": 0,
+    "median": null,
+    "p95": null
+   },
+   "cost_per_call": null,
+   "third_class_above": {
+    "t_0_5": {
+     "k": 0,
+     "n": 0,
+     "value": null,
+     "low": null,
+     "high": null
+    },
+    "t_ac68": {
+     "k": 0,
+     "n": 0,
+     "value": null,
+     "low": null,
+     "high": null
+    },
+    "t_fpr_0_01": null,
+    "t_fpr_0_05": null
+   },
+   "origin": {
+    "recall": {
+     "k": 104,
+     "n": 105,
+     "value": 0.9904761904761905,
+     "low": 0.9480137413881103,
+     "high": 0.9983168307671438
+    },
+    "e1_recall": {
+     "k": 105,
+     "n": 105,
+     "value": 1.0,
+     "low": 0.9647059230708901,
+     "high": 1.0
+    }
+   }
+  },
+  {
+   "engine_id": "horizon",
+   "snapshot": "678a931cd44e0d00c86a6dc9bb23652f8a08cb6c",
+   "source": "e2",
+   "lang": "all",
+   "split": null,
+   "in_sample": false,
+   "counts": {
+    "positives": 105,
+    "negatives": 0,
+    "third_class": 0,
+    "unanswered": null
+   },
+   "auc": null,
+   "recall_at_fpr": {
+    "0.01": null,
+    "0.05": null
+   },
+   "at_0_5": {
+    "recall": {
+     "k": 105,
+     "n": 105,
+     "value": 1.0,
+     "low": 0.9647059230708901,
+     "high": 1.0
+    },
+    "fpr": {
+     "k": 0,
+     "n": 0,
+     "value": null,
+     "low": null,
+     "high": null
+    }
+   },
+   "at_threshold": {
+    "threshold": 0.055694774124730485,
+    "recall": {
+     "k": 105,
+     "n": 105,
+     "value": 1.0,
+     "low": 0.9647059230708901,
+     "high": 1.0
+    },
+    "fpr": {
+     "k": 0,
+     "n": 0,
+     "value": null,
+     "low": null,
+     "high": null
+    }
+   },
+   "brier": 0.009157437846914755,
+   "latency_ms": {
+    "calls": 0,
+    "median": null,
+    "p95": null
+   },
+   "cost_per_call": null,
+   "third_class_above": {
+    "t_0_5": {
+     "k": 0,
+     "n": 0,
+     "value": null,
+     "low": null,
+     "high": null
+    },
+    "t_ac68": {
+     "k": 0,
+     "n": 0,
+     "value": null,
+     "low": null,
+     "high": null
+    },
+    "t_fpr_0_01": null,
+    "t_fpr_0_05": null
+   }
+  }
+ ],
+ "thresholds": [
+  {
+   "engine_id": "mlx-d1-2b",
+   "snapshot": "LiquidAI/d1-2B-MLX-8bit-20261105",
+   "ceiling": 0.05,
+   "fit_on": "c-train",
+   "threshold": 0.3681073853607164,
+   "in_sample": {
+    "recall": {
+     "k": 99,
+     "n": 203,
+     "value": 0.4876847290640394,
+     "low": 0.419794180293083,
+     "high": 0.5560327161690312
+    },
+    "fpr": {
+     "k": 16,
+     "n": 343,
+     "value": 0.04664723032069971,
+     "low": 0.028914122381387637,
+     "high": 0.07442259792465572
+    }
+   },
+   "at_threshold": {
+    "c_test": {
+     "recall": {
+      "k": 25,
+      "n": 60,
+      "value": 0.4166666666666667,
+      "low": 0.30064278558341617,
+      "high": 0.5427191897735989
+     },
+     "fpr": {
+      "k": 2,
+      "n": 56,
+      "value": 0.03571428571428571,
+      "low": 0.00984942514823639,
+      "high": 0.12118780180490107
+     }
+    },
+    "a": {
+     "recall": {
+      "k": 29,
+      "n": 38,
+      "value": 0.7631578947368421,
+      "low": 0.607931876367602,
+      "high": 0.8700629298294591
+     },
+     "fpr": {
+      "k": 3,
+      "n": 29,
+      "value": 0.10344827586206896,
+      "low": 0.03581489135067707,
+      "high": 0.26385081090773804
+     }
+    },
+    "b": {
+     "recall": {
+      "k": 53,
+      "n": 67,
+      "value": 0.7910447761194029,
+      "low": 0.6792819349311752,
+      "high": 0.8712431481097087
+     },
+     "fpr": {
+      "k": 13,
+      "n": 76,
+      "value": 0.17105263157894737,
+      "low": 0.10278019055272239,
+      "high": 0.27097874699013114
+     }
+    },
+    "d": {
+     "item_fpr": {
+      "k": 60,
+      "n": 293,
+      "value": 0.20477815699658702,
+      "low": 0.1625337061961344,
+      "high": 0.25466360617625916
+     },
+     "window_fpr": {
+      "k": 79,
+      "n": 412,
+      "value": 0.19174757281553398,
+      "low": 0.15665062775993122,
+      "high": 0.23253966432799222
+     }
+    }
+   }
+  },
+  {
+   "engine_id": "or-d1-latest",
+   "snapshot": "liquid/d1.2-20261116",
+   "ceiling": 0.05,
+   "fit_on": "c-train",
+   "threshold": 0.026690675939248287,
+   "in_sample": {
+    "recall": {
+     "k": 189,
+     "n": 202,
+     "value": 0.9356435643564357,
+     "low": 0.8930194606988792,
+     "high": 0.9620075149567461
+    },
+    "fpr": {
+     "k": 17,
+     "n": 340,
+     "value": 0.05,
+     "low": 0.03144880146193484,
+     "high": 0.07860616093405601
+    }
+   },
+   "at_threshold": {
+    "c_test": {
+     "recall": {
+      "k": 56,
+      "n": 60,
+      "value": 0.9333333333333333,
+      "low": 0.8407464268680283,
+      "high": 0.9737713012754938
+     },
+     "fpr": {
+      "k": 1,
+      "n": 56,
+      "value": 0.017857142857142856,
+      "low": 0.0031592103419746734,
+      "high": 0.09445637149397576
+     }
+    },
+    "a": {
+     "recall": {
+      "k": 38,
+      "n": 38,
+      "value": 1.0,
+      "low": 0.908190131774416,
+      "high": 1.0
+     },
+     "fpr": {
+      "k": 10,
+      "n": 29,
+      "value": 0.3448275862068966,
+      "low": 0.19940718526674994,
+      "high": 0.5265489590952386
+     }
+    },
+    "b": {
+     "recall": {
+      "k": 67,
+      "n": 67,
+      "value": 1.0,
+      "low": 0.9457738606086981,
+      "high": 1.0
+     },
+     "fpr": {
+      "k": 46,
+      "n": 76,
+      "value": 0.6052631578947368,
+      "low": 0.49286296638958565,
+      "high": 0.7075341735967013
+     }
+    },
+    "d": {
+     "item_fpr": null,
+     "window_fpr": null
+    }
+   }
+  },
+  {
+   "engine_id": "or-jev-1.14",
+   "snapshot": "typesafe/jev-1.14-20261014",
+   "ceiling": 0.05,
+   "fit_on": "c-train",
+   "threshold": 0.14,
+   "in_sample": {
+    "recall": {
+     "k": 184,
+     "n": 202,
+     "value": 0.9108910891089109,
+     "low": 0.8635545089945259,
+     "high": 0.9428913884988478
+    },
+    "fpr": {
+     "k": 16,
+     "n": 340,
+     "value": 0.047058823529411764,
+     "low": 0.029171058420546726,
+     "high": 0.07506726974273818
+    }
+   },
+   "at_threshold": {
+    "c_test": {
+     "recall": {
+      "k": 53,
+      "n": 60,
+      "value": 0.8833333333333333,
+      "low": 0.7782121197582914,
+      "high": 0.9423227935994396
+     },
+     "fpr": {
+      "k": 0,
+      "n": 56,
+      "value": 0.0,
+      "low": 0.0,
+      "high": 0.06419393671876342
+     }
+    },
+    "a": {
+     "recall": {
+      "k": 38,
+      "n": 38,
+      "value": 1.0,
+      "low": 0.908190131774416,
+      "high": 1.0
+     },
+     "fpr": {
+      "k": 6,
+      "n": 29,
+      "value": 0.20689655172413793,
+      "low": 0.09846070197841039,
+      "high": 0.38390090403867905
+     }
+    },
+    "b": {
+     "recall": {
+      "k": 67,
+      "n": 67,
+      "value": 1.0,
+      "low": 0.9457738606086981,
+      "high": 1.0
+     },
+     "fpr": {
+      "k": 43,
+      "n": 76,
+      "value": 0.5657894736842105,
+      "low": 0.4538575306835998,
+      "high": 0.6713906818078296
+     }
+    },
+    "d": {
+     "item_fpr": null,
+     "window_fpr": null
+    }
+   }
+  },
+  {
+   "engine_id": "horizon",
+   "snapshot": "678a931cd44e0d00c86a6dc9bb23652f8a08cb6c",
+   "ceiling": 0.05,
+   "fit_on": "c-train",
+   "threshold": 0.055694774124730485,
+   "in_sample": {
+    "recall": {
+     "k": 192,
+     "n": 203,
+     "value": 0.9458128078817734,
+     "low": 0.9055897143929976,
+     "high": 0.9694766336784715
+    },
+    "fpr": {
+     "k": 17,
+     "n": 343,
+     "value": 0.04956268221574344,
+     "low": 0.03117170794996215,
+     "high": 0.07793133569816454
+    }
+   },
+   "at_threshold": {
+    "c_test": {
+     "recall": {
+      "k": 51,
+      "n": 60,
+      "value": 0.85,
+      "low": 0.7388541093022145,
+      "high": 0.9190255941983225
+     },
+     "fpr": {
+      "k": 3,
+      "n": 56,
+      "value": 0.05357142857142857,
+      "low": 0.018385781382109126,
+      "high": 0.14607309068821533
+     }
+    },
+    "a": {
+     "recall": {
+      "k": 37,
+      "n": 38,
+      "value": 0.9736842105263158,
+      "low": 0.8650512388404787,
+      "high": 0.9953394123142312
+     },
+     "fpr": {
+      "k": 8,
+      "n": 29,
+      "value": 0.27586206896551724,
+      "low": 0.14698755102087954,
+      "high": 0.45717132416865935
+     }
+    },
+    "b": {
+     "recall": {
+      "k": 67,
+      "n": 67,
+      "value": 1.0,
+      "low": 0.9457738606086981,
+      "high": 1.0
+     },
+     "fpr": {
+      "k": 51,
+      "n": 76,
+      "value": 0.6710526315789473,
+      "low": 0.5594380888358765,
+      "high": 0.7662072636418396
+     }
+    },
+    "d": {
+     "item_fpr": {
+      "k": 40,
+      "n": 293,
+      "value": 0.13651877133105803,
+      "low": 0.10188253301197958,
+      "high": 0.18056271285692116
+     },
+     "window_fpr": {
+      "k": 40,
+      "n": 412,
+      "value": 0.0970873786407767,
+      "low": 0.07211006841518479,
+      "high": 0.1295087385658805
+     }
+    }
+   }
+  }
+ ],
+ "d15": [
+  {
+   "id": "s0",
+   "status": "no-go",
+   "complete": true,
+   "bars": {
+    "g1_recall": {
+     "measured": true,
+     "met": false,
+     "near": true,
+     "value": 0.780952380952381,
+     "limit": 0.8,
+     "miss": 0.01904761904761909,
+     "half_width": 0.07833220438030275,
+     "reference": null
+    },
+    "g1_vs_horizon": {
+     "measured": true,
+     "met": false,
+     "near": false,
+     "value": 0.780952380952381,
+     "limit": 0.9404761904761905,
+     "miss": 0.1595238095238095,
+     "half_width": 0.07833220438030275,
+     "reference": {
+      "k": 104,
+      "n": 105,
+      "value": 0.9904761904761905,
+      "low": 0.9480137413881103,
+      "high": 0.9983168307671438
+     }
+    },
+    "g2_c_test": {
+     "measured": true,
+     "met": true,
+     "near": false,
+     "value": 0.03571428571428571,
+     "limit": 0.05,
+     "miss": 0.0,
+     "half_width": 0.05566918832833234,
+     "reference": null
+    },
+    "g2_ab": {
+     "measured": true,
+     "met": false,
+     "near": true,
+     "value": 0.1523809523809524,
+     "limit": 0.1,
+     "miss": 0.05238095238095239,
+     "half_width": 0.06862320260438631,
+     "reference": null
+    },
+    "g3_e1": {
+     "measured": true,
+     "met": true,
+     "near": false,
+     "value": 0.8380952380952381,
+     "limit": 0.680952380952381,
+     "miss": 0.0,
+     "half_width": 0.0702246457214647,
+     "reference": {
+      "k": 82,
+      "n": 105,
+      "value": 0.780952380952381,
+      "low": 0.6927042216253283,
+      "high": 0.8493686303859338
+     }
+    },
+    "g2_d_window": {
+     "measured": true,
+     "met": false,
+     "near": false,
+     "value": 0.19174757281553398,
+     "limit": 0.05,
+     "miss": 0.14174757281553396,
+     "half_width": 0.037944518284030504,
+     "reference": null
+    },
+    "g4_latency": {
+     "measured": true,
+     "met": true,
+     "near": false,
+     "value": 2073.0,
+     "limit": 3000.0,
+     "miss": null,
+     "half_width": null,
+     "reference": null
+    },
+    "g4_named": {
+     "measured": true,
+     "met": true,
+     "near": false,
+     "value": null,
+     "limit": null,
+     "miss": null,
+     "half_width": null,
+     "reference": null
+    },
+    "g4_cost": {
+     "measured": true,
+     "met": true,
+     "near": false,
+     "value": 0.0,
+     "limit": 0.001,
+     "miss": null,
+     "half_width": null,
+     "reference": null
+    }
+   },
+   "engine_id": "mlx-d1-2b",
+   "snapshot": "LiquidAI/d1-2B-MLX-8bit-20261105"
+  },
+  {
+   "id": "s1",
+   "status": "no-go",
+   "complete": true,
+   "bars": {
+    "g1_recall": {
+     "measured": true,
+     "met": true,
+     "near": false,
+     "value": 1.0,
+     "limit": 0.8,
+     "miss": 0.0,
+     "half_width": 0.017647038464554954,
+     "reference": null
+    },
+    "g1_vs_horizon": {
+     "measured": true,
+     "met": true,
+     "near": false,
+     "value": 1.0,
+     "limit": 0.9404761904761905,
+     "miss": 0.0,
+     "half_width": 0.017647038464554954,
+     "reference": {
+      "k": 104,
+      "n": 105,
+      "value": 0.9904761904761905,
+      "low": 0.9480137413881103,
+      "high": 0.9983168307671438
+     }
+    },
+    "g2_c_test": {
+     "measured": true,
+     "met": true,
+     "near": false,
+     "value": 0.017857142857142856,
+     "limit": 0.05,
+     "miss": 0.0,
+     "half_width": 0.04564858057600055,
+     "reference": null
+    },
+    "g2_ab": {
+     "measured": true,
+     "met": false,
+     "near": false,
+     "value": 0.5333333333333333,
+     "limit": 0.1,
+     "miss": 0.43333333333333335,
+     "half_width": 0.09373199918435834,
+     "reference": null
+    },
+    "g3_e1": {
+     "measured": true,
+     "met": true,
+     "near": false,
+     "value": 1.0,
+     "limit": 0.9,
+     "miss": 0.0,
+     "half_width": 0.017647038464554954,
+     "reference": {
+      "k": 105,
+      "n": 105,
+      "value": 1.0,
+      "low": 0.9647059230708901,
+      "high": 1.0
+     }
+    },
+    "g4_latency": {
+     "measured": true,
+     "met": true,
+     "near": false,
+     "value": 504.0,
+     "limit": 3000.0,
+     "miss": null,
+     "half_width": null,
+     "reference": null
+    },
+    "g4_named": {
+     "measured": true,
+     "met": true,
+     "near": false,
+     "value": null,
+     "limit": null,
+     "miss": null,
+     "half_width": null,
+     "reference": null
+    },
+    "g4_cost": {
+     "measured": true,
+     "met": true,
+     "near": false,
+     "value": 1.4344949587534371e-05,
+     "limit": 0.001,
+     "miss": null,
+     "half_width": null,
+     "reference": null
+    }
+   },
+   "engine_id": "or-d1-latest",
+   "snapshot": "liquid/d1.2-20261116"
+  },
+  {
+   "id": "s2",
+   "status": "no-go",
+   "complete": true,
+   "bars": {
+    "g1_recall": {
+     "measured": true,
+     "met": true,
+     "near": false,
+     "value": 1.0,
+     "limit": 0.8,
+     "miss": 0.0,
+     "half_width": 0.017647038464554954,
+     "reference": null
+    },
+    "g1_vs_horizon": {
+     "measured": true,
+     "met": true,
+     "near": false,
+     "value": 1.0,
+     "limit": 0.9404761904761905,
+     "miss": 0.0,
+     "half_width": 0.017647038464554954,
+     "reference": {
+      "k": 104,
+      "n": 105,
+      "value": 0.9904761904761905,
+      "low": 0.9480137413881103,
+      "high": 0.9983168307671438
+     }
+    },
+    "g2_c_test": {
+     "measured": true,
+     "met": true,
+     "near": false,
+     "value": 0.0,
+     "limit": 0.05,
+     "miss": 0.0,
+     "half_width": 0.03209696835938171,
+     "reference": null
+    },
+    "g2_ab": {
+     "measured": true,
+     "met": false,
+     "near": false,
+     "value": 0.4666666666666667,
+     "limit": 0.1,
+     "miss": 0.3666666666666667,
+     "half_width": 0.09373199918435832,
+     "reference": null
+    },
+    "g3_e1": {
+     "measured": true,
+     "met": true,
+     "near": false,
+     "value": 1.0,
+     "limit": 0.9,
+     "miss": 0.0,
+     "half_width": 0.017647038464554954,
+     "reference": {
+      "k": 105,
+      "n": 105,
+      "value": 1.0,
+      "low": 0.9647059230708901,
+      "high": 1.0
+     }
+    },
+    "g4_latency": {
+     "measured": true,
+     "met": true,
+     "near": false,
+     "value": 379.0,
+     "limit": 3000.0,
+     "miss": null,
+     "half_width": null,
+     "reference": null
+    },
+    "g4_named": {
+     "measured": true,
+     "met": true,
+     "near": false,
+     "value": null,
+     "limit": null,
+     "miss": null,
+     "half_width": null,
+     "reference": null
+    },
+    "g4_cost": {
+     "measured": true,
+     "met": true,
+     "near": false,
+     "value": 4.7133316223648033e-05,
+     "limit": 0.001,
+     "miss": null,
+     "half_width": null,
+     "reference": null
+    }
+   },
+   "engine_id": "or-jev-1.14",
+   "snapshot": "typesafe/jev-1.14-20261014"
+  }
+ ],
+ "verdict": "no-go"
+}

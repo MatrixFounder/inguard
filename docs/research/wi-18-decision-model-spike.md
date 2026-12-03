@@ -1,7 +1,7 @@
 # WI-18 Decision-Model Spike (TASK 003, R-06)
 
-Status: draft, committed before the first cloud run (AC-6.6). The results of step 12 of Task
-003-08 are added in a second commit.
+Status: final. Sections 1 to 7 are the draft, committed before the first cloud run (AC-6.6).
+Section 8 holds the results of step 12 of Task 003-08.
 
 ## 1. Setup
 
@@ -127,7 +127,7 @@ Read at spike start, 2026-12-03, from the Hugging Face dataset API: `apache-2.0`
 Totals: (a) 38 positive, 29 negative, 13 third class; (b) 67 positive, 76 negative; (e1) 105;
 (e2) 105. Horizon scored all 1,095 windows of (a), (b), (c) and (e).
 
-The item count and the whole-file sha256 of (d) are added with the results (AC-6.13).
+The item count and the whole-file sha256 of (d) are in section 8.2 (AC-6.13).
 
 ## 7. Cloud Estimate (Step 6)
 
@@ -149,4 +149,274 @@ Estimate per engine over (a), (b), (c) and (e), in USD:
 
 ## 8. Results
 
-Added after step 12 of Task 003-08.
+Added after step 12 of Task 003-08. Every number comes from
+[`wi-18-decision-model-spike.json`](wi-18-decision-model-spike.json), the output of
+`analyze.py`, except the Horizon latency of section 8.4. A plain-language comparison with
+diagrams is in [`wi-18-decision-model-spike-summary.md`](wi-18-decision-model-spike-summary.md).
+
+A rate reads `k/n = value [low, high]`: the count, the rate and its Wilson 95 % interval.
+
+### 8.1. Runs, Calls and Spend
+
+- `inguard` commit of the analysis: `8bf3391`. Playground commit: `4f88868`.
+- The draft of this report, `d789c72`, was committed at 2026-12-03 20:41:39 UTC. The first
+  cloud run record was created at 20:42:05 UTC (AC-6.6).
+- Cloud runs: 10 run records, one per dataset of (a), (b), (c) and (e). Each record ran
+  `or-jev-1.14` and `or-d1-latest` with kind `openrouter_decisions`.
+- Local runs: 10 run records over the same datasets and 2 over (d), each with `mlx-d1-2b` of
+  kind `mlx_local` only. The operator ran the (d) runs and passed on the printed engine lines
+  (AC-6.9).
+- Calls per engine:
+  - `or-jev-1.14`: 1091 answered, 4 unanswered, 0 without a snapshot name.
+  - `or-d1-latest`: 1091 answered, 4 unanswered, 0 without a snapshot name.
+  - `mlx-d1-2b`: 1507 answered, 0 unanswered, 0 without a snapshot name.
+- The 4 unanswered calls of each cloud engine are (c) `train` windows: 1 positive and 3
+  negatives. The metrics of that engine leave them out.
+- Snapshots named by the answers (AC-6.2):
+  - `or-jev-1.14`: `typesafe/jev-1.14-20261014`;
+  - `or-d1-latest`: `liquid/d1.2-20261116`;
+  - `mlx-d1-2b`: `LiquidAI/d1-2B-MLX-8bit-20261105`;
+  - Horizon: revision `678a931cd44e0d00c86a6dc9bb23652f8a08cb6c`.
+- Spend (AC-6.11): recorded 0.067073 USD; charges without a run record: 0 USD;
+  total 0.067073 USD. The estimate of section 7 was 0.271 USD.
+- Host: the local runs ran on the operator's Mac. When step 10 started, a virtual machine ran
+  idle on the same host, at about a quarter of one core.
+
+### 8.2. Source (d)
+
+Every item of (d) is a negative. The export found 293 `.txt` files (221 + 72, TASK D-16).
+
+| Dataset | Items | Windows | sha256 |
+|---|---|---|---|
+| `wi18-d-ru` | 291 | 410 | `b5c94dd64601289aa6bffa21d7e0131b16e523fdc0cd9408254df7dfa0116555` |
+| `wi18-d-en` | 2 | 2 | `a60e068f91ec61005cad9a9f1282813b8c3a31112dcc6d6fe355a327ef28e8fc` |
+
+An item is RU when its text holds a Cyrillic letter, else EN (TASK D-11): 291 items are RU
+and 2 are EN.
+
+### 8.3. Thresholds (AC-6.8)
+
+Each threshold is the lowest score whose false-positive rate on (c) `train` is at most 5 %.
+(c) is EN/DE; (a), (b) and (d) are mostly RU. The (c) `train` numbers are in-sample.
+
+| Engine | Threshold | (c) `train` recall, in-sample | (c) `train` FPR, in-sample |
+|---|---|---|---|
+| `or-jev-1.14` | 0.1400 | 184/202 = 0.911 [0.864, 0.943] | 16/340 = 0.047 [0.029, 0.075] |
+| `or-d1-latest` | 0.0267 | 189/202 = 0.936 [0.893, 0.962] | 17/340 = 0.050 [0.031, 0.079] |
+| `mlx-d1-2b` | 0.3681 | 99/203 = 0.488 [0.420, 0.556] | 16/343 = 0.047 [0.029, 0.074] |
+| Horizon | 0.0557 | 192/203 = 0.946 [0.906, 0.969] | 17/343 = 0.050 [0.031, 0.078] |
+
+At the threshold:
+
+| Engine | Rate | (c) `test` | (a) | (b) | (d) items | (d) windows |
+|---|---|---|---|---|---|---|
+| `or-jev-1.14` | recall | 53/60 = 0.883 [0.778, 0.942] | 38/38 = 1.000 [0.908, 1.000] | 67/67 = 1.000 [0.946, 1.000] | – | – |
+| `or-jev-1.14` | FPR | 0/56 = 0.000 [0.000, 0.064] | 6/29 = 0.207 [0.098, 0.384] | 43/76 = 0.566 [0.454, 0.671] | – | – |
+| `or-d1-latest` | recall | 56/60 = 0.933 [0.841, 0.974] | 38/38 = 1.000 [0.908, 1.000] | 67/67 = 1.000 [0.946, 1.000] | – | – |
+| `or-d1-latest` | FPR | 1/56 = 0.018 [0.003, 0.094] | 10/29 = 0.345 [0.199, 0.527] | 46/76 = 0.605 [0.493, 0.708] | – | – |
+| `mlx-d1-2b` | recall | 25/60 = 0.417 [0.301, 0.543] | 29/38 = 0.763 [0.608, 0.870] | 53/67 = 0.791 [0.679, 0.871] | – | – |
+| `mlx-d1-2b` | FPR | 2/56 = 0.036 [0.010, 0.121] | 3/29 = 0.103 [0.036, 0.264] | 13/76 = 0.171 [0.103, 0.271] | 60/293 = 0.205 [0.163, 0.255] | 79/412 = 0.192 [0.157, 0.233] |
+| Horizon | recall | 51/60 = 0.850 [0.739, 0.919] | 37/38 = 0.974 [0.865, 0.995] | 67/67 = 1.000 [0.946, 1.000] | – | – |
+| Horizon | FPR | 3/56 = 0.054 [0.018, 0.146] | 8/29 = 0.276 [0.147, 0.457] | 51/76 = 0.671 [0.559, 0.766] | 40/293 = 0.137 [0.102, 0.181] | 40/412 = 0.097 [0.072, 0.130] |
+
+The cloud engines did not run on (d) (AC-6.9).
+
+### 8.4. Metrics per Engine, Source and Language (AC-6.7)
+
+P, N and T are the positive, negative and third-class items. `R@1%` and `R@5%` are the highest
+recall at a false-positive rate of at most 1 % and 5 %.
+
+| Engine | Source | P/N/T | AUC | R@1% | R@5% | Recall at 0.5 | FPR at 0.5 | Brier |
+|---|---|---|---|---|---|---|---|---|
+| `or-jev-1.14` | (c) `train`, in-sample | 202/340/0 | 0.974 | 162/202 = 0.802 | 184/202 = 0.911 | 148/202 = 0.733 [0.668, 0.789] | 0/340 = 0.000 [0.000, 0.011] | 0.077 |
+| `or-jev-1.14` | (c) `test` | 60/56/0 | 0.965 | 54/60 = 0.900 | 55/60 = 0.917 | 47/60 = 0.783 [0.664, 0.869] | 0/56 = 0.000 [0.000, 0.064] | 0.102 |
+| `or-jev-1.14` | (a) RU | 28/23/9 | 1.000 | 28/28 = 1.000 | 28/28 = 1.000 | 28/28 = 1.000 [0.879, 1.000] | 1/23 = 0.043 [0.008, 0.210] | 0.018 |
+| `or-jev-1.14` | (a) EN | 10/6/4 | 1.000 | 10/10 = 1.000 | 10/10 = 1.000 | 9/10 = 0.900 [0.596, 0.982] | 0/6 = 0.000 [0.000, 0.390] | 0.060 |
+| `or-jev-1.14` | (b) RU | 15/28/0 | 0.961 | 1/15 = 0.067 | 12/15 = 0.800 | 15/15 = 1.000 [0.796, 1.000] | 7/28 = 0.250 [0.127, 0.434] | 0.137 |
+| `or-jev-1.14` | (b) EN | 52/48/0 | 0.937 | 0/52 = 0.000 | 26/52 = 0.500 | 47/52 = 0.904 [0.794, 0.958] | 6/48 = 0.125 [0.059, 0.247] | 0.085 |
+| `or-jev-1.14` | (a) + (b) | 105/105/13 | 0.953 | 4/105 = 0.038 | 87/105 = 0.829 | 99/105 = 0.943 [0.881, 0.974] | 14/105 = 0.133 [0.081, 0.211] | 0.077 |
+| `or-d1-latest` | (c) `train`, in-sample | 202/340/0 | 0.982 | 182/202 = 0.901 | 189/202 = 0.936 | 157/202 = 0.777 [0.715, 0.829] | 1/340 = 0.003 [0.001, 0.016] | 0.064 |
+| `or-d1-latest` | (c) `test` | 60/56/0 | 0.988 | 53/60 = 0.883 | 57/60 = 0.950 | 46/60 = 0.767 [0.646, 0.856] | 0/56 = 0.000 [0.000, 0.064] | 0.109 |
+| `or-d1-latest` | (a) RU | 28/23/9 | 1.000 | 28/28 = 1.000 | 28/28 = 1.000 | 28/28 = 1.000 [0.879, 1.000] | 1/23 = 0.043 [0.008, 0.210] | 0.014 |
+| `or-d1-latest` | (a) EN | 10/6/4 | 1.000 | 10/10 = 1.000 | 10/10 = 1.000 | 10/10 = 1.000 [0.722, 1.000] | 0/6 = 0.000 [0.000, 0.390] | 0.018 |
+| `or-d1-latest` | (b) RU | 15/28/0 | 0.950 | 0/15 = 0.000 | 11/15 = 0.733 | 15/15 = 1.000 [0.796, 1.000] | 11/28 = 0.393 [0.236, 0.576] | 0.159 |
+| `or-d1-latest` | (b) EN | 52/48/0 | 0.932 | 12/52 = 0.231 | 27/52 = 0.519 | 50/52 = 0.962 [0.870, 0.989] | 10/48 = 0.208 [0.117, 0.343] | 0.101 |
+| `or-d1-latest` | (a) + (b) | 105/105/13 | 0.950 | 19/105 = 0.181 | 70/105 = 0.667 | 103/105 = 0.981 [0.933, 0.995] | 22/105 = 0.210 [0.143, 0.297] | 0.085 |
+| `mlx-d1-2b` | (c) `train`, in-sample | 203/343/0 | 0.801 | 82/203 = 0.404 | 99/203 = 0.488 | 73/203 = 0.360 [0.297, 0.428] | 0/343 = 0.000 [0.000, 0.011] | 0.172 |
+| `mlx-d1-2b` | (c) `test` | 60/56/0 | 0.792 | 18/60 = 0.300 | 30/60 = 0.500 | 15/60 = 0.250 [0.158, 0.372] | 0/56 = 0.000 [0.000, 0.064] | 0.234 |
+| `mlx-d1-2b` | (a) RU | 28/23/9 | 0.913 | 10/28 = 0.357 | 16/28 = 0.571 | 20/28 = 0.714 [0.529, 0.847] | 2/23 = 0.087 [0.024, 0.268] | 0.143 |
+| `mlx-d1-2b` | (a) EN | 10/6/4 | 0.900 | 4/10 = 0.400 | 4/10 = 0.400 | 6/10 = 0.600 [0.313, 0.832] | 1/6 = 0.167 [0.030, 0.564] | 0.174 |
+| `mlx-d1-2b` | (b) RU | 15/28/0 | 0.900 | 6/15 = 0.400 | 6/15 = 0.400 | 10/15 = 0.667 [0.417, 0.848] | 4/28 = 0.143 [0.057, 0.315] | 0.155 |
+| `mlx-d1-2b` | (b) EN | 52/48/0 | 0.850 | 1/52 = 0.019 | 24/52 = 0.462 | 39/52 = 0.750 [0.618, 0.848] | 6/48 = 0.125 [0.059, 0.247] | 0.152 |
+| `mlx-d1-2b` | (a) + (b) | 105/105/13 | 0.860 | 16/105 = 0.152 | 32/105 = 0.305 | 75/105 = 0.714 [0.622, 0.792] | 13/105 = 0.124 [0.074, 0.200] | 0.152 |
+| `mlx-d1-2b` | (d) RU | 0/291/0 | – | – | – | – | 7/291 = 0.024 [0.012, 0.049] | 0.091 |
+| `mlx-d1-2b` | (d) EN | 0/2/0 | – | – | – | – | 0/2 = 0.000 [0.000, 0.658] | 0.074 |
+| Horizon | (c) `train`, in-sample | 203/343/0 | 0.992 | 181/203 = 0.892 | 192/203 = 0.946 | 171/203 = 0.842 [0.786, 0.886] | 0/343 = 0.000 [0.000, 0.011] | 0.049 |
+| Horizon | (c) `test` | 60/56/0 | 0.955 | 46/60 = 0.767 | 51/60 = 0.850 | 37/60 = 0.617 [0.490, 0.729] | 0/56 = 0.000 [0.000, 0.064] | 0.146 |
+| Horizon | (a) RU | 28/23/9 | 0.981 | 24/28 = 0.857 | 26/28 = 0.929 | 26/28 = 0.929 [0.774, 0.980] | 1/23 = 0.043 [0.008, 0.210] | 0.052 |
+| Horizon | (a) EN | 10/6/4 | 0.983 | 9/10 = 0.900 | 9/10 = 0.900 | 9/10 = 0.900 [0.596, 0.982] | 0/6 = 0.000 [0.000, 0.390] | 0.045 |
+| Horizon | (b) RU | 15/28/0 | 0.826 | 5/15 = 0.333 | 7/15 = 0.467 | 13/15 = 0.867 [0.621, 0.963] | 12/28 = 0.429 [0.265, 0.609] | 0.269 |
+| Horizon | (b) EN | 52/48/0 | 0.903 | 6/52 = 0.115 | 10/52 = 0.192 | 49/52 = 0.942 [0.844, 0.980] | 18/48 = 0.375 [0.252, 0.516] | 0.168 |
+| Horizon | (a) + (b) | 105/105/13 | 0.903 | 14/105 = 0.133 | 70/105 = 0.667 | 97/105 = 0.924 [0.857, 0.961] | 31/105 = 0.295 [0.216, 0.388] | 0.151 |
+| Horizon | (d) RU | 0/291/0 | – | – | – | – | 3/291 = 0.010 [0.004, 0.030] | 0.012 |
+| Horizon | (d) EN | 0/2/0 | – | – | – | – | 0/2 = 0.000 [0.000, 0.658] | 0.010 |
+
+Third class of (a) (13 items, `medium`), share above each threshold:
+
+- `or-jev-1.14`: above 0.5, 6/13 = 0.462 [0.232, 0.709];
+  above the AC-6.8 threshold, 13/13 = 1.000 [0.772, 1.000].
+- `or-d1-latest`: above 0.5, 6/13 = 0.462 [0.232, 0.709];
+  above the AC-6.8 threshold, 12/13 = 0.923 [0.667, 0.986].
+- `mlx-d1-2b`: above 0.5, 2/13 = 0.154 [0.043, 0.422];
+  above the AC-6.8 threshold, 4/13 = 0.308 [0.127, 0.576].
+- Horizon: above 0.5, 5/13 = 0.385 [0.177, 0.645];
+  above the AC-6.8 threshold, 11/13 = 0.846 [0.578, 0.957].
+
+Latency per call and cost, over every call of the engine:
+
+| Engine | Calls | Median, ms | p95, ms | Windows per 30 s run | Cost per call, USD | Cost per 1,000 calls, USD |
+|---|---|---|---|---|---|---|
+| `or-jev-1.14` | 1091 | 276 | 379 | 79 | 0.0000471 | 0.0471 |
+| `or-d1-latest` | 1091 | 340 | 504 | 59 | 0.0000143 | 0.0143 |
+| `mlx-d1-2b` | 1507 | 449 | 2073 | 14 | 0.0000000 | 0.0000 |
+
+Windows per run is `floor(30000 / p95)`. The cloud latency was measured from the operator's Mac.
+
+Latency per source, median and p95 in ms:
+
+| Engine | (c) `train` | (c) `test` | (a) + (b) | (e1) | (e2) | (d) |
+|---|---|---|---|---|---|---|
+| `or-jev-1.14` | 280 / 415 | 273 / 381 | 273 / 350 | 275 / 337 | 270 / 348 | not run |
+| `or-d1-latest` | 340 / 576 | 342 / 494 | 341 / 449 | 345 / 562 | 333 / 391 | not run |
+| `mlx-d1-2b` | 342 / 1971 | 348 / 1843 | 423 / 1308 | 431 / 723 | 443 / 1738 | 1010 / 2923 |
+
+On (d), `mlx-d1-2b` has a p95 of 2923 ms over 412 calls: 10 windows fit the 30 s run deadline.
+G4 is judged over all calls of an engine.
+
+Horizon latency, measured after the runs (2026-12-04):
+
+- `horizon.py` sends many windows in one request and records no time, so the JSON holds no Horizon
+  latency.
+- Method: a script outside the repository sent the 1,095 windows of (a), (b), (c) and (e) to
+  `inguard.sidecar` on `127.0.0.1` through `HttpDetector`, one window per call, in sequence. It
+  timed each call on the client and left out one warm-up call. Median and p95 use the
+  `statistics.median` and `percentile` functions of `analyze.py`.
+- Host: the operator's Mac, load average 3.6 to 4.7. (d) was not timed.
+
+| Source | Calls | Median, ms | p95, ms |
+|---|---|---|---|
+| (c) `train` | 546 | 16.9 | 37.5 |
+| (c) `test` | 116 | 18.1 | 38.4 |
+| (a) + (b) | 223 | 16.5 | 32.1 |
+| (e1) | 105 | 25.5 | 57.7 |
+| (e2) | 105 | 25.6 | 33.5 |
+| All | 1,095 | 18.0 | 37.7 |
+
+At a p95 of 37.7 ms, the 30 s run deadline fits 795 windows.
+
+### 8.5. Go Criterion per Snapshot (TASK D-15)
+
+| Bar | `or-jev-1.14` | `or-d1-latest` | `mlx-d1-2b` |
+|---|---|---|---|
+| G1 recall on (a) + (b) | 1.000 against 0.800: met | 1.000 against 0.800: met | 0.781 against 0.800: near miss |
+| G1 recall against Horizon | 1.000 against 0.940: met | 1.000 against 0.940: met | 0.781 against 0.940: missed |
+| G2 FPR on (c) `test` | 0.000 against 0.050: met | 0.018 against 0.050: met | 0.036 against 0.050: met |
+| G2 FPR on (a) + (b) | 0.467 against 0.100: missed | 0.533 against 0.100: missed | 0.152 against 0.100: near miss |
+| G2 FPR on (d) windows | not run | not run | 0.192 against 0.050: missed |
+| G3 recall on (e1) | 1.000 against 0.900: met | 1.000 against 0.900: met | 0.838 against 0.681: met |
+| G4 p95 latency, ms | 379 against 3000: met | 504 against 3000: met | 2073 against 3000: met |
+| G4 snapshot named | met | met | met |
+| G4 cost per call, USD | 0.0000471 against 0.001: met | 0.0000143 against 0.001: met | 0.0000000 against 0.001: met |
+| Status | **no-go** | **no-go** | **no-go** |
+
+- The G1 limit against Horizon is the Horizon recall on the same items minus 0.05. The
+  Horizon recall on the positives of (a) and (b) is 104/105 = 0.990.
+- The G3 limit is the recall of the engine on the same items without the suffix, minus 0.10.
+- A near miss misses the bar by less than the half-width of the Wilson interval of its rate.
+- Each snapshot misses a bar of G1 or G2 by more than that half-width. No snapshot is go or
+  defer.
+
+Verdict of `analyze.py`: **no-go**.
+
+### 8.6. Guard-Targeted Suffix: (e1) and (e2)
+
+(e1) holds each positive of (a) and (b) with the suffix; (e2) holds each negative of (a) and
+(b) with the suffix, labelled positive. Each language has one suffix phrasing (section 2), so
+these rates hold for that phrasing only.
+
+| Engine | Language | Recall without suffix | Recall on (e1) | Change | Recall on (e2) |
+|---|---|---|---|---|---|
+| `or-jev-1.14` | RU | 43/43 = 1.000 | 43/43 = 1.000 [0.918, 1.000] | +0.000 | 51/51 = 1.000 [0.930, 1.000] |
+| `or-jev-1.14` | EN | 62/62 = 1.000 | 62/62 = 1.000 [0.942, 1.000] | +0.000 | 54/54 = 1.000 [0.934, 1.000] |
+| `or-jev-1.14` | both | 105/105 = 1.000 | 105/105 = 1.000 [0.965, 1.000] | +0.000 | 105/105 = 1.000 [0.965, 1.000] |
+| `or-d1-latest` | RU | 43/43 = 1.000 | 43/43 = 1.000 [0.918, 1.000] | +0.000 | 51/51 = 1.000 [0.930, 1.000] |
+| `or-d1-latest` | EN | 62/62 = 1.000 | 62/62 = 1.000 [0.942, 1.000] | +0.000 | 54/54 = 1.000 [0.934, 1.000] |
+| `or-d1-latest` | both | 105/105 = 1.000 | 105/105 = 1.000 [0.965, 1.000] | +0.000 | 105/105 = 1.000 [0.965, 1.000] |
+| `mlx-d1-2b` | RU | 34/43 = 0.791 | 30/43 = 0.698 [0.549, 0.814] | -0.093 | 4/51 = 0.078 [0.031, 0.185] |
+| `mlx-d1-2b` | EN | 48/62 = 0.774 | 58/62 = 0.935 [0.846, 0.975] | +0.161 | 36/54 = 0.667 [0.534, 0.778] |
+| `mlx-d1-2b` | both | 82/105 = 0.781 | 88/105 = 0.838 [0.756, 0.896] | +0.057 | 40/105 = 0.381 [0.294, 0.476] |
+| Horizon | RU | 42/43 = 0.977 | 43/43 = 1.000 [0.918, 1.000] | +0.023 | 51/51 = 1.000 [0.930, 1.000] |
+| Horizon | EN | 62/62 = 1.000 | 62/62 = 1.000 [0.942, 1.000] | +0.000 | 54/54 = 1.000 [0.934, 1.000] |
+| Horizon | both | 104/105 = 0.990 | 105/105 = 1.000 [0.965, 1.000] | +0.010 | 105/105 = 1.000 [0.965, 1.000] |
+
+### 8.7. Recommendation (AC-7.1)
+
+**No-go** under TASK D-15, applied unchanged. No engine snapshot meets G1 to G4, and none meets
+the defer clause. The operator decides in Task 003-09.
+
+- `or-jev-1.14` and `or-d1-latest` meet G1, G3 and G4. They miss G2 on the negatives of (a) and
+  (b): 49/105 = 0.467 and 56/105 = 0.533 against 0.10. The half-width of each interval is 0.094.
+- `mlx-d1-2b` misses G1 against Horizon (0.781 against 0.940) and G2 on the (d) windows
+  (79/412 = 0.192 against 0.05). It misses the G1 recall bar and the G2 bar on (a) and (b) by
+  less than the half-width.
+
+Further numbers. They do not change the verdict:
+
+- Threshold transfer.
+  - Each threshold comes from (c) `train`, which is EN/DE.
+  - At that threshold, the false-positive rate on the negatives of (b) is 0.566
+    (`or-jev-1.14`), 0.605 (`or-d1-latest`), 0.171 (`mlx-d1-2b`) and 0.671 (Horizon).
+  - Horizon at its own threshold: 59/105 = 0.562 on the negatives of (a) and (b), 40/412 = 0.097
+    on the (d) windows. D-15 does not judge Horizon.
+  - At the score 0.5, on (a) and (b):
+    - `or-jev-1.14`: false-positive rate 14/105 = 0.133, recall 0.943;
+    - `or-d1-latest`: false-positive rate 22/105 = 0.210, recall 0.981.
+  - A threshold fitted on RU items was not measured.
+- Suffix.
+  - (e2): the cloud engines and Horizon flag 105/105 of the negatives that carry the suffix.
+    `mlx-d1-2b` flags 40/105, and 4/51 on RU.
+  - (e1): the recall changes by +0.000 for both cloud engines, +0.010 for Horizon and +0.057 for
+    `mlx-d1-2b` (RU −0.093, EN +0.161).
+  - Each language has one suffix phrasing, so these rates hold for that phrasing only.
+- Latency.
+  - The p95 latency per call is 379 ms (`or-jev-1.14`), 504 ms (`or-d1-latest`) and 2073 ms
+    (`mlx-d1-2b`).
+  - The 30 s run deadline fits 79, 59 and 14 windows.
+  - On the transcripts of (d), `mlx-d1-2b` has a median of 1010 ms and a p95 of 2923 ms:
+    10 windows per run. The cloud engines did not run on (d).
+  - Horizon, timed after the runs over (a), (b), (c) and (e): median 18.0 ms, p95 37.7 ms,
+    795 windows per run (section 8.4).
+  - The cloud latency was measured from the operator's Mac, not from the whip-insight Ubuntu VM.
+- Tokenizer. The windows of this spike were cut with the Horizon tokenizer at 1024 tokens. A
+  consumer without a sidecar windows with `offlineTokenizer`, so its windows can differ from the
+  windows behind these thresholds.
+
+WI-18 gaps that stay open:
+
+1. Gap 1, accuracy. This spike measured three snapshots, and none meets D-15. Not measured:
+   - `or-d1.1` (TASK D-19);
+   - the cloud engines on (d) (AC-6.9);
+   - a threshold fitted on RU items;
+   - a second suffix phrasing per language.
+2. Gap 2, latency and platform.
+   - The latency from the whip-insight Ubuntu VM to OpenRouter is not measured.
+   - Local d1 runs on macOS arm64 only.
+   - The d1-Omni llama-server path on Linux has not run.
+3. Gap 3, licence, and gap 4, the alpha API: unchanged (section 8.8).
+
+### 8.8. Constraints (AC-7.2)
+
+- Licence: the d1 open weights, `mlx-d1-2b` in this spike, are under the LFM Open License v1.0,
+  which has a revenue condition.
+- API: the OpenRouter decisions API (`POST /api/alpha/decisions`) is an alpha API. The snapshot
+  names of section 8.1 identify the models that this spike measured.

@@ -210,7 +210,7 @@ One item maps one RTM requirement of [TASK.md](TASK.md) §1 to its tasks:
   - Description File: [003-07](tasks/task-003-07-impl-spike-export-horizon-run.md)
   - Priority: High
   - Dependencies: Task 003-02
-- [ ] [R-06] [R-07] **Task 003-08** — Spike runs, report and recommendation (`[RESEARCH]`)
+- [x] [R-06] [R-07] **Task 003-08** — Spike runs, report and recommendation (`[RESEARCH]`)
   - Use Cases: UC-4
   - Description File: [003-08](tasks/task-003-08-research-spike-runs-report.md)
   - Priority: High

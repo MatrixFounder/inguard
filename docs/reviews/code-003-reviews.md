@@ -482,3 +482,33 @@ commits move onto the task branch when each task closes.
   - Follow-up (retry-limit rule; no re-review): the orchestrator scopes the clause to the overlap
     rule: "does not hide two overlapping repeats". Step 3 re-run, line lengths and register scan
     checked.
+
+## 003-08 — spike runs, report and recommendation (no code change)
+
+- No code review: the task changes no code. The orchestrator checked the printed lines and the
+  analysis JSON against the task file.
+- Step 6: the estimate for three engines, 1.108 USD, was at least the 0.90 USD daily cap. Operator
+  decision, 2026-12-03: drop `or-d1.1` (TASK D-19); estimate 0.271 USD.
+- Defect stop in step 11 (O-4): the task-file command gave two directories to one
+  `--transcripts`, and `export.py` takes one directory per flag (`action="append"`).
+  - argparse exited 2 before any read. The three commands printed `error=UsageError`,
+    `error=FileNotFoundError`, `http_status=404` twice and `runs=0`.
+  - No (d) dataset file was written and no run started (directory entry counts only).
+  - Fix `8bf3391` (task file and `eval/.AGENTS.md`). The operator re-ran step 11:
+    `txt_files=293`.
+- TC-E2E-01: the draft `d789c72` was committed at 20:41:39 UTC; the first cloud run record was
+  created at 20:42:05 UTC.
+- TC-E2E-02: each of the 2 runs of (d) printed `engine=mlx-d1-2b:mlx_local` and no other engine.
+- TC-E2E-03: recorded spend 0.067073 USD, charges without a run record 0 USD; total below 1 USD.
+- TC-E2E-04: `analyze.py` exit 0. The JSON holds 53 distinct strings, all in the AC-6.10
+  grammar, none `invalid`; its hex values are the 12 dataset sha256 values and 2 commit ids.
+- Verdict of `analyze.py`: no-go. Report and summary: `docs/research/wi-18-decision-model-spike.md`
+  and `docs/research/wi-18-decision-model-spike-summary.md`. Figures: 2 · lint 0 error ·
+  rendered 11.17.2 + 10.9.8 + dark: pass.
+- Horizon latency, operator request after step 12: `horizon.py` records no time, so the JSON
+  holds none. A scratch script timed the 1,095 windows of (a), (b), (c) and (e) through
+  `HttpDetector`, one window per call: median 18.0 ms, p95 37.7 ms. (d) was not timed. Both
+  documents label the numbers as measured after the runs.
+- Regression with the spike ports free: npm 700 of 701 (1 skipped), pytest 1429 passed,
+  5 skipped, parity `compared=1658 diffs=0`; `source-hygiene.test.mjs` re-run after the last
+  document edit.

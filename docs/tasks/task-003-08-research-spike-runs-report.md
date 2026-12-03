@@ -253,15 +253,15 @@ before step 4 or after step 12.
 
 ## Acceptance Criteria
 
-- [ ] AC-6.1 to AC-6.3: every source ran on its engines, and Horizon scored every window.
-- [ ] AC-6.5, AC-6.6: the draft with the quotes, the sha256 values and the D-15 criterion is
+- [x] AC-6.1 to AC-6.3: every source ran on its engines, and Horizon scored every window.
+- [x] AC-6.5, AC-6.6: the draft with the quotes, the sha256 values and the D-15 criterion is
   committed before the first cloud run.
-- [ ] AC-6.7, AC-6.8, AC-6.12, AC-6.13: the report and its JSON hold the metrics, the thresholds
+- [x] AC-6.7, AC-6.8, AC-6.12, AC-6.13: the report and its JSON hold the metrics, the thresholds
   and the reproducibility facts.
-- [ ] AC-6.9: every (d) step ran in the operator's terminal; TC-E2E-02 holds.
-- [ ] AC-6.10: TC-E2E-04 holds; the report holds no (d) text, file name, item id or item hash.
-- [ ] AC-6.11: TC-E2E-03 holds; the report states the total spend.
-- [ ] AC-7.1, AC-7.2: the report ends with the recommendation, its numbers, the open gaps and the
+- [x] AC-6.9: every (d) step ran in the operator's terminal; TC-E2E-02 holds.
+- [x] AC-6.10: TC-E2E-04 holds; the report holds no (d) text, file name, item id or item hash.
+- [x] AC-6.11: TC-E2E-03 holds; the report states the total spend.
+- [x] AC-7.1, AC-7.2: the report ends with the recommendation, its numbers, the open gaps and the
   two constraints.
 
 ## Hand-back Evidence
