@@ -5,8 +5,9 @@ breaking changes first, and each breaking change names the action a consumer tak
 
 ## 0.2.0
 
-Release line `v1-1-hardening` (TASK 002) on top of `0.1.0`. The release is not yet tagged. The
-operator creates the tag `v0.2.0` after the merge.
+Release line `v1-1-hardening` (TASK 002) on top of `0.1.0`. Released on 2026-12-03: tag `v0.2.0`
+on commit `1aab400`, merged into `main` by PR #1. GitHub release:
+<https://github.com/MatrixFounder/inguard/releases/tag/v0.2.0>.
 
 ### Breaking changes
 
