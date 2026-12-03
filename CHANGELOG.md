@@ -48,9 +48,9 @@ Release line `redos-residuals-decision-spike` (TASK 003) on top of `0.2.0`.
        in `.*(secret.*)$`. Bound one of the repeats (the second way), or use a form of the next
        item. A separator works when the repeats leave its character out, as in
        `[a-z]+(-[0-9]+)`.
-   - These forms stay accepted: `.*(?:password|secret).*(?=\s|$)` (`(?=\s|$)` holds wherever `.*` must stop),
-     `^.*(?:password|secret).*$` (the `^` anchor), and `.*(?=c{1,3}x)` (the lookahead body holds no
-     open repeat).
+   - These forms stay accepted: `.*(?:password|secret).*(?=\s|$)` (`(?=\s|$)` holds wherever `.*`
+     must stop), `^.*(?:password|secret).*$` (the `^` anchor), and `.*(?=c{1,3}x)` (the lookahead
+     body holds no open repeat).
 
 2. **Static ReDoS check: four caps on the cost of the check.**
    - Rule C-2 rule 10 limits the work of the check. A pattern that is safe can reach a cap and be
