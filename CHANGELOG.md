@@ -33,8 +33,8 @@ Release line `redos-residuals-decision-spike` (TASK 003) on top of `0.2.0`.
        (`RangeError` in TypeScript, `ValueError` in Python);
      - `redactSecrets` / `redact_secrets` with the pattern in `extraPatterns` / `extra_patterns` or
        `excludePatterns` / `exclude_patterns` throws the same error;
-     - tool-policy `check` returns `deny` with `policy_invalid` when a `matches` pattern is
-       rejected.
+     - tool-policy `check` returns `deny` with `policy_invalid` when a `matches` pattern, or a JSON
+       Schema `pattern` / `patternProperties` key in the policy, is rejected.
    - The packages do not export `checkRegexSafety` / `check_regex_safety`. This corrects entry 13
      of `0.2.0`, which names the function as the check.
    - Rewrite a rejected pattern in one of two ways:
@@ -43,11 +43,11 @@ Release line `redos-residuals-decision-spike` (TASK 003) on top of `0.2.0`.
        becomes `(?:ab)+c(?:ba)+!`.
      - Bound one of the two repeats to at most 32. A finite bound above 32 counts as unbounded.
        `[ \t]*[^\n]{0,30}(?:word|words)[^\n]*!` is accepted; with `{0,33}` it is rejected.
-     - A group does not change the verdict: rewrite the pattern as if its parentheses were absent.
-       `.` matches every character except a line break, so `-` does not separate a `.*` pair, as
-       in `.*(secret.*)$`. Bound one of the repeats (the second way), or use a form of the next
-       item. A separator works when the repeats leave its character out, as in
-       `[a-z]+(-[0-9]+)`.
+   - A plain group (one branch, no quantifier, not a lookaround) does not change the verdict: the
+     check reads `.*(secret.*)$` as the same pattern without the parentheses. `.` matches every
+     character except a line break, so `-` does not separate a `.*` pair. Bound one of the
+     repeats, or use a form of the next item. A separator works when the repeats leave its
+     character out: `a+(?:-a)[ab]*x!` is accepted, and without the `-` it is rejected.
    - These forms stay accepted: `.*(?:password|secret).*(?=\s|$)` (`(?=\s|$)` holds wherever `.*`
      must stop), `^.*(?:password|secret).*$` (the `^` anchor), and `.*(?=c{1,3}x)` (the lookahead
      body holds no open repeat).
