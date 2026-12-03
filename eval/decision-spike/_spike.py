@@ -196,7 +196,7 @@ def _report(printer: DPrint, exc: BaseException, code: int) -> int:
     return code
 
 
-def _silence() -> tuple:
+def _silence() -> tuple | None:
     """Flush, keep a dup of fd 1 for `DPrint`, and point fd 1, fd 2, stdout and stderr at devnull."""
     global _OUT
     if _OUT is not None:  # nested (d) run: the outer silence and _OUT hold
@@ -303,7 +303,8 @@ def script_main(main: Callable[[list[str]], int], *, always_d: bool = False) -> 
     """The `__main__` entry of every script. A (d) run ends with `os._exit` and keeps fd 1 and fd 2
     on devnull, so `atexit` callbacks, finalizers and interpreter shutdown cannot print.
 
-    A (d) run ends in `os._exit`: `main` closes every file it writes (use `with`) before it returns; a writer still open at return loses its buffered bytes, in a (d) run only."""
+    A (d) run ends in `os._exit`: `main` closes every file it writes (use `with`) before it
+    returns; a writer still open at return loses its buffered bytes, in a (d) run only."""
     argv = sys.argv[1:]
     if not (always_d or _is_d_run(argv)):
         sys.exit(guarded_main(main, argv))
