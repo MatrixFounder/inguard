@@ -485,8 +485,8 @@ class Chain {
   }
 
   /**
-   * A stable integer for an object that lives as long as its holder (the walk memo keeps its
-   * entries), like Python `id()`.
+   * A stable integer per object, like Python `id()`. `identTab` holds a strong reference to every
+   * object it numbers for the whole check, so an identity is never reused (no aliasing).
    */
   identity(x: object): number {
     let id = this.identTab.get(x);
@@ -1035,20 +1035,22 @@ class PortableRegexParser {
         }
       }
       // `run` does not change until the end of this element, so the walk of a prefix is computed
-      // once. `walk` reads the first `WALK_CAP` entries and whether a further one exists. The key
-      // holds the identities and flags of those entries; the memo keeps the entries themselves, so
-      // an identity cannot be reused while the memo lives.
+      // once. `walk` reads the first `WALK_CAP` entries and whether a further one exists, so the key
+      // holds the identities and flags of the first `WALK_CAP + 1` entries (rule 10: two prefixes
+      // share a walk only when each has, or each lacks, a 17th entry). `Chain.identity` pins the
+      // objects, so an identity cannot be reused.
       const runNow = run;
-      const walked = new Map<string, { head: Prefix; res: readonly RepeatEntry[] }>();
+      const walked = new Map<string, readonly RepeatEntry[]>();
       const walkOnce = (pf: Prefix): readonly RepeatEntry[] => {
-        const head = pf.slice(0, WALK_CAP + 1);
-        const key = head.map(([x, v]) => `${this.chain.identity(x)}${v ? 'v' : 'f'}`).join(',');
+        const key = pf
+          .slice(0, WALK_CAP + 1)
+          .map(([x, v]) => `${this.chain.identity(x)}${v ? 'v' : 'f'}`).join(',');
         let hit = walked.get(key);
         if (hit === undefined) {
-          hit = { head, res: this.chain.walk(runNow, pf) };
+          hit = this.chain.walk(runNow, pf);
           walked.set(key, hit);
         }
-        return hit.res;
+        return hit;
       };
       // P2 rule 4: a lookaround body is a continuation of the open run: its reachable repeats
       // (through fixed-width elements the run can absorb) are tried at every split.
