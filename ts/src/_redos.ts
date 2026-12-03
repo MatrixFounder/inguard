@@ -24,8 +24,24 @@
  * a pair before an assertion counts unless the later repeat cannot match a class every iteration of the
  * earlier one must contain (`req`), and a lookahead body that overlaps the open run before it is
  * rejected (`.*(?=.*x)`, `.*(?=b.*x)`, `(?:a(?=.*x))*!`); a lookahead that holds wherever the
- * repeat before it must stop does not count (`.*secret.*(?=\s|$)`). Open gap (SEC-19, fourth): a variable-width
- * required element between two overlapping open repeats resets the chain.
+ * repeat before it must stop does not count (`.*secret.*(?=\s|$)`).
+ *
+ * Rules 1 to 10 of rule C-2 (Task 003-04, AD-14; every reject is `polynomial_backtracking`), the
+ * same steps as `python/inguard/_redos.py`: 1 pin by an absorbed element that the later repeat
+ * cannot cross (`blk`); 2 carry through required elements, also of variable width, with the
+ * own-open limit (`oo`) and the group number (`grp`), so `[ab-]*[-b]{1,3}(?:a-b)+!` and
+ * `.*(?:password|secret).*$` reject; 3 and 4 assertions after a pair and the `^` exception; 5
+ * lookahead paths whose prefix crosses variable-width elements (`.*(?=c{1,3}.*x)`); 6 rotated copies
+ * of group entries and option B (`(?:ab)+a(?:ba)+!` rejects, `(?:[ab]b)+a*!` passes); 7
+ * `inlineGroups` rewrites unquantified single-branch groups before the second pass
+ * (`.*(secret.*)$` equals `.*secret.*$`); 8 paths of alternation and optional groups
+ * (`a*(?:a*b|c)`); 9 trailing repeats of optional groups (`(?:[ab]b+)?b+$`); 10 four caps and three
+ * tables. A chain of more than 32 entries (`CHAIN_CAP`) and more than 64 paths after a non-empty
+ * chain (`PATH_CAP`) reject. An entry stops absorbing after 32 distinct elements (`ABSORBED_CAP`)
+ * and a path prefix walk stops after 16 elements (`WALK_CAP`, every group entry then becomes its
+ * rotated copy); both only lose pins. The tables (`fits`, first set, structure id) are per check and
+ * change no verdict. The nested-quantifier, overlapping-alternation and nullable-body checks and
+ * condition 3 of AD-13 run in the first pass only.
  */
 
 import type { Lang } from './_types.js';
@@ -40,6 +56,12 @@ const MAX_QUANTIFIER_BOUND = 1000;
 const MAX_CODE_POINT = 0x10ffff;
 /** Finite variable upper bounds above this count as unbounded for the polynomial rule. */
 const OPEN_REPEAT_BOUND = 32;
+// Caps of the chain analysis (rule C-2 rule 10). The chain and path caps reject with
+// `polynomial_backtracking`; the absorbed and walk caps truncate (fewer pins, so only more rejects).
+const CHAIN_CAP = 32;
+const PATH_CAP = 64;
+const ABSORBED_CAP = 32;
+const WALK_CAP = 16;
 /** Reject when the product of overlapping variable-repeat range sizes exceeds this. */
 const REPEAT_PRODUCT_LIMIT = 10_000;
 
@@ -66,9 +88,39 @@ interface RepeatEntry {
   readonly all: readonly Interval[];
   /** SEC-19 F6: classes every iteration must contain; absent for a single-char repeat. */
   readonly req?: readonly (readonly Interval[])[] | null;
+  /** Entries of one repeated group's tail share a nonzero id: they recur together. */
+  readonly grp: number;
+  /** The entry is open on its own, before any degree inherited from an earlier overlapping repeat. */
+  readonly oo: boolean;
+  /**
+   * Distinct structures of the required elements absorbed since the entry joined the chain (at
+   * most `ABSORBED_CAP`).
+   */
+  readonly blk: readonly Xs[];
+  /** Structure ids of `blk`, for one lookup per absorbed element (rule 10 cost). */
+  readonly bids: ReadonlySet<number>;
 }
 
-type ReachPath = readonly [readonly (readonly Interval[])[], RepeatEntry];
+const NO_BLK: readonly Xs[] = [];
+const NO_IDS: ReadonlySet<number> = new Set<number>();
+
+/**
+ * Part structure for the crossing test: a class (`c`), the first set of a nullable part (`n`), a
+ * sequence (`seq`) or an alternation (`alt`).
+ */
+type Xs =
+  | { readonly k: 'c'; readonly s: readonly Interval[] }
+  | { readonly k: 'n'; readonly s: readonly Interval[] }
+  | { readonly k: 'seq'; readonly x: readonly Xs[] }
+  | { readonly k: 'alt'; readonly x: readonly Xs[] };
+
+/** `(structure, variable-width flag)` of one required element of a path prefix. */
+type PrefixItem = readonly [Xs, boolean];
+type Prefix = readonly PrefixItem[];
+/** Rule 8: `(prefix, entry, required-after)` of a repeat reachable from the start of an element. */
+type ReachPath = readonly [Prefix, RepeatEntry, boolean];
+/** Rule 5: `(prefix, entry)` of a repeat inside a lookaround. */
+type LookPath = readonly [Prefix, RepeatEntry];
 
 interface AtomInfo {
   readonly minWidth: number;
@@ -91,10 +143,12 @@ interface AtomInfo {
   readonly hasAssertion?: boolean;
   /** SEC-19 F6: classes every match of the atom must contain. */
   readonly reqSets?: readonly (readonly Interval[])[];
-  /** P2: (prefix sets, entry) of repeats reachable from the atom's start through fixed-width elements. */
+  /** Rule 8: paths of repeats reachable from the atom's start through required elements. */
   readonly reach?: readonly ReachPath[];
-  /** P2: (prefix sets, entry) of repeats of lookarounds reachable along the atom's fixed prefix. */
-  readonly lookPaths?: readonly ReachPath[];
+  /** Rule 5: paths of repeats inside the atom's lookarounds. */
+  readonly lookPaths?: readonly LookPath[];
+  /** Part structure for the crossing test. */
+  readonly xs?: Xs;
   /** P3/N1: lookahead kind, its body's first chars and min width, simple-body classes and `$` flag. */
   readonly lookKind?: '=' | '!';
   readonly lookFirst?: readonly Interval[];
@@ -337,16 +391,270 @@ function isAsciiDigit(ch: string): boolean {
   return cp >= 0x30 && cp <= 0x39;
 }
 
+function intervalsEqual(a: readonly Interval[], b: readonly Interval[]): boolean {
+  if (a === b) return true;
+  if (a.length !== b.length) return false;
+  for (let i = 0; i < a.length; i += 1) {
+    if (a[i]![0] !== b[i]![0] || a[i]![1] !== b[i]![1]) return false;
+  }
+  return true;
+}
+
+function xsEqual(a: Xs, b: Xs): boolean {
+  if (a === b) return true;
+  if (a.k !== b.k) return false;
+  if (a.k === 'c' || a.k === 'n') return intervalsEqual(a.s, (b as typeof a).s);
+  const bx = (b as typeof a).x;
+  if (a.x.length !== bx.length) return false;
+  for (let i = 0; i < a.x.length; i += 1) {
+    if (!xsEqual(a.x[i]!, bx[i]!)) return false;
+  }
+  return true;
+}
+
+function reqEqual(
+  a: readonly (readonly Interval[])[] | null | undefined,
+  b: readonly (readonly Interval[])[] | null | undefined,
+): boolean {
+  if (a == null || b == null) return a == null && b == null;
+  if (a.length !== b.length) return false;
+  for (let i = 0; i < a.length; i += 1) {
+    if (!intervalsEqual(a[i]!, b[i]!)) return false;
+  }
+  return true;
+}
+
+/** Field-by-field equality of two chain entries (the Python dataclass `==`). */
+function entryEqual(a: RepeatEntry, b: RepeatEntry): boolean {
+  if (a === b) return true;
+  if (a.o !== b.o || a.p !== b.p || a.grp !== b.grp || a.oo !== b.oo) return false;
+  if (a.blk.length !== b.blk.length || a.bids.size !== b.bids.size) return false;
+  if (!intervalsEqual(a.set, b.set) || !intervalsEqual(a.all, b.all)) return false;
+  if (!reqEqual(a.req, b.req)) return false;
+  for (const id of a.bids) {
+    if (!b.bids.has(id)) return false;
+  }
+  for (let i = 0; i < a.blk.length; i += 1) {
+    if (!xsEqual(a.blk[i]!, b.blk[i]!)) return false;
+  }
+  return true;
+}
+
+/** Rotated copy (rule 6): a group entry entered in the middle of an iteration. */
+function advance(r: RepeatEntry): RepeatEntry {
+  if (r.req == null) return r;
+  return {
+    set: r.all,
+    o: r.o,
+    p: r.p,
+    all: r.all,
+    req: r.req,
+    grp: r.grp,
+    oo: r.oo,
+    blk: r.blk,
+    bids: r.bids,
+  };
+}
+
+const ivKey = (s: readonly Interval[]): string => s.map(([lo, hi]) => `${lo}-${hi}`).join(',');
+
+/**
+ * Chain operations of one check (rules 1, 2, 5, 6, 8 and 10 of C-2).
+ *
+ * One instance belongs to one parser, so the three tables (`fits`, the first set of a structure,
+ * the id of a structure) are filled once per check and never shared between checks. `on` is false in
+ * the first pass, which keeps only the dialect and nested-quantifier checks: the chain then ends at
+ * every required element.
+ */
+class Chain {
+  private groupNo = 0;
+  private readonly fitsTab = new Map<Xs, Map<string, boolean>>();
+  private readonly firstTab = new Map<Xs, readonly Interval[]>();
+  private readonly sidTab = new Map<Xs, number>();
+  private readonly structTab = new Map<string, number>();
+  private readonly keyTab = new Map<Xs, string>();
+  private readonly setKeyTab = new Map<readonly Interval[], string>();
+  private readonly identTab = new Map<object, number>();
+
+  constructor(readonly on: boolean) {}
+
+  /** A fresh nonzero group number (Terms: entries of one guarded group share it). */
+  nextGroupNo(): number {
+    this.groupNo += 1;
+    return this.groupNo;
+  }
+
+  /**
+   * A stable integer for an object that lives as long as its holder (the walk memo keeps its
+   * entries), like Python `id()`.
+   */
+  identity(x: object): number {
+    let id = this.identTab.get(x);
+    if (id === undefined) {
+      id = this.identTab.size;
+      this.identTab.set(x, id);
+    }
+    return id;
+  }
+
+  private setKey(s: readonly Interval[]): string {
+    let k = this.setKeyTab.get(s);
+    if (k === undefined) {
+      k = ivKey(s);
+      this.setKeyTab.set(s, k);
+    }
+    return k;
+  }
+
+  /** `fits(element, set)`: some match of the element lies wholly inside `s`. */
+  fits(xs: Xs, s: readonly Interval[]): boolean {
+    const sk = this.setKey(s);
+    let row = this.fitsTab.get(xs);
+    const hit = row?.get(sk);
+    if (hit !== undefined) return hit;
+    let res: boolean;
+    if (xs.k === 'n') res = true;
+    else if (xs.k === 'c') res = intervalsIntersect(xs.s, s);
+    else if (xs.k === 'seq') res = xs.x.every((x) => this.fits(x, s));
+    else res = xs.x.some((x) => this.fits(x, s));
+    if (row === undefined) {
+      row = new Map();
+      this.fitsTab.set(xs, row);
+    }
+    row.set(sk, res);
+    return res;
+  }
+
+  /** First set of a structure. */
+  first(xs: Xs): readonly Interval[] {
+    if (xs.k === 'c' || xs.k === 'n') return xs.s;
+    const hit = this.firstTab.get(xs);
+    if (hit !== undefined) return hit;
+    let res: Interval[];
+    if (xs.k === 'seq') {
+      const out: Interval[] = [];
+      for (const x of xs.x) {
+        out.push(...this.first(x));
+        if (x.k !== 'n') break;
+      }
+      res = mergeIntervals(out);
+    } else {
+      res = mergeIntervals(xs.x.flatMap((x) => this.first(x)));
+    }
+    this.firstTab.set(xs, res);
+    return res;
+  }
+
+  private key(xs: Xs): string {
+    let k = this.keyTab.get(xs);
+    if (k === undefined) {
+      k =
+        xs.k === 'c' || xs.k === 'n'
+          ? `${xs.k}[${ivKey(xs.s)}]`
+          : `${xs.k}(${xs.x.map((x) => this.key(x)).join(';')})`;
+      this.keyTab.set(xs, k);
+    }
+    return k;
+  }
+
+  /** Id of a structure: equal structures get equal ids. */
+  sid(xs: Xs): number {
+    const hit = this.sidTab.get(xs);
+    if (hit !== undefined) return hit;
+    const key = this.key(xs);
+    let k = this.structTab.get(key);
+    if (k === undefined) {
+      k = this.structTab.size;
+      this.structTab.set(key, k);
+    }
+    this.sidTab.set(xs, k);
+    return k;
+  }
+
+  /** `r` crosses the required element `xs`; a group entry must start it at an iteration start. */
+  crosses(r: RepeatEntry, xs: Xs): boolean {
+    if (r.req == null) return this.fits(xs, r.set);
+    return intervalsIntersect(this.first(xs), r.set) && this.fits(xs, r.all);
+  }
+
+  /** Rule 1: an absorbed element that the later repeat cannot cross pins it. */
+  pinned(absorbed: readonly Xs[], hAll: readonly Interval[]): boolean {
+    return absorbed.some((x) => !this.fits(x, hAll));
+  }
+
+  /**
+   * `xs` (structure id `k`) joins the absorbed list of `r`; at `ABSORBED_CAP` elements `r` stops
+   * absorbing.
+   */
+  absorb(r: RepeatEntry, xs: Xs, k: number): RepeatEntry {
+    if (r.blk.length >= ABSORBED_CAP) return r;
+    if (r.bids.has(k)) return r;
+    return {
+      set: r.set,
+      o: r.o,
+      p: r.p,
+      all: r.all,
+      req: r.req,
+      grp: r.grp,
+      oo: r.oo,
+      blk: [...r.blk, xs],
+      bids: new Set([...r.bids, k]),
+    };
+  }
+
+  /** Rule 2: the chain after the required element `xs` (`variable`: its width is variable). */
+  crossStep(members: readonly RepeatEntry[], xs: Xs | null, variable: boolean): RepeatEntry[] {
+    if (!this.on) return [];
+    if (xs === null) return [...members];
+    let crossing = members.map((r) => this.crosses(r, xs));
+    const k = this.sid(xs);
+    if (variable) crossing = crossing.map((c, i) => c && members[i]!.oo);
+    const live = new Set<number>();
+    crossing.forEach((c, i) => {
+      const g = members[i]!.grp;
+      if (c && g !== 0) live.add(g);
+    });
+    const out: RepeatEntry[] = [];
+    members.forEach((r, i) => {
+      const c = crossing[i]!;
+      if (c || (r.grp !== 0 && live.has(r.grp))) out.push(this.absorb(c ? advance(r) : r, xs, k));
+    });
+    return out;
+  }
+
+  /**
+   * The chain after the required elements of a path prefix, crossed like a flat sequence. The walk
+   * stops after `WALK_CAP` elements; every entry then becomes its rotated copy.
+   */
+  walk(members: readonly RepeatEntry[], prefix: Prefix): readonly RepeatEntry[] {
+    if (!this.on) return [];
+    let n = 0;
+    let cur = members;
+    for (const [xs, variable] of prefix) {
+      if (cur.length === 0) break;
+      if (n >= WALK_CAP) {
+        cur = cur.map(advance);
+        break;
+      }
+      n += 1;
+      cur = this.crossStep(cur, xs, variable);
+    }
+    return cur;
+  }
+}
+
 class PortableRegexParser {
   private readonly chars: string[];
   private readonly lang: Lang | undefined;
   private readonly exact: boolean;
+  private readonly chain: Chain;
   private pos = 0;
 
   constructor(chars: string[], lang: Lang | undefined, exact: boolean) {
     this.chars = chars;
     this.lang = lang;
     this.exact = exact;
+    this.chain = new Chain(exact);
   }
 
   private wsSet(): readonly Interval[] {
@@ -402,7 +710,7 @@ class PortableRegexParser {
     let hasLookaround = false;
     let hasAssertion = false;
     const reachU: ReachPath[] = [];
-    const lookU: ReachPath[] = [];
+    const lookU: LookPath[] = [];
     let emptyAmbiguous = false;
     const allFirst: Interval[] = [];
     const allHead: RepeatEntry[] = [];
@@ -475,6 +783,7 @@ class PortableRegexParser {
       reach: reachU,
       lookPaths: lookU,
       vnodesOk: branches.every((b) => b.vnodesOk !== false) && rootsDisjoint(allVnodes),
+      xs: { k: 'alt', x: branches.map((b): Xs => b.xs ?? { k: 'seq', x: [] }) },
     };
   }
 
@@ -487,7 +796,7 @@ class PortableRegexParser {
     const firstAccumulator: Interval[] = [];
     let literalParts: string[] | null = [];
     // Open-repeat sets whose tail can still be followed by the next element via nullables only.
-    let run: RepeatEntry[] = [];
+    let run: readonly RepeatEntry[] = [];
     let elemIdx = -1;
     let minViolationIdx = Number.POSITIVE_INFINITY;
     let lastRequiredIdx = -1;
@@ -500,14 +809,13 @@ class PortableRegexParser {
     let nViol = 0;
     let minStrictIdx = Number.POSITIVE_INFINITY;
     let branchAssertion = false;
-    let lpPrefix: Array<readonly Interval[]> | null = [];
+    // Prefix of the paths of this branch: (structure, variable-width flag) of each required element
+    // so far.
+    const lpPrefix: PrefixItem[] = [];
     let prevOpenChar: readonly Interval[] | null = null;
-    const reachAcc: ReachPath[] = [];
-    const lookAcc: ReachPath[] = [];
+    const reachAcc: Array<readonly [Prefix, RepeatEntry, boolean, number]> = [];
+    const lookAcc: LookPath[] = [];
     const reqAcc: Array<readonly Interval[]> = [];
-    // Chars of required elements absorbed by the open run; a later overlapping repeat is only
-    // ambiguous when it can also cross them (`.*a.*`, but not `[ \t>]*>[ \t]*`).
-    let cross: Interval[] = [];
     let headOpen = true;
     const headAcc: RepeatEntry[] = [];
     const allAcc: Interval[] = [];
@@ -518,6 +826,7 @@ class PortableRegexParser {
     let emptyAmbiguous = false;
     let innerOk = true;
     const bodyNodes: VarNode[] = [];
+    const branchXs: Xs[] = [];
     const elemNodes: Array<{ variable: boolean; set: Interval[]; content: readonly VarNode[] }> = [];
 
     while (this.pos < this.chars.length) {
@@ -535,7 +844,9 @@ class PortableRegexParser {
           throw new ParseRejectError('invalid_syntax');
         }
         const [qMin, qMax] = quant;
-        if (qMax > 1) {
+        // The nested and overlap checks belong to the first pass: rule 7 flattens inner groups,
+        // which can break condition 3 of AD-13 in the flat text.
+        if (qMax > 1 && !this.exact) {
           if (atom.hasVariableRepeat && atom.guard === undefined) {
             throw new ParseRejectError('nested_quantifier');
           }
@@ -572,6 +883,17 @@ class PortableRegexParser {
       // elements between them (also across group/alternation boundaries) are rejected when the
       // product of their range sizes exceeds REPEAT_PRODUCT_LIMIT, or when two open repeats overlap.
       elemIdx += 1;
+      const varWidth = elem.minWidth !== elem.maxWidth || elem.hasVariableRepeat;
+      let exs: Xs | null = null;
+      if (elem.minWidth > 0 && !atom.isAssertion) {
+        exs =
+          atom.charAtom === true
+            ? { k: 'c', s: atom.firstChars }
+            : (atom.xs ?? { k: 'seq', x: [] });
+        branchXs.push(exs);
+      } else if (!atom.isAssertion) {
+        branchXs.push({ k: 'n', s: elem.firstChars });
+      }
       if (elem.minWidth > 0) lastRequiredIdx = elemIdx;
       // N1: a lookahead right after an unbounded single-char repeat does not count for rule 3 when it
       // holds wherever that repeat must stop.
@@ -620,10 +942,20 @@ class PortableRegexParser {
             o: open ? 1 : 0,
             p: open ? 1 : qMax - qMin + 1,
             all: mergeIntervals(eAll),
-            req: atom.charAtom === true ? null : atom.reqSets?.length ? atom.reqSets : [mergeIntervals(eAll)],
+            req:
+              atom.charAtom === true
+                ? null
+                : atom.reqSets?.length
+                  ? atom.reqSets
+                  : [mergeIntervals(eAll)],
+            grp: 0,
+            oo: false,
+            blk: NO_BLK,
+            bids: NO_IDS,
           };
           eHead = [entry];
-          eTail = [entry];
+          // An optional group keeps the trailing repeats of its body (`(?:[ab]b+)?b+$`).
+          eTail = qMax === 1 ? [entry, ...(atom.tail ?? [])] : [entry];
           built = true;
         }
       }
@@ -635,12 +967,18 @@ class PortableRegexParser {
         const [qMin, qMax] = quant;
         const open = qMax === Infinity || qMax > OPEN_REPEAT_BOUND;
         const variable = qMin !== qMax;
+        const allNow = mergeIntervals(eAll);
+        const gid = this.chain.nextGroupNo();
         const at = (set: readonly Interval[]): RepeatEntry => ({
           set,
           o: variable && open ? 1 : 0,
           p: variable && !open ? qMax - qMin + 1 : 1,
-          all: mergeIntervals(eAll),
-          req: atom.reqSets?.length ? atom.reqSets : [mergeIntervals(eAll)],
+          all: allNow,
+          req: atom.reqSets?.length ? atom.reqSets : [allNow],
+          grp: gid,
+          oo: false,
+          blk: NO_BLK,
+          bids: NO_IDS,
         });
         built = true;
         const leadEntry = at(atom.guard.lead ?? atom.firstChars);
@@ -650,25 +988,40 @@ class PortableRegexParser {
             ? [leadEntry, at(atom.guard.trail)]
             : [
                 leadEntry,
-                ...(atom.tail ?? []).map((t) => ({
-                  set: t.set,
-                  o: Math.max(t.o, leadEntry.o),
-                  p: t.p * leadEntry.p,
-                  all: t.all,
-                  req: t.req,
-                })),
+                ...(atom.tail ?? []).map(
+                  (t): RepeatEntry => ({
+                    set: t.set,
+                    o: Math.max(t.o, leadEntry.o),
+                    p: t.p * leadEntry.p,
+                    all: t.all,
+                    req: t.req,
+                    grp: gid,
+                    oo: false,
+                    blk: NO_BLK,
+                    bids: NO_IDS,
+                  }),
+                ),
               ];
       }
       let inP = 1;
       let inO = 0;
+      const advNew: RepeatEntry[] = [];
       let violated = false;
       let strict = false;
       let openPair = false;
-      const elemReach: readonly ReachPath[] = built
-        ? eHead.map((h): ReachPath => [[], h])
-        : atom.reach ?? [];
-      const elemLook: readonly ReachPath[] =
-        quant !== null && quant[1] === 0 ? [] : atom.lookPaths ?? [];
+      let elemReach: readonly ReachPath[] = built
+        ? eHead.map((h): ReachPath => [[], h, false])
+        : (atom.reach ?? []);
+      if (built && quant !== null && quant[1] === 1 && (atom.reach?.length ?? 0) > 0) {
+        // An optional group (`(?:x.*)?`) is transparent too: its paths are reachable.
+        elemReach = [...elemReach, ...(atom.reach ?? []).filter((x) => x[0].length > 0)];
+      }
+      const elemLook: readonly LookPath[] =
+        quant !== null && quant[1] === 0 ? [] : (atom.lookPaths ?? []);
+      if (run.length > 0 && this.exact && elemReach.length + elemLook.length > PATH_CAP) {
+        // Rule 10: more than 64 paths after a non-empty chain reject.
+        throw new ParseRejectError('polynomial_backtracking');
+      }
       // P2/R1: a lookaround inside a repeated group is tried in every iteration and can scan the
       // chars of the later ones.
       if (quant !== null && quant[1] > 1 && elemLook.length > 0 && this.exact) {
@@ -681,52 +1034,72 @@ class PortableRegexParser {
           }
         }
       }
+      // `run` does not change until the end of this element, so the walk of a prefix is computed
+      // once. `walk` reads the first `WALK_CAP` entries and whether a further one exists. The key
+      // holds the identities and flags of those entries; the memo keeps the entries themselves, so
+      // an identity cannot be reused while the memo lives.
+      const runNow = run;
+      const walked = new Map<string, { head: Prefix; res: readonly RepeatEntry[] }>();
+      const walkOnce = (pf: Prefix): readonly RepeatEntry[] => {
+        const head = pf.slice(0, WALK_CAP + 1);
+        const key = head.map(([x, v]) => `${this.chain.identity(x)}${v ? 'v' : 'f'}`).join(',');
+        let hit = walked.get(key);
+        if (hit === undefined) {
+          hit = { head, res: this.chain.walk(runNow, pf) };
+          walked.set(key, hit);
+        }
+        return hit.res;
+      };
       // P2 rule 4: a lookaround body is a continuation of the open run: its reachable repeats
       // (through fixed-width elements the run can absorb) are tried at every split.
       if (elemLook.length > 0 && run.length > 0) {
-        const runAll = mergeIntervals(run.flatMap((r) => r.all));
         for (const [pf, h] of elemLook) {
-          if (!pf.every((ps) => intervalsIntersect(ps, runAll))) continue;
-          const cross2 = mergeIntervals([
-            ...cross,
-            ...pf.flatMap((ps) => intersectIntervals(ps, runAll)),
-          ]);
-          for (const r of run) {
+          const wm = walkOnce(pf);
+          for (const r of wm) {
             if (!intervalsIntersect(r.set, h.set)) continue;
-            if (cross2.length > 0 && !intervalsIntersect(cross2, h.all)) continue;
+            if (this.chain.pinned(r.blk, h.all)) continue;
             if ((h.o + r.o >= 2 || h.p * r.p > REPEAT_PRODUCT_LIMIT) && this.exact) {
               throw new ParseRejectError('polynomial_backtracking');
             }
           }
         }
       }
-      if (lpPrefix !== null) {
-        const pre = [...lpPrefix];
-        reachAcc.push(...elemReach.map(([pf, h]): ReachPath => [[...pre, ...pf], h]));
-        lookAcc.push(...elemLook.map(([pf, h]): ReachPath => [[...pre, ...pf], h]));
-        if (elem.minWidth > 0) {
-          if (elem.minWidth === elem.maxWidth && !elem.hasVariableRepeat) {
-            lpPrefix.push(mergeIntervals(eAll));
-          } else {
-            lpPrefix = null;
-          }
-        }
-      }
-      for (const h of eHead) {
-        for (const r of run) {
+      const pre: readonly PrefixItem[] = [...lpPrefix];
+      for (const [pf, h, ra0] of elemReach) reachAcc.push([[...pre, ...pf], h, ra0, elemIdx]);
+      for (const [pf, h] of elemLook) lookAcc.push([[...pre, ...pf], h]);
+      if (elem.minWidth > 0 && exs !== null) lpPrefix.push([exs, varWidth]);
+      let violRa = false;
+      for (const [pf, h, ra] of elemReach) {
+        const effRun = pf.length > 0 ? walkOnce(pf) : run;
+        for (const r of effRun) {
           if (!intervalsIntersect(r.set, h.set)) continue;
-          // A guarded group crosses an absorbed separator unless none of its chars can match it.
-          // SEC-19 rule 1: pinned only when the crossed set is non-empty and no character of it can
-          // be matched by the next repeat (`all`: every char of the repeat entry, the whole atom for
-          // a group).
-          const pinned = guardedGroup
-            ? cross.length > 0 && !intervalsIntersect(cross, mergeIntervals(eAll))
-            : cross.length > 0 && !intervalsIntersect(cross, h.all);
-          if (pinned) continue;
-          inP = Math.max(inP, r.p);
-          inO = Math.max(inO, r.o);
+          if (r.req != null && pf.length === 0) {
+            const adv = advance(r);
+            if (
+              !entryEqual(adv, r) &&
+              !advNew.some((e) => entryEqual(e, adv)) &&
+              !run.some((e) => entryEqual(e, adv))
+            ) {
+              advNew.push(adv);
+            }
+          }
+          if (this.chain.pinned(r.blk, h.all)) continue;
+          if (pf.length === 0) {
+            inP = Math.max(inP, r.p);
+            inO = Math.max(inO, r.o);
+          }
           if (h.o + r.o >= 2 || h.p * r.p > REPEAT_PRODUCT_LIMIT) {
+            if (
+              r.req != null &&
+              intervalsEqual(r.set, r.all) &&
+              r.req.some((q) => !intervalsIntersect(q, h.all))
+            ) {
+              // Option B (rule 6): a rotated entry does not count when the later repeat cannot
+              // match a class that every iteration must contain.
+              continue;
+            }
             violated = true;
+            violRa = violRa || ra;
             if (h.o >= 1) openPair = true;
             // SEC-19 F6: the later repeat cannot cover one iteration of the earlier group.
             if (!(r.req != null && r.req.some((q) => !intervalsIntersect(q, h.all)))) strict = true;
@@ -740,35 +1113,35 @@ class PortableRegexParser {
         if (depth > 0 || guardedGroup) {
           throw new ParseRejectError('polynomial_backtracking');
         }
-        minViolationIdx = Math.min(minViolationIdx, elemIdx);
+        minViolationIdx = Math.min(minViolationIdx, elemIdx - (violRa ? 0.5 : 0));
         if (openPair) nViol += 1;
         if (strict) minStrictIdx = Math.min(minStrictIdx, elemIdx);
       }
-      const eTailP: RepeatEntry[] = eTail.map((t) => ({
-        set: t.set,
-        o: t.o + inO,
-        p: t.p * inP,
-        all: t.all,
-        req: t.req,
-      }));
+      const eTailP: RepeatEntry[] = eTail.map(
+        (t): RepeatEntry => ({
+          set: t.set,
+          o: t.o + inO,
+          p: t.p * inP,
+          all: t.all,
+          req: t.req,
+          grp: t.grp,
+          oo: t.o >= 1,
+          blk: t.blk,
+          bids: t.bids,
+        }),
+      );
       if (elem.minWidth > 0) {
         const runSet = mergeIntervals(run.flatMap((r) => r.set));
         const inter = intersectIntervals(eAll, runSet);
-        // SEC-19 rule 2: a required element of fixed width (any width: `[a-z]{2}`, `(?:ab)`) whose
-        // chars overlap the open run is absorbed like a run of single-char separators; rule 1 then
-        // decides whether it pins the next repeat. A variable-width element (a repeat, an
-        // alternation of different widths) still resets the chain. Known gap (SEC-19, fourth gap,
-        // left open): a variable-width required element between two overlapping open repeats
-        // (`[ab-]*[-b]{1,3}(?:a-b)+!`) resets it.
-        if (elem.minWidth === elem.maxWidth && !elem.hasVariableRepeat && inter.length > 0) {
-          cross = mergeIntervals([...cross, ...inter]);
-          run = [...run, ...eTailP];
-        } else {
-          run = eTailP;
-          cross = [];
-        }
+        // Rule 2: the chain after a required element; a variable-width one carries only own-open
+        // entries, a group number keeps its whole group.
+        const kept = inter.length > 0 ? this.chain.crossStep(run, exs, varWidth) : [];
+        run = [...kept, ...eTailP];
       } else {
-        run = [...run, ...eTailP];
+        run = [...run, ...eTailP, ...advNew];
+      }
+      if (this.exact && run.length > CHAIN_CAP) {
+        throw new ParseRejectError('polynomial_backtracking');
       }
       if (headOpen) {
         headAcc.push(...eHead);
@@ -876,7 +1249,8 @@ class PortableRegexParser {
       }
     });
     const vnodesOk = innerOk && rootsDisjoint(bodyNodes);
-    const unambiguous = !emptyAmbiguous && vnodesOk;
+    // The second pass keeps the delimiter guard; the first pass already decided condition 3.
+    const unambiguous = this.exact || (!emptyAmbiguous && vnodesOk);
     const lead = unambiguous && elemSets.length >= 2 ? delimiterAt(0) : null;
     const trail = unambiguous && elemSets.length >= 2 ? delimiterAt(elemSets.length - 1) : null;
     const guard: DelimiterGuard | undefined =
@@ -896,11 +1270,12 @@ class PortableRegexParser {
       hasLookaround: branchLookaround,
       emptyAmbiguous,
       hasAssertion: branchAssertion,
-      reach: reachAcc,
+      reach: reachAcc.map(([pf, h, ra0, oidx]): ReachPath => [pf, h, ra0 || lastRequiredIdx > oidx]),
       lookPaths: lookAcc,
       reqSets: reqAcc,
       vnodesOk,
       vnodes: bodyNodes,
+      xs: { k: 'seq', x: branchXs },
       ...(guard !== undefined ? { guard } : {}),
     };
   }
@@ -1064,7 +1439,7 @@ class PortableRegexParser {
         isAssertion: true,
         hasLookaround: true,
         hasAssertion: true,
-        lookPaths: [...(body.reach ?? []), ...(body.lookPaths ?? [])],
+        lookPaths: [...(body.reach ?? []).map(([pf, h]): LookPath => [pf, h]), ...(body.lookPaths ?? [])],
         lookKind: next,
         lookFirst: body.firstChars,
         lookMin: body.minWidth,
@@ -1091,7 +1466,7 @@ class PortableRegexParser {
           isAssertion: true,
           hasLookaround: true,
           hasAssertion: true,
-          lookPaths: [...(body.reach ?? []), ...(body.lookPaths ?? [])],
+          lookPaths: [...(body.reach ?? []).map(([pf, h]): LookPath => [pf, h]), ...(body.lookPaths ?? [])],
         };
       }
       throw new ParseRejectError('named_capture_group');
@@ -1438,6 +1813,64 @@ class PortableRegexParser {
   }
 }
 
+const isQuantStart = (chars: readonly string[], i: number): boolean => {
+  const c = chars[i];
+  if (c === '*' || c === '+' || c === '?') return true;
+  const d = chars[i + 1];
+  return c === '{' && d !== undefined && d >= '0' && d <= '9';
+};
+
+/**
+ * Rule C-2 (SEC-19): replace every unquantified, single-branch, non-lookaround group by its body,
+ * so `X(Y)`, `(X)Y` and `XY` get one polynomial verdict. The input passed pass 1 (it is valid).
+ */
+function inlineGroups(chars: readonly string[]): string[] {
+  const n = chars.length;
+
+  /** Return `[text, index after the closing paren or end, saw top-level '|']`. */
+  const scan = (start: number, inGroup: boolean): [string, number, boolean] => {
+    let i = start;
+    const out: string[] = [];
+    let bar = false;
+    while (i < n) {
+      const c = chars[i]!;
+      if (c === '\\') {
+        out.push(chars.slice(i, i + 2).join(''));
+        i += 2;
+      } else if (c === '[') {
+        let j = i + 1;
+        if (j < n && chars[j] === '^') j += 1;
+        if (j < n && chars[j] === ']') j += 1;
+        while (j < n && chars[j] !== ']') j += chars[j] === '\\' ? 2 : 1;
+        out.push(chars.slice(i, j + 1).join(''));
+        i = j + 1;
+      } else if (c === '(') {
+        let headEnd = i + 1;
+        if (chars[i + 1] === '?') {
+          const k = chars[i + 2];
+          headEnd = k === ':' || k === '=' || k === '!' ? i + 3 : i + 4;
+        }
+        const head = chars.slice(i, headEnd).join('');
+        const [body, next, innerBar] = scan(headEnd, true);
+        i = next;
+        const plain = head === '(' || head === '(?:';
+        const quantified = i < n && isQuantStart(chars, i);
+        if (plain && !innerBar && !quantified) out.push(body);
+        else out.push(`${head}${body})`);
+      } else if (c === ')' && inGroup) {
+        return [out.join(''), i + 1, bar];
+      } else {
+        if (c === '|') bar = true;
+        out.push(c);
+        i += 1;
+      }
+    }
+    return [out.join(''), i, bar];
+  };
+
+  return Array.from(scan(0, false)[0]);
+}
+
 function analyzePattern(
   pattern: string,
   chars: string[],
@@ -1445,7 +1878,7 @@ function analyzePattern(
 ): RegexSafetyResult {
   try {
     new PortableRegexParser(chars, lang, false).parseFull();
-    new PortableRegexParser(chars, lang, true).parseFull();
+    new PortableRegexParser(inlineGroups(chars), lang, true).parseFull();
   } catch (err) {
     if (err instanceof ParseRejectError) {
       return fail(err.reason);
