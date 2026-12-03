@@ -195,7 +195,7 @@ runs from `$INGUARD_DIR`. Steps run in this order.
 
     ```bash
     cd "$INGUARD_DIR"
-    .venv/bin/python eval/decision-spike/export.py data --source d --work-dir "$SPIKE_WORK_DIR" --sidecar-url http://127.0.0.1:8093 --transcripts "$WHIP_INSIGHT_DIR/Reference/Demo-01" "$WHIP_INSIGHT_DIR/Reference/Demo-02"
+    .venv/bin/python eval/decision-spike/export.py data --source d --work-dir "$SPIKE_WORK_DIR" --sidecar-url http://127.0.0.1:8093 --transcripts "$WHIP_INSIGHT_DIR/Reference/Demo-01" --transcripts "$WHIP_INSIGHT_DIR/Reference/Demo-02"
     .venv/bin/python eval/decision-spike/horizon.py --source d --work-dir "$SPIKE_WORK_DIR" --sidecar-url http://127.0.0.1:8093
     .venv/bin/python eval/decision-spike/run.py --source d --engine mlx-d1-2b --api http://127.0.0.1:8792 --runs-dir "$SPIKE_WORK_DIR/local-data/runs"
     ```
