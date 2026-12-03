@@ -781,11 +781,26 @@ class _PortableRegexParser:
                 for pf, h in elem_look:
                     if h.o >= 1 and _intervals_intersect(h.set, g_all):
                         raise _ParseRejectError("polynomial_backtracking")
+            # `run` does not change until the end of this element, so the walk of a prefix is
+            # computed once. `walk` reads the first `_WALK_CAP` entries and whether a further one
+            # exists. The key holds the ids of those structures; the memo keeps the entries
+            # themselves, so an id cannot be reused while the memo lives.
+            walked: dict[tuple, tuple[tuple, tuple]] = {}
+
+            def _walk_once(pf: tuple, run: tuple = run) -> tuple:
+                head = pf[: _WALK_CAP + 1]
+                key = tuple((id(x), v) for x, v in head)
+                hit = walked.get(key)
+                if hit is None:
+                    hit = (head, self._chain.walk(run, pf))
+                    walked[key] = hit
+                return hit[1]
+
             # P2 rule 4: a lookaround body is a continuation of the open run: its reachable repeats
             # (through fixed-width elements the run can absorb) are tried at every split.
             if elem_look and run:
                 for pf, h in elem_look:
-                    wm = self._chain.walk(run, pf)
+                    wm = _walk_once(pf)
                     for r in wm:
                         if not _intervals_intersect(r.set, h.set):
                             continue
@@ -800,7 +815,7 @@ class _PortableRegexParser:
                 lp_prefix.append((exs, var_width))
             viol_ra = False
             for pf, h, ra in elem_reach:
-                eff_run = self._chain.walk(run, pf) if pf else run
+                eff_run = _walk_once(pf) if pf else run
                 for r in eff_run:
                     if not _intervals_intersect(r.set, h.set):
                         continue
