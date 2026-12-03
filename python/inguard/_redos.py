@@ -1204,11 +1204,62 @@ def compile_portable_ecma_regex(pattern: str) -> re.Pattern[str]:
 
 
 
+_QUANT_START_RE = re.compile(r"[*+?]|\{[0-9]")
+
+
+def _inline_groups(pattern: str) -> str:
+    """Rule C-2 (SEC-19): replace every unquantified, single-branch, non-lookaround group by its
+    body, so `X(Y)`, `(X)Y` and `XY` get one polynomial verdict. Input passed pass 1 (valid)."""
+    n = len(pattern)
+
+    def scan(i: int, in_group: bool) -> tuple[str, int, bool]:
+        """Return (text, index after the closing paren or end, saw top-level `|`)."""
+        out: list[str] = []
+        bar = False
+        while i < n:
+            c = pattern[i]
+            if c == "\\":
+                out.append(pattern[i : i + 2])
+                i += 2
+            elif c == "[":
+                j = i + 1
+                if j < n and pattern[j] == "^":
+                    j += 1
+                if j < n and pattern[j] == "]":
+                    j += 1
+                while j < n and pattern[j] != "]":
+                    j += 2 if pattern[j] == "\\" else 1
+                out.append(pattern[i : j + 1])
+                i = j + 1
+            elif c == "(":
+                head_end = i + 1
+                if pattern.startswith("(?", i):
+                    head_end = i + 3 if pattern[i + 2 : i + 3] in (":", "=", "!") else i + 4
+                head = pattern[i:head_end]
+                body, i, inner_bar = scan(head_end, True)
+                plain = head in ("(", "(?:")
+                quantified = i < n and _QUANT_START_RE.match(pattern, i) is not None
+                if plain and not inner_bar and not quantified:
+                    out.append(body)
+                else:
+                    out.append(head + body + ")")
+            elif c == ")" and in_group:
+                return "".join(out), i + 1, bar
+            else:
+                if c == "|":
+                    bar = True
+                out.append(c)
+                i += 1
+        return "".join(out), i, bar
+
+    return scan(0, False)[0]
+
+
 @lru_cache(maxsize=_MAX_CACHE_ENTRIES)
 def _check_regex_safety_cached(pattern: str, lang: Lang | None) -> RegexSafetyResult:
     try:
         _PortableRegexParser(pattern, lang, False).parse_full()
-        _PortableRegexParser(pattern, lang, True).parse_full()
+        _PortableRegexParser(_inline_groups(pattern), lang, True).parse_full()
     except _ParseRejectError as exc:
         return RegexSafetyResult(ok=False, reason=exc.reason)
 
