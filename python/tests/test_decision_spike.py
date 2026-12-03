@@ -28,7 +28,7 @@ LINE_RE = re.compile(
     r"(?:txt_files|items|windows|files|rows|positives|negatives|third_class|records|scored|skipped|runs|calls)=[0-9]+"
     r"|(?:dataset_sha256|scores_sha256)=(?:[0-9a-f]{64}|invalid)"
     r"|(?:http_status|run_status|sidecar_status|playground_status)=[1-5][0-9]{2}"
-    r"|engine=(?:invalid|[a-z0-9][a-z0-9._-]{0,63}:[a-z0-9][a-z0-9_.-]{0,63})"
+    r"|engine=(?:invalid|[a-z0-9][a-z0-9._-]{0,63}:[a-z0-9][a-z0-9._-]{0,63})"
     r"|error=[A-Za-z_][A-Za-z0-9_]*"
     r")$"
 )
@@ -1515,13 +1515,13 @@ def _jsonl(path):
 
 
 def test_u00_dprint_engine_kind_and_error_code(spike):
-    # the kind of a playground engine (`mlx_local`, `openrouter_decisions`) holds `_`: it prints as itself
+    # the kind of a playground engine (`mlx_local`, `openrouter_decisions`) prints as itself
     buf = io.StringIO()
     with redirect_stdout(buf):
         p = spike.DPrint()
         p.engine("mlx-d1-2b", "mlx_local")
         p.engine("or-d1.1", "openrouter_decisions")
-        p.engine("mlx_d1", "mlx_local")
+        p.engine("mlx-d1 2b", "mlx_local")
         p.error_code("sidecar_error")
         p.error_code("bad code\n")
     assert buf.getvalue().splitlines() == [
@@ -1632,8 +1632,8 @@ def test_unit_02_horizon_files_check_the_digests(ex, spike, tmp_path, monkeypatc
     assert not [p for p in hdir.rglob("*") if p.is_file()]  # no temporary name is left either
 
     blobs = {"onnx/model_quantized.onnx": b"model bytes", "tokenizer.json": b'{"tok": 1}'}
-    monkeypatch.setattr(spike, "HORIZON_MODEL_SHA256", hashlib.sha256(blobs["onnx/model_quantized.onnx"]).hexdigest())
-    monkeypatch.setattr(spike, "HORIZON_TOKENIZER_SHA256", hashlib.sha256(blobs["tokenizer.json"]).hexdigest())
+    monkeypatch.setattr(ex._spike, "HORIZON_MODEL_SHA256", hashlib.sha256(blobs["onnx/model_quantized.onnx"]).hexdigest())
+    monkeypatch.setattr(ex._spike, "HORIZON_TOKENIZER_SHA256", hashlib.sha256(blobs["tokenizer.json"]).hexdigest())
 
     def good(repo, revision, filename, dest):
         assert (repo, revision) == (spike.HORIZON_REPO, spike.HORIZON_REVISION)

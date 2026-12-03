@@ -169,6 +169,11 @@ class DPrint:
         ok = all(isinstance(v, str) and _ENGINE_RE.fullmatch(v) is not None for v in (engine_id, kind))
         self._line("engine", f"{engine_id}:{kind}" if ok else "invalid")
 
+    def error_code(self, code: str) -> None:
+        """A closed error code of the library (`sidecar_error`), printed like a class name."""
+        ok = isinstance(code, str) and _CLASS_NAME_RE.fullmatch(code) is not None
+        self._line("error", code if ok else "invalid")
+
     def error(self, exc: BaseException) -> None:
         name = type(exc).__name__
         self._line("error", name if _CLASS_NAME_RE.fullmatch(name) else "invalid")
