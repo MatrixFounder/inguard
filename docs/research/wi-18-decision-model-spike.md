@@ -3,6 +3,11 @@
 Status: final. Sections 1 to 7 are the draft, committed before the first cloud run (AC-6.6).
 Section 8 holds the results of step 12 of Task 003-08.
 
+TASK D-20 (2026-12-04) adds the cloud engines `or-clef` (`cloudflare/clef`) and `or-clef-flash`
+(`cloudflare/clef-flash`) on sources (a) to (c) and (e). The questions, the fence, the threshold
+rule and D-15 stay as in sections 2 and 3. Their runs follow the commit that adds this paragraph;
+section 8 is updated after them.
+
 ## 1. Setup
 
 - `inguard`: the harness `eval/decision-spike/` last changed in `95825e4`. The runs use the branch

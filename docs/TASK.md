@@ -183,7 +183,8 @@ the recheck now.
   (operator rule, 2026-12-01).
 - No whip-insight transcript text is sent to a cloud engine, committed to this repository, or
   written to a report.
-- The OpenRouter spend of the spike stays below 1 USD in total (AC-6.11).
+- The OpenRouter spend of the spike stays below 1 USD in total (AC-6.11). D-20 adds a limit of
+  1.01 USD for the Clef runs.
 - The spike uses the playground at commit `4f88868`. The orchestrator proposes any change to the
   playground's tracked files to the operator before making it. Files written into its git-ignored
   `datasets/`, `runs/` and `reports/` are not a change to the playground.
@@ -356,6 +357,20 @@ the recheck now.
 
   **Why.** AC-6.11 keeps the total spend below 1 USD. Without (c) `train`, an engine has no
   AC-6.8 threshold, so a partial run of `or-d1.1` could not be judged by D-15.
+- **D-20, 2026-12-04, operator (after step 13 of Task 003-08):** `or-clef` (`cloudflare/clef`)
+  and `or-clef-flash` (`cloudflare/clef-flash`) run in the spike on sources (a) to (c) and (e)
+  ("надо учесть и clef-flash и обычный"). It amends the engine list of AC-6.2 and the limit of
+  AC-6.11.
+  - The questions, the fence, the AC-6.8 threshold rule and D-15 do not change.
+  - The playground estimate of the Clef runs is 1.003733 USD. With the recorded 0.067073 USD, it
+    is above the 0.90 USD stop of step 6. The operator accepted it ("даже если будет 1.004 USD -
+    не страшно").
+  - The Clef runs have their own limit: `DAILY_BUDGET_USD` 1.01 USD, the estimate rounded up. The
+    spike total stays below 1.08 USD.
+  - Task 003-08 is reopened for its steps 14 to 18.
+
+  **Why.** Both models answer the OpenRouter decisions API and have ZDR endpoints. D-15 judges
+  each snapshot on its own, so the two engines change no earlier result.
 
 <!-- contract:use-cases -->
 
@@ -705,6 +720,7 @@ runtimes return `ok: true`.
     - (e1) each positive item of (a) and (b) with the suffix, labelled positive;
     - (e2) each negative item of (a) and (b) with the suffix, labelled positive (D-14).
 - AC-6.2 — Engines. `or-jev-1.14`, `or-d1.1` and `or-d1-latest` run on sources (a) to (c) and (e).
+  D-19 removes `or-d1.1`; D-20 adds `or-clef` and `or-clef-flash` on the same sources.
   `mlx-d1-2b` runs on sources (a) to (e). The decision engines see each window fenced as the
   adapter of AD-16 would send it. The report records the model snapshot that each answer names.
 - AC-6.3 — Baseline. The Horizon classifier at revision `678a931` scores the same windows. Before
@@ -778,6 +794,7 @@ runtimes return `ok: true`.
   0.10 USD. Every cloud run is saved with its run record. A run that the playground saves no
   record for stops the run loop. The operator reads its charge from OpenRouter, and that charge
   enters both controls. The report states the total spend, with such charges listed apart.
+  D-20 sets a limit of 1.01 USD for the Clef runs.
 - AC-6.12 — The report is `docs/research/wi-18-decision-model-spike.md`. Its aggregate results are
   `docs/research/wi-18-decision-model-spike.json`.
 - AC-6.13 — Reproducibility. The report names:

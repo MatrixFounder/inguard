@@ -220,6 +220,53 @@ runs from `$INGUARD_DIR`. Steps run in this order.
     - Neither file holds an absolute home path.
     - The three regression commands pass (source hygiene covers `docs/`).
 
+### Clef Runs (TASK D-20)
+
+Steps 14 to 18 run after step 13. They need no sidecar and no local process: the Horizon scores
+of step 5 and the `mlx-d1-2b` runs of steps 10 and 11 stay. No (d) step runs again.
+
+14. **X, Clef registry.** X writes `$SPIKE_WORK_DIR/registry.clef.yaml`, mode `0600`, outside
+    both checkouts. The playground's `config.yaml` stays unread and unchanged.
+
+    ```yaml
+    engines:
+      - id: or-clef
+        kind: openrouter_decisions
+        model: cloudflare/clef
+        zdr: true
+        concurrency: 4
+      - id: or-clef-flash
+        kind: openrouter_decisions
+        model: cloudflare/clef-flash
+        zdr: true
+        concurrency: 4
+    budget:
+      tokens_per_char: 1.5
+      overhead_tokens: 200
+      fallback_price_per_mtok: 0.2
+    ```
+
+15. **X, Clef cloud process and estimate.** The process keeps the default data directory, so its
+    run records go to `$PLAYGROUND_DIR/runs`. `DAILY_BUDGET_USD` is the D-20 limit.
+
+    ```bash
+    cd "$PLAYGROUND_DIR" && env APP_PORT=8790 CONFIG_PATH="$SPIKE_WORK_DIR/registry.clef.yaml" DAILY_BUDGET_USD=1.01 .venv/bin/python -m app --no-compat
+    for s in c a b e; do .venv/bin/python eval/decision-spike/run.py --source "$s" --engine or-clef --engine or-clef-flash --api http://127.0.0.1:8790 --runs-dir "${PLAYGROUND_DIR:?}/runs" --estimate-only --unrecorded-usd "${UNRECORDED_USD:?}" || break; done
+    ```
+
+    The summed estimate is at most 1.01 USD; a larger one stops the task before any run.
+16. **X, draft commit.** TASK D-20, this section and a status note in the report are committed
+    before the first Clef run.
+17. **X, Clef runs.** The stop and charge rules of step 8 apply.
+
+    ```bash
+    for s in c a b e; do .venv/bin/python eval/decision-spike/run.py --source "$s" --engine or-clef --engine or-clef-flash --api http://127.0.0.1:8790 --runs-dir "${PLAYGROUND_DIR:?}/runs" --unrecorded-usd "${UNRECORDED_USD:?}" || break; done
+    ```
+
+18. **X, analysis and report.** X stops the cloud process and runs the commands of step 12.
+    Section 8 of the report and the summary cover the five engines. The checks of step 13 apply,
+    with the D-20 limit in place of 1 USD.
+
 <!-- contract:tests -->
 
 ## Test Cases
@@ -234,6 +281,8 @@ runs from `$INGUARD_DIR`. Steps run in this order.
    1 USD. Every cloud run has a run record, or a charge that the operator read (step 8).
 4. **TC-E2E-04 (AC-6.10):** `analyze.py` exits 0, and the JSON passes the string grammar of Task
    003-06.
+5. **TC-E2E-05 (D-20):** the draft commit of step 16 precedes the first Clef run record. The
+   recorded Clef spend plus `UNRECORDED_USD` is at most 1.01 USD.
 
 ### Unit Tests
 
@@ -263,6 +312,7 @@ before step 4 or after step 12.
 - [x] AC-6.11: TC-E2E-03 holds; the report states the total spend.
 - [x] AC-7.1, AC-7.2: the report ends with the recommendation, its numbers, the open gaps and the
   two constraints.
+- [ ] D-20: steps 14 to 18 ran; TC-E2E-04 and TC-E2E-05 hold for the five engines.
 
 ## Hand-back Evidence
 
