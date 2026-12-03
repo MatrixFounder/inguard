@@ -11,6 +11,13 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 import _spike  # noqa: E402
 
+LOCAL_API = _spike.D_API
+
+
+def recorded_spend(runs_dir: Path) -> float:
+    """The sum of `cost_usd` over the run records under `runs_dir/*/*.json` tagged `wi18-spike`."""
+    raise NotImplementedError
+
 
 def _parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(prog="run.py", allow_abbrev=False)
@@ -36,7 +43,7 @@ def main(argv: list[str] | None = None) -> int:
     if not args.source or not args.engine or not args.api:
         p.error("--source, --engine and --api are required")
     if args.source == "d":
-        if any(e != _spike.D_ENGINE for e in args.engine) or args.api != _spike.D_API:
+        if any(e != _spike.D_ENGINE for e in args.engine) or args.api != LOCAL_API:
             p.error("source d runs the local engine on the local API only")
     raise NotImplementedError
 

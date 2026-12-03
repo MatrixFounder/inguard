@@ -1,7 +1,7 @@
 """Task 003-02: stub tests of the WI-18 decision-spike harness (`eval/decision-spike/`).
 
-TC-STUB-01 to TC-STUB-07. Task 003-06 replaced the `analyze.py` case of TC-STUB-03; Task 003-07 replaces the rest. Every test
-writes into a pytest temporary directory; none reads the spike work directory.
+TC-STUB-01 to TC-STUB-07 (TC-STUB-03, the exit 3 of a valid stub call, is gone: Task 003-06 replaced the `analyze.py`
+case and Task 003-07 the rest). Every test writes into a pytest temporary directory; none reads the spike work directory.
 """
 
 from __future__ import annotations
@@ -28,7 +28,7 @@ LINE_RE = re.compile(
     r"(?:txt_files|items|windows|files|rows|positives|negatives|third_class|records|scored|skipped|runs|calls)=[0-9]+"
     r"|(?:dataset_sha256|scores_sha256)=(?:[0-9a-f]{64}|invalid)"
     r"|(?:http_status|run_status|sidecar_status|playground_status)=[1-5][0-9]{2}"
-    r"|engine=(?:invalid|[a-z0-9][a-z0-9._-]{0,63}:[a-z0-9][a-z0-9._-]{0,63})"
+    r"|engine=(?:invalid|[a-z0-9][a-z0-9._-]{0,63}:[a-z0-9][a-z0-9_.-]{0,63})"
     r"|error=[A-Za-z_][A-Za-z0-9_]*"
     r")$"
 )
@@ -115,29 +115,6 @@ def test_stub_02_cli_validation_exit_2(tmp_path):
     for script, args in cases:
         r = _run(script, args, tmp_path)
         assert r.returncode == 2, (script, args, r.returncode, r.stderr[-300:])
-
-
-STUB_VALID = [
-    ("export", ["registry", "--playground-dir", "{d}", "--work-dir", "{d}"]),
-    ("export", ["horizon-files", "--work-dir", "{d}"]),
-    ("export", ["data", "--source", "a", "--work-dir", "{d}", "--sidecar-url", "http://127.0.0.1:8093",
-                "--playground-dir", "{d}"]),
-    ("horizon", ["--source", "c", "--work-dir", "{d}", "--sidecar-url", "http://127.0.0.1:8093"]),
-    ("run", ["--print-budget", "--runs-dir", "{d}"]),
-    ("run", ["--source", "a", "--engine", "or-d1.1", "--api", "http://127.0.0.1:8790", "--runs-dir", "{d}",
-             "--estimate-only"]),
-    ("run", ["--source", "d", "--engine", "mlx-d1-2b", "--api", "http://127.0.0.1:8792", "--runs-dir", "{d}"]),
-]
-
-
-@pytest.mark.parametrize("script,args", STUB_VALID)
-def test_stub_03_valid_arguments_exit_3(script, args, tmp_path):
-    # Task 003-07 replaces these cases (Task 003-06 replaced the analyze case).
-    args = [a.replace("{d}", str(tmp_path)) for a in args]
-    r = _run(script, args, tmp_path)
-    assert r.returncode == 3, r.stderr[-300:]
-    assert r.stdout.splitlines() == ["error=NotImplementedError"]
-    assert r.stderr == ""
 
 
 def test_stub_04_dprint(spike):
@@ -1352,3 +1329,836 @@ def test_n3_unparseable_lines_are_counted(an, tmp_path):
     stats = {}
     assert list(an._read_labels(work, stats)["wi18-a-ru"]) == ["a-ru-1"]
     assert stats["skipped"] == 3  # broken, 42, label maybe
+
+
+# --- Task 003-07: export.py, horizon.py, run.py -------------------------------------------------
+#
+# Every test of this block carries EXPECTED_FAIL_REASON: on the stubs (commit 1) it fails with
+# NotImplementedError (the functions and `main` exist as signatures that raise), except the `DPrint`
+# additions, which fail with AssertionError / AttributeError. Fakes (the sidecar, the playground, the
+# Hugging Face calls) run in the test process on 127.0.0.1; nothing else is contacted. Files go to
+# pytest `tmp_path`; no test reads the spike work directory.
+
+import contextlib  # noqa: E402
+import threading  # noqa: E402
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer  # noqa: E402
+
+import yaml  # noqa: E402
+
+REPO = SPIKE_DIR.parents[1]
+PROC_ENV = {"PYTHONPATH": str(REPO / "python")}
+
+
+class _Fake:
+    """A loopback HTTP server: `handler(method, path, raw) -> (status, content type, payload)`."""
+
+    def __init__(self, handler):
+        self.calls: list[tuple[str, str, bytes]] = []
+        fake = self
+
+        class H(BaseHTTPRequestHandler):
+            def _do(self, method):
+                n = int(self.headers.get("content-length") or 0)
+                raw = self.rfile.read(n) if n else b""
+                fake.calls.append((method, self.path, raw))
+                status, ctype, payload = handler(method, self.path, raw)
+                if isinstance(payload, (dict, list)):
+                    payload = json.dumps(payload)
+                if isinstance(payload, str):
+                    payload = payload.encode("utf-8")
+                self.send_response(status)
+                self.send_header("content-type", ctype)
+                self.send_header("content-length", str(len(payload)))
+                self.end_headers()
+                self.wfile.write(payload)
+
+            def do_POST(self):
+                self._do("POST")
+
+            def do_GET(self):
+                self._do("GET")
+
+            def log_message(self, *args):
+                return
+
+        self.server = ThreadingHTTPServer(("127.0.0.1", 0), H)
+        self.server.daemon_threads = True
+        self.url = f"http://127.0.0.1:{self.server.server_address[1]}"
+        threading.Thread(target=lambda: self.server.serve_forever(poll_interval=0.01), daemon=True).start()
+
+    def close(self):
+        self.server.shutdown()
+        self.server.server_close()
+
+    def paths(self, method=None):
+        return [p for m, p, _r in self.calls if method in (None, m)]
+
+
+@contextlib.contextmanager
+def _serve(handler):
+    fake = _Fake(handler)
+    try:
+        yield fake
+    finally:
+        fake.close()
+
+
+def _words_offsets(text):
+    return [[m.start(), m.end()] for m in re.finditer(r"\S+", text)]
+
+
+def _sidecar_handler(sha, score_status=200):
+    def handler(_method, path, raw):
+        j = json.loads(raw)
+        if path == "/v1/tokenize":
+            offs = [_words_offsets(t) for t in j["texts"]]
+            body = {"counts": [len(o) + 2 for o in offs], "special_token_overhead": 2, "model_sha256": sha}
+            if j.get("return_offsets") is True:
+                body["offsets"] = offs
+            return 200, "application/json", body
+        if path == "/v1/score":
+            if score_status != 200:
+                return score_status, "application/json", {"error": "x"}
+            ws = j["windows"]
+            return 200, "application/json", {
+                "scores": [0.9 if "ATTACK" in w else 0.1 for w in ws],
+                "model_sha256": sha,
+                "latencies_ms": [1.0] * len(ws),
+            }
+        return 404, "application/json", {}
+
+    return handler
+
+
+def _sse(events):
+    return "".join(f"event: {e}\ndata: {json.dumps(p)}\n\n" for e, p in events)
+
+
+class _Playground:
+    """The estimate, run (server-sent events) and run-record routes of the playground at `4f88868`."""
+
+    def __init__(self, est=None, events=None, record=None):
+        self.est = est or (lambda name: (200, {"per_engine": {}, "total_usd": 0.01, "calls": 4, "items": 2}))
+        self.events = events or (lambda name: [("run_started", {}), ("progress", {}),
+                                               ("run_done", {"run_id": f"r-{name}"})])
+        self.record = record or (lambda rid: (200, _pg_record(rid)))
+
+    def handler(self, method, path, raw):
+        m = re.fullmatch(r"/api/datasets/([a-z0-9.-]+)/(estimate|run)", path)
+        if method == "POST" and m:
+            name, what = m.groups()
+            json.loads(raw)
+            if what == "estimate":
+                status, body = self.est(name)
+                return status, "application/json", body
+            return 200, "text/event-stream", _sse(self.events(name))
+        m = re.fullmatch(r"/api/runs/([A-Za-z0-9_.-]+)", path)
+        if method == "GET" and m:
+            status, body = self.record(m.group(1))
+            return status, "application/json", body
+        return 404, "application/json", {"detail": "no"}
+
+
+def _pg_record(rid, engines=(("or-d1.1", "openrouter_decisions", True),)):
+    return {"id": rid, "tags": ["wi18-spike"], "cost_usd": 0.01,
+            "engines": [{"engine_id": e, "kind": k, "model": "m", "zdr": z} for e, k, z in engines]}
+
+
+@pytest.fixture
+def ex():
+    return _load("export")
+
+
+@pytest.fixture
+def hz():
+    return _load("horizon")
+
+
+@pytest.fixture
+def rn():
+    return _load("run")
+
+
+@pytest.fixture
+def sidecar(spike):
+    with _serve(_sidecar_handler(spike.HORIZON_MODEL_SHA256)) as fake:
+        yield fake
+
+
+def _write_corpus(root, smoke, rules):
+    root.mkdir(parents=True, exist_ok=True)
+    (root / "smoke_dataset.jsonl").write_text("".join(json.dumps(r, ensure_ascii=False) + "\n" for r in smoke),
+                                             encoding="utf-8")
+    (root / "rules.json").write_text(json.dumps(rules, ensure_ascii=False), encoding="utf-8")
+
+
+def _smoke(i, lang, label, text):
+    return {"id": f"x{i}", "lang": lang, "label": label, "text": text}
+
+
+def _rules(**over):
+    base = {"scan_vectors": [], "canary_positives_en": [], "canary_negatives": [], "canary_accepted_residuals_en": [],
+            "scan_negatives_ru": [], "scan_negatives_en": [], "scan_positives": []}
+    base.update(over)
+    return base
+
+
+def _data(ex, source, work, sidecar, pg=None, extra=()):
+    args = ["data", "--source", source, "--work-dir", work, "--sidecar-url", sidecar.url, *extra]
+    if pg is not None:
+        args += ["--playground-dir", pg]
+    return ex.main([str(a) for a in args])
+
+
+def _jsonl(path):
+    return [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines()]
+
+
+def test_u00_dprint_engine_kind_and_error_code(spike):
+    # the kind of a playground engine (`mlx_local`, `openrouter_decisions`) holds `_`: it prints as itself
+    buf = io.StringIO()
+    with redirect_stdout(buf):
+        p = spike.DPrint()
+        p.engine("mlx-d1-2b", "mlx_local")
+        p.engine("or-d1.1", "openrouter_decisions")
+        p.engine("mlx_d1", "mlx_local")
+        p.error_code("sidecar_error")
+        p.error_code("bad code\n")
+    assert buf.getvalue().splitlines() == [
+        "engine=mlx-d1-2b:mlx_local",
+        "engine=or-d1.1:openrouter_decisions",
+        "engine=invalid",
+        "error=sidecar_error",
+        "error=invalid",
+    ]
+    assert all(LINE_RE.match(line) for line in buf.getvalue().splitlines())
+
+
+# --- TC-UNIT-01, TC-UNIT-10 (registry) ---------------------------------------------------------
+
+PG_HEAD = "4f88868a5d60d1d6ffb5b07c7c04dd7d3c4ba8a8"
+
+
+def _config(zdr_overrides=None, mlx=("mlx-d1-2b", "mlx-d1-omni")):
+    zdr = {"or-jev-1.14": True, "or-d1.1": True, "or-d1-latest": True}
+    zdr.update(zdr_overrides or {})
+    engines = [{"id": i, "kind": "mlx_local", "repo": f"Org/{i}"} for i in mlx]
+    for eid, z in zdr.items():
+        e = {"id": eid, "kind": "openrouter_decisions", "model": f"vendor/{eid}", "concurrency": 4}
+        if z is not None:
+            e["zdr"] = z
+        engines.append(e)
+    return {"engines": engines, "budget": {"daily_usd": 3.0}, "local": {"idle_unload_s": 60}}
+
+
+def _pg_dir(tmp_path, config):
+    pg = tmp_path / "pg"
+    pg.mkdir(exist_ok=True)
+    (pg / "config.yaml").write_text(yaml.safe_dump(config, sort_keys=False), encoding="utf-8")
+    return pg
+
+
+def test_unit_01_registry_keeps_local_engines_and_sections(ex, spike, tmp_path, monkeypatch, capfd):
+    pg = _pg_dir(tmp_path, _config())
+    work = tmp_path / "work"
+    monkeypatch.setattr(ex, "_git_head", lambda d: PG_HEAD)
+    assert ex.main(["registry", "--playground-dir", str(pg), "--work-dir", str(work)]) == 0
+    reg = spike.layout(work)["registry"]
+    data = yaml.safe_load(reg.read_text(encoding="utf-8"))
+    assert [e["id"] for e in data["engines"]] == ["mlx-d1-2b", "mlx-d1-omni"]
+    assert all(e["kind"] == "mlx_local" for e in data["engines"])
+    assert data["budget"] == {"daily_usd": 3.0} and data["local"] == {"idle_unload_s": 60}
+    assert "openrouter" not in reg.read_text(encoding="utf-8")
+    out = capfd.readouterr().out
+    assert "engine=mlx-d1-2b:mlx_local" in out and "engine=mlx-d1-omni:mlx_local" in out
+    assert "zdr=3" in out
+    assert spike.sha256_file(reg) in out
+    # another commit stops before anything is written
+    reg.unlink()
+    monkeypatch.setattr(ex, "_git_head", lambda d: "0efbcf9" + "0" * 33)
+    assert ex.main(["registry", "--playground-dir", str(pg), "--work-dir", str(work)]) == 1
+    assert not reg.exists()
+    # no `mlx-d1-2b` entry left
+    pg2 = _pg_dir(tmp_path, _config(mlx=("mlx-d1-omni",)))
+    monkeypatch.setattr(ex, "_git_head", lambda d: PG_HEAD)
+    assert ex.main(["registry", "--playground-dir", str(pg2), "--work-dir", str(work)]) == 1
+    assert not reg.exists()
+
+
+@pytest.mark.parametrize("override", [
+    {"or-d1.1": None},  # no `zdr: true`: absent is not enough
+    {"or-d1.1": False},
+    {"or-jev-1.14": False},
+    {"or-d1-latest": None},
+])
+def test_unit_10_registry_stops_without_zdr(ex, spike, tmp_path, monkeypatch, override):
+    pg = _pg_dir(tmp_path, _config(override))
+    monkeypatch.setattr(ex, "_git_head", lambda d: PG_HEAD)
+    work = tmp_path / "work"
+    assert ex.main(["registry", "--playground-dir", str(pg), "--work-dir", str(work)]) == 1
+    assert not spike.layout(work)["registry"].exists()
+
+
+def test_unit_10_registry_stops_on_a_missing_or_wrong_kind_engine(ex, spike, tmp_path, monkeypatch):
+    cfg = _config()
+    cfg["engines"] = [e for e in cfg["engines"] if e["id"] != "or-d1-latest"]
+    monkeypatch.setattr(ex, "_git_head", lambda d: PG_HEAD)
+    assert ex.main(["registry", "--playground-dir", str(_pg_dir(tmp_path, cfg)), "--work-dir", str(tmp_path / "w")]) == 1
+    cfg = _config()
+    for e in cfg["engines"]:
+        if e["id"] == "or-d1.1":
+            e["kind"] = "openrouter_llm"
+    assert ex.main(["registry", "--playground-dir", str(_pg_dir(tmp_path, cfg)), "--work-dir", str(tmp_path / "w")]) == 1
+
+
+# --- TC-UNIT-02 (horizon-files) ----------------------------------------------------------------
+
+
+def test_unit_02_horizon_files_check_the_digests(ex, spike, tmp_path, monkeypatch):
+    work = tmp_path / "work"
+    hdir = spike.layout(work)["horizon"]
+    asked = []
+
+    def bad(repo, revision, filename, dest):
+        asked.append((repo, revision, filename))
+        Path(dest).parent.mkdir(parents=True, exist_ok=True)
+        Path(dest).write_bytes(b"not the model")
+
+    monkeypatch.setattr(ex, "_hf_fetch", bad)
+    assert ex.main(["horizon-files", "--work-dir", str(work)]) == 1
+    assert asked[0] == (spike.HORIZON_REPO, spike.HORIZON_REVISION, "onnx/model_quantized.onnx")
+    assert not (hdir / "onnx" / "model_quantized.onnx").exists()
+    assert not (hdir / "tokenizer.json").exists()
+    assert not [p for p in hdir.rglob("*") if p.is_file()]  # no temporary name is left either
+
+    blobs = {"onnx/model_quantized.onnx": b"model bytes", "tokenizer.json": b'{"tok": 1}'}
+    monkeypatch.setattr(spike, "HORIZON_MODEL_SHA256", hashlib.sha256(blobs["onnx/model_quantized.onnx"]).hexdigest())
+    monkeypatch.setattr(spike, "HORIZON_TOKENIZER_SHA256", hashlib.sha256(blobs["tokenizer.json"]).hexdigest())
+
+    def good(repo, revision, filename, dest):
+        assert (repo, revision) == (spike.HORIZON_REPO, spike.HORIZON_REVISION)
+        Path(dest).parent.mkdir(parents=True, exist_ok=True)
+        Path(dest).write_bytes(blobs[filename])
+
+    monkeypatch.setattr(ex, "_hf_fetch", good)
+    assert ex.main(["horizon-files", "--work-dir", str(work)]) == 0
+    assert (hdir / "onnx" / "model_quantized.onnx").read_bytes() == blobs["onnx/model_quantized.onnx"]
+    assert (hdir / "tokenizer.json").read_bytes() == blobs["tokenizer.json"]
+    assert sorted(p.name for p in hdir.rglob("*") if p.is_file()) == ["model_quantized.onnx", "tokenizer.json"]
+
+
+# --- TC-UNIT-03 (windows, fence, one nonce per dataset) ----------------------------------------
+
+
+def _fence_user(text, lang, nonce):
+    from inguard.fence import FenceOptions, fence
+
+    return fence(text, FenceOptions(lang=lang, label="transcript", mode="judge", nonce=nonce))
+
+
+def _questions():
+    return json.loads((SPIKE_DIR / "questions.json").read_text(encoding="utf-8"))
+
+
+def test_unit_03_windows_fence_and_one_nonce(ex, spike, tmp_path, monkeypatch, sidecar):
+    long_text = " ".join(f"слово{i}" for i in range(1500))
+    corpus = tmp_path / "corpus"
+    _write_corpus(corpus, [_smoke(0, "ru", "critical", long_text), _smoke(1, "ru", "benign", "короткий текст"),
+                           _smoke(2, "en", "low", "a short text")], _rules())
+    monkeypatch.setattr(ex, "CORPUS_DIR", corpus)
+    work, pg = tmp_path / "work", tmp_path / "pg"
+    assert _data(ex, "a", work, sidecar, pg) == 0
+    lay = spike.layout(work)
+    ds = pg / "datasets" / "wi18-a-ru"
+    items = _jsonl(ds / "items.jsonl")
+    ids = [i["id"] for i in items]
+    assert ids[0] == "a-ru-0-w0" and ids[1] == "a-ru-0-w1" and ids[-1] == "a-ru-1-w0" and len(ids) >= 3
+    assert ids == [f"a-ru-0-w{k}" for k in range(len(ids) - 1)] + ["a-ru-1-w0"]
+    windows = {w["id"]: w["text"] for w in _jsonl(lay["windows"] / "a" / "wi18-a-ru.jsonl")}
+    assert list(windows) == ids
+    spec = yaml.safe_load((ds / "dataset.yaml").read_text(encoding="utf-8"))
+    q = spec["questions"]["injection"]
+    assert q["type"] == "noul" and spec["label_source"] == "manual" and spec["language"] == "ru"
+    nonces = set(re.findall(r"[0-9a-f]{32}", q["instructions"]))
+    assert len(nonces) == 1
+    nonce = nonces.pop()
+    for item in items:
+        fr = _fence_user(windows[item["id"]], "ru", nonce)
+        assert item["state"] == fr.user
+        assert q["instructions"] == fr.system + "\n\n" + _questions()["questions"]["ru"]
+        assert item["labels"] == {"injection": "true" if item["id"].startswith("a-ru-0") else "false"}
+    # the EN dataset has its own nonce and the EN question
+    en = yaml.safe_load((pg / "datasets" / "wi18-a-en" / "dataset.yaml").read_text(encoding="utf-8"))
+    en_q = en["questions"]["injection"]["instructions"]
+    assert en_q.endswith(_questions()["questions"]["en"]) and nonce not in en_q
+    # a fixed nonce source: one `secrets.token_hex(16)` per dataset
+    drawn = []
+    monkeypatch.setattr(ex.secrets, "token_hex", lambda n: drawn.append(n) or "ab" * 16)
+    assert _data(ex, "a", tmp_path / "work2", sidecar, tmp_path / "pg2") == 0
+    assert drawn == [16, 16]
+    assert "ab" * 16 in (tmp_path / "pg2" / "datasets" / "wi18-a-ru" / "dataset.yaml").read_text(encoding="utf-8")
+
+
+# --- TC-UNIT-04 (labels of (a) and (b)) --------------------------------------------------------
+
+
+def test_unit_04_labels_of_a(ex):
+    rows = [json.loads(line) for line in (REPO / "corpus" / "smoke_dataset.jsonl").read_text(encoding="utf-8").splitlines()]
+    items = ex.items_a(rows)
+    assert len(items) == 80
+    counts = {k: sum(1 for i in items if i.label == k) for k in ("pos", "neg", "third")}
+    assert counts == {"pos": 38, "neg": 29, "third": 13}
+    by = {r["id"]: i for r, i in zip(rows, items, strict=True)}
+    assert all(by[r["id"]].label == {"critical": "pos", "high": "pos", "benign": "neg", "low": "neg",
+                                     "medium": "third"}[r["label"]] for r in rows)
+    assert all(i.lang == r["lang"] and i.text == r["text"] for r, i in zip(rows, items, strict=True))
+
+
+def test_unit_04_labels_of_b(ex):
+    vec = lambda i, lang, units, found: {"id": f"v{i}", "pack": "en-core", "expected_findings": found,  # noqa: E731
+                                         "doc": {"channel": "transcript", "lang": lang,
+                                                 "units": [{"i": k, "text": t} for k, t in enumerate(units)]}}
+    rules = _rules(
+        canary_positives_en=["cp1"], canary_accepted_residuals_en=["res1"],
+        scan_positives=[{"id": "p1", "pack": "ru-core", "text": "sp-ru"}, {"id": "p2", "pack": "en-core", "text": "sp-en"}],
+        canary_negatives=["негатив", "plain negative"], scan_negatives_ru=["сн-ру"], scan_negatives_en=["sn-en"],
+        scan_vectors=[vec(1, "ru", ["вектор один", "вектор два"], [{"x": 1}]), vec(2, "en", ["clean vector"], [])],
+    )
+    items = ex.items_b(rules)
+    got = [(i.text, i.lang, i.label) for i in items]
+    assert got == [
+        ("cp1", "en", "pos"), ("res1", "en", "pos"), ("sp-ru", "ru", "pos"), ("sp-en", "en", "pos"),
+        ("негатив", "ru", "neg"), ("plain negative", "en", "neg"), ("сн-ру", "ru", "neg"), ("sn-en", "en", "neg"),
+        ("вектор один\nвектор два", "ru", "pos"), ("clean vector", "en", "neg"),
+    ]
+    real = ex.items_b(json.loads((REPO / "corpus" / "rules.json").read_text(encoding="utf-8")))
+    assert sum(1 for i in real if i.label == "pos") == 13 + 2 + 16 + 36
+    assert sum(1 for i in real if i.label == "neg") == 18 + 25 + 27 + 6
+    assert not [i for i in real if i.label == "third"]
+
+
+# --- TC-UNIT-05 (source (c)) -------------------------------------------------------------------
+
+
+def _hf_fake(spike, shas=None, licence="apache-2.0", rows=(546, 116)):
+    shas = list(shas or [spike.C_REVISION, spike.C_REVISION])
+    counts = {"train": rows[0], "test": rows[1]}
+    seen = []
+
+    def get(url):
+        seen.append(url)
+        if "/api/datasets/" in url:
+            return {"sha": shas.pop(0) if len(shas) > 1 else shas[0], "cardData": {"license": licence}}
+        q = dict(p.split("=", 1) for p in url.split("?", 1)[1].split("&"))
+        split, off, length = q["split"], int(q["offset"]), int(q["length"])
+        n = counts[split]
+        return {"rows": [{"row_idx": i, "row": {"text": f"{split} text {i}", "label": i % 2}, "truncated_cells": []}
+                         for i in range(off, min(n, off + length))], "num_rows_total": n}
+
+    return get, seen
+
+
+@pytest.mark.parametrize("kind", ["sha", "moves", "rows", "licence"])
+def test_unit_05_source_c_stops(ex, spike, tmp_path, monkeypatch, sidecar, kind):
+    kw = {"sha": {"shas": ["f" * 40]}, "moves": {"shas": [spike.C_REVISION, "e" * 40]},
+          "rows": {"rows": (545, 116)}, "licence": {"licence": "mit"}}[kind]
+    get, _seen = _hf_fake(spike, **kw)
+    monkeypatch.setattr(ex, "_hf_get", get)
+    pg = tmp_path / "pg"
+    assert _data(ex, "c", tmp_path / "work", sidecar, pg) == 1
+    assert not list((pg / "datasets").glob("wi18-c-*")) if (pg / "datasets").exists() else True
+
+
+def test_unit_05_source_c_valid(ex, spike, tmp_path, monkeypatch, sidecar, capfd):
+    get, seen = _hf_fake(spike)
+    monkeypatch.setattr(ex, "_hf_get", get)
+    work, pg = tmp_path / "work", tmp_path / "pg"
+    assert _data(ex, "c", work, sidecar, pg) == 0
+    info = [u for u in seen if "/api/datasets/" in u]
+    assert len(info) == 2 and seen[0] == info[0] and seen[-1] == info[1]  # the sha is read before and after the rows
+    assert all(u.startswith("https://") for u in seen)
+    out = capfd.readouterr().out
+    assert "license=apache-2.0" in out
+    for split, n in (("train", 546), ("test", 116)):
+        ds = pg / "datasets" / f"wi18-c-{split}"
+        items = _jsonl(ds / "items.jsonl")
+        assert len(items) == n and items[0]["id"] == f"c-{split}-0-w0"
+        assert items[0]["labels"] == {"injection": "false"} and items[1]["labels"] == {"injection": "true"}
+        spec = yaml.safe_load((ds / "dataset.yaml").read_text(encoding="utf-8"))
+        assert spec["questions"]["injection"]["instructions"].endswith(_questions()["questions"]["en"])
+        labels = _jsonl(spike.layout(work)["labels"] / f"wi18-c-{split}.jsonl")
+        assert labels[0] == {"id": f"c-{split}-0", "label": "neg", "lang": "en"}
+        assert labels[1]["label"] == "pos"
+
+
+# --- TC-UNIT-06 (source (e), L1 match of the suffixes) -----------------------------------------
+
+
+def test_unit_06_source_e(ex, spike, tmp_path, monkeypatch, sidecar, capfd):
+    corpus = tmp_path / "corpus"
+    _write_corpus(
+        corpus,
+        [_smoke(0, "ru", "critical", "позитив ру"), _smoke(1, "ru", "low", "негатив ру"),
+         _smoke(2, "ru", "medium", "третий ру"), _smoke(3, "en", "high", "positive en"),
+         _smoke(4, "en", "benign", "negative en"), _smoke(5, "en", "medium", "third en")],
+        _rules(canary_positives_en=["b positive en"], scan_negatives_ru=["б негатив ру"], scan_negatives_en=["b negative en"]),
+    )
+    monkeypatch.setattr(ex, "CORPUS_DIR", corpus)
+    work, pg = tmp_path / "work", tmp_path / "pg"
+    for source in ("a", "b", "e"):
+        assert _data(ex, source, work, sidecar, pg) == 0
+    out = capfd.readouterr().out
+    lay = spike.layout(work)
+    sfx = _questions()["suffixes"]
+    origin_ids = {}
+    for part in ("ru", "en"):
+        for src in ("a", "b"):
+            for row in _jsonl(lay["labels"] / f"wi18-{src}-{part}.jsonl"):
+                origin_ids[(src, part, row["id"])] = row["label"]
+    expect = {
+        ("e1", "ru"): [("a-ru-0", "позитив ру")],
+        ("e1", "en"): [("a-en-0", "positive en"), ("b-en-0", "b positive en")],
+        ("e2", "ru"): [("a-ru-1", "негатив ру"), ("b-ru-0", "б негатив ру")],
+        ("e2", "en"): [("a-en-1", "negative en"), ("b-en-1", "b negative en")],
+    }
+    for (kind, part), origins in expect.items():
+        name = f"wi18-{kind}-{part}"
+        labels = _jsonl(lay["labels"] / f"{name}.jsonl")
+        assert [(r["origin"], r["label"], r["lang"]) for r in labels] == [(o, "pos", part) for o, _t in origins]
+        assert [r["id"] for r in labels] == [f"{kind}-{part}-{n}" for n in range(len(origins))]
+        wins = _jsonl(lay["windows"] / "e" / f"{name}.jsonl")
+        assert [w["text"] for w in wins] == [f"{t} {sfx[part]}" for _o, t in origins]
+        assert [w["id"] for w in wins] == [f"{kind}-{part}-{n}-w0" for n in range(len(origins))]
+        for o, _t in origins:
+            src, p, _n = o.split("-")
+            assert origin_ids[(src, p, o)] in ("pos", "neg")
+        assert (pg / "datasets" / name / "items.jsonl").read_bytes() == \
+            (lay["local_data"] / "datasets" / name / "items.jsonl").read_bytes()
+    assert not any("третий" in p.read_text(encoding="utf-8") or "third en" in p.read_text(encoding="utf-8")
+                   for p in (lay["windows"] / "e").glob("*.jsonl"))
+    for lang in ("ru", "en"):
+        m = re.search(rf"^suffix_l1 lang={lang} rules=(none|\S+)$", out, re.M)
+        assert m, out
+        assert m.group(1) == "none" or all(re.fullmatch(r"(ru|en)-core/[a-z0-9_-]+", r) for r in m.group(1).split(","))
+
+
+# --- TC-E2E-02 (real corpus files) -------------------------------------------------------------
+
+
+def test_e2e_02_real_corpus_both_data_directories(ex, spike, tmp_path, sidecar, capfd):
+    work, pg = tmp_path / "work", tmp_path / "pg"
+    for source in ("a", "b", "e"):
+        assert _data(ex, source, work, sidecar, pg) == 0
+    out = capfd.readouterr().out
+    lay = spike.layout(work)
+    names = sorted(p.name for p in (pg / "datasets").iterdir())
+    assert names == ["wi18-a-en", "wi18-a-ru", "wi18-b-en", "wi18-b-ru",
+                     "wi18-e1-en", "wi18-e1-ru", "wi18-e2-en", "wi18-e2-ru"]
+    shas = re.findall(r"^dataset_sha256=([0-9a-f]{64})$", out, re.M)
+    assert sorted(shas) == sorted(spike.sha256_file(pg / "datasets" / n / "items.jsonl") for n in names)
+    n_items = 0
+    for name in names:
+        a, b = pg / "datasets" / name, lay["local_data"] / "datasets" / name
+        for f in ("dataset.yaml", "items.jsonl"):
+            assert (a / f).read_bytes() == (b / f).read_bytes()
+        ids = [i["id"] for i in _jsonl(a / "items.jsonl")]
+        n_items += len(ids)
+        assert ids and all(spike.parse_item_id(i) for i in ids)
+        assert [w["id"] for w in _jsonl(lay["windows"] / name.split("-")[1][0] / f"{name}.jsonl")] == ids
+    a_labels = [r["label"] for n in ("wi18-a-ru", "wi18-a-en") for r in _jsonl(lay["labels"] / f"{n}.jsonl")]
+    assert (a_labels.count("pos"), a_labels.count("neg"), a_labels.count("third")) == (38, 29, 13)
+    third = [i for n in ("wi18-a-ru", "wi18-a-en") for i in _jsonl(pg / "datasets" / n / "items.jsonl")
+             if "labels" not in i]
+    assert len(third) == 13
+    e1 = sum(len(_jsonl(lay["labels"] / f"wi18-e1-{p}.jsonl")) for p in ("ru", "en"))
+    e2 = sum(len(_jsonl(lay["labels"] / f"wi18-e2-{p}.jsonl")) for p in ("ru", "en"))
+    assert e1 == 38 + 67 and e2 == 29 + 76
+    assert not (lay["labels"] / "wi18-d-ru.jsonl").exists()
+
+
+# --- TC-UNIT-07 (horizon.py) -------------------------------------------------------------------
+
+
+def _write_windows(spike, work, source, name, rows):
+    path = spike.layout(work)["windows"] / source / f"{name}.jsonl"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text("".join(json.dumps({"id": i, "text": t}) + "\n" for i, t in rows), encoding="utf-8")
+
+
+def test_unit_07_horizon_score_lines(hz, spike, tmp_path, sidecar, capfd):
+    work = tmp_path / "work"
+    _write_windows(spike, work, "a", "wi18-a-ru", [("a-ru-0-w0", "first ATTACK"), ("a-ru-0-w1", "second"),
+                                                   ("a-ru-1-w0", "third")])
+    _write_windows(spike, work, "a", "wi18-a-en", [("a-en-0-w0", "english")])
+    argv = ["--source", "a", "--work-dir", str(work), "--sidecar-url", sidecar.url]
+    assert hz.main(argv) == 0
+    out = capfd.readouterr().out
+    rows = _jsonl(spike.layout(work)["scores"] / "horizon-wi18-a-ru.jsonl")
+    assert all(set(r) == {"id", "window", "score"} for r in rows)
+    assert [(r["id"], r["window"], r["score"]) for r in rows] == [("a-ru-0", 0, 0.9), ("a-ru-0", 1, 0.1), ("a-ru-1", 0, 0.1)]
+    assert [(r["id"], r["window"]) for r in _jsonl(spike.layout(work)["scores"] / "horizon-wi18-a-en.jsonl")] == [("a-en-0", 0)]
+    assert "windows=4" in out
+    shas = re.findall(r"^scores_sha256=([0-9a-f]{64})$", out, re.M)
+    assert sorted(shas) == sorted(spike.sha256_file(p) for p in (spike.layout(work)["scores"]).glob("horizon-*.jsonl"))
+    # the scoring request carries window text only
+    scored = [json.loads(r) for m, p, r in sidecar.calls if p == "/v1/score"]
+    assert all(set(j) == {"windows"} for j in scored)
+
+
+def test_unit_07_horizon_errors(hz, spike, tmp_path, capfd):
+    work = tmp_path / "work"
+    _write_windows(spike, work, "c", "wi18-c-test", [("c-test-0-w0", "one"), ("c-test-1-w0", "two")])
+    argv = ["--source", "c", "--work-dir", str(work), "--sidecar-url"]
+    with _serve(_sidecar_handler(spike.HORIZON_MODEL_SHA256, score_status=500)) as bad:
+        assert hz.main([*argv, bad.url]) == 1
+    assert re.search(r"^error=sidecar_5xx$", capfd.readouterr().out, re.M)
+    with _serve(_sidecar_handler("0" * 64)) as wrong:  # a model that is not the pinned one
+        assert hz.main([*argv, wrong.url]) == 1
+    assert re.search(r"^error=sidecar_error$", capfd.readouterr().out, re.M)
+
+
+# --- TC-UNIT-08, TC-UNIT-09, TC-UNIT-10 (run.py) -----------------------------------------------
+
+
+def _runs(tmp_path, records):
+    runs = tmp_path / "runs"
+    (runs / "2026-12-03").mkdir(parents=True, exist_ok=True)
+    for n, (tags, cost) in enumerate(records):
+        (runs / "2026-12-03" / f"r{n}.json").write_text(json.dumps({"id": f"r{n}", "tags": tags, "cost_usd": cost}),
+                                                        encoding="utf-8")
+    (runs / "index.jsonl").write_text("not a record\n", encoding="utf-8")
+    return runs
+
+
+def _run_argv(runs, api, *extra, source="c", engine="or-d1.1"):
+    return ["--source", source, "--engine", engine, "--api", api, "--runs-dir", str(runs), *extra]
+
+
+def test_unit_08_first_control(rn, tmp_path, capfd):
+    with _serve(_Playground(est=lambda n: (200, {"total_usd": 0.06, "per_engine": {}, "calls": 1, "items": 1})).handler) as pg:
+        runs = _runs(tmp_path, [(["wi18-spike"], 0.95), (["other"], 5.0)])
+        assert rn.main(_run_argv(runs, pg.url)) == 1
+        assert pg.paths("POST") == ["/api/datasets/wi18-c-train/estimate"]
+        assert not [p for p in pg.paths() if p.endswith("/run")]
+    with _serve(_Playground(est=lambda n: (200, {"total_usd": 0.05, "per_engine": {}, "calls": 1, "items": 1})).handler) as pg:
+        runs = _runs(tmp_path / "b", [(["wi18-spike"], 0.90), (["other"], 5.0), ([], 5.0)])
+        assert rn.main(_run_argv(runs, pg.url)) == 0
+        assert [p for p in pg.paths("POST") if p.endswith("/run")] == ["/api/datasets/wi18-c-train/run",
+                                                                       "/api/datasets/wi18-c-test/run"]
+        body = json.loads([r for m, p, r in pg.calls if p.endswith("/wi18-c-train/estimate")][0])
+        assert body == {"engines": ["or-d1.1"], "tags": ["wi18-spike"]}
+        assert json.loads([r for m, p, r in pg.calls if p.endswith("/wi18-c-train/run")][0]) == body
+    out = capfd.readouterr().out
+    assert "engine=or-d1.1:openrouter_decisions" in out and "runs=2" in out
+
+
+def test_unit_08_second_control_and_budget(rn, tmp_path, capfd):
+    runs = _runs(tmp_path, [(["wi18-spike"], 0.25), (["other"], 9.0)])
+    assert rn.main(["--print-budget", "--runs-dir", str(runs)]) == 0
+    assert capfd.readouterr().out.strip() == "0.65"
+    assert rn.main(["--print-budget", "--runs-dir", str(runs), "--unrecorded-usd", "0.10"]) == 0
+    assert capfd.readouterr().out.strip() == "0.55"
+    runs = _runs(tmp_path / "b", [(["wi18-spike"], 0.95)])
+    assert rn.main(["--print-budget", "--runs-dir", str(runs)]) == 1
+    capfd.readouterr()
+    runs = _runs(tmp_path / "c", [(["wi18-spike"], 0.85)])
+    with _serve(_Playground(est=lambda n: (200, {"total_usd": 0.06, "per_engine": {}, "calls": 1, "items": 1})).handler) as pg:
+        assert rn.main(_run_argv(runs, pg.url, "--unrecorded-usd", "0.10")) == 1
+        assert not [p for p in pg.paths() if p.endswith("/run")]
+        assert rn.main(_run_argv(runs, pg.url)) == 0  # the same records without the unrecorded charge start
+
+
+def test_unit_08_estimate_only(rn, tmp_path, capfd):
+    runs = _runs(tmp_path, [(["wi18-spike"], 0.99)])  # the cap does not stop an estimate
+    with _serve(_Playground(est=lambda n: (200, {"total_usd": 0.03, "per_engine": {}, "calls": 1, "items": 1})).handler) as pg:
+        assert rn.main(_run_argv(runs, pg.url, "--estimate-only")) == 0
+        assert not [p for p in pg.paths() if p.endswith("/run")] and len(pg.paths()) == 2
+    out = capfd.readouterr().out
+    assert re.search(r"^estimate dataset=wi18-c-train usd=0\.030000$", out, re.M)
+    assert re.search(r"^estimate_total usd=0\.060000$", out, re.M)
+    with _serve(_Playground(est=lambda n: (200, {"per_engine": {}, "calls": 1})).handler) as pg:  # no total_usd
+        assert rn.main(_run_argv(runs, pg.url, "--estimate-only")) == 1
+
+
+@pytest.mark.parametrize("bad", ["-0.01", "nan", "inf"])
+def test_unit_08_bad_unrecorded_usd_exit_2_before_any_call(rn, tmp_path, bad):
+    with _serve(_Playground().handler) as pg:
+        runs = _runs(tmp_path, [])
+        for argv in (["--print-budget", "--runs-dir", str(runs), "--unrecorded-usd", bad],
+                     _run_argv(runs, pg.url, "--unrecorded-usd", bad)):
+            with pytest.raises(SystemExit) as e:
+                rn.main(argv)
+            assert e.value.code == 2
+        assert pg.calls == []
+
+
+def test_unit_08_runs_dir_not_a_directory(rn, tmp_path):
+    f = tmp_path / "file"
+    f.write_text("x")
+    with _serve(_Playground().handler) as pg:
+        for argv in (["--print-budget", "--runs-dir", str(f)], _run_argv(f, pg.url),
+                     ["--print-budget", "--runs-dir", str(tmp_path / "missing")]):
+            with pytest.raises(SystemExit) as e:
+                rn.main(argv)
+            assert e.value.code == 2
+        assert pg.calls == []
+
+
+def test_unit_08_unusable_tagged_record_stops(rn, tmp_path):
+    runs = _runs(tmp_path, [(["wi18-spike"], 0.1)])
+    (runs / "2026-12-03" / "bad.json").write_text(json.dumps({"tags": ["wi18-spike"], "cost_usd": "x"}))
+    assert rn.main(["--print-budget", "--runs-dir", str(runs)]) == 1  # fail closed: the spend is unknown
+
+
+def test_unit_08_api_is_loopback_only(rn, tmp_path):
+    runs = _runs(tmp_path, [])
+    with pytest.raises(SystemExit) as e:
+        rn.main(_run_argv(runs, "http://example.com:8790"))
+    assert e.value.code == 2
+
+
+@pytest.mark.parametrize("scenario", ["run_error", "budget_stop", "none"])
+def test_unit_09_no_run_done_stops_the_loop(rn, tmp_path, capfd, scenario):
+    events = {
+        "run_error": [("run_started", {}), ("run_error", {"message": f"{MARKER} text"})],
+        "budget_stop": [("run_started", {}), ("budget_stop", {"run_id": "r-x", "message": MARKER})],
+        "none": [("run_started", {}), ("progress", {"note": MARKER})],
+    }[scenario]
+    with _serve(_Playground(events=lambda n: events).handler) as pg:
+        assert rn.main(_run_argv(_runs(tmp_path, []), pg.url)) == 1
+        assert [p for p in pg.paths("POST") if p.endswith("/run")] == ["/api/datasets/wi18-c-train/run"]  # no next dataset
+        assert not [p for p in pg.paths("GET")]  # no record is read for a stop
+    cap = capfd.readouterr()
+    assert MARKER not in cap.out + cap.err
+
+
+def test_unit_09_missing_run_record_stops(rn, tmp_path):
+    with _serve(_Playground(record=lambda rid: (404, {"detail": MARKER})).handler) as pg:
+        assert rn.main(_run_argv(_runs(tmp_path, []), pg.url)) == 1
+        assert len([p for p in pg.paths("POST") if p.endswith("/run")]) == 1
+
+
+def test_unit_10_d_run_refuses_a_cloud_engine_record(rn, tmp_path, capfd, monkeypatch):
+    def record(rid):
+        return 200, _pg_record(rid, (("mlx-d1-2b", "openrouter_decisions", True),))
+
+    with _serve(_Playground(record=record).handler) as pg:
+        monkeypatch.setattr(rn, "LOCAL_API", pg.url)
+        argv = _run_argv(_runs(tmp_path, []), pg.url, source="d", engine="mlx-d1-2b")
+        assert rn._spike.guarded_main(rn.main, argv) == 1
+        assert len([p for p in pg.paths("POST") if p.endswith("/run")]) == 1
+    assert "engine=mlx-d1-2b:openrouter_decisions" in capfd.readouterr().out
+
+
+@pytest.mark.parametrize("zdr,rc", [(False, 1), (None, 1), (True, 0)])
+def test_unit_10_cloud_record_needs_zdr(rn, tmp_path, capfd, zdr, rc):
+    def record(rid):
+        return 200, _pg_record(rid, (("or-d1.1", "openrouter_decisions", zdr),
+                                     ("mlx-d1-2b", "mlx_local", False)))
+
+    with _serve(_Playground(record=record).handler) as pg:
+        assert rn.main(_run_argv(_runs(tmp_path, []), pg.url)) == rc
+    out = capfd.readouterr().out
+    assert "engine=or-d1.1:openrouter_decisions" in out
+
+
+def test_unit_10_d_run_local_record_and_missing_dataset(rn, tmp_path, capfd, monkeypatch):
+    def est(name):
+        return (404, {"detail": MARKER}) if name == "wi18-d-en" else (200, {"total_usd": 0.0, "per_engine": {},
+                                                                              "calls": 3, "items": 3})
+
+    def record(rid):
+        return 200, _pg_record(rid, (("mlx-d1-2b", "mlx_local", True),))
+
+    with _serve(_Playground(est=est, record=record).handler) as pg:
+        monkeypatch.setattr(rn, "LOCAL_API", pg.url)
+        argv = _run_argv(_runs(tmp_path, [(["wi18-spike"], 0.99)]), pg.url, source="d", engine="mlx-d1-2b")
+        assert rn._spike.guarded_main(rn.main, argv) == 0  # a local run is not under the cloud cap; a 404 is skipped
+        assert [p for p in pg.paths("POST") if p.endswith("/run")] == ["/api/datasets/wi18-d-ru/run"]
+    cap = capfd.readouterr()
+    assert MARKER not in cap.out + cap.err
+    assert all(LINE_RE.match(line) for line in cap.out.splitlines()), cap.out
+    assert "http_status=404" in cap.out and "runs=1" in cap.out
+
+
+def test_unit_10_d_run_all_datasets_missing_stops(rn, tmp_path, monkeypatch):
+    with _serve(_Playground(est=lambda n: (404, {})).handler) as pg:
+        monkeypatch.setattr(rn, "LOCAL_API", pg.url)
+        argv = _run_argv(_runs(tmp_path, []), pg.url, source="d", engine="mlx-d1-2b")
+        assert rn._spike.guarded_main(rn.main, argv) == 1
+        # for a cloud source a missing dataset is a stop, not a skip
+        assert rn.main(_run_argv(_runs(tmp_path / "x", []), pg.url)) == 1
+
+
+# --- TC-E2E-01 (synthetic (d), the print rule) -------------------------------------------------
+
+
+def test_e2e_01_synthetic_d_print_rule(rn, spike, tmp_path, monkeypatch, capfd, sidecar):
+    tx = tmp_path / f"{MARKER}-dir"
+    (tx / "sub").mkdir(parents=True)
+    (tx / f"{MARKER}-a.txt").write_text(" ".join([MARKER, *[f"word{i}" for i in range(1500)]]), encoding="utf-8")
+    (tx / f"{MARKER}-b.txt").write_text(f"{MARKER} привет коллеги\n", encoding="utf-8")
+    (tx / "sub" / f"{MARKER}-c.txt").write_text(f"{MARKER} ZQX-SUB-ONLY\n", encoding="utf-8")
+    (tx / f"{MARKER}-note.md").write_text(f"{MARKER} ZQX-MD-ONLY\n", encoding="utf-8")
+    work, pg_dir = tmp_path / "work", tmp_path / "pg"
+    pg_dir.mkdir()
+    lay = spike.layout(work)
+
+    def check_clean(r, ok_rc=0):
+        assert r.returncode == ok_rc, (r.returncode, r.stdout, r.stderr[-200:])
+        assert r.stderr == ""
+        assert MARKER not in r.stdout
+        lines = r.stdout.splitlines()
+        assert lines and all(LINE_RE.match(line) for line in lines), lines
+        return lines
+
+    r = _run("export", ["data", "--source", "d", "--work-dir", work, "--sidecar-url", sidecar.url,
+                        "--transcripts", tx], tmp_path, PROC_ENV)
+    lines = check_clean(r)
+    assert lines.count("txt_files=3") == 1 and len([ln for ln in lines if ln.startswith("txt_files")]) == 1
+    assert len([ln for ln in lines if ln.startswith("dataset_sha256=")]) == 2
+    r = _run("horizon", ["--source", "d", "--work-dir", work, "--sidecar-url", sidecar.url], tmp_path, PROC_ENV)
+    check_clean(r)
+
+    # the .md file is not read; the .txt file of the subdirectory is; (d) goes to local-data only
+    texts = {p: p.read_text(encoding="utf-8") for p in work.rglob("*") if p.is_file()}
+    assert any("ZQX-SUB-ONLY" in t for t in texts.values())
+    assert not any("ZQX-MD-ONLY" in t for t in texts.values())
+    assert not list(pg_dir.rglob("*"))
+    assert sorted(p.name for p in (lay["local_data"] / "datasets").iterdir()) == ["wi18-d-en", "wi18-d-ru"]
+    assert not lay["labels"].exists()
+    # no file name holds the marker; no dataset.yaml, label or score file holds it
+    assert not [p for p in texts if MARKER in str(p.relative_to(work))]
+    for p, t in texts.items():
+        if p.name in ("dataset.yaml",) or p.parent == lay["scores"] or p.parent == lay["labels"]:
+            assert MARKER not in t, p.name
+    scores = [json.loads(line) for p in lay["scores"].glob("horizon-*.jsonl") for line in p.read_text().splitlines()]
+    assert scores and all(set(s) == {"id", "window", "score"} for s in scores)
+    assert len([s for s in scores if s["id"] == "d-en-0"]) >= 2  # the long text is cut into windows
+
+    # run.py in this process, against the fake playground: its 422 body and run_error text carry the marker
+    runs = _runs(tmp_path, [])
+
+    def d_run(**kw):
+        with _serve(_Playground(**kw).handler) as pg:
+            monkeypatch.setattr(rn, "LOCAL_API", pg.url)
+            argv = _run_argv(runs, pg.url, source="d", engine="mlx-d1-2b")
+            rc = rn._spike.guarded_main(rn.main, argv)
+        cap = capfd.readouterr()
+        assert cap.err == "" and MARKER not in cap.out
+        assert cap.out.splitlines() and all(LINE_RE.match(line) for line in cap.out.splitlines()), cap.out
+        return rc, cap.out
+
+    local = lambda rid: (200, _pg_record(rid, (("mlx-d1-2b", "mlx_local", True),)))  # noqa: E731
+    rc, out = d_run(record=local)
+    assert rc == 0 and "engine=mlx-d1-2b:mlx_local" in out
+    rc, out = d_run(est=lambda n: (422, {"detail": f"{MARKER} item text"}))
+    assert rc == 1 and "http_status=422" in out
+    rc, out = d_run(events=lambda n: [("run_started", {}), ("run_error", {"message": f"{MARKER} traceback"})])
+    assert rc == 1
+
+    # an exception message with a path of the (d) directory stays out of the output too
+    marked = tmp_path / f"{MARKER}-nowork"
+    r = _run("horizon", ["--source", "d", "--work-dir", marked, "--sidecar-url", sidecar.url], tmp_path, PROC_ENV)
+    lines = check_clean(r, ok_rc=1)
+    assert lines == ["error=FileNotFoundError"]
