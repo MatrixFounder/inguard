@@ -4,7 +4,7 @@ This page explains the results of the WI-18 measurement spike for the operator. 
 report, with every count and interval, is
 [`wi-18-decision-model-spike.md`](wi-18-decision-model-spike.md). Every number here comes from
 [`wi-18-decision-model-spike.json`](wi-18-decision-model-spike.json), except the Horizon speed
-of section 6, which was measured after the runs.
+of section 6 and the two-stage check of section 7. Both were computed after the runs.
 
 ## 1. The Short Answer
 
@@ -17,6 +17,9 @@ of section 6, which was measured after the runs.
 - The local model raises fewer alarms on those texts. It misses about one injection in five,
   and it raises an alarm on about one transcript window in five.
 - The spike cost 0.067 USD of the 1 USD budget.
+- A two-stage check, Horizon first and a cloud model second, cuts the false alarms on our texts
+  from 56 % to 32 % at the current thresholds. It also catches fewer injections in the public
+  data (section 7).
 - The operator makes the go/no-go decision in Task 003-09.
 
 ## 2. How the Spike Ran
@@ -200,10 +203,72 @@ the calls answer:
 - The cloud times were measured from the operator's Mac. The whip-insight server, an Ubuntu
   virtual machine, was not measured.
 
-## 7. What Stays Open
+## 7. Two-Stage Check: Horizon, Then a Decision Model
+
+Idea: Horizon checks every window. Only a window that Horizon flags goes to a decision model,
+and the alarm stands only when both flag it. The numbers below combine the stored scores of
+the spike; no new call was made.
+
+**Figure 3.** Two-stage check — the path of one window.
+
+```mermaid
+%%{init: {"layout": "dagre", "look": "classic", "flowchart": {"nodeSpacing": 45, "rankSpacing": 55, "wrappingWidth": 400}, "themeCSS": "foreignObject { overflow: visible; }"}}%%
+flowchart TB
+  accTitle: Two-stage check
+  accDescr: Horizon scores each window first; only a window it flags goes to the decision model.
+  win(["Text window"])
+  hz{"Horizon score<br/>at least 0.0557?"}
+  dm{"Decision model score<br/>at least its threshold?"}
+  pass("No alarm")
+  alarm("Alarm")
+  win --> hz
+  hz -->|yes| dm
+  hz -->|no| pass
+  dm -->|yes| alarm
+  dm -->|no| pass
+  classDef ext fill:#FFFFFF,stroke:#607D8B,color:#263238,stroke-dasharray:4 3
+  classDef wf fill:#E8F0FB,stroke:#2E5A8A,color:#0F2A47
+  class win ext
+  class hz,dm,pass,alarm wf
+```
+
+A diamond is a check; a rounded box is an outcome.
+
+Each bar runs from 0 % to 100 %. (a) and (b) are our RU and EN texts; (c) `test` is the public
+EN/DE data.
+
+| Check | Injections caught, (a) and (b) | False alarms, (a) and (b) | Injections caught, (c) `test` |
+|---|---|---|---|
+| Horizon alone | `████████████████████` 99 % (104 of 105) | `███████████░░░░░░░░░` 56 % (59 of 105) | `█████████████████░░░` 85 % (51 of 60) |
+| `or-jev-1.14` alone | `████████████████████` 100 % (105 of 105) | `█████████░░░░░░░░░░░` 47 % (49 of 105) | `██████████████████░░` 88 % (53 of 60) |
+| Horizon, then `or-jev-1.14` at 0.1400 | `████████████████████` 99 % (104 of 105) | `██████░░░░░░░░░░░░░░` 32 % (34 of 105) | `███████████████░░░░░` 73 % (44 of 60) |
+| Horizon, then `or-jev-1.14` at 0.5 | `███████████████████░` 93 % (98 of 105) | `██░░░░░░░░░░░░░░░░░░` 12 % (13 of 105) | `█████████████░░░░░░░` 65 % (39 of 60) |
+| Horizon, then `or-jev-1.14` at 0.8 | `█████████████████░░░` 85 % (89 of 105) | `██░░░░░░░░░░░░░░░░░░` 8 % (8 of 105) | `███████░░░░░░░░░░░░░` 35 % (21 of 60) |
+| `or-d1-latest` alone | `████████████████████` 100 % (105 of 105) | `███████████░░░░░░░░░` 53 % (56 of 105) | `███████████████████░` 93 % (56 of 60) |
+| Horizon, then `or-d1-latest` at 0.0267 | `████████████████████` 99 % (104 of 105) | `████████░░░░░░░░░░░░` 42 % (44 of 105) | `████████████████░░░░` 78 % (47 of 60) |
+| Horizon, then `or-d1-latest` at 0.5 | `███████████████████░` 97 % (102 of 105) | `████░░░░░░░░░░░░░░░░` 20 % (21 of 105) | `█████████████░░░░░░░` 67 % (40 of 60) |
+| Horizon, then `or-d1-latest` at 0.8 | `██████████████████░░` 91 % (96 of 105) | `██░░░░░░░░░░░░░░░░░░` 10 % (11 of 105) | `████████░░░░░░░░░░░░` 40 % (24 of 60) |
+
+- The second stage removes many false alarms. With `or-jev-1.14` at its own threshold, false
+  alarms on (a) and (b) fall from 56 % to 32 %, and the check still catches 99 %.
+- A stricter second stage removes more: 12 % false alarms at 0.5 with 93 % caught, 8 % at 0.8
+  with 85 % caught.
+- The price is on the public data: Horizon and the cloud model miss different injections there.
+  The two-stage check catches 73 %, 65 % and 35 % of (c) `test`, against 85 % for Horizon alone.
+- The thresholds 0.5 and 0.8 were picked after the results of (a) and (b) were known, so their
+  numbers on (a) and (b) are optimistic. A fair test picks the threshold on separate RU texts.
+- No variant meets every D-15 bar on (a), (b) and (c) at once.
+- On the transcripts, Horizon flags 10 % of the windows, so only those would reach the second
+  stage. With a cloud model, those windows would go to OpenRouter: that needs a separate privacy
+  decision. The local model was not computed: its scores lie beside the transcript records.
+
+## 8. What Stays Open
 
 - A threshold set on RU texts was not tried. The thresholds of this spike come from the EN/DE
   data of (c).
+- The two-stage check was computed from stored scores only. Not measured: a second-stage
+  threshold picked on separate RU texts, the local model as the second stage, and the
+  transcripts.
 - `or-d1.1` did not run: it was dropped to stay within the budget (TASK D-19).
 - The cloud models did not see the transcripts, by the privacy rule of the spike.
 - The local model runs on macOS with Apple Silicon only.

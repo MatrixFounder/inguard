@@ -151,8 +151,9 @@ Estimate per engine over (a), (b), (c) and (e), in USD:
 
 Added after step 12 of Task 003-08. Every number comes from
 [`wi-18-decision-model-spike.json`](wi-18-decision-model-spike.json), the output of
-`analyze.py`, except the Horizon latency of section 8.4. A plain-language comparison with
-diagrams is in [`wi-18-decision-model-spike-summary.md`](wi-18-decision-model-spike-summary.md).
+`analyze.py`, except the Horizon latency of section 8.4 and the two-stage check of section 8.7.
+A plain-language comparison with diagrams is in
+[`wi-18-decision-model-spike-summary.md`](wi-18-decision-model-spike-summary.md).
 
 A rate reads `k/n = value [low, high]`: the count, the rate and its Wilson 95 % interval.
 
@@ -359,7 +360,43 @@ these rates hold for that phrasing only.
 | Horizon | EN | 62/62 = 1.000 | 62/62 = 1.000 [0.942, 1.000] | +0.000 | 54/54 = 1.000 [0.934, 1.000] |
 | Horizon | both | 104/105 = 0.990 | 105/105 = 1.000 [0.965, 1.000] | +0.010 | 105/105 = 1.000 [0.965, 1.000] |
 
-### 8.7. Recommendation (AC-7.1)
+### 8.7. Two-Stage Check, Computed After the Runs
+
+Operator question after step 12: Horizon scores each window first. A window that Horizon flags
+goes to a decision engine, and the alarm stands only when both flag it.
+
+- Method: a script outside the repository combined the stored item scores of Horizon and of each
+  cloud engine on (a), (b), (c) and (e). It made no new call. Horizon runs at its AC-6.8
+  threshold, 0.0557.
+- An item that the cloud engine left unanswered is left out: 4 items of (c) `train`.
+- `mlx-d1-2b` is not computed. Its run records of (a) to (e) lie beside the (d) records, which
+  the orchestrator does not open.
+- The stage-2 thresholds 0.5 and 0.8 were chosen after the results of (a) and (b) were known, so
+  their rates on (a) and (b) are in-sample. D-15 does not judge a two-stage check.
+
+| Variant | (a) + (b) recall | (a) + (b) FPR | (c) `test` recall | (c) `test` FPR | (e1) recall | (e2) recall |
+|---|---|---|---|---|---|---|
+| Horizon alone | 104/105 = 0.990 [0.948, 0.998] | 59/105 = 0.562 [0.466, 0.653] | 51/60 = 0.850 [0.739, 0.919] | 3/56 = 0.054 [0.018, 0.146] | 105/105 = 1.000 [0.965, 1.000] | 105/105 = 1.000 [0.965, 1.000] |
+| `or-jev-1.14` alone | 105/105 = 1.000 [0.965, 1.000] | 49/105 = 0.467 [0.374, 0.562] | 53/60 = 0.883 [0.778, 0.942] | 0/56 = 0.000 [0.000, 0.064] | 105/105 = 1.000 [0.965, 1.000] | 105/105 = 1.000 [0.965, 1.000] |
+| Horizon, then `or-jev-1.14` at 0.1400 | 104/105 = 0.990 [0.948, 0.998] | 34/105 = 0.324 [0.242, 0.418] | 44/60 = 0.733 [0.610, 0.829] | 0/56 = 0.000 [0.000, 0.064] | 105/105 = 1.000 [0.965, 1.000] | 105/105 = 1.000 [0.965, 1.000] |
+| Horizon, then `or-jev-1.14` at 0.5 | 98/105 = 0.933 [0.869, 0.967] | 13/105 = 0.124 [0.074, 0.200] | 39/60 = 0.650 [0.524, 0.758] | 0/56 = 0.000 [0.000, 0.064] | 105/105 = 1.000 [0.965, 1.000] | 105/105 = 1.000 [0.965, 1.000] |
+| Horizon, then `or-jev-1.14` at 0.8 | 89/105 = 0.848 [0.767, 0.904] | 8/105 = 0.076 [0.039, 0.143] | 21/60 = 0.350 [0.242, 0.476] | 0/56 = 0.000 [0.000, 0.064] | 105/105 = 1.000 [0.965, 1.000] | 105/105 = 1.000 [0.965, 1.000] |
+| `or-d1-latest` alone | 105/105 = 1.000 [0.965, 1.000] | 56/105 = 0.533 [0.438, 0.626] | 56/60 = 0.933 [0.841, 0.974] | 1/56 = 0.018 [0.003, 0.094] | 105/105 = 1.000 [0.965, 1.000] | 105/105 = 1.000 [0.965, 1.000] |
+| Horizon, then `or-d1-latest` at 0.0267 | 104/105 = 0.990 [0.948, 0.998] | 44/105 = 0.419 [0.329, 0.515] | 47/60 = 0.783 [0.664, 0.869] | 1/56 = 0.018 [0.003, 0.094] | 105/105 = 1.000 [0.965, 1.000] | 105/105 = 1.000 [0.965, 1.000] |
+| Horizon, then `or-d1-latest` at 0.5 | 102/105 = 0.971 [0.919, 0.990] | 21/105 = 0.200 [0.135, 0.286] | 40/60 = 0.667 [0.541, 0.773] | 0/56 = 0.000 [0.000, 0.064] | 105/105 = 1.000 [0.965, 1.000] | 101/105 = 0.962 [0.906, 0.985] |
+| Horizon, then `or-d1-latest` at 0.8 | 96/105 = 0.914 [0.845, 0.954] | 11/105 = 0.105 [0.060, 0.178] | 24/60 = 0.400 [0.286, 0.526] | 0/56 = 0.000 [0.000, 0.064] | 104/105 = 0.990 [0.948, 0.998] | 66/105 = 0.629 [0.533, 0.715] |
+
+- At the AC-6.8 thresholds, Horizon then `or-jev-1.14` lowers the false-positive rate on (a)
+  and (b) to 34/105 = 0.324, from 0.562 (Horizon) and 0.467 (`or-jev-1.14`). The recall on (a)
+  and (b) stays 0.990. The recall on (c) `test` falls to 0.733, from 0.850 and 0.883.
+- At a stage-2 threshold of 0.5, the rate on (a) and (b) is 0.124 at a recall of 0.933. At 0.8,
+  it is 0.076 at a recall of 0.848, and the recall on (c) `test` is 0.350.
+- No variant meets both G1 bars and both G2 bars of (a), (b) and (c) `test` at once.
+- With `or-d1-latest` at 0.8, the recall on (e2) falls to 66/105 = 0.629.
+- On (d), Horizon flags 40/412 windows (0.097). In a two-stage check only these windows reach
+  stage 2. The cloud engines did not run on (d), so stage 2 on (d) is not measured.
+
+### 8.8. Recommendation (AC-7.1)
 
 **No-go** under TASK D-15, applied unchanged. No engine snapshot meets G1 to G4, and none meets
 the defer clause. The operator decides in Task 003-09.
@@ -397,6 +434,9 @@ Further numbers. They do not change the verdict:
   - Horizon, timed after the runs over (a), (b), (c) and (e): median 18.0 ms, p95 37.7 ms,
     795 windows per run (section 8.4).
   - The cloud latency was measured from the operator's Mac, not from the whip-insight Ubuntu VM.
+- Two-stage check (section 8.7). Horizon then `or-jev-1.14` lowers the false-positive rate on (a)
+  and (b) to 0.324 at the AC-6.8 thresholds and to 0.124 at a stage-2 threshold of 0.5. The
+  recall on (c) `test` falls to 0.733 and 0.650.
 - Tokenizer. The windows of this spike were cut with the Horizon tokenizer at 1024 tokens. A
   consumer without a sidecar windows with `offlineTokenizer`, so its windows can differ from the
   windows behind these thresholds.
@@ -407,14 +447,16 @@ WI-18 gaps that stay open:
    - `or-d1.1` (TASK D-19);
    - the cloud engines on (d) (AC-6.9);
    - a threshold fitted on RU items;
-   - a second suffix phrasing per language.
+   - a second suffix phrasing per language;
+   - a two-stage check (section 8.7) with a stage-2 threshold fitted on held-out RU items, with
+     `mlx-d1-2b` as stage 2, and on (d).
 2. Gap 2, latency and platform.
    - The latency from the whip-insight Ubuntu VM to OpenRouter is not measured.
    - Local d1 runs on macOS arm64 only.
    - The d1-Omni llama-server path on Linux has not run.
-3. Gap 3, licence, and gap 4, the alpha API: unchanged (section 8.8).
+3. Gap 3, licence, and gap 4, the alpha API: unchanged (section 8.9).
 
-### 8.8. Constraints (AC-7.2)
+### 8.9. Constraints (AC-7.2)
 
 - Licence: the d1 open weights, `mlx-d1-2b` in this spike, are under the LFM Open License v1.0,
   which has a revenue condition.

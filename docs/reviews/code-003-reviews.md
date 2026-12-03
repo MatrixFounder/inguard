@@ -512,3 +512,14 @@ commits move onto the task branch when each task closes.
 - Regression with the spike ports free: npm 700 of 701 (1 skipped), pytest 1429 passed,
   5 skipped, parity `compared=1658 diffs=0`; `source-hygiene.test.mjs` re-run after the last
   document edit.
+- Two-stage check, operator question after step 12: a scratch script combined the stored item
+  scores of Horizon and each cloud engine on (a), (b), (c) and (e), with no new call and no (d)
+  file (report section 8.7, summary section 7). `mlx-d1-2b` not computed: its records lie beside
+  the (d) records.
+- CI of PR #3 (run 47203784886, head `8bf3391`): gate 3, Python 3.12 and 3.14, 68 setup errors and
+  2 failures in `test_decision_spike.py`, `Errno 98` on the fixed ports. Cause: the tripwire closed
+  its listening sockets while its accept thread was still in `accept()`; Linux keeps the port
+  bound until that call returns. Fix `b225249` (developer, `tdd-strict`): `release` joins the
+  accept thread before the close; new test `test_guard_tripwire_release_leaves_no_accept_in_flight`
+  (red before, green after). pytest 1430 passed, 5 skipped; parity 0 diffs. Orchestrator review of
+  the diff; the Linux proof is the next CI run.
