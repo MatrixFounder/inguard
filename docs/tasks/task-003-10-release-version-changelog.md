@@ -56,8 +56,12 @@ A `## 0.3.0` section above `## 0.2.0`. Header: release line `redos-residuals-dec
     repeat can match; bound one of the two repeats to at most 32;
   - each rewrite example is an `accept-t3-*` vector of `corpus/redos.json` and is quoted with its
     pattern as the corpus holds it (AC-9.2);
-  - the reason code is unchanged; the action of item 13 of `0.2.0` applies: run every custom
-    pattern through `checkRegexSafety` / `check_regex_safety` before the upgrade.
+  - the reason code is unchanged. Before the upgrade, check each custom pattern on a public path
+    that runs the check: a rule pack that holds it fails `loadRulePack` / `load_rule_pack` with
+    the reason; `redactSecrets` / `redact_secrets` with it throws; tool-policy `check` returns
+    `deny` with `policy_invalid`. The packages do not export `checkRegexSafety`; the section
+    corrects item 13 of `0.2.0`, which names it (code review round 1, M1; operator decision
+    2026-12-03: documentation only).
 - `### Breaking changes`, item 2, the four cap classes of rule C-2 rule 10, each in one sentence
   with its action, as AC-9.2 states them. No slow input is quoted.
 - `### Changed`: the shapes that `0.2.0` rejects and `0.3.0` accepts (AC-4.10), grouped as the
