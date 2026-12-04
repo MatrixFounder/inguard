@@ -16,28 +16,34 @@ resolved_by: TASK 003 (CI run 47306304309)
 > Evidence: `docs/reviews/evidence-003-05-sec19.md` (Task 003-05, seed 20261203, 30,000
 > patterns, 0 runtime differences). The sections below keep the text of the earlier notes.
 >
-> - **Gap 4**, a variable-width required element between two overlapping repeats. Rules 2 and 5.
+> - **Gap 4**, a variable-width required element between two overlapping repeats. Rule 2.
 >   - Vectors: `reject-t3-sec19-gap4-class-bounded-group`, `-group-bounded-group`,
 >     `-groups-bounded-run`, `-dot-star-alternation`.
 >   - AC-4.5 timings: growth 6.85 to 7.83 per doubling after the quiet re-timing.
 >     The first vector grows 7.41 in CPython (n = 128, 62.4 to 462.9 ms) and 6.76 in V8 (n = 256,
 >     20.5 to 138.6 ms).
 >   - Mutant M-R01 (variable-width element ends the chain and the lookahead path again): 9 rows
->     fail, Task 003-04 review round 1.
+>     fail in TypeScript (Task 003-04 review, round 1). In Python (Task 003-03 review, round 2),
+>     the 9 failing rows are the four gap 4 vectors, `-res9-lookahead-bounded`,
+>     `-res9-lookahead-alternation`, `-n1-nullable-branch-rotation`, `-n1-nullable-branch-carry`
+>     and `reject-t3-sec1-false-rule6-reading`.
 > - **Gap 6**, a rotated copy of a repeated group. Rule 6.
 >   - Vectors: `reject-t3-sec19-gap6-rotation`, `-gap6-rotation-dollar`.
 >   - Timings: 7.61 and 7.25 (first vector), 7.44 and 7.42 (second), CPython and V8.
->   - Mutant M-R02 (rule 6 off): 5 rows fail.
-> - **Residual 7**, a required fixed-width element at the start of a group body. Rule 7.
+>   - Mutant M-R02 (rule 6 off): 5 rows fail in TypeScript. In Python, the two gap 6 vectors,
+>     `-d13-rotation-by-two` and the C-2 examples `^(?:ab)+a(?:ba)+!` and `(?:ab)+a?(?:ba)+!`
+>     fail.
+> - **Residual 7**, a required fixed-width element at the start of a group body. Rules 7 and 8.
 >   - Vectors: `reject-t3-sec19-res7-dot-star-group-dollar`, `-dot-star-group-x`,
 >     `-nonspace-group-dollar`, `-class-group-bang`.
 >   - Timings: 7.11 to 7.86.
 >   - Mutant M-R03 (rule 7 off): the accept vector `accept-t3-ac34-anchor-in-leading-group` fails,
->     with the wrap test in TypeScript.
-> - **Residual 8**, an overlap with the leading repeat of a group.
+>     with the group wrap test in both runtimes (Python `test_unit_group_wrap_invariance`).
+> - **Residual 8**, an overlap with the leading repeat of a group. Rules 7 and 8.
 >   - Vectors: `reject-t3-sec19-res8-letter-group`, `-dot-star-group`, `-nonspace-group`.
 >   - Timings: 7.14 to 7.86.
-> - **Residual 9**, a variable-width element in a lookahead body. Rules 2 and 5.
+> - **Residual 9**, a variable-width element in a lookahead body. Rule 5, with the carry of
+>   rule 2.
 >   - Vectors: `reject-t3-sec19-res9-lookahead-bounded`, `-group-lookahead`,
 >     `-lookahead-alternation`.
 >   - Timings: 6.68 to 7.83 after the quiet re-timing.
