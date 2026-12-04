@@ -6,7 +6,7 @@
  * `span`, `output`, `tool_policy`, `eval-kit`).
  */
 export const PACKAGE_NAME = 'inguard' as const;
-export const PACKAGE_VERSION = '0.2.0' as const;
+export const PACKAGE_VERSION = '0.3.0' as const;
 export { getPackageRoot, resolvePackagePath } from './_pkgRoot.js';
 export type { PackageResourceDir } from './_pkgRoot.js';
 

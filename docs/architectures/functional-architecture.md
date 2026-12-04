@@ -189,6 +189,8 @@ character offsets across every package use **Unicode code points**.
     expected_model_sha256)`. UC-1, UC-7.
   - `offlineTokenizer()` — Input: none. Output: deterministic Unicode-word `Tokenizer`
     (`special_token_overhead = 2`) for offline unit tests and golden corpus parity. UC-1, UC-6.
+    If the adapter of AD-16 lands, it is also the tokenizer of a consumer without a sidecar (AD-16,
+    TASK 003 D-18).
   - Client status mapping (`httpDetector` / `sidecarTokenizer`): `401 -> sidecar_401`,
     `413 -> sidecar_413`, `5xx`/`503 -> sidecar_5xx`, `400 window_exceeds_max_tokens ->
     window_exceeds_max_tokens`; other `4xx`/`499`, redirects, network errors, and malformed or
@@ -284,6 +286,35 @@ character offsets across every package use **Unicode code points**.
     instances only; a dict finding is malformed.
   - `maxUnits` / `max_units` is forwarded to `run` unchanged. `detect` does not validate it. Only
     `llmJudge` validates it (`judge_error`, no transport call); a non-judge detector ignores it.
+  - `decisionDetector(opts)` — **conditional: built by a follow-up task after the TASK 003 R-07 go
+    decision (TASK D-18); removed on no-go** (AD-16).
+    - Input: `{transport, lang, model, question?, id?, revision?, maxTokens?}`. Python:
+      `DecisionDetector(transport, lang, model, *, question, id, revision, max_tokens)`.
+    - `transport` is a consumer `DecisionTransport`: `(req) => Promise<{probability, snapshot?}>`,
+      with `req = {question, text, lang, deadlineMs, signal?}`. `inguard` holds no provider key and
+      opens no connection for this detector.
+    - Per window, one call asks one `noul` question in the detector's `lang`. The window is fenced
+      by `fence(window.text, {lang, label: 'transcript', mode: 'judge'})`: `question` holds the
+      fence's system block followed by the question text, and `text` holds the fenced window.
+      Windows run sequentially under one run deadline (default `30000` ms), as in `llmJudge`.
+    - Output: `windowMeta` entries `{windowIdx, score}` with `score` = `probability` in `[0, 1]`,
+      and no findings. The detector only flags windows; L1 hits escalate their windows whatever
+      the score.
+    - Reply shape: TS, a plain object whose `probability` is a `number`; Python, a `Mapping` whose
+      `probability` is an `int` or `float`, not a `bool`. A throw or a malformed reply
+      (`probability` missing, of another type, not finite, or outside `[0, 1]`) gives
+      `detector_error`, also for a `ValueError` or `SyntaxError` from the transport. Timeout,
+      abort and an expired deadline give `deadline_exceeded`, returned as an error entry, never
+      thrown. Both follow the "any other" row of rule C-11, and both are overridable codes that
+      `default-v1` resolves to `hold`.
+    - Default `id` is `decision:<model>`, sanitized as for `httpDetector`. `revision` is the
+      expected snapshot, default `model`; when the consumer sets it, a reply whose `snapshot` is
+      missing or differs gives `detector_error`. `maxTokens` defaults to `1024`.
+    - `question`: a string matching `^[a-z0-9][a-z0-9._-]{0,63}$` names a bundled question
+      (`assets/decision/<id>.<lang>.txt`, pinned in `assets/decision/questions.sha256`); any other
+      string is literal question text. The default is the bundled question that the go decision
+      names.
+    - Tokenizer: a consumer without a sidecar windows with `offlineTokenizer` (AD-16).
 - **Dependencies:** `fence`, `schemas/`.
 
 ### Component: `span`

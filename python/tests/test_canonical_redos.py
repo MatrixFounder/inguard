@@ -648,3 +648,284 @@ def test_unit_01_sec19_36_groups() -> None:
     assert check_regex_safety(SEC19_GROUPS_36) == RegexSafetyResult(
         ok=False, reason="polynomial_backtracking"
     )
+
+
+# Task 003-03 (AD-14, rule C-2 rules 1 to 10): the vectors of AC-4.3, pinned independently of
+# `corpus/redos.json` (Task 003-04 copies the ids and patterns into the corpus). `(id, pattern,
+# reason)`, where `None` means accepted. The tests below carry EXPECTED_FAIL_REASON in the red run:
+# the library at `0efbcf9` gives the opposite verdict for 37 rows.
+PB = "polynomial_backtracking"
+
+# 32 and 33 distinct literal characters (rule 10 vectors).
+L32 = "0123456789ABCDEFGHIJKLMNOPQRSTUV"
+L33 = L32 + "W"
+_LET = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ"
+
+
+def _groups_n(n: int) -> str:
+    """`n` optional groups `(?:xy*)?` with distinct letters."""
+    return "".join(f"(?:{_LET[2 * i]}{_LET[2 * i + 1]}*)?" for i in range(n))
+
+
+T3_CASES: list[tuple[str, str, str | None]] = [
+    ("reject-t3-sec19-gap4-class-bounded-group", "[ab-]*[-b]{1,3}(?:a-b)+!", PB),
+    ("reject-t3-sec19-gap4-group-bounded-group", "(?:-*[ab])*[-b]{1,3}(?:a[ab]*-)*!", PB),
+    ("reject-t3-sec19-gap4-groups-bounded-run", "(?:-a*){2,}a{1,3}(?:--*a){2,}!", PB),
+    ("reject-t3-sec19-gap4-dot-star-alternation", ".*(?:password|secret).*$", PB),
+    ("reject-t3-sec19-gap6-rotation", "(?:ab)+a(?:ba)+!", PB),
+    ("reject-t3-sec19-gap6-rotation-dollar", "(?:a-)+a*(?:-a)*$", PB),
+    ("reject-t3-sec19-res7-dot-star-group-dollar", ".*(secret.*)$", PB),
+    ("reject-t3-sec19-res7-dot-star-group-x", ".*(b.*)x", PB),
+    ("reject-t3-sec19-res7-nonspace-group-dollar", r"\S+(@\S+)$", PB),
+    ("reject-t3-sec19-res7-class-group-bang", "[a-z]*([a-z]{2}[a-z]*)!", PB),
+    ("reject-t3-sec19-res8-letter-group", "a*(a*b)", PB),
+    ("reject-t3-sec19-res8-dot-star-group", ".*(.*x)", PB),
+    ("reject-t3-sec19-res8-nonspace-group", r"\S+(\S+@)", PB),
+    ("reject-t3-sec19-res9-lookahead-bounded", ".*(?=c{1,3}.*x)", PB),
+    ("reject-t3-sec19-res9-group-lookahead", ".*(?:c{1,3}(?=.*x))", PB),
+    ("reject-t3-sec19-res9-lookahead-alternation", ".*(?=(?:password|secret).*x)", PB),
+    ("reject-t3-sec19-d13-absorbed-before-pair", ".*x[a]*[a]*!", PB),
+    ("reject-t3-sec19-d13-alternation-group", "a*(?:a*b|c)", PB),
+    ("reject-t3-sec19-d13-optional-group", ".*(?:secret.*)?$", PB),
+    ("reject-t3-sec19-d13-optional-trailing-repeat", "(?:[ab]b+)?b+$", PB),
+    ("reject-t3-sec19-d13-rotation-by-two", "(?:abc)+ab(?:cab)+!", PB),
+    ("reject-t3-sec19-rule9-optional-trailing-bang", "(?:[ab-]b+)?b+!", PB),
+    ("reject-t3-sec19-n1-nullable-branch-rotation", "(?:ba)+(?:b?a|z)(?:ba)+!", PB),
+    ("reject-t3-sec19-n1-nullable-branch-carry", "a*(?:ab?|z)a*!", PB),
+    ("reject-t3-sec19-walkstop-group", "(?:-xa*){2,}(?:" + "a" * 16 + "-(?:xa*-)+y|z)!", PB),
+    ("reject-t3-sec19-walkstop-lookahead", "(?:-xa*){2,}(?=" + "a" * 16 + "-(?:xa*-)+y)!", PB),
+    ("reject-t3-sec1-false-rule6-reading", "(?:-a*){1,3}a{1,3}-(?:-*a)+!", PB),
+    ("reject-t3-sec1-false-quadratic-optional", "(?:xb+)?b+$", PB),
+    ("reject-t3-sec1-false-chain-33", "".join(c + "?" for c in L33), PB),
+    ("reject-t3-sec1-false-groups-17", _groups_n(17), PB),
+    ("reject-t3-sec1-false-paths-65", "a*(?:" + "|".join(["b*c"] * 65) + ")", PB),
+    ("reject-t3-sec1-false-walk-17th", ".*(?:" + "a" * 16 + "-a*x|z)!", PB),
+    ("reject-t3-guard-group-wrapped-head", "(.*secret).*$", PB),
+    ("reject-t3-guard-noncapture-wrapped-head", "(?:.*secret).*$", PB),
+    ("reject-t3-guard-whole-set-pin", "[ab]*b(?:ab)+!", PB),
+    ("reject-t3-guard-trailing-count", "a*(?:a?b{0,5}|z)b+!", PB),
+    ("reject-t3-guard-absorbed-cap-33rd", ".*" + L32 + "Z[0-9A-V]*!", PB),
+    ("reject-t3-guard-b1-inner-group-trailing", "(?:-(?:a+a)b+)+b+!", PB),
+    ("accept-t3-ac14-disjoint-bounded-separator", "[a-z]+[0-9]{1,3}[a-z]+!", None),
+    ("accept-t3-ac14-end-guard-lookahead", r".*(?:password|secret).*(?=\s|$)", None),
+    ("accept-t3-ac14-anchored-pair", "^.*(?:password|secret).*$", None),
+    ("accept-t3-ac34-anchor-in-leading-group", "(^.*)(?:password|secret).*$", None),
+    ("accept-t3-b1-guard-inner-group", "(?:-(?:a+a)b+)+", None),
+    ("accept-t3-b1-guard-inner-groups-dollar", "(?:(?:[ab]*a)c+(?:c)-)+$", None),
+    ("accept-t3-ac14-lookahead-no-open-repeat", ".*(?=c{1,3}x)", None),
+    ("accept-t3-ac22-separator-outside-group", "(?:ab)+c(?:ba)+!", None),
+    ("accept-t3-ac22-separator-not-iteration-start", "(?:ab)+b(?:ba)+!", None),
+    ("accept-t3-ac33-pinned-group", "[a-z]+(-[0-9]+)", None),
+    ("accept-t3-ac33-literal-group", ".*(secret)", None),
+    ("accept-t3-ac33-open-end-group", ".*(.*)", None),
+    ("accept-t3-ac33-group-then-x", "(.*b)x", None),
+    ("accept-t3-near-inlined-separator", "a+(?:-a)[ab]*x!", None),
+    ("accept-t3-near-pinned-bounded-dot", r"[^\n]{0,60}?five[ \t]+of[ \t]+six", None),
+    ("accept-t3-near-chain-emptied", "[ab-]*[-b]{1,3}x(?:a-b)+!", None),
+    ("accept-t3-near-bounded-word-run", r"[ \t]*[^\n]{0,30}(?:word|words)[^\n]*!", None),
+    ("accept-t3-path-branch-group", "(?:ab)+(?:b(?:ab)+|q)!", None),
+    ("accept-t3-path-flat", "(?:ab)+b(?:ab)+!", None),
+    ("accept-t3-path-lookahead", "(?:ab)+(?=b(?:ab)+!)", None),
+    ("accept-t3-optb-bounded-group", "(?:ab){1,40}[a-][-b]*!", None),
+    ("accept-t3-optb-quadratic-guard", "(?:a-)*a?-{0,40}!", None),
+    ("accept-t3-n4-req-class-b", "(?:[ab]b)+a*!", None),
+    ("accept-t3-n4-req-class-x", "(?:.x)+y*!", None),
+    ("accept-t3-cap-chain-32", "".join(c + "?" for c in L32), None),
+    ("accept-t3-cap-groups-16", _groups_n(16), None),
+    ("accept-t3-cap-paths-64", "a*(?:" + "|".join(["b*c"] * 64) + ")", None),
+    ("accept-t3-cap-absorbed-32-literals", ".*" + L32, None),
+    ("accept-t3-cap-absorbed-33-literals", ".*" + L33, None),
+    ("accept-t3-cap-absorbed-32nd-pin", ".*" + L32[:31] + "Z[0-9A-U]*!", None),
+    ("accept-t3-cap-walk-15", ".*(?:" + "a" * 15 + "-a*x|z)!", None),
+]
+
+
+def _verdict(pattern: str) -> RegexSafetyResult:
+    return check_regex_safety(pattern)
+
+
+def _expect(pattern: str, reason: str | None) -> None:
+    res = _verdict(pattern)
+    if reason is None:
+        assert res == RegexSafetyResult(ok=True), pattern
+    else:
+        assert res == RegexSafetyResult(ok=False, reason=reason), pattern
+
+
+@pytest.mark.parametrize(("vec_id", "pattern", "reason"), T3_CASES, ids=[c[0] for c in T3_CASES])
+def test_unit_t3_cases(vec_id: str, pattern: str, reason: str | None) -> None:
+    """TC-E2E-01 (003-03), EXPECTED_FAIL_REASON at 0efbcf9: the C-2 verdict of each AC-4.3 vector."""
+    assert len(pattern) <= MAX_REGEX_LENGTH, vec_id
+    _expect(pattern, reason)
+
+
+def test_unit_t3_class_counts() -> None:
+    """AC-4.3 (003-03), EXPECTED_FAIL_REASON: 69 ids, unique, in four classes."""
+    ids = [c[0] for c in T3_CASES]
+    assert len(ids) == len(set(ids)) == 69
+    assert sum(i.startswith("reject-t3-sec19-") for i in ids) == 26
+    assert sum(i.startswith("reject-t3-sec1-false-") for i in ids) == 6
+    assert sum(i.startswith("reject-t3-guard-") for i in ids) == 6
+    assert sum(i.startswith("accept-t3-") for i in ids) == 31
+    # the cap vectors are built from 32 and 33 distinct characters
+    assert len(set(L32)) == 32 and len(set(L33)) == 33
+
+
+# Every pattern that the Rejected and Accepted lists and the traces of C-2 rules 1 to 10 name, with
+# the verdict of the text. A pattern that `T3_CASES` holds is left out.
+C2_EXAMPLES: list[tuple[str, str | None]] = [
+    # rule 1
+    (r"\S+[^a][0-9]+!", PB),
+    ("[ab-]*[a-]-*!", PB),
+    ("[a-z-]*-((?:a-)+)$", PB),
+    ("[a-z]+-[0-9]+", None),
+    (r"[ \t>]*>[ \t]*x", None),
+    # rule 2 (neighbour)
+    ("^[ab-]*[-b]{1,3}(?:a-b)+!", PB),
+    # rule 3
+    ("a*a*b", PB),
+    ("a+a+$", PB),
+    ("a+a+(?:x|$)", PB),
+    ("(?:[a-z0-9-]+\\.)+[a-z]{2,}$", None),
+    (r"[^\s@]+@[^\s@]+\.[^\s@]+(?![a-z0-9])", None),
+    # rule 4
+    ("^.*password.*$", None),
+    ("^a*a*(?=b*x)", None),
+    ("^a*a*a*$", PB),
+    ("^a*a*b*b*$", PB),
+    ("^a*a*(?=.*x)", PB),
+    ("^(?:ab)+a(?:ba)+!", PB),
+    (".*secret.*", None),
+    ("(?:[a-z]+-)+[a-z]+", None),
+    ("(?:a*a*|z)", PB),
+    ("x(?=.*.*)", PB),
+    # rule 5
+    ("a*(?=a*x)", PB),
+    (".*(?=b.*x)", PB),
+    (".*(?:(?=.*x))", PB),
+    ("(?:a(?=.*x))*!", PB),
+    ("(?=.*password).*", None),
+    ("^(?=.*[0-9])(?=.*[a-z]).{8,}$", None),
+    ("a*(?=c{1,3}a*x)", None),
+    # rule 6
+    ("(?:ab)+a?(?:ba)+!", PB),
+    ("(?:abc)+b(?:cab)+!", None),
+    (r"(?:[0-9]{1,3}\.){3}[0-9]{1,3}", None),
+    ("^[a-z]+(?:-[a-z]+)*$", None),
+    # rule 7 (trace)
+    (".*secret", None),
+    # rule 8
+    (".*(?:secret.*|zzz)$", PB),
+    (".*(?:b.*x|y)x", PB),
+    (r"\S+(?:@\S+|zzz)$", PB),
+    ("[a-z]*(?:[a-z]{2}[a-z]*|9)!", PB),
+    ("a*(?:b|c)", None),
+    (".*(?:secret|x)$", None),
+    ("^[a-z]+(?:-[a-z]+)?$", None),
+    # rule 9
+    ("(?:a-)?[a-z]+$", None),
+]
+
+
+@pytest.mark.parametrize(("pattern", "reason"), C2_EXAMPLES)
+def test_unit_c2_examples(pattern: str, reason: str | None) -> None:
+    """TC-UNIT-01 (003-03), EXPECTED_FAIL_REASON: the verdict that the C-2 text gives."""
+    _expect(pattern, reason)
+
+
+# The top-level elements of the 26 literal patterns of AC-1.1, AC-1.2, AC-1.4, AC-2.1, AC-2.2,
+# AC-3.1, AC-3.2 and AC-3.3.
+WRAP_ELEMENTS: dict[str, list[str]] = {
+    '[ab-]*[-b]{1,3}(?:a-b)+!': ['[ab-]*', '[-b]{1,3}', '(?:a-b)+', '!'],
+    '(?:-*[ab])*[-b]{1,3}(?:a[ab]*-)*!': ['(?:-*[ab])*', '[-b]{1,3}', '(?:a[ab]*-)*', '!'],
+    '(?:-a*){2,}a{1,3}(?:--*a){2,}!': ['(?:-a*){2,}', 'a{1,3}', '(?:--*a){2,}', '!'],
+    '.*(?:password|secret).*$': ['.*', '(?:password|secret)', '.*', '$'],
+    '(?:ab)+a(?:ba)+!': ['(?:ab)+', 'a', '(?:ba)+', '!'],
+    '(?:a-)+a*(?:-a)*$': ['(?:a-)+', 'a*', '(?:-a)*', '$'],
+    '.*(secret.*)$': ['.*', '(secret.*)', '$'],
+    '.*(b.*)x': ['.*', '(b.*)', 'x'],
+    '\\S+(@\\S+)$': ['\\S+', '(@\\S+)', '$'],
+    '[a-z]*([a-z]{2}[a-z]*)!': ['[a-z]*', '([a-z]{2}[a-z]*)', '!'],
+    'a*(a*b)': ['a*', '(a*b)'],
+    '.*(.*x)': ['.*', '(.*x)'],
+    '\\S+(\\S+@)': ['\\S+', '(\\S+@)'],
+    '.*(?=c{1,3}.*x)': ['.*', '(?=c{1,3}.*x)'],
+    '.*(?:c{1,3}(?=.*x))': ['.*', '(?:c{1,3}(?=.*x))'],
+    '.*(?=(?:password|secret).*x)': ['.*', '(?=(?:password|secret).*x)'],
+    '[a-z]+[0-9]{1,3}[a-z]+!': ['[a-z]+', '[0-9]{1,3}', '[a-z]+', '!'],
+    '.*(?:password|secret).*(?=\\s|$)': ['.*', '(?:password|secret)', '.*', '(?=\\s|$)'],
+    '^.*(?:password|secret).*$': ['^', '.*', '(?:password|secret)', '.*', '$'],
+    '.*(?=c{1,3}x)': ['.*', '(?=c{1,3}x)'],
+    '(?:ab)+c(?:ba)+!': ['(?:ab)+', 'c', '(?:ba)+', '!'],
+    '(?:ab)+b(?:ba)+!': ['(?:ab)+', 'b', '(?:ba)+', '!'],
+    '[a-z]+(-[0-9]+)': ['[a-z]+', '(-[0-9]+)'],
+    '.*(secret)': ['.*', '(secret)'],
+    '.*(.*)': ['.*', '(.*)'],
+    '(.*b)x': ['(.*b)', 'x'],
+}
+
+
+def _wrap_splits() -> list[tuple[str, str, str]]:
+    """`(pattern, form, rewritten)` for every split X, Y of the elements (X, Y non-empty, no lone
+    assertion) in the five wrap forms of AC-3.4."""
+    lone = {"^", "$", r"\b", r"\B"}
+    out: list[tuple[str, str, str]] = []
+    for pattern, els in WRAP_ELEMENTS.items():
+        assert "".join(els) == pattern
+        for k in range(1, len(els)):
+            if els[:k] == [els[0]] and (els[0] in lone or els[0].startswith(("(?=", "(?!", "(?<"))):
+                continue
+            if els[k:] == [els[-1]] and (els[-1] in lone or els[-1].startswith(("(?=", "(?!", "(?<"))):
+                continue
+            x, y = "".join(els[:k]), "".join(els[k:])
+            out += [
+                (pattern, "X(Y)", f"{x}({y})"),
+                (pattern, "X(?:Y)", f"{x}(?:{y})"),
+                (pattern, "(X)Y", f"({x}){y}"),
+                (pattern, "(?:X)Y", f"(?:{x}){y}"),
+                (pattern, "(X)(Y)", f"({x})({y})"),
+            ]
+    return out
+
+
+def test_unit_group_wrap_invariance() -> None:
+    """TC-UNIT-02 (AC-3.4, 003-03), EXPECTED_FAIL_REASON: group wrapping keeps the verdict."""
+    wrapped = _wrap_splits()
+    assert len(WRAP_ELEMENTS) == 26
+    # 215 wrapped forms: 43 splits of the 26 patterns, five forms each (AD-14 counts the forms).
+    assert len(wrapped) == 215 == 43 * 5
+    for pattern, form, rewritten in wrapped:
+        base = _verdict(pattern)
+        got = _verdict(rewritten)
+        assert (got.ok, got.reason) == (base.ok, base.reason), (form, rewritten, pattern)
+
+
+def test_unit_delimiter_cases_distinct() -> None:
+    """TC-UNIT-03 (AC-4.1, 003-03): the 81 delimiter cases are 81 distinct patterns."""
+    assert len(DELIMITER_CASES) == 81
+    assert len({p for p, _ in DELIMITER_CASES}) == 81
+
+
+def test_unit_t3_cases_match_corpus() -> None:
+    """TC-UNIT-04 (003-04): every `T3_CASES` id is in `corpus/redos.json` with the same pattern, and
+    `expected_safe` equals `reason is None`."""
+    corpus = json.loads((REPO_ROOT / "corpus" / "redos.json").read_text(encoding="utf-8"))
+    by_id = {v["id"]: v for v in corpus["vectors"]}
+    for vec_id, pattern, reason in T3_CASES:
+        assert vec_id in by_id, vec_id
+        assert by_id[vec_id]["pattern"] == pattern, vec_id
+        assert by_id[vec_id]["expected_safe"] is (reason is None), vec_id
+
+
+# C-2 rule 10, walk memo key: the key holds the first `_WALK_CAP + 1` prefix entries, so two prefixes
+# share a walk only when each has, or each lacks, a 17th entry. Not in T3_CASES or the corpus.
+MEMO_KEY_CASES = [
+    "(?:-xa*){2,}(?:" + "a" * 16 + "(?:b*x|-(?:xa*-)+y)|z)!",
+    "(?:-xa*){2,}(?:" + "a" * 16 + "(?:-(?:xa*-)+y|b*x)|z)!",
+]
+
+
+@pytest.mark.parametrize("pattern", MEMO_KEY_CASES)
+def test_unit_c2_rule10_walk_memo_key_17th_entry(pattern: str) -> None:
+    """C-2 rule 10 (003-04): the walk memo key holds a 17th prefix entry; a 16-entry key accepts."""
+    _expect(pattern, PB)

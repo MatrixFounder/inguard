@@ -539,6 +539,351 @@
       "id": "accept-email-negative-lookahead",
       "pattern": "[^\\s@]+@[^\\s@]+\\.[^\\s@]+(?![a-z0-9])",
       "expected_safe": true
+    },
+    {
+      "id": "reject-t3-sec19-gap4-class-bounded-group",
+      "pattern": "[ab-]*[-b]{1,3}(?:a-b)+!",
+      "expected_safe": false
+    },
+    {
+      "id": "reject-t3-sec19-gap4-group-bounded-group",
+      "pattern": "(?:-*[ab])*[-b]{1,3}(?:a[ab]*-)*!",
+      "expected_safe": false
+    },
+    {
+      "id": "reject-t3-sec19-gap4-groups-bounded-run",
+      "pattern": "(?:-a*){2,}a{1,3}(?:--*a){2,}!",
+      "expected_safe": false
+    },
+    {
+      "id": "reject-t3-sec19-gap4-dot-star-alternation",
+      "pattern": ".*(?:password|secret).*$",
+      "expected_safe": false
+    },
+    {
+      "id": "reject-t3-sec19-gap6-rotation",
+      "pattern": "(?:ab)+a(?:ba)+!",
+      "expected_safe": false
+    },
+    {
+      "id": "reject-t3-sec19-gap6-rotation-dollar",
+      "pattern": "(?:a-)+a*(?:-a)*$",
+      "expected_safe": false
+    },
+    {
+      "id": "reject-t3-sec19-res7-dot-star-group-dollar",
+      "pattern": ".*(secret.*)$",
+      "expected_safe": false
+    },
+    {
+      "id": "reject-t3-sec19-res7-dot-star-group-x",
+      "pattern": ".*(b.*)x",
+      "expected_safe": false
+    },
+    {
+      "id": "reject-t3-sec19-res7-nonspace-group-dollar",
+      "pattern": "\\S+(@\\S+)$",
+      "expected_safe": false
+    },
+    {
+      "id": "reject-t3-sec19-res7-class-group-bang",
+      "pattern": "[a-z]*([a-z]{2}[a-z]*)!",
+      "expected_safe": false
+    },
+    {
+      "id": "reject-t3-sec19-res8-letter-group",
+      "pattern": "a*(a*b)",
+      "expected_safe": false
+    },
+    {
+      "id": "reject-t3-sec19-res8-dot-star-group",
+      "pattern": ".*(.*x)",
+      "expected_safe": false
+    },
+    {
+      "id": "reject-t3-sec19-res8-nonspace-group",
+      "pattern": "\\S+(\\S+@)",
+      "expected_safe": false
+    },
+    {
+      "id": "reject-t3-sec19-res9-lookahead-bounded",
+      "pattern": ".*(?=c{1,3}.*x)",
+      "expected_safe": false
+    },
+    {
+      "id": "reject-t3-sec19-res9-group-lookahead",
+      "pattern": ".*(?:c{1,3}(?=.*x))",
+      "expected_safe": false
+    },
+    {
+      "id": "reject-t3-sec19-res9-lookahead-alternation",
+      "pattern": ".*(?=(?:password|secret).*x)",
+      "expected_safe": false
+    },
+    {
+      "id": "reject-t3-sec19-d13-absorbed-before-pair",
+      "pattern": ".*x[a]*[a]*!",
+      "expected_safe": false
+    },
+    {
+      "id": "reject-t3-sec19-d13-alternation-group",
+      "pattern": "a*(?:a*b|c)",
+      "expected_safe": false
+    },
+    {
+      "id": "reject-t3-sec19-d13-optional-group",
+      "pattern": ".*(?:secret.*)?$",
+      "expected_safe": false
+    },
+    {
+      "id": "reject-t3-sec19-d13-optional-trailing-repeat",
+      "pattern": "(?:[ab]b+)?b+$",
+      "expected_safe": false
+    },
+    {
+      "id": "reject-t3-sec19-d13-rotation-by-two",
+      "pattern": "(?:abc)+ab(?:cab)+!",
+      "expected_safe": false
+    },
+    {
+      "id": "reject-t3-sec19-rule9-optional-trailing-bang",
+      "pattern": "(?:[ab-]b+)?b+!",
+      "expected_safe": false
+    },
+    {
+      "id": "reject-t3-sec19-n1-nullable-branch-rotation",
+      "pattern": "(?:ba)+(?:b?a|z)(?:ba)+!",
+      "expected_safe": false
+    },
+    {
+      "id": "reject-t3-sec19-n1-nullable-branch-carry",
+      "pattern": "a*(?:ab?|z)a*!",
+      "expected_safe": false
+    },
+    {
+      "id": "reject-t3-sec19-walkstop-group",
+      "pattern": "(?:-xa*){2,}(?:aaaaaaaaaaaaaaaa-(?:xa*-)+y|z)!",
+      "expected_safe": false
+    },
+    {
+      "id": "reject-t3-sec19-walkstop-lookahead",
+      "pattern": "(?:-xa*){2,}(?=aaaaaaaaaaaaaaaa-(?:xa*-)+y)!",
+      "expected_safe": false
+    },
+    {
+      "id": "reject-t3-sec1-false-rule6-reading",
+      "pattern": "(?:-a*){1,3}a{1,3}-(?:-*a)+!",
+      "expected_safe": false
+    },
+    {
+      "id": "reject-t3-sec1-false-quadratic-optional",
+      "pattern": "(?:xb+)?b+$",
+      "expected_safe": false
+    },
+    {
+      "id": "reject-t3-sec1-false-chain-33",
+      "pattern": "0?1?2?3?4?5?6?7?8?9?A?B?C?D?E?F?G?H?I?J?K?L?M?N?O?P?Q?R?S?T?U?V?W?",
+      "expected_safe": false
+    },
+    {
+      "id": "reject-t3-sec1-false-groups-17",
+      "pattern": "(?:ab*)?(?:cd*)?(?:ef*)?(?:gh*)?(?:ij*)?(?:kl*)?(?:mn*)?(?:op*)?(?:qr*)?(?:st*)?(?:uv*)?(?:wx*)?(?:yz*)?(?:AB*)?(?:CD*)?(?:EF*)?(?:GH*)?",
+      "expected_safe": false
+    },
+    {
+      "id": "reject-t3-sec1-false-paths-65",
+      "pattern": "a*(?:b*c|b*c|b*c|b*c|b*c|b*c|b*c|b*c|b*c|b*c|b*c|b*c|b*c|b*c|b*c|b*c|b*c|b*c|b*c|b*c|b*c|b*c|b*c|b*c|b*c|b*c|b*c|b*c|b*c|b*c|b*c|b*c|b*c|b*c|b*c|b*c|b*c|b*c|b*c|b*c|b*c|b*c|b*c|b*c|b*c|b*c|b*c|b*c|b*c|b*c|b*c|b*c|b*c|b*c|b*c|b*c|b*c|b*c|b*c|b*c|b*c|b*c|b*c|b*c|b*c)",
+      "expected_safe": false
+    },
+    {
+      "id": "reject-t3-sec1-false-walk-17th",
+      "pattern": ".*(?:aaaaaaaaaaaaaaaa-a*x|z)!",
+      "expected_safe": false
+    },
+    {
+      "id": "reject-t3-guard-group-wrapped-head",
+      "pattern": "(.*secret).*$",
+      "expected_safe": false
+    },
+    {
+      "id": "reject-t3-guard-noncapture-wrapped-head",
+      "pattern": "(?:.*secret).*$",
+      "expected_safe": false
+    },
+    {
+      "id": "reject-t3-guard-whole-set-pin",
+      "pattern": "[ab]*b(?:ab)+!",
+      "expected_safe": false
+    },
+    {
+      "id": "reject-t3-guard-trailing-count",
+      "pattern": "a*(?:a?b{0,5}|z)b+!",
+      "expected_safe": false
+    },
+    {
+      "id": "reject-t3-guard-absorbed-cap-33rd",
+      "pattern": ".*0123456789ABCDEFGHIJKLMNOPQRSTUVZ[0-9A-V]*!",
+      "expected_safe": false
+    },
+    {
+      "id": "reject-t3-guard-b1-inner-group-trailing",
+      "pattern": "(?:-(?:a+a)b+)+b+!",
+      "expected_safe": false
+    },
+    {
+      "id": "accept-t3-ac14-disjoint-bounded-separator",
+      "pattern": "[a-z]+[0-9]{1,3}[a-z]+!",
+      "expected_safe": true
+    },
+    {
+      "id": "accept-t3-ac14-end-guard-lookahead",
+      "pattern": ".*(?:password|secret).*(?=\\s|$)",
+      "expected_safe": true
+    },
+    {
+      "id": "accept-t3-ac14-anchored-pair",
+      "pattern": "^.*(?:password|secret).*$",
+      "expected_safe": true
+    },
+    {
+      "id": "accept-t3-ac34-anchor-in-leading-group",
+      "pattern": "(^.*)(?:password|secret).*$",
+      "expected_safe": true
+    },
+    {
+      "id": "accept-t3-b1-guard-inner-group",
+      "pattern": "(?:-(?:a+a)b+)+",
+      "expected_safe": true
+    },
+    {
+      "id": "accept-t3-b1-guard-inner-groups-dollar",
+      "pattern": "(?:(?:[ab]*a)c+(?:c)-)+$",
+      "expected_safe": true
+    },
+    {
+      "id": "accept-t3-ac14-lookahead-no-open-repeat",
+      "pattern": ".*(?=c{1,3}x)",
+      "expected_safe": true
+    },
+    {
+      "id": "accept-t3-ac22-separator-outside-group",
+      "pattern": "(?:ab)+c(?:ba)+!",
+      "expected_safe": true
+    },
+    {
+      "id": "accept-t3-ac22-separator-not-iteration-start",
+      "pattern": "(?:ab)+b(?:ba)+!",
+      "expected_safe": true
+    },
+    {
+      "id": "accept-t3-ac33-pinned-group",
+      "pattern": "[a-z]+(-[0-9]+)",
+      "expected_safe": true
+    },
+    {
+      "id": "accept-t3-ac33-literal-group",
+      "pattern": ".*(secret)",
+      "expected_safe": true
+    },
+    {
+      "id": "accept-t3-ac33-open-end-group",
+      "pattern": ".*(.*)",
+      "expected_safe": true
+    },
+    {
+      "id": "accept-t3-ac33-group-then-x",
+      "pattern": "(.*b)x",
+      "expected_safe": true
+    },
+    {
+      "id": "accept-t3-near-inlined-separator",
+      "pattern": "a+(?:-a)[ab]*x!",
+      "expected_safe": true
+    },
+    {
+      "id": "accept-t3-near-pinned-bounded-dot",
+      "pattern": "[^\\n]{0,60}?five[ \\t]+of[ \\t]+six",
+      "expected_safe": true
+    },
+    {
+      "id": "accept-t3-near-chain-emptied",
+      "pattern": "[ab-]*[-b]{1,3}x(?:a-b)+!",
+      "expected_safe": true
+    },
+    {
+      "id": "accept-t3-near-bounded-word-run",
+      "pattern": "[ \\t]*[^\\n]{0,30}(?:word|words)[^\\n]*!",
+      "expected_safe": true
+    },
+    {
+      "id": "accept-t3-path-branch-group",
+      "pattern": "(?:ab)+(?:b(?:ab)+|q)!",
+      "expected_safe": true
+    },
+    {
+      "id": "accept-t3-path-flat",
+      "pattern": "(?:ab)+b(?:ab)+!",
+      "expected_safe": true
+    },
+    {
+      "id": "accept-t3-path-lookahead",
+      "pattern": "(?:ab)+(?=b(?:ab)+!)",
+      "expected_safe": true
+    },
+    {
+      "id": "accept-t3-optb-bounded-group",
+      "pattern": "(?:ab){1,40}[a-][-b]*!",
+      "expected_safe": true
+    },
+    {
+      "id": "accept-t3-optb-quadratic-guard",
+      "pattern": "(?:a-)*a?-{0,40}!",
+      "expected_safe": true
+    },
+    {
+      "id": "accept-t3-n4-req-class-b",
+      "pattern": "(?:[ab]b)+a*!",
+      "expected_safe": true
+    },
+    {
+      "id": "accept-t3-n4-req-class-x",
+      "pattern": "(?:.x)+y*!",
+      "expected_safe": true
+    },
+    {
+      "id": "accept-t3-cap-chain-32",
+      "pattern": "0?1?2?3?4?5?6?7?8?9?A?B?C?D?E?F?G?H?I?J?K?L?M?N?O?P?Q?R?S?T?U?V?",
+      "expected_safe": true
+    },
+    {
+      "id": "accept-t3-cap-groups-16",
+      "pattern": "(?:ab*)?(?:cd*)?(?:ef*)?(?:gh*)?(?:ij*)?(?:kl*)?(?:mn*)?(?:op*)?(?:qr*)?(?:st*)?(?:uv*)?(?:wx*)?(?:yz*)?(?:AB*)?(?:CD*)?(?:EF*)?",
+      "expected_safe": true
+    },
+    {
+      "id": "accept-t3-cap-paths-64",
+      "pattern": "a*(?:b*c|b*c|b*c|b*c|b*c|b*c|b*c|b*c|b*c|b*c|b*c|b*c|b*c|b*c|b*c|b*c|b*c|b*c|b*c|b*c|b*c|b*c|b*c|b*c|b*c|b*c|b*c|b*c|b*c|b*c|b*c|b*c|b*c|b*c|b*c|b*c|b*c|b*c|b*c|b*c|b*c|b*c|b*c|b*c|b*c|b*c|b*c|b*c|b*c|b*c|b*c|b*c|b*c|b*c|b*c|b*c|b*c|b*c|b*c|b*c|b*c|b*c|b*c|b*c)",
+      "expected_safe": true
+    },
+    {
+      "id": "accept-t3-cap-absorbed-32-literals",
+      "pattern": ".*0123456789ABCDEFGHIJKLMNOPQRSTUV",
+      "expected_safe": true
+    },
+    {
+      "id": "accept-t3-cap-absorbed-33-literals",
+      "pattern": ".*0123456789ABCDEFGHIJKLMNOPQRSTUVW",
+      "expected_safe": true
+    },
+    {
+      "id": "accept-t3-cap-absorbed-32nd-pin",
+      "pattern": ".*0123456789ABCDEFGHIJKLMNOPQRSTUZ[0-9A-U]*!",
+      "expected_safe": true
+    },
+    {
+      "id": "accept-t3-cap-walk-15",
+      "pattern": ".*(?:aaaaaaaaaaaaaaa-a*x|z)!",
+      "expected_safe": true
     }
   ]
 }

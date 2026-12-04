@@ -24,9 +24,9 @@ Root `package.json` and root `pyproject.toml` allow direct installation from git
 
 ```text
 injection-guard/
-  package.json                 # npm "inguard" 0.2.0: files=[dist,!dist/**/*.map,schemas,!schemas/archive,assets], prepare=build
-  pyproject.toml               # hatchling 0.2.0: packages=[python/inguard], force-include
-  CHANGELOG.md                 # 0.2.0 section: breaking changes with the consumer action
+  package.json                 # npm "inguard" 0.3.0: files=[dist,!dist/**/*.map,schemas,!schemas/archive,assets], prepare=build
+  pyproject.toml               # hatchling 0.3.0: packages=[python/inguard], force-include
+  CHANGELOG.md                 # 0.3.0 and 0.2.0 sections: breaking changes with the consumer action
   .trivyignore.yaml            # trivy suppressions, each with a `statement` (reason)
   tsconfig.base.json           # strict TS compiler defaults
   tsconfig.esm.json            # module=ES2022 -> dist/esm/ (+ package.json + _pkgRootShim.js)
@@ -64,7 +64,7 @@ injection-guard/
     detector_options.json      # construction-check vectors of the detector options (rule C-11)
     schemas.json               # {schema, document, valid} vectors for the nine runtime schemas
     yaml_directives.json       # directive reject/accept vectors for policies and rule packs
-    redos.json                 # checkRegexSafety accept/reject vectors (delimiter-guarded repeats)
+    redos.json                 # checkRegexSafety accept/reject vectors (AD-13, AD-14; 177 after TASK 003)
     smoke_dataset.jsonl        # byte-identical copy of reference/probe/dataset.jsonl
   ts/
     src/                       # _canonical, _ids, _loopback, _redos, _yaml_gate, core,
@@ -82,9 +82,13 @@ injection-guard/
   eval/                        # offline promptfoo 0.126.0 config, provider, baseline.json,
                                # stop-eval-policy.yaml, deny-proxy.mjs (loopback deny proxy),
                                # pf-sandbox.sh (gate 7 sandbox script, no `eval` in workflows)
+    decision-spike/            # WI-18 spike harness, maintainer-run (AD-15): _spike.py,
+                               # export.py, horizon.py, run.py, analyze.py; not in any package or CI job
   scripts/                     # run-parity.mjs, parity-env.mjs, smoke-install-ts.sh,
                                # smoke-install-py.sh, check_wheel_metadata.py,
-                               # requirements-pip.lock, install-trivy.sh, install-cosign.sh
+                               # requirements-pip.lock, install-trivy.sh, install-cosign.sh,
+                               # redos_sweep.py + redos-verdicts.mjs (AD-14 evidence tool)
+  docs/research/               # wi-18-decision-model-spike.{md,json}: aggregate results only
   ci/
     locks/                     # hash-locked CI closures (AD-11): dev-cp312, dev-cp314,
                                # core-cp312, core-cp314, pip-audit, checkov
@@ -177,6 +181,77 @@ injection-guard/
   - Inbound: CI workflow trigger.
   - Outbound: in-process calls to `inguard` TS and Python packages only.
 
+### System Component: Decision-Model Spike Harness (`eval/decision-spike/`, TASK 003)
+
+- **Type:** maintainer-run research harness. No CI job runs it; no package ships it.
+- **Purpose:** measure decision models as an L2 prefilter against the Horizon classifier on the
+  five data sources of TASK R-06 (AD-15).
+- **Implemented Functions:**
+  - `export.py` — builds the windows of sources (a) to (e), fences them for the decision engines,
+    and writes playground datasets (`dataset.yaml` with inline `noul` questions, `items.jsonl`), one
+    dataset per source, split and language. It writes the local-only engine registry of AC-6.9.
+    The operator runs it for source (d); with `--source d` it prints counts, the whole-file sha256
+    and exception class names only (AC-6.9).
+  - `horizon.py` — scores the same windows with a local `inguard.sidecar` and `HttpDetector`. Its
+    score file holds item id, window index and score only.
+  - `run.py` — drives the two playground processes over their loopback API and enforces the
+    spend cap of AC-6.11. It prints no response body and no `run_error` text. The operator starts
+    the local-only process; the orchestrator reads none of its output (AD-15).
+  - `analyze.py` — reads the run records and the Horizon score files, computes the AC-6.7 metrics,
+    picks the AC-6.8 thresholds, and writes `docs/research/wi-18-decision-model-spike.json`. It
+    opens no `items.jsonl` and no window file, and follows the `--source d` print rule.
+  - `_spike.py` — the shared helper of the four scripts, standard library only: constants (ports,
+    pins, budget), the work-directory layout, the item id format, the file hash, the print rule and
+    the guarded entry point.
+- **Technologies:** Python standard library plus the project `.venv` (`inguard`, `tokenizers`,
+  `onnxruntime`); decision-models-playground at commit `4f88868` with its own `.venv`.
+- **Interfaces:**
+  - Inbound: maintainer command line.
+  - Outbound, cloud process: `POST /api/datasets/{name}/estimate` and `/run` on
+    `127.0.0.1:8790`.
+  - Outbound, local-only process: the same API on `127.0.0.1:8792`.
+  - Outbound, network: the Hugging Face API (dataset `sha`, rows, the pinned Horizon files) during
+    export only.
+- **Dependencies:** `corpus/smoke_dataset.jsonl`, `corpus/rules.json`, the transcript sample of
+  TASK D-16, a work directory outside both repositories (AD-15).
+
+### System Component: ReDoS Sweep Tool (`scripts/redos_sweep.py`, TASK 003)
+
+- **Type:** maintainer and reviewer tool. No CI job runs it.
+- **Purpose:** produce the hand-back evidence of TASK AC-4.4 to AC-4.8 for rule C-2.
+- **Implemented Functions:**
+  - a seeded pattern generator, at least 30,000 patterns per run;
+  - Python verdicts of the work tree and of a base revision, the latter from
+    `git archive <base> python/inguard` extracted into a temporary directory;
+  - TS verdicts of the work tree through `scripts/redos-verdicts.mjs` over `dist/`. The option
+    `--dist DIR` points it at the `dist/` of another build, such as a base-revision worktree;
+  - the list of patterns that the base accepts and the work tree rejects, and the runtime diff;
+  - a timing mode: one child process per probe, a kill timeout of 10 s, the AC-4.4 bar. Probes run
+    one after another, never in parallel, because CPU contention distorts the ratio. V8 probes run
+    with `--no-regexp-tier-up`, so both probes of a pair run in native code. Without the flag, V8
+    interprets the first match of a subject under 1,000 characters.
+  - an input generator for the timing mode, modelled on `buildPatternProbes` of
+    `ts/src/rules/index.ts` (`lintRulePack`):
+    - It parses the pattern and takes, for each repeat with an upper bound above 1, a **pump unit**:
+      the shortest string of its body. Alternation branches give one unit each.
+    - A **candidate** is an input built from one path through the pattern. It holds the shortest
+      strings of the required elements as prefix and separators, a pump of `n` units for each open
+      repeat (or for one repeat, or for one pair of repeats), and a failing suffix.
+    - The failing suffix drops the last code point of the final required element and appends a
+      line feed and a character that occurs nowhere in the pattern. A `.` or `[^...]` repeat does not
+      cross the line feed, and `$` matches only at the end.
+    - Further candidates repeat one unit of the pattern (a body, an alternation branch or a literal
+      run), alone and in pairs, and a variant that doubles the open repeats inside a group unit.
+    - The strongest candidate counts. A stage 1 probe at `n = 256` ranks the candidates (at most 24),
+      and a second at `n = 128` re-ranks the best eight. The best four go to stage 2, which doubles `n` from 16 until the `2n` probe takes at least
+      100 ms, and stops at the first candidate that meets the bar.
+  - three outcomes per pattern: **meets** (some candidate meets the AC-4.4 bar), **miss** (a
+    candidate reached the 100 ms floor and no candidate meets the bar), and **not measured**. A
+    pattern is not measured when the `2n` probe of every candidate stays under 100 ms at the input
+    cap of 65,536 code points. It is listed apart and never counted as a miss.
+- **Interfaces:** command line; JSON lines on standard output.
+- **Dependencies:** `python/inguard/_redos.py`, `dist/esm/_redos.js` (`npm run build` first).
+
 ### System Component: CI Supply-Chain Tooling (`ci/`, `scripts/`, `docker/`)
 
 - **Type:** CI-only build and scan tooling (TASK 002 R-01, R-02).
@@ -184,7 +259,8 @@ injection-guard/
 - **Implemented Functions:** `docker/generate-locks.py` (lock emitter), `scripts/install-trivy.sh`
   and `scripts/install-cosign.sh` (digest- and signature-verified installers), gate 9 (IaC
   scan), gate 10 (arm64 container), gate 11 (npm SBOM), the SBOM step of gate 8.
-- **Technologies:** `checkov` `3.4.7` (the lock; newer releases are under the age rule, SEC-18),
+- **Technologies:** `checkov` `3.4.7` (the lock; every release up to `3.4.14` requires
+  `asteval==1.0.6`, SEC-18 recheck of 2026-12-03),
   `trivy` `0.76.2` (GitHub release, checked 2026-11-30), `cosign` `3.1.6` (GitHub release, checked
   2026-11-30), `npm sbom` (CycloneDX). Versions are re-checked when the locks are regenerated.
 - **Interfaces:**

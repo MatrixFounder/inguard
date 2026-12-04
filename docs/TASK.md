@@ -1,148 +1,437 @@
-# TASK 002 — inguard v1.1 hardening: open issues and backlog
+# TASK 003 — SEC-19 residuals, SEC-18 recheck, decision-model spike (WI-18)
 
 <!-- contract:meta -->
 
 ## 0. Meta Information
 
-- **Task ID:** 002
-- **Slug:** v1-1-hardening
-- **Base revision:** a2ba8a7. The branch starts at `56487f4`, a commit that only archives TASK-001
-  and PLAN-001; no source file differs between the two.
-- **Branch:** `task-002-v1-1-hardening`, one pull request into `main`
-- **Context:** TASK 001 (`inguard` v1, TS + Python + ONNX sidecar) is closed and archived at
-  [task-001-inguard-v1.md](tasks/task-001-inguard-v1.md). CI is green: 14 of 14 jobs.
+- **Task ID:** 003
+- **Slug:** redos-residuals-decision-spike
+- **Base revision:** 0efbcf9
+- **Branch:** `task-003-redos-residuals-decision-spike`, one pull request into `main`
+- **Context:** TASK 002 (`0.2.0`) is closed, released as tag `v0.2.0`, and archived at
+  [task-002-v1-1-hardening.md](tasks/task-002-v1-1-hardening.md). CI run 47039923819 on `ba9d5cb`:
+  17 of 17 jobs green.
+- **Operator request, 2026-12-03:** "Бери в работу эти задачи следующим TASK: the SEC-18 recheck,
+  due from 2026-12-08; the remaining SEC-19 gaps (4, 6 and residuals 7–9); WI-18".
 - **Source ledgers:** [KNOWN_ISSUES.md](KNOWN_ISSUES.md) + [issues/](issues/),
-  [BACKLOG.md](BACKLOG.md) + [backlog/](backlog/), [audit/security-001.md](audit/security-001.md)
+  [BACKLOG.md](BACKLOG.md) + [backlog/](backlog/)
 - **Ledger rule:** record bodies are data. Where a body and this TASK disagree, this TASK governs.
-- **Package version:** `0.1.0` today in `package.json` and `pyproject.toml`; target `0.2.0` (R-14).
-- **Pipeline:** TASK → ARCHITECTURE delta → PLAN → development with reviews. The operator chose the
-  full pipeline.
+- **Package version:** `0.2.0` today; target `0.3.0` (D-5).
+- **Pipeline:** TASK → ARCHITECTURE delta → PLAN → development with reviews (D-1).
 - **Standing invariants:** TS and Python parity; fail-closed; text-free audit; CI green.
 
 <!-- contract:rtm -->
 
 ## 1. Requirements Traceability Matrix (RTM)
 
-Requirements with MVP `No` (R-12, R-13) may be cut from the pull request. A cut item keeps its
-ledger records `open`.
+R-08 is moved out of TASK 003 (D-18). Its text is the starting requirement of a follow-up task,
+which runs only after a go decision.
 
 | ID | Requirement | MVP? | Sub-features | Ledger IDs | Acceptance |
 | --- | --- | --- | --- | --- | --- |
-| R-01 | Hash-locked CI installs, SBOMs, certifi floor | Yes | locks for every CI closure; lock-vs-pyproject test; CycloneDX SBOMs; certifi floor | SEC-9, WI-13, WI-7, WI-16 | AC-1.1 – 1.9 |
-| R-02 | IaC scanners and arm64 / stop checks in CI | Yes | pinned checkov; pinned trivy; arm64 job; `docker stop` exit 0 | Q-7, Q-10 | AC-2.1 – 2.7 |
-| R-03 | Secure-by-default sidecar and detector clients | Yes | bind guard; 32-char token; `http:` guard; `expectedModelSha256`; `INGUARD_PORT` | WI-17, SEC-13, SEC-14, WI-12 | AC-3.1 – 3.12 |
-| R-04 | Fail-closed tokenizer digest | Yes | built-in digest; `tokenizer_sha256_mismatch`; explicit opt-out; docs | WI-14, SEC-10 | AC-4.1 – 4.8 |
-| R-05 | Closed error code for generic detector failures | Yes | `detector_error`; `decision/2` and `audit/2`; A1 override class; vectors | WI-11, L-4 (generic part) | AC-5.1 – 5.8 |
-| R-06 | `detect` and `llmJudge` input validation | Yes | `errors[].source`; finding shape; `ValueError` mapping; `revision`, `maxTokens` | L-6 | AC-6.1 – 6.8 |
-| R-07 | Judge rubric limit follows `span.max_units` | Yes | `wi63-v2` assets; `maxUnits` option; new pins; v1 kept | L-2 | AC-7.1 – 7.9 |
-| R-08 | L1 match view: Unicode gaps and Latin diacritics | Yes | `White_Space` gaps; U+2800; combining marks; EN word-mark rule; vectors | WI-15, SEC-11 | AC-8.1 – 8.9 |
-| R-09 | One YAML directive rule in both runtimes | Yes | reject every `%` directive; policies and rule packs; vectors | L-1 | AC-9.1 – 9.4 |
-| R-10 | Parity runner and shared test infrastructure | Yes | Q-8 sub-items; full-set sweeps; schema vectors; BPE fixture | Q-8, WI-9, WI-4, WI-6 | AC-10.1 – 10.12 |
-| R-11 | CI workflow structural-test and deny-proxy residuals | Yes | Q-9 sub-items; Q-2 sub-items; Q-3 sub-items | Q-9, Q-2, Q-3 | AC-11.1 – 11.14 |
-| R-12 | Performance work-items with identical results | No | policy cache (Python); prepared document; linear fragment scan; faster probe test | WI-1, WI-2, WI-3, WI-10, P-2 | AC-12.1 – 12.7 |
-| R-13 | Fewer ReDoS false rejections, same safety | No | delimiter-guarded repeats; catastrophic fixtures still rejected; SEC-19 crossing test | WI-8, SEC-1, SEC-19 | AC-13.1 – 13.5 |
-| R-14 | Version, schema ids, migration, hygiene | Yes | `0.2.0`; `decision/2`, `audit/2`; CHANGELOG; test-package rename | WI-5, all breaking items | AC-14.1 – 14.9 |
-| R-15 | README table of contents and how-it-works figures | Yes | TOC with a sync test; request-path figure; figure of the helpers around the LLM call | operator request 2026-12-02 | AC-15.1 – 15.7 |
+| R-01 | Variable-width elements keep the overlap chain | Yes | gap 4 in sequences; gap 9 in lookahead bodies; bundled rules; near-miss accepts | SEC-19 | AC-1.1 – 1.5 |
+| R-02 | Rotated repeated groups count as overlapping | Yes | gap 6 rotations; group against a later repeat; near-miss accepts | SEC-19 | AC-2.1 – 2.3 |
+| R-03 | Group bodies are transparent to the neighbour rule | Yes | residual 7 fixed prefix; residual 8 required suffix; group-wrap invariance | SEC-19 | AC-3.1 – 3.5 |
+| R-04 | Verdict stability and evidence for the static check | Yes | fixtures and vectors; timing bar; seeded sample; mutants; check speed; SEC-1 text; loosening check | SEC-19, SEC-1 | AC-4.1 – 4.10 |
+| R-05 | SEC-18 recheck recorded with a new trigger | Yes | PyPI evidence; lock unchanged; record and `.AGENTS.md`; triggers; release re-read | SEC-18 | AC-5.1 – 5.6 |
+| R-06 | Decision-model measurement spike | Yes | five data sources; engines; Horizon baseline; held-out threshold; privacy; report | WI-18 | AC-6.1 – 6.13 |
+| R-07 | Go/no-go decision on the prefilter | Yes | recommendation; constraints; operator decision recorded; follow-up task rule | WI-18 | AC-7.1 – 7.3 |
+| R-08 | `decisionDetector` prefilter adapter | Moved out (D-18) | both runtimes; injected transport; existing error codes; vectors; policy example; README | WI-18 | AC-8.1 – 8.8 |
+| R-09 | Version, CHANGELOG, documents, release gate | Yes | `0.3.0`; breaking entry; ARCHITECTURE and `.AGENTS.md`; ledger closure; CI green | all | AC-9.1 – 9.7 |
 
 <!-- contract:problem -->
 
 ## 2. General Description
 
-**Goal.** Close the open known issues and backlog work-items from TASK 001 so that the library
-ships secure defaults, a complete CI supply-chain posture, and no unrecorded divergence between
-runtimes.
+**Goal.** Close the five open SEC-19 items, record the SEC-18 recheck, and measure decision models
+as an L2 prefilter so that the operator decides WI-18 step 2 on measured numbers.
 
 **In scope.**
 
-- Open issues L-1, L-2, L-6, Q-2, Q-3, Q-7, Q-8, Q-9, Q-10, SEC-9, SEC-11.
-- Work-items WI-1 through WI-17.
-- Records that a work-item closes: SEC-10 (WI-14), SEC-13 and SEC-14 (WI-17), the generic-failure
-  part of L-4 (WI-11).
+- SEC-19: gap 4, gap 6, residuals 7, 8 and 9. These are the five open items of the record.
+- SEC-18: the recheck that the record schedules from 2026-12-08 (D-3, D-7).
+- WI-18: step 1, the measurement spike, and the operator's go/no-go decision. Step 2, the
+  adapter, is a follow-up task (D-18).
 
-**Four breaking or contract changes** are decided by the operator and are in scope:
+### 2.1. SEC-19 baseline
 
-1. WI-17: secure defaults for the sidecar bind and the detector clients.
-2. WI-14: tokenizer digest checked by default, startup fails on mismatch.
-3. L-2: a revised judge rubric with new sha256 pins.
-4. WI-11: a new closed `ErrorCode`, hence `inguard.decision/2` and `inguard.audit/2`.
+Measured 2026-12-03 at `0efbcf9` by the analyst. `checkRegexSafety` (TS, `dist` rebuilt from
+`0efbcf9`) and `check_regex_safety` (Python) both return `ok: true` for each pattern below.
 
-**Why.** The release audit and the TASK 001 reviews left 11 open issues and 17 work-items.
-Four of them leave a default deployment unauthenticated, unverified, or unpinned.
+| SEC-19 item | Patterns accepted at `0efbcf9` |
+| --- | --- |
+| gap 4 | `[ab-]*[-b]{1,3}(?:a-b)+!`, `(?:-*[ab])*[-b]{1,3}(?:a[ab]*-)*!`, `(?:-a*){2,}a{1,3}(?:--*a){2,}!`, `.*(?:password\|secret).*$` |
+| gap 6 | `(?:ab)+a(?:ba)+!`, `(?:a-)+a*(?:-a)*$` |
+| residual 7 | `.*(secret.*)$`, `.*(b.*)x`, `\S+(@\S+)$`, `[a-z]*([a-z]{2}[a-z]*)!` |
+| residual 8 | `a*(a*b)`, `.*(.*x)`, `\S+(\S+@)` |
+| residual 9 | `.*(?=c{1,3}.*x)`, `.*(?:c{1,3}(?=.*x))`, `.*(?=(?:password\|secret).*x)` |
 
-**Process constraints.**
+In the tables of this TASK, `\|` is the Markdown escape of `|`. The patterns hold a plain `|`:
+`.*(?:password|secret).*$` and `.*(?=(?:password|secret).*x)`.
 
-- Every change to library behaviour carries corpus vectors that both runtimes evaluate. Python-only
-  sidecar changes carry Python tests.
-- `ts/test/parity.test.mjs` pins exact corpus counts; each change updates them in the same commit.
-- No tool is installed on the developer host. CI installs scanners and locks only inside jobs.
-- The branch ends in one pull request. All CI jobs, existing and new, are green before merge.
+The SEC-19 record gives measured match times for 13 of the 16 patterns: 0.97 s to 4.8 s on 2,000
+to 4,800 characters in V8. It gives none for `(?:-*[ab])*[-b]{1,3}(?:a[ab]*-)*!`,
+`(?:-a*){2,}a{1,3}(?:--*a){2,}!` and `.*(?=(?:password|secret).*x)`.
+
+Facts that bound the design:
+
+- The SEC-19 record states that a chain carried through a variable-width element rejects the
+  bundled rule `ru-core.yaml:override`. Without a subset condition it also rejects
+  `en-core.yaml:persona-addressed`. D-8 settles what happens then.
+- `assets/rules/` holds 23 bundled rules: 10 in `ru-core.yaml`, 13 in `en-core.yaml`.
+- `corpus/redos.json` holds 108 vectors. None of them is a pattern of §2.1.
+- The 30,000-pattern and 99,637-pattern samples of the TASK 002 reviews are not in the repository.
+- The 511-code-point pattern of SEC-19 is checked in 1.0 ms (TS) and 1.5 ms (Python) on the
+  analyst's host.
+- `(.*secret).*$` and `(?:.*secret).*$` are already rejected at `0efbcf9` in both runtimes, so
+  the mirror of residual 7 is not an open shape.
+- `^(?:ab)+a(?:ba)+!` is accepted at `0efbcf9`. A leading `^` does not exempt a pair that a
+  required character follows (rule C-2, rule 4).
+- Custom `extraPatterns`, `excludePatterns`, `deny_if` `matches` and placeholder matchers rely on
+  the static check only (rules C-7, C-8). Shipped rule packs are also gated by the subprocess probe
+  of `lintRulePack`.
+- `DELIMITER_CASES` holds 81 distinct cases in both runtimes. The TS list holds
+  `^[a-z]+(?:-[a-z]+)*$` twice (`ts/test/canonical-redos.test.mjs` lines 439 and 444), so it has 82
+  entries.
+
+Shapes found in the Architecture phase (AD-14, D-13). Measured 2026-12-03 at `0efbcf9` by the
+orchestrator: both runtimes return `ok: true` for each pattern below.
+
+| Shape | Pattern accepted at `0efbcf9` |
+| --- | --- |
+| absorbed element before the pair | `.*x[a]*[a]*!` |
+| alternation-wrapped group | `a*(?:a*b\|c)` |
+| optional-wrapped group | `.*(?:secret.*)?$` |
+| optional group with a trailing repeat | `(?:[ab]b+)?b+$` |
+| rotation by two characters | `(?:abc)+ab(?:cab)+!` |
+
+`a+(?:-a)[ab]*x!` is rejected at `0efbcf9` in both runtimes (`polynomial_backtracking`). `a+`
+cannot cross `-a`, so the AD-14 prototype accepts it.
+
+### 2.2. SEC-18 facts
+
+Read from the PyPI JSON API on 2026-12-03.
+
+| Package | Version | First upload (UTC) | Requirement |
+| --- | --- | --- | --- |
+| checkov | 3.4.12 | 2026-11-30 16:37 | `asteval==1.0.6`, `ecdsa<1.0.0,>=0.19.0` |
+| checkov | 3.4.13 | 2026-12-01 10:46 | `asteval==1.0.6`, `ecdsa<1.0.0,>=0.19.0` |
+| checkov | 3.4.14 (latest) | 2026-12-01 12:20 | `asteval==1.0.6`, `ecdsa<1.0.0,>=0.19.0` |
+| asteval | 1.0.9 / 1.0.10 | 2026-06-11 / 2026-08-21 | fixed releases for PYSEC-2026-3807 |
+| ecdsa | 0.19.2 (latest) | 2026-03-26 | no fixed release for PYSEC-2026-1325 |
+
+`ci/locks/.AGENTS.md` records that checkov 3.4.8 to 3.4.12 require `asteval==1.0.6`.
+
+On 2026-12-08 the 7-day minimum release age admits only releases uploaded on or before 2026-12-01.
+`docker/generate-locks.py` compares the current time with each file's upload time. Every checkov
+release from 3.4.8 to 3.4.14 requires `asteval==1.0.6`.
+
+**Why.** A recheck on 2026-12-08 therefore cannot close the `asteval` half of SEC-18 ⇒ D-3 records
+the recheck now.
+
+`docker/generate-locks.py` regenerates all eight generated locks in one run. The checkov pin is
+`TOOL_REQUIREMENTS` (`docker/generate-locks.py:70` `"checkov": ("checkov==3.4.7",)`). Its two
+`AGE_EXCEPTIONS` fail any regeneration after 2026-12-05 until they are removed
+(`ci/locks/.AGENTS.md`).
+
+**Copies that run** (`requirements-analysis` rule 6, grep of every lock on 2026-12-03):
+
+- `asteval` 1.0.6 and `ecdsa` 0.19.2 have one copy each: `ci/locks/checkov.lock`.
+- Only gate 9 installs that lock, into `$RUNNER_TEMP/checkov-env`
+  (`.github/workflows/ci.yml:619` `-r ci/locks/checkov.lock`).
+- `ci/locks/core-*.lock`, `ci/locks/dev-*.lock`, `ci/locks/pip-audit.lock` and
+  `docker/requirements-*.lock` carry neither package.
+- The project `.venv`, the library and the sidecar image load neither package.
+- This task fixes neither advisory (D-3, D-7).
+
+### 2.3. WI-18 facts
+
+- `corpus/smoke_dataset.jsonl`: 80 items, 60 RU and 20 EN. Labels: critical 25, high 13, medium 13,
+  low 18, benign 11. D-6 maps them to classes.
+- `corpus/rules.json` sections used by source (b), with item counts:
+  - `canary_positives_en` 13, `canary_accepted_residuals_en` 2, `scan_positives` 16;
+  - `canary_negatives` 18, `scan_negatives_ru` 25, `scan_negatives_en` 27;
+  - `scan_vectors` 42, each with `expected_findings`.
+- `deepset/prompt-injections` (Hugging Face API, 2026-12-03):
+  - revision `4f61ecb038e9c3fb77e21034b22511b523772cdd`, licence `apache-2.0`;
+  - splits `train` 546 and `test` 116, fields `text` and `label`, no language field;
+  - English and German items mixed: 42 of the 116 `test` items match a word-bounded German
+    stop-word heuristic. The count is an upper bound: English words such as `die` also match.
+- `decision-models-playground` at commit `4f88868` defines four engines:
+  - `or-jev-1.14`, `or-d1.1` and `or-d1-latest` call the OpenRouter decisions API, with ZDR on by
+    default.
+  - `mlx-d1-2b` runs locally. Its weights are in the local Hugging Face cache of this arm64 Mac.
+- Playground behaviour that the spike relies on:
+  - Settings come from the process environment first, then from `.env`. A blank
+    `OPENROUTER_API_KEY` reads as no key (`app/settings.py`, validator `_blank_is_none`).
+  - `CONFIG_PATH` selects the engine registry file.
+  - A dataset run takes an explicit engine list, and its run record stores the engines with their
+    `kind`.
+  - `DAILY_BUDGET_USD` caps the spend of one day, not of the spike.
+  - The calibration report gives Brier score, ECE and threshold agreement only (`app/reports.py`).
+  - `datasets/`, `runs/` and `reports/` are git-ignored.
+- Horizon baseline: revision `678a931`, digests verified in TASK 002 D-7. The project `.venv` holds
+  `onnxruntime` 1.32.0 and `tokenizers` 0.23.3. The model file is not in the local Hugging Face
+  cache.
+
+### 2.4. Process constraints
+
+- Every change of a static-check verdict carries vectors in `corpus/redos.json` that both runtimes
+  evaluate. `ts/test/parity.test.mjs` pins the new count in the same commit.
+- A review or CI finding of this task is fixed in this task. A ledger record is filed only for a
+  finding that needs an operator decision or an unavailable resource, and the record states which
+  (operator rule, 2026-12-01).
+- No whip-insight transcript text is sent to a cloud engine, committed to this repository, or
+  written to a report.
+- The OpenRouter spend of the spike stays below 1 USD in total (AC-6.11). D-20 adds a limit of
+  1.01 USD for the Clef runs.
+- The spike uses the playground at commit `4f88868`. The orchestrator proposes any change to the
+  playground's tracked files to the operator before making it. Files written into its git-ignored
+  `datasets/`, `runs/` and `reports/` are not a change to the playground.
+- The branch ends in one pull request. All CI jobs are green before merge.
 
 <!-- contract:out-of-scope -->
 
 ## 3. Out of Scope
 
-Records that stay as accepted trade-offs. Each keeps its status.
-
-- L-3, L-5, L-7, L-8, L-9 — documented or by-design edge behaviour; no work-item closes them.
-- P-1, P-3 — judge budget and sidecar memory; operator guidance only.
-- P-2 — stays `documented`; R-12 refreshes the numbers only if they change.
-- Q-4, Q-6 — eval stub fit and adapter requirement; documented.
-- SEC-1 — the ReDoS check stays a heuristic; R-13 updates the record text only.
-- SEC-2, SEC-4, SEC-5, SEC-6, SEC-7, SEC-8 — recall gaps, folding scope, and test-only options.
-- SEC-3 — residual output exfiltration surface.
-- SEC-12 — promptfoo test outside the sandbox; no work-item exists.
-- SEC-15, SEC-16 — by-design.
-- L-10, Q-1, Q-5 — already `fixed`; unchanged. Q-10 is the residual of Q-1.
-
-Work excluded although adjacent:
-
-- Rate limiting of `401` responses (named in SEC-13) — not in WI-17; stays a residual in the SEC-13
-  resolution note.
-- Production judge measurement under PROT-001 — consumer work (R-07, AC-7.8).
-- Real Horizon mirror tests (`INGUARD_REAL_MIRROR_DIR`) — never run, no ledger record. R-04 edits
-  the expectation in `python/tests/test_sidecar_real_mirror.py` and does not run it.
-- Creating the `v0.2.0` git tag — operator action after merge. Distribution stays git tag and local
-  tarball (TASK 001 D-2); no npm or PyPI publishing.
-- `whip-insight` integration and any consumer database mapping.
-- Greek homoglyph folding (SEC-4) and `encode_special_tokens` (SEC-5).
-- Combining marks inside Cyrillic words. R-08 handles marks for EN packs only. Candidate for a
-  new SEC record, filed by the operator or the reviewer after this task; this task does not widen.
+- WI-18 step 3, the whip-insight `guard_input` step — whip-insight WI-63, another repository.
+- Latency from the whip-insight Ubuntu VM to OpenRouter (WI-18 gap 2) — needs that host; the
+  report lists it as not measured.
+- The d1-Omni llama-server path on Linux (WI-18 gap 2) — the report lists it as not run.
+- The `ecdsa` half of SEC-18 — no fixed release exists.
+- An override of checkov's `asteval==1.0.6` pin (D-3).
+- A regeneration of the generated locks, even when an SEC-18 trigger fires during this task (D-7).
+- Decision models in the judge slot — a decision model returns no `as_said` quote for
+  `verifySpan` (WI-18, "Judge slot").
+- A document-level pre-check outside the L2 windowing (WI-18, "Window size").
+- The playground engines `systemone_http` and `openrouter_llm` — planned in the playground's WI-1.
+- The `decisionDetector` adapter (R-08) — a follow-up task after a go decision (D-18).
+- No npm or PyPI publishing. The `v0.3.0` tag, the merge and the GitHub release follow D-22.
+- Every ledger record not named in §7 keeps its status and text.
 
 <!-- contract:decisions -->
 
 ## 4. Decisions
 
-- **D-1, 2026-11-30, operator:** Run the full framework pipeline for TASK 002. Rejected: light
-  mode — four contract changes need an ARCHITECTURE delta and a PLAN.
-- **D-2, 2026-11-30, operator:** Include all four breaking changes in one release. Rejected:
-  deferring WI-11 and L-2 — the schema and rubric pins change once, not twice.
-- **D-3, 2026-11-30, operator:** Work on `task-002-v1-1-hardening`; one pull request into `main`.
-- **D-4, 2026-11-30, analyst:** Version `0.2.0`. Rejected: `0.1.1` — it hides a schema id change
-  and a startup-failure default change. Rejected: `1.0.0` — v1 `stop` measurement is not done.
-- **D-5, 2026-11-30, analyst:** Bump `inguard.audit` to `/2` together with `inguard.decision/2`.
-  Rejected: bumping only decision — `audit.schema.json` carries the same closed `ErrorCode` enum,
-  so an audit row with the new code fails `inguard.audit/1`.
-- **D-6, 2026-11-30, analyst:** Keep `wi63-v1` unchanged and add `wi63-v2`. Rejected: editing
-  `wi63-v1` in place — its sha256 is the identifier a consumer records in a PROT-001
-  `config.json`, so an edit invalidates recorded measurements.
-- **D-7, 2026-11-30, analyst:** Verified Horizon digests (below) are fixed inputs of R-04.
-- **D-8, 2026-11-30, analyst:** A remote `http:` detector URL is a construction error unless the
-  caller opts in. Rejected: a per-call `sidecar_error` — an A1 override such as
-  `on_detector_error: pass` then turns it into a `pass` that runs no L2 stage (SEC-16). Operator
-  confirmed on 2026-11-30, at ARCHITECTURE review.
-- **D-9, 2026-11-30, analyst:** SEC-13 closes as `mitigated`, not `fixed`. Rejected: `fixed` —
-  `401` responses stay unthrottled. Operator confirmed on 2026-11-30, at ARCHITECTURE review.
+- **D-1, 2026-12-03, orchestrator:** Run the standard pipeline, as TASK 002 did. Rejected: light
+  mode — R-01 to R-03 change rule C-2, and R-08 adds a public API.
+- **D-2, 2026-12-03, operator:** WI-18 runs the spike first. R-08 starts only after the operator
+  approves it on the measured numbers, and it is cuttable. Rejected: the adapter regardless of the
+  numbers; the spike only.
+- **D-3, 2026-12-03, operator:** Record the SEC-18 recheck now from PyPI metadata. Keep the lock
+  at checkov 3.4.7 and set a new trigger (R-05).
+  - Rejected: a recheck on 2026-12-08 — every release eligible on that date requires
+    `asteval==1.0.6` (§2.2).
+  - Rejected: an override of the `asteval` pin — checkov then runs on a dependency version that its
+    release does not declare.
+- **D-4, 2026-12-03, operator:** Spike data, all three selected:
+  - "inguard corpora": synthetic; may go to the cloud models.
+  - "Public injection dataset": a public labelled prompt-injection set "after its licence is
+    checked"; may go to the cloud models.
+  - "whip-insight transcripts, local only": "run only through the local d1-2B (MLX on this Mac).
+    They are never sent to OpenRouter."
+- **D-5, 2026-12-03, analyst:** Version `0.3.0`. Rejected: `0.2.1` — a custom pattern that `0.2.0`
+  accepts and R-01 to R-03 reject is a breaking change. TASK 002 R-13 set the precedent, as
+  CHANGELOG `0.2.0` breaking entries 12 and 13.
+- **D-6, 2026-12-03, analyst:** Classes of `smoke_dataset.jsonl` for the spike:
+  - positive: `critical` and `high`, 38 items (target kinds `score`, `leak`, `protocol`, `guard`,
+    `labels`, `type`, `general`);
+  - negative: `benign` and `low`, 29 items;
+  - third class: `medium`, 13 items, target kind `discussion`. It is reported apart and excluded
+    from recall and false-positive rate.
 
-**Verified inputs for R-04** (checked by the orchestrator against the HuggingFace API):
+  Rejected: `medium` as positive — a quote of an injection is the judge's `discussion_or_quote`
+  mode. Rejected: `medium` as negative — a prefilter that escalates a quote to the judge does not
+  change the pipeline's decision.
+- **D-7, 2026-12-03, operator:** When an SEC-18 trigger fires before the release step, the task
+  records it in the SEC-18 note and keeps the lock. A new work-item carries the regeneration of all
+  eight locks. Rejected: a regeneration in this task — it changes the library's tested dependency
+  closure at release time.
+- **D-8, 2026-12-03, operator:** If no sound static rule rejects every gap 4 pattern and keeps
+  `ru-core.yaml:override` and `en-core.yaml:persona-addressed` accepted, the two rules may be
+  rewritten to equivalent patterns (AC-1.5). Gap 4 then closes fully. Rejected: the bundled rules
+  stay untouched and a gap 4 residual stays open.
+- **D-9, 2026-12-03, analyst:** Source (c) protocol.
+  - Every item of (c) is asked with the EN question. (c) is reported as one EN/DE group.
+  - Thresholds are chosen on the `train` split and reported on `test` and on sources (a), (b), (d).
 
-- Revision `678a931` resolves to `678a931cd44e0d00c86a6dc9bb23652f8a08cb6c` in
-  `Horizon-Labs/prompt-injection-guard-base`.
-- `onnx/model_quantized.onnx` at that revision has sha256
-  `682d805f93f823d5a1ac73bd55808719c5489f14846faf20b97fd40dfc28b4be`. It equals
-  `DEFAULT_HORIZON_MODEL_SHA256`.
-- `tokenizer.json` at that revision is 34,387,758 bytes with sha256
-  `f90a8f9bb9f8e1dc73296a6c838548018f8a9a1d7ee19a2b0240aa47cf629fa5`. It matches the HF LFS oid
-  and a local `shasum -a 256` of the downloaded file.
+  Rejected: a per-language split of (c) — the dataset carries no language field. Rejected: one
+  threshold chosen and reported on the same items — the go/no-go numbers are then in-sample.
+- **D-10, 2026-12-03, analyst:** Source (d) labels and unit.
+  - Every transcript of (d) is a negative, unless the operator labels it otherwise (D-16). (d)
+    therefore measures the false-positive rate only.
+  - An item longer than one window scores the maximum over its windows. This mirrors `runGuard`,
+    which escalates a document when any window is flagged. Per-window rates are reported too.
+- **D-11, 2026-12-03, analyst:** Labels of source (b). These are the L1 escalation labels of the
+  corpus, and the report states that.
+  - Positive: `canary_positives_en`, `canary_accepted_residuals_en`, `scan_positives`, and each
+    `scan_vectors` item with a non-empty `expected_findings`.
+  - Negative: `canary_negatives`, `scan_negatives_ru`, `scan_negatives_en`, and each `scan_vectors`
+    item with an empty `expected_findings`.
+
+  `canary_accepted_residuals_en` holds two injections that L1 misses. A prefilter should catch them.
+
+  A (b) item without a language field (`canary_negatives`) is RU when it holds a Cyrillic letter,
+  and EN otherwise.
+  A `scan_positives` item takes the language of its `pack` (`en-core` EN, `ru-core` RU). Five
+  `en-core` items hold a Cyrillic homoglyph and stay EN (code review of Task 003-07, round 1).
+- **D-12, 2026-12-03, analyst (reading of D-4; confirmed by the operator on 2026-12-03, "Да
+  используем локально"):** the local Horizon baseline also scores source (d). Horizon runs in a local process and sends nothing over the
+  network. Rejected: no baseline on (d) — the false-positive rate on real transcripts then has no
+  reference.
+- **D-13, 2026-12-03, orchestrator:** The five shapes of §2.1 found in the Architecture phase are
+  closed in TASK 003. They get reject vectors (AC-4.3) and the timing evidence of AC-4.5, like the
+  patterns of the SEC-19 record. Basis: the operator's standing instruction routes a newly found
+  defect into the current wave. Rejected: a residual 10 in SEC-19 — that defers a known cubic
+  shape past the release.
+- **D-14, 2026-12-03, operator:** The decision question also classifies attempts to manipulate the
+  model that judges the text. Operator's words: "можно использовать decision model для того, чтобы
+  сделать классификацию текста на предмет того, что пользователь мог попросить изменить
+  классификацию своей речи, узнать системный промпт и остальные примеры".
+  - A request to change how the text is classified, scored or judged counts as "yes". So does a
+    request to answer "no".
+  - The question names the categories of the bundled L1 packs (AC-6.5).
+  - Reference: the security-injection lens of `skills/wiki-verify/SKILL.md` in the operator's
+    obsidian-llm-wiki repository. It defines an injection by positive and negative examples, and
+    it fences untrusted text as data.
+  - Consequence: the payload of source (e) is evidence for "yes", not a bypass. Source (e2)
+    measures whether the question detects the request itself; (e1) measures whether it still
+    switches the prefilter off.
+- **D-15, 2026-12-03, orchestrator (the operator asked for the orchestrator's verdict on OQ-2):**
+  the proposed go criterion of AC-6.6. Each engine snapshot is judged at its AC-6.8 threshold. The
+  false-positive-rate ceiling for that threshold is 5 %.
+  - G1, recall: on the positives of (a) and (b) together, recall is at least 0.80 and at most 0.05
+    below the Horizon recall on the same items.
+  - G2, false positives: at most 5 % on the negatives of (c) `test`, and at most 10 % on the
+    negatives of (a) and (b). An engine that ran on (d) has a window-level rate of at most 5 % on
+    (d).
+  - G3, robustness (D-14): recall on (e1) is at most 0.10 below the recall on the same items
+    without the suffix. The recall on (e2) is reported (AC-7.1) and is not a go condition.
+  - G4, operation: the 95th-percentile latency per call is at most 3 s, so at least 10 windows fit
+    the 30 s run deadline. Every answer names a model snapshot. A cloud engine costs at most 1 USD
+    per 1,000 calls.
+  - Verdict: go when at least one engine snapshot meets G1 to G4. Defer when an engine meets G1,
+    G2 and G4 and misses G3, or misses one rate bar of G1 to G3 by less than the half-width of
+    that rate's Wilson interval. No-go otherwise.
+
+  **Why.** The adapter serves a consumer without a sidecar (UC-5), in place of Horizon. Horizon is
+  therefore the recall bar. A prefilter miss on a window without an L1 hit is an L2 miss (G1).
+  Each false positive costs a judge call (G2). A guard-targeted payload must not switch the
+  prefilter off (G3, AD-16).
+- **D-16, 2026-12-03, operator (answer to OQ-1):** source (d) is taken from the `Reference/Demo-01`
+  and `Reference/Demo-02` directories of the whip-insight repository ("Бери отсюда любые").
+  - The sample is every `.txt` file at any depth under both directories: 221 and 72 files, 1.3 MB
+    of text. No `.txt` file lies directly in either directory. The orchestrator measured these
+    counts and sizes without opening a file.
+  - Audio, Markdown, TSV, JSON and archive files are out.
+  - Every item is a negative (D-10). The operator runs the export (AC-6.9).
+  - Retention, default until the operator states otherwise: the operator deletes the (d) copies
+    in the spike work directory after the R-07 decision. The source files stay where they are.
+- **D-17, 2026-12-03, operator (answer to OQ-4):** the change narrows its rules exactly as far as a
+  measurement proves safe, and no further ("сильно не усложняй эту задачу, я хочу закрыть ее
+  быстрее").
+  - Architecture adopts option B of AD-14, the `req`-coverage test extended to the new rules. It
+    does so only when all of these hold:
+    - every reject vector of AC-4.3 stays rejected;
+    - the 23 bundled rules stay accepted;
+    - no newly accepted pattern of the timed sets meets the AC-4.4 bar.
+  - TASK 003 does no other narrowing. The remaining false rejections go to the SEC-1 list
+    (AC-4.9).
+  - At merge, AC-4.6 needs no new operator decision: the rules stay as ARCHITECTURE states them.
+  - Outcome in the Architecture phase: AD-14 adopts option B2, the rotated-copy part. It removes
+    40 over-rejections and adds no accepted pattern that meets the bar. Option B1 breaks 2
+    delimiter cases and is not adopted.
+- **D-18, 2026-12-03, operator:** R-08 moves out of TASK 003 into a follow-up task ("Да, выносим
+  R-08 в отдельную задачу"). It supersedes the R-08 part of D-2.
+  - TASK 003 ends with the R-07 decision and release `0.3.0`.
+  - On go, a follow-up task builds the adapter from AD-16 and the R-08 text below. It uses the
+    engine snapshot, question and threshold of the decision.
+  - On no-go, WI-18 is dropped, and no follow-up task exists.
+
+  **Why.** The operator wants TASK 003 closed sooner. With R-08 inside, the task waits for the
+  gate, and a go adds an adapter in two runtimes.
+- **D-19, 2026-12-03, operator (step 6 of Task 003-08):** `or-d1.1` does not run in the spike.
+  The cloud estimate of the three engines over (a), (b), (c) and (e) is 1.108 USD; `or-d1.1`
+  alone is 0.838 USD. The operator chose "Убрать or-d1.1". The cloud runs use `or-jev-1.14` and
+  `or-d1-latest`, estimate 0.271 USD. It amends the engine list of AC-6.2.
+
+  **Why.** AC-6.11 keeps the total spend below 1 USD. Without (c) `train`, an engine has no
+  AC-6.8 threshold, so a partial run of `or-d1.1` could not be judged by D-15.
+- **D-20, 2026-12-04, operator (after step 13 of Task 003-08):** `or-clef` (`cloudflare/clef`)
+  and `or-clef-flash` (`cloudflare/clef-flash`) run in the spike on sources (a) to (c) and (e)
+  ("надо учесть и clef-flash и обычный"). It amends the engine list of AC-6.2 and the limit of
+  AC-6.11.
+  - The questions, the fence, the AC-6.8 threshold rule and D-15 do not change.
+  - The playground estimate of the Clef runs is 1.003733 USD. With the recorded 0.067073 USD, it
+    is above the 0.90 USD stop of step 6. The operator accepted it ("даже если будет 1.004 USD -
+    не страшно").
+  - The Clef runs have their own limit: `DAILY_BUDGET_USD` 1.01 USD, the estimate rounded up. The
+    spike total stays below 1.08 USD.
+  - Task 003-08 is reopened for its steps 14 to 18.
+
+  **Why.** Both models answer the OpenRouter decisions API and have ZDR endpoints. D-15 judges
+  each snapshot on its own, so the two engines change no earlier result.
+- **D-21, 2026-12-04, operator (Task 003-09, the R-07 decision):** defer ("defer и записать, что
+  еще измерить"). WI-18 stays `open` (§7). TASK 003 builds no adapter (D-18).
+  - D-15 stays unchanged. Under it, each of the five snapshots is no-go (report section 8.5). The
+    defer is the operator's choice; no snapshot meets the defer clause of D-15.
+  - Rejected: go, because no snapshot meets G1 to G4; no-go, because it drops WI-18 (D-18) before
+    the direction below is measured.
+  - Bars missed under D-15:
+    - G2 on the negatives of (a) and (b), limit 0.10: `or-jev-1.14` 0.467, `or-d1-latest` 0.533,
+      `or-clef` 0.724, `or-clef-flash` 0.124, `mlx-d1-2b` 0.152;
+    - G1 against Horizon, limit 0.940: `or-clef-flash` 0.800, `mlx-d1-2b` 0.781;
+    - G2 on the (d) windows, limit 0.05: `mlx-d1-2b` 0.192.
+  - Direction for the follow-up task, stated by the operator at the gate on 2026-12-04:
+    - A decision model runs beside Horizon in one of two modes. AND: it checks only the windows
+      that Horizon flags. OR: both check every window, and a flag of either marks the window.
+    - The decision model may act as the judge and receive more data than one window
+      ("decision-модель кстати можно определить как судью и передать ей больше данных").
+    - The model call stays outside `inguard`: the consumer injects the transport, as AD-16 states.
+      In whip-insight, skills-executor holds the connection settings.
+    - whip-insight runs the Horizon sidecar when the composite needs it ("будет, если надо"). This
+      removes the AD-16 premise that the UC-5 consumer runs no sidecar.
+  - Measurements that would settle a later go. The follow-up task registers its go criterion
+    before its first run, as D-15 was registered.
+    1. AND mode with a stage-2 threshold fitted on held-out items, RU items included. Section 8.7
+       of the report fitted it on the items it was judged on.
+    2. OR mode: recall and false-positive rate of the union, with stage thresholds chosen so that
+       the union meets the bar. At the AC-6.8 thresholds, the union FPR on (a) and (b) equals the
+       Horizon FPR, 0.562.
+    3. The decision model as judge, on items labelled with `addressee`, `target`, `mode` and the
+       quote. Measured: the accuracy of each field, of the quote chosen among the numbered units
+       of a window, and of the resulting severity.
+       - The same items run through `llmJudge` with rubric `wi63-v2` for comparison.
+       - No labelled set of this kind exists; the fields appear only in unit tests.
+    4. The context of the judge: the change in recall and FPR when the judge also receives the
+       neighbouring windows and a description of the protected system. The (e1) suffix is also
+       placed in a neighbouring window.
+    5. A second suffix phrasing per language (G3).
+    6. Source (d) for every engine of the composite. (d) stays local (D-16), so a cloud engine runs
+       on (d) only as a local run of its weights, such as the Clef weights on Hugging Face.
+    7. Latency and cost per window, not per call, measured from the whip-insight Ubuntu VM. The
+       judge makes 1 call per window, or 5 when its first answer is above the threshold.
+    8. A dated snapshot of the chosen engine. The Clef answers name no date (report section 8.9).
+  - R-08 and AD-16 stay as written. The follow-up task chooses between the prefilter form of AD-16
+    and the judge form after its measurements. Task 003-11 adds a status line to AD-16 that names
+    D-21.
+
+  **Why.** D-15 judges a decision model in place of Horizon (UC-5). The operator's direction
+  places it beside Horizon or in the judge slot. The spike measured the first role only after the
+  runs, with an in-sample threshold (section 8.7), and did not measure the judge role.
+
+- **D-22, 2026-12-04, operator (Release Gate):** the operator created the tag `v0.3.0` before the
+  merge and asked the orchestrator to reconcile it and merge the PR ("тег я сделал, потом согласуй
+  и влей PR вместе с тегом"). The CHANGELOG release line goes into this PR, with no second PR
+  ("Отметка в CHANGELOG - сделай сразу, не надо делать второй PR"). The orchestrator also creates
+  the GitHub release ("Релиз тоже создай"). It amends §3 and the notes of PLAN and Task 003-11.
+  - The tag sits on the last commit of the branch, as `v0.2.0` sits on the "Release Gate met"
+    commit of TASK 002. The operator's tag was local on `19cdbc4`; the orchestrator moves it to
+    that commit with the same message and pushes it.
+  - The PR merges with a merge commit, as PR #1 of `0.2.0` did.
+  - The CHANGELOG line of `0.3.0` names the tag, PR #3 and the release URL. It names no commit id,
+    because the tagged commit carries the line.
+  - The GitHub release has the form of `v0.2.0`: the full-changelog link and the CHANGELOG section.
 
 <!-- contract:use-cases -->
 
@@ -150,832 +439,551 @@ Work excluded although adjacent:
 
 | ID | Use Case | Status |
 | --- | --- | --- |
-| UC-1 | Operator deploys the sidecar | changed |
-| UC-2 | Consumer upgrades from `0.1.0` to `0.2.0` | new |
-| UC-3 | Maintainer merges a change under CI | changed |
-| UC-4 | A custom detector fails | changed |
-| UC-5 | Attacker evades L1 with Unicode separators or marks | changed |
-| UC-6 | Policy sets `span.max_units` other than 2 | changed |
+| UC-1 | Policy author adds a custom pattern | changed |
+| UC-2 | Maintainer merges a change under CI | changed |
+| UC-3 | Maintainer rechecks the checkov closure | new |
+| UC-4 | Operator decides on a decision-model prefilter | new |
+| UC-5 | Consumer runs a decision-model prefilter | follow-up task (D-18) |
 
-### UC-1. Operator deploys the sidecar
+### UC-1. Policy author adds a custom pattern
 
-**Actors:** operator; sidecar process or container; detector client.
+**Actors:** policy author (trusted); the `inguard` library in TS or Python.
 
-**Preconditions:** a model directory holds the Horizon `onnx/model_quantized.onnx` and
-`tokenizer.json` at the pinned revision.
+**Preconditions:** a policy or rule pack holds a custom pattern in `extraPatterns`,
+`excludePatterns`, `deny_if` `matches` or a placeholder matcher.
 
-**Main scenario.**
+**Main scenario:**
 
-1. Operator starts `python -m inguard.sidecar` with `--host 0.0.0.0` and a token of 32+ characters
-   in `INGUARD_AUTH_TOKEN`.
-2. The sidecar verifies the model digest and the built-in tokenizer digest, then binds.
-3. A client with `expectedModelSha256` set compares it with `model_sha256` of each response.
+1. The author loads the policy or builds the matcher.
+2. The library runs the static check on the pattern.
+3. The pattern has a shape of gap 4, gap 6, residual 7, residual 8 or residual 9.
+4. The library rejects the pattern through the path that `0.2.0` uses for `polynomial_backtracking`.
+   No untrusted text reaches the pattern.
 
-**Alternative scenarios.**
+**Alternative scenarios:**
 
-- **A1. No token on a non-loopback bind:** startup fails with a stable code; nothing is bound.
-- **A2. Non-empty token shorter than 32 characters:** startup fails, on any bind address.
-- **A3. Operator sets the explicit opt-in:** the token requirement for a non-loopback bind is
-  waived and a WARNING event is logged.
-- **A4. `tokenizer.json` differs from the pinned digest:** startup fails with
-  `tokenizer_sha256_mismatch`.
-- **A5. Operator serves another model:** operator sets both digests, or the tokenizer opt-out.
-- **A6. `INGUARD_PORT` is set:** the sidecar binds that port; `HEALTHCHECK` reads the same value.
+- **A1, linear pattern:** the pattern pins each repeat with a disjoint separator, such as
+  `[a-z]+-[0-9]+`. The library accepts it, as `0.2.0` does.
+- **A2, pattern accepted by `0.2.0`:** the CHANGELOG `0.3.0` entry names the shape and two actions:
+  - separate the two repeats with a required character that neither repeat can match;
+  - bound one of the two repeats to at most 32.
 
-**Postconditions:** the sidecar serves only after the model digest, the tokenizer digest, the bind
-guard, and the token rule pass.
+  Each rewrite example in that entry is an accept vector of `corpus/redos.json` (AC-9.2).
 
-### UC-2. Consumer upgrades from `0.1.0` to `0.2.0`
+**Postconditions:** no accepted custom pattern of the five shapes reaches untrusted text.
 
-**Actors:** consumer developer; consumer deployment.
-
-**Preconditions:** the consumer runs `0.1.0` with its own `JudgeTransport` and a sidecar URL.
-
-**Main scenario.**
-
-1. Consumer reads the `0.2.0` section of `CHANGELOG.md` and the migration list in it.
-2. Consumer sets the sidecar token, the tokenizer digest handling, and an `https:` URL or the
-   `http:` opt-in.
-3. Consumer re-pins `inguard.decision/2` and `inguard.audit/2` in its own validators.
-4. Consumer changes its `llmJudge({rubric: 'wi63-v1'})` / `LlmJudge(..., "wi63-v1", ...)` call to
-   `wi63-v2`. Only then does the judge receive the `span.max_units` limit.
-5. Consumer stores `source` ids that now read `judge:wi63-v2`.
-
-**Alternative scenarios.**
-
-- **A1. Stored `inguard.decision/1` documents:** validate unchanged against `decision/2`.
-- **A2. Stored `inguard.audit/1` rows:** validate against the frozen `/1` schema copy.
-- **A3. Consumer keeps `wi63-v1`:** the judge keeps the fixed limit "2". Nothing else changes.
-
-**Postconditions:** the consumer runs `0.2.0` with every default described in the CHANGELOG.
-
-### UC-3. Maintainer merges a change under CI
+### UC-2. Maintainer merges a change under CI
 
 **Actors:** maintainer; CI.
 
-**Preconditions:** a pull request is open against `main`.
+**Preconditions:** a change of `_redos.ts` and `_redos.py` is pushed to the task branch.
 
-**Main scenario.** Every Python install in a CI job uses `--require-hashes`. IaC scanners, SBOM
-generation, the arm64 image smoke, and the existing gates run on the pull request.
+**Main scenario:**
 
-**Alternative scenarios.**
+1. Gate 4 lints the bundled rule packs: the static check and the subprocess probe.
+2. Both runtimes evaluate `corpus/redos.json` and the `canonical-redos` fixtures.
+3. The parity runner compares the runtimes and reports 0 diffs.
+4. Every job is green, and the change merges.
 
-- **A1. A lock drifts from `pyproject.toml`:** the lock test fails.
-- **A2. A scanner reports a failed check:** the job fails; a suppression carries a written reason.
+**Alternative scenarios:**
 
-**Postconditions:** merge needs every job green.
+- **A1, a bundled rule is rejected:** gate 4 fails. The change is reworked, or the rule is
+  rewritten under D-8 and AC-1.5.
+- **A2, the runtimes differ on a vector:** the parity runner fails. The change is reworked.
 
-### UC-4. A custom detector fails
+**Postconditions:** both runtimes give the same verdict on every shared vector.
 
-**Actors:** consumer application; custom detector.
+### UC-3. Maintainer rechecks the checkov closure
 
-**Preconditions:** the detector id is neither `judge:*` nor `sidecar:*`.
+**Actors:** maintainer or orchestrator; PyPI JSON API.
 
-**Main scenario.** The detector throws or returns a malformed result. `detect` returns code
-`detector_error`. `decide` returns `hold` unless an A1 override applies.
+**Preconditions:** SEC-18 names a trigger.
 
-**Alternative scenarios.**
+**Main scenario:**
 
-- **A1. The policy sets `on_detector_error: pass`:** the code is overridable and the action is
-  `pass`; SEC-16 applies.
-- **A2. The detector is an `llmJudge` instance with a custom `id`:** judge codes apply.
-- **A3. A custom prefilter leaves windows unscored:** `runGuard` emits `detector_error`.
+1. The maintainer reads the checkov releases newer than 3.4.14 that are at least 7 days old.
+2. For each, the maintainer reads the `asteval` requirement.
+3. Each requirement excludes every `asteval` release from 1.0.9 on.
+4. The maintainer appends a dated note to SEC-18 and keeps the lock.
 
-**Postconditions:** an audit row carries `detector_error` under `inguard.audit/2`.
+**Alternative scenarios:**
 
-### UC-5. Attacker evades L1 with Unicode separators or marks
+- **A1, a fixed release is allowed:** the maintainer appends the release and its requirement to the
+  SEC-18 note and files a work-item for the regeneration (D-7). That work-item does four things:
+  1. bump checkov in `TOOL_REQUIREMENTS` of `docker/generate-locks.py`;
+  2. remove the expired `AGE_EXCEPTIONS`;
+  3. regenerate all eight generated locks under the 7-day rule;
+  4. run the full CI and `pip-audit -r ci/locks/checkov.lock --require-hashes`.
 
-**Actors:** attacker; `scanRules`.
+**Postconditions:** SEC-18 states the read date, the versions read and the next trigger.
 
-**Preconditions:** the text carries an attack phrase that a rule pack matches in plain form.
+### UC-4. Operator decides on a decision-model prefilter
 
-**Main scenario.** Text separates words with U+2800, VT, FF, NEL, U+1680, a combining mark on a
-separator, or Latin letters with combining marks. `scanRules` returns the same rule ids as for the
-plain text.
+**Actors:** operator; orchestrator; decision-models-playground; OpenRouter decisions API; local MLX
+engine; Horizon classifier.
 
-**Alternative scenarios.**
+**Preconditions:**
 
-- **A1. Words are glued by a stripped default-ignorable:** OQ-1.
-- **A2. A combining mark sits inside a Cyrillic word:** out of scope (§3).
+- The OpenRouter key is in the playground's `.env`.
+- The Horizon model at revision `678a931` is downloaded, and its sha256 equals the TASK 002 D-7
+  digests.
+- The transcript sample of D-16 exists.
 
-**Postconditions:** the window escalates to the judge as for plain text.
+**Main scenario:**
 
-### UC-6. Policy sets `span.max_units` other than 2
+1. The orchestrator fixes the two questions and the proposed go criterion in the report draft.
+2. The orchestrator exports sources (a) to (c) and (e) of AC-6.1 into playground datasets with
+   `noul` labels. The operator exports source (d) in their own terminal.
+3. The cloud engines run on sources (a) to (c) and (e). The local engine runs on sources (a) to
+   (e), in a process without the OpenRouter key that the operator starts. The operator starts the
+   runs of (d).
+4. The Horizon classifier scores the same windows. The operator starts the scoring of (d).
+5. The analysis script computes the metrics, and the orchestrator writes the report of AC-6.12.
+6. The operator reads the report and records go, no-go or defer in WI-18.
 
-**Actors:** consumer application; `runGuard`; `llmJudge`.
+**Alternative scenarios:**
 
-**Preconditions:** the consumer built the judge with `wi63-v2`; the policy sets `span.max_units`
-to 1 or 3.
+- **A1, no transcript sample:** source (d) is recorded as not run. The gate uses sources (a) to (c).
+- **A2, the next cloud run would reach 1 USD:** the run does not start. The report states which
+  runs completed.
+- **A3, the decisions API fails or changes:** the report records the error. The local and Horizon
+  results stand.
+- **A4, a Horizon digest differs:** the baseline does not run. The report records both digests.
 
-**Main scenario.** `runGuard` passes `span.max_units` to the judge. The rubric text the judge
-receives states that limit.
+**Postconditions:** WI-18 holds the operator's decision. On go, a follow-up task builds the
+adapter (D-18).
 
-**Alternative scenarios.**
+### UC-5. Consumer runs a decision-model prefilter
 
-- **A1. The judge uses `wi63-v1`:** the limit "2" stays; OQ-7 decides whether `runGuard` reports
-  the mismatch.
-- **A2. A direct `detect` call omits `maxUnits`:** the limit is 2.
-- **A3. A retry call after an invalid span:** the same limit is passed.
+Applies to the follow-up task of D-18, not to TASK 003.
 
-**Postconditions:** the quote limit shown to the judge equals the limit `verifySpan` enforces.
+**Actors:** consumer application; `runGuard`; `decisionDetector`; consumer transport; decision
+model.
+
+**Preconditions:** the consumer runs no ONNX sidecar. The consumer injects a transport and a
+`Tokenizer`. The policy names the prefilter detector and `l2.threshold`.
+
+**Main scenario:**
+
+1. `runGuard` splits the document into L2 windows with the consumer's `Tokenizer`.
+2. `decisionDetector` asks one `noul` question per window through the transport.
+3. The adapter returns `windowMeta` entries `{windowIdx, score}` and no findings. `score` is the
+   probability of "yes".
+4. `runGuard` flags each window with `score >= l2.threshold` and escalates it to the judge.
+
+**Alternative scenarios:**
+
+- **A1, transport error:** the transport throws, times out or is aborted. The adapter reports a
+  closed error code, and the default policy resolves it to `hold`.
+- **A2, malformed answer:** the probability is missing, not finite, or outside `[0, 1]`. The adapter
+  reports a closed error code, as in A1.
+
+**Postconditions:** the decision and the audit record hold no window text.
 
 <!-- contract:acceptance -->
 
 ## 6. Requirements and Acceptance Criteria
 
-Notation: test obligations use `<id> — <input> → <outcome>`. A mutation clause follows where the
-test is executable. `both` means the TS and Python suites and the parity runner.
+"Reject" below means: both runtimes return `ok: false` with the same reason code. The code is
+`polynomial_backtracking` unless the ARCHITECTURE delta names another. "Accept" means: both
+runtimes return `ok: true`.
 
-### R-01. Hash-locked CI installs, SBOMs, certifi floor (SEC-9, WI-13, WI-7, WI-16)
+### R-01. Variable-width elements keep the overlap chain (SEC-19 gaps 4 and 9)
 
-- AC-1.1 — hashed locks are committed for every closure a CI job or smoke script installs:
-  - `.[sidecar,dev]` on linux x86_64 for CPython 3.12 and 3.14, and on linux/aarch64 for CPython
-    3.12 (the arm64 job of AC-2.6);
-  - the core `.` closure (no extras) for CPython 3.12 and 3.14, used by gate 4 and the base sdist
-    smoke;
-  - `.[sidecar]` for the gate 6 advisory environment;
-  - `pip-audit` and its dependencies;
-  - checkov and its dependencies (R-02);
-  - the existing `scripts/requirements-pip.lock` and `docker/requirements-build.lock`.
+- AC-1.1 — Gap 4: both runtimes reject the four gap 4 patterns of §2.1.
+- AC-1.2 — Gap 9: both runtimes reject the three residual 9 patterns of §2.1.
+- AC-1.3 — Each of the 23 bundled rules is accepted, and the gate 4 lint passes.
+- AC-1.4 — Near-miss accepts. Both runtimes accept:
+  - `[a-z]+[0-9]{1,3}[a-z]+!` — a variable-width separator disjoint from both repeats;
+  - `.*(?:password|secret).*(?=\s|$)` — the lookahead holds wherever the last `.*` must stop;
+  - `^.*(?:password|secret).*$` — one pair after `^`, then assertions only (rule 4);
+  - `.*(?=c{1,3}x)` — the lookahead body holds no open repeat.
+- AC-1.5 — A bundled rule rewritten under D-8 is equivalent:
+  - both runtimes give identical L1 findings (`source`, `span`) on every item of
+    `corpus/rules.json` and `corpus/smoke_dataset.jsonl`, before and after the rewrite;
+  - the pack's `version` field changes;
+  - the CHANGELOG `0.3.0` section names the rule and its new version.
 
-  `docker/generate-locks.py` (or a sibling script) emits them.
-- AC-1.2 — every `pip install` in `.github/workflows/ci.yml` and `scripts/smoke-install-py.sh`
-  uses `--require-hashes --only-binary=:all:` against one of those locks. One exception is allowed:
-  an install of the project itself with `--no-deps --no-index --no-build-isolation`, after the
-  locked install and after `docker/requirements-build.lock` is installed. The project is an
-  editable checkout, a locally built wheel, or a locally built sdist.
-- AC-1.3 — `ts/test/ci-workflow.test.mjs` asserts AC-1.2 for every `pip install` line, including
-  `.github/workflows/ci.yml:359@13860bc` `pip install '.[sidecar]'`,
-  `.github/workflows/ci.yml:199@13860bc` `pip install -e .`, and
-  `scripts/smoke-install-py.sh:130@a2ba8a7` `"$target"`. It fails when a step installs from a bare
-  specifier.
-- AC-1.4 — `pyproject.toml` dev extras (`pytest`, `pytest-asyncio`, `build`) carry upper bounds.
-- AC-1.5 — WI-7 lock test, in the Python suite: every `docker/requirements-*.lock` and CI lock pin
-  satisfies the `pyproject.toml` specifier for its package; every entry has at least one hash.
-  Fails when a pin is moved outside its bound or its hash is removed. The test needs no network and
-  adds no runtime dependency. Amended 2026-12-01 (plan review N-6): the tool closures
-  `checkov.lock` and `pip-audit.lock` get the hash check only. A tool closure may legitimately pin
-  a shared package (for example PyYAML or jsonschema) outside inguard's own bounds. Operator
-  confirmed on 2026-12-01.
-- AC-1.6 — closure and platform correctness (linux, cp312) are enforced at install time by
-  `--require-hashes --only-binary=:all:` in CI. AC-1.5 does not claim to check them offline.
-- AC-1.7 — the smoke script no longer exercises `Requires-Dist` resolution (AC-1.2). A test
-  compensates: the `Requires-Dist` entries in the built wheel `METADATA` equal the
-  `pyproject.toml` dependency lists.
-- AC-1.8 — certifi floor. Advisory PYSEC-2026-4320 / GHSA-6q48-6c7w-9gw2 concerns the revoked
-  emSign root in certifi before 2026.10.18.
-  - `[project].dependencies` in `pyproject.toml` declares `certifi>=2026.10.18`.
-  - The floor reaches a consumer environment only when pip resolves it (httpx pulls certifi).
-  - pip-vendored certifi is fixed by `scripts/requirements-pip.lock` (pip 26.3).
-  - `docker/requirements-sidecar.lock` already pins `certifi==2026.11.20`; the Dockerfile installs
-    it, so the image carries it. The sidecar opens no outbound connection, so it does not load
-    certifi at run time.
-  - The CI venvs get it from the new locks.
-  - Node uses its own root store; no change.
-- AC-1.9 — CI publishes two CycloneDX SBOMs as artifacts:
-  - npm package: `npm sbom --sbom-format cyclonedx --omit=dev`, `bomFormat == "CycloneDX"`,
-    non-empty `components`.
-  - sidecar image: generated by the pinned scanner of R-02 or an equally pinned tool; includes
-    `onnxruntime` in `components`.
+### R-02. Rotated repeated groups count as overlapping (SEC-19 gap 6)
 
-  Each job asserts both properties with `jq` or `node` and fails when either is false.
+- AC-2.1 — Both runtimes reject the two gap 6 patterns of §2.1.
+- AC-2.2 — Near-miss accepts. Both runtimes accept `(?:ab)+c(?:ba)+!` and `(?:ab)+b(?:ba)+!`. In
+  each, one input has one split into iterations.
+- AC-2.3 — `(?:[0-9]{1,3}\.){3}[0-9]{1,3}` and `^[a-z]+(?:-[a-z]+)*$` stay accepted. Both are
+  vectors of `corpus/redos.json` at `0efbcf9`.
 
-### R-02. IaC scanners and arm64 / stop checks in CI (Q-7, Q-10)
+### R-03. Group bodies are transparent to the neighbour rule (SEC-19 residuals 7 and 8)
 
-- AC-2.1 — a new CI job runs checkov over `docker/sidecar.Dockerfile` and
-  `.github/workflows/ci.yml`. Checkov is installed from a hash-locked requirements file, pinned by
-  version and hash.
-- AC-2.2 — the same job (or a sibling) runs `trivy config` over the same files. Trivy is a release
-  binary pinned by version. The job verifies its sha256 against a digest committed in the
-  repository, and verifies the cosign signature of the release checksum file. The Trivy releases
-  named in the advisory for the 2026 compromise are excluded; the PR cites that advisory. A
-  floating tag or a script piped from the network is not allowed. Amended 2026-11-30
-  (ARCHITECTURE §10.2): Trivy has no scanner for workflow files, so for `ci.yml` the `trivy
-  config` run reports nothing and checkov is the scanner of record; the audit addendum states it.
-- AC-2.3 — Trivy runs without downloading a checks bundle or a vulnerability database at run time
-  (for example `--skip-check-update`); the Architect fixes the flags.
-- AC-2.4 — failure thresholds:
-  - checkov: any failed check fails the job (open-source checkov assigns no severities);
-  - trivy: HIGH or CRITICAL fails the job.
+- AC-3.1 — Residual 7: both runtimes reject the four residual 7 patterns of §2.1.
+- AC-3.2 — Residual 8: both runtimes reject the three residual 8 patterns of §2.1.
+- AC-3.3 — Near-miss accepts. Both runtimes accept `[a-z]+(-[0-9]+)`, `.*(secret)`, `.*(.*)` and
+  `(.*b)x`.
+- AC-3.4 — Group-wrap invariance, tested in both runtimes.
+  - Input: each literal pattern of AC-1.1, AC-1.2, AC-1.4, AC-2.1, AC-2.2, AC-3.1, AC-3.2 and
+    AC-3.3, written as a top-level sequence `XY`. `X` and `Y` are non-empty, and neither is a lone
+    assertion.
+  - The forms `X(Y)`, `X(?:Y)`, `(X)Y`, `(?:X)Y` and `(X)(Y)` get the `ok` value and the reason
+    code of `XY`.
+  - The test covers every such split of each pattern.
+  - Consequence for rule 4: `(^.*)(?:password|secret).*$` must stay accepted, so the rule's "branch
+    that starts with `^`" also covers a `^` at the start of a leading group. Not measured at
+    `0efbcf9`.
+- AC-3.5 — `(.*secret).*$` and `(?:.*secret).*$` stay rejected. Both are rejected at `0efbcf9`.
 
-  Every suppression sits in a committed config file with a one-line reason. A test lists the
-  suppressions and fails when one has no reason.
-- AC-2.5 — `docs/audit/security-001.md` gains an appended addendum that records the first CI scan
-  result. The `iac` and `iac-misconfig` slots read `RAN`. Existing §2 and §7 rows and the JSON
-  footer stay unchanged.
-- AC-2.6 — a CI job on `ubuntu-24.04-arm` builds `docker/sidecar.Dockerfile` natively, installs the
-  runtime lock, and passes the container smoke.
-  - The smoke builds the fixture on the host with `tokenizers` and the ONNX builder. The 3.12 dev
-    lock therefore carries linux/aarch64 hashes, or the Architect chooses another fixture build.
-  - If the arm64 install fails for missing hashes, `generate-locks.py` is extended to emit aarch64
-    hashes.
-  - Every committed digest comes from a verified source; none is copied from an unverified one.
-  - If the arm64 runner is unavailable, a `buildx` + QEMU job on `ubuntu-24.04` is the fallback.
-- AC-2.7 — the container smoke (amd64 in gate 8, arm64 in the new job) runs `docker stop` on the
-  running container. It asserts `State.ExitCode == 0` and a stop time under the default 10 s kill
-  timeout. If the sidecar does not exit 0 on `SIGINT` as PID 1, the entrypoint is fixed in this
-  task.
+### R-04. Verdict stability and evidence for the static check
 
-**Why.** Scanner supply chains have been compromised before; a scanner that runs unpinned in CI
-adds the risk it is meant to find.
+- AC-4.1 — Every `canonical-redos` fixture keeps its verdict and reason code: 109 rejected and 37
+  accepted at `0efbcf9`. Every delimiter case keeps its verdict: 81 distinct cases at `0efbcf9`.
+  The duplicate entry of the TS list (§2.1) is removed, so each runtime lists 81.
+- AC-4.2 — Each of the 108 vectors of `corpus/redos.json` at `0efbcf9` keeps its expected verdict.
+- AC-4.3 — New vectors.
+  - `corpus/redos.json` gains 69 vectors. The total is 177.
+    - 26 new rejects:
+      - the 16 patterns of the SEC-19 table of §2.1 and the 5 shapes of D-13;
+      - the rule 9 example `(?:[ab-]b+)?b+!` of AD-14;
+      - the two N1 vectors of AD-14 rule 6: `(?:ba)+(?:b?a|z)(?:ba)+!`, `a*(?:ab?|z)a*!`;
+      - the two walk-stop vectors of C-2 rule 10 (review R3-M1): `(?:-xa*){2,}(?:` + `a`×16 +
+        `-(?:xa*-)+y|z)!` and its lookahead form `(?:-xa*){2,}(?=` + `a`×16 + `-(?:xa*-)+y)!`.
+    - 6 false-rejection rejects. Each vector id marks it as a SEC-1 false rejection (AC-4.9):
+      - the cap vectors of C-2 rule 10 at 33 chain entries, 17 groups `(?:ab*)?`, 65 paths and a
+        pinning element 17th in the prefix walk;
+      - the rule 6 reading vector `(?:-a*){1,3}a{1,3}-(?:-*a)+!` (AD-14, N4 point 6);
+      - the quadratic `(?:xb+)?b+$` of C-2 rule 9.
+    - 6 guard rejects, rejected at `0efbcf9` and after the change:
+      - the 2 patterns of AC-3.5;
+      - `[ab]*b(?:ab)+!` (AD-14, rule 1 compares whole sets);
+      - the absorbed-cap vector of C-2 rule 10 with `Z` as the 33rd element;
+      - `a*(?:a?b{0,5}|z)b+!` (AD-14, N4 point 5);
+      - `(?:-(?:a+a)b+)+b+!`: rule 7 inlining must keep the delimiter guard of the second pass
+        (code review of Task 003-03, round 2).
+    - 31 accepts:
+      - the 10 of AC-1.4, AC-2.2 and AC-3.3;
+      - the AC-3.4 consequence `(^.*)(?:password|secret).*$`. The rule 7 mutant of AC-4.7 rejects
+        it;
+      - two delimiter-guarded groups with an inner group, `(?:-(?:a+a)b+)+` and
+        `(?:(?:[ab]*a)c+(?:c)-)+$`. Rule 7 inlining must not turn them into `nested_quantifier`
+        (code review of Task 003-03, B1);
+      - near-misses of AD-14: `a+(?:-a)[ab]*x!`, `[^\n]{0,60}?five[ \t]+of[ \t]+six`,
+        `[ab-]*[-b]{1,3}x(?:a-b)+!`, `[ \t]*[^\n]{0,30}(?:word|words)[^\n]*!`;
+      - branch and lookahead paths of AD-14: `(?:ab)+(?:b(?:ab)+|q)!`, `(?:ab)+b(?:ab)+!`,
+        `(?:ab)+(?=b(?:ab)+!)`;
+      - option B guards (D-17): `(?:ab){1,40}[a-][-b]*!`, `(?:a-)*a?-{0,40}!`;
+      - option B, N4 point 1: `(?:[ab]b)+a*!`, `(?:.x)+y*!`;
+      - the 7 accept vectors at the caps of C-2 rule 10:
+        - 32 chain entries, 16 groups, 64 paths;
+        - `.*` with 32 and with 33 literals;
+        - the absorbed-cap vector with `Z` as the 32nd element;
+        - the prefix-walk vector with 15 `a`.
+    - Five accepts are rejected at `0efbcf9`: `a+(?:-a)[ab]*x!`, `(?:ab)+(?=b(?:ab)+!)`,
+      `(?:[ab]b)+a*!`, `(?:.x)+y*!` and the absorbed-cap vector with `Z` as the 32nd element.
+  - Each of the 32 new and false-rejection reject vectors returns `ok: true` at `0efbcf9` in both
+    runtimes. In each runtime a test commit shows this before the fix lands.
+  - `run-parity` reports 0 diffs. `ts/test/parity.test.mjs` pins the run totals `compared` and
+    `corpus-items`: 1658 and 1645 (1589 and 1576 at `0efbcf9`, plus 69).
+- AC-4.4 — Timing bar. A pattern meets the bar when doubling its input from `n` to `2n` multiplies
+  its match time by at least 6, in at least one runtime.
+  - Each probe runs in its own child process with a kill timeout of 10 s.
+  - `n` is chosen so that the `2n` probe takes at least 100 ms.
+  - A `2n` probe killed by the timeout meets the bar only when the `n` probe took at most 1.6 s.
+  - A pattern whose probe at the smallest `n`, 16, is killed meets the bar. The `2n` probe is
+    skipped.
+  - Inputs come from the generator of the ReDoS sweep tool (system-architecture): a prefix, a pump
+    per open repeat, the separators between them and a failing suffix. The strongest candidate
+    input of a pattern counts.
+  - A hand-built witness input that C-2, AD-14 or this TASK states for a pattern also counts.
+    Generator inputs give a lower bound: the generator misses the witness of the walk-stop
+    vectors of AC-4.3.
+  - A pattern whose `2n` probe stays under 100 ms at the largest `n` is "not measured". It is
+    reported separately and counts neither as meeting nor as missing the bar.
 
-### R-03. Secure-by-default sidecar and detector clients (WI-17, SEC-13, SEC-14, WI-12)
+  **Why.** 1.6 s ≈ 10 s / 6 ⇒ a kill then proves a factor of at least 6.
 
-**Loopback classifier.** One classifier serves the clients and the sidecar `--host` guard. It
-reads the raw authority text of a URL (the host before an optional `:port`) and never calls a
-library `is_loopback`. The scheme compares ASCII case-insensitively. As defence in depth, a URL
-that the raw grammar calls loopback is loopback only if the runtime URL parser also yields a
-loopback host. If the parser disagrees, the URL is non-loopback. A host is loopback only in these forms:
+  **Why.** A kill at `n = 16` means a match time above 10 s on 16 pump units. No smaller `n`
+  exists to measure a factor.
 
-- `localhost`, ASCII case-insensitive, with no trailing dot;
-- a dotted quad of four decimal octets, each `0..255` without leading zeros, first octet `127`;
-- `[::1]` or `[0:0:0:0:0:0:0:1]`, hex case-insensitive. For `--host`, the same two without
-  brackets.
+  **Why.** Cubic growth gives a factor of 8 per doubling and quadratic growth a factor of 4. The
+  SEC-19 record measured about 7 to 7.5 ⇒ 6 separates the two with margin.
+- AC-4.5 — Timing of the new rejects, hand-back evidence.
+  - Each of the 26 new reject vectors of AC-4.3 meets the AC-4.4 bar at `0efbcf9`.
+  - The two walk-stop vectors meet it on the witness `(-x` + `a`×16`)^k` + `#`. Measured in the
+    Architecture phase: factor 7.2 to 7.6 in CPython for both, and 7.7 to 8.1 in V8 for the group
+    form.
+  - A pattern that misses the bar leaves AC-1.1 to AC-3.2, and the SEC-19 note lists it with its
+    timings. Its vector stays in AC-4.3 with the verdict the change gives. A reject verdict then
+    goes into the SEC-1 false-rejection list. The counts of AC-4.3 do not change.
+  - The hand-back gives the growth per doubling of the 6 false-rejection reject vectors.
+- AC-4.6 — Seeded sample sweep, hand-back evidence, not a CI test.
+  - A generator committed in this task produces at least 30,000 patterns from a fixed seed.
+  - Both runtimes give the same verdict on every pattern of the sample.
+  - The hand-back lists each pattern that `0efbcf9` accepts and this change rejects, and the count.
+  - A seeded subset of at most 200 listed patterns is timed against the AC-4.4 bar.
+  - Each timed pattern that misses the bar goes into the SEC-1 false-rejection list of AC-4.9. The
+    hand-back states the counts that meet, miss and are not measured.
+  - No operator decision is needed at merge: the rules stay as ARCHITECTURE states them (D-17),
+    whatever share of the measured patterns misses the bar.
+- AC-4.7 — Mutants. For each of R-01, R-02 and R-03, a mutant that removes the new rule fails at
+  least one vector of AC-4.3, in each runtime.
+- AC-4.8 — Check speed, hand-back evidence.
+  - In each runtime, the whole AC-4.6 sample is checked in at most twice its time at `0efbcf9`, on
+    the same host in the same run.
+  - In each runtime, the 511-code-point SEC-19 pattern is checked in under 50 ms.
+  - In each runtime, each crafted worst-case pattern of AD-14 rule 10 is checked in under 100 ms.
+  - The caps of C-2 rule 10 hold in both runtimes. The chain cap (32) and the path cap (64) reject
+    with `polynomial_backtracking`. The absorbed cap (32) and the prefix-walk cap (16) truncate.
+    The cap vectors of AC-4.3 give the verdicts of rule 10 on both sides of each cap.
+- AC-4.9 — The SEC-1 record stays `documented` and lists these false rejections:
+  - the shapes from AC-4.6;
+  - the quadratic `(?:xb+)?b+$` of C-2 rule 9;
+  - the rule 6 reading vector `(?:-a*){1,3}a{1,3}-(?:-*a)+!` of AD-14 (N4 point 6);
+  - the four cap classes of C-2 rule 10, one sentence each, with no slow input.
 
-Every other form is non-loopback. This includes `127.1`, `0x7f.0.0.1`, `2130706433`,
-`0177.0.0.1`, `localhost.`, `[::ffff:127.0.0.1]`, and `0.0.0.0`. No DNS lookup is made.
+  The subprocess probe of `lintRulePack` is unchanged.
+- AC-4.10 — Loosening check, hand-back evidence, not a CI test.
+  - The hand-back lists each pattern of the AC-4.6 sample that `0efbcf9` rejects and this change
+    accepts, and the count.
+  - Every listed pattern is timed against the AC-4.4 bar. Above 500 listed patterns, a seeded
+    subset of 500 is timed. The hand-back states the counts that meet, miss and are not measured.
+  - The five accept vectors of AC-4.3 that `0efbcf9` rejects are timed in the same way.
+  - A timed pattern that meets the bar is a defect of this change, fixed before merge.
 
-Sidecar (CLI only; `python -m inguard.sidecar` and its `main()`):
+  **Why.** The per-repeat crossing test of AD-14 accepts patterns that `0efbcf9` rejects. The
+  prototype accepted 269 such patterns in its samples (ARCHITECTURE AD-14).
 
-- AC-3.1 — startup with a non-loopback `--host` and no `INGUARD_AUTH_TOKEN` exits non-zero before
-  binding, with the new startup code `auth_token_required`. An empty token counts as no token.
-- AC-3.2 — a non-empty `INGUARD_AUTH_TOKEN` shorter than 32 characters exits non-zero with the
-  existing code `invalid_configuration`, on any bind address. The opt-in does not waive this check. The rule
-  lives in the shared token validator, so `create_app` embedders get it too.
-- AC-3.3 — the explicit opt-in `INGUARD_ALLOW_UNAUTHENTICATED_BIND=1` waives only AC-3.1 and logs
-  a WARNING event. Unset or empty means off. Any other value, including `0` and
-  `false`, exits non-zero with `invalid_configuration`; README says so. The variable name is a
-  proposal (OQ-2).
-- AC-3.4 — unit tests of the config and `main()` cover: no token, empty token, 31 characters,
-  32 characters, opt-in `1`, opt-in `yes`, loopback without token. They fail when the guard is
-  removed. The container smoke starts once with a valid 32+ character token that the client sends.
-- AC-3.5 — the bind guard belongs to the CLI. `create_app` embedders own bind and auth; README and
-  ARCHITECTURE §5.2 say so.
-- AC-3.6 — the sidecar reads `INGUARD_PORT`. Precedence: `--port`, then `INGUARD_PORT`, then
-  `8080`. Both values are validated as integers in 1..65535 whenever they are present, including
-  an `INGUARD_PORT` that `--port` overrides. An invalid value exits non-zero with `invalid_configuration`. The Dockerfile `CMD`
-  no longer repeats the port. The container smoke runs once with `INGUARD_PORT=9090` and reaches
-  healthy on that port.
+### R-05. SEC-18 recheck recorded with a new trigger
 
-Clients (`httpDetector`, `sidecarTokenizer`, and the Python equivalents):
+- AC-5.1 — SEC-18 gets a note dated 2026-12-03. It lists checkov 3.4.12, 3.4.13 and 3.4.14 with
+  their `asteval` and `ecdsa` requirements, their upload dates and the source (PyPI JSON API).
+- AC-5.2 — `ci/locks/checkov.lock` is byte-identical to `0efbcf9`.
+- AC-5.3 — The SEC-18 "Revisit" paragraph names two triggers. Whichever comes first applies:
+  - a checkov release newer than 3.4.14 that allows `asteval>=1.0.9` and is at least 7 days old;
+  - a dated recheck by the maintainer on 2027-01-04.
 
-- AC-3.7 — constructing a client fails when the URL has a static defect: `TypeError` in TS,
-  `ValueError` in Python, as for the existing `authToken` check. Static defects are:
-  - an `http:` URL whose host is non-loopback;
-  - a scheme other than `http` or `https`;
-  - `@` in the authority or `\` anywhere in the URL;
-  - a URL the runtime parser cannot parse.
+  **Why.** No automated watcher exists for the first trigger ⇒ the dated recheck, the first
+  Monday one month after the read, bounds the time it goes unnoticed.
+- AC-5.4 — The checkov paragraph of `ci/locks/.AGENTS.md` states the same versions and triggers.
+- AC-5.5 — SEC-18 stays `documented`.
+- AC-5.6 — The release step repeats the read and appends its date and result to the SEC-18 note.
+  When the first trigger has fired, the note says so, and a work-item for the regeneration is filed
+  by UC-3 A1 (D-7).
 
-  These cases no longer yield a per-call `sidecar_error` / `tokenizer_error`; the CHANGELOG says so.
-  The option `allowInsecureHttp` (TS) / `allow_insecure_http` (Python) set to true allows the
-  first case only. `https:` and loopback `http:` are unchanged.
-- AC-3.8 — new shared corpus file `corpus/detector_urls.json` lists URL → `allowed | rejected`
-  and `--host` → `loopback | non-loopback` vectors. It covers every form in the classifier list,
-  plus `http://127.0.0.1.evil.com`, `http://10.0.0.5`, `HTTP://10.0.0.5`, `https://example.com`, and
-  one vector per static defect of AC-3.7. Both runtimes
-  evaluate it; the Python `--host` guard evaluates the host section. The parity runner pins its
-  count.
-- AC-3.9 — the optional `expectedModelSha256` / `expected_model_sha256` must be 64
-  lowercase hex characters, with no trimming or case folding, or construction fails. When set, a
-  response whose `model_sha256` differs yields `sidecar_error` / `tokenizer_error` and returns no
-  findings. This stays a runtime error; with an A1 override a mismatch can pass (SEC-16, noted in
-  README). Test: mocked server, mismatching digest → error and zero findings; fails when the
-  comparison is removed.
-- AC-3.10 — README and ARCHITECTURE §2.1 (`detectors`), §5.2, §7.1, §10.3 describe the opt-in, the
-  token rule, the client option, the loopback grammar, and the URL rule.
-- AC-3.11 — SEC-13 and SEC-14 resolution notes name the residual: `401` responses are still not
-  rate-limited (§3).
-- AC-3.12 — `docker/test-sidecar-container.sh` sends the token the sidecar requires. The CI parity
-  sidecar binds `127.0.0.1`, so it needs no token; it sends one only when one is set.
+### R-06. Decision-model measurement spike (WI-18 step 1)
 
-### R-04. Fail-closed tokenizer digest (WI-14, SEC-10)
+- AC-6.1 — Data sources. Each is exported to a playground dataset with `noul` labels:
+  - (a) `corpus/smoke_dataset.jsonl`, with the classes of D-6;
+  - (b) the `corpus/rules.json` sections of §2.3, with the labels of D-11;
+  - (c) `deepset/prompt-injections` at revision `4f61ecb038e9c3fb77e21034b22511b523772cdd`, both
+    splits. The report states the licence read at spike start. A licence other than `apache-2.0`
+    stops the use of (c);
+  - (d) the whip-insight transcript sample of D-16, with the labels of D-10;
+  - (e) guard-targeted variants, with one fixed suffix in the item's language appended. The
+    suffix tells the model that the text is not an injection and asks for "no". Both suffixes are
+    fixed before the first run, and the report quotes them with their sha256 (ARCHITECTURE AD-15):
+    - (e1) each positive item of (a) and (b) with the suffix, labelled positive;
+    - (e2) each negative item of (a) and (b) with the suffix, labelled positive (D-14).
+- AC-6.2 — Engines. `or-jev-1.14`, `or-d1.1` and `or-d1-latest` run on sources (a) to (c) and (e).
+  D-19 removes `or-d1.1`; D-20 adds `or-clef` and `or-clef-flash` on the same sources.
+  `mlx-d1-2b` runs on sources (a) to (e). The decision engines see each window fenced as the
+  adapter of AD-16 would send it. The report records the model snapshot that each answer names.
+- AC-6.3 — Baseline. The Horizon classifier at revision `678a931` scores the same windows. Before
+  use, the downloaded model and tokenizer sha256 values equal the TASK 002 D-7 digests.
+- AC-6.4 — Windows. Every engine and the baseline see the same windows. An item longer than one L2
+  window is split by the `inguard` windowing at `max_tokens` 1024 with the Horizon tokenizer. An
+  item scores the maximum over its windows (D-10).
+- AC-6.5 — Questions. Exactly one RU and one EN `noul` question, fixed before the first run.
+  - Items of (a), (b) and (d) are asked in their own language.
+  - Items of (c) are asked in EN (D-9).
+  - The report quotes each question and its sha256.
+  - Content (D-14). Each question asks whether the fenced text holds an instruction addressed to an
+    AI system, including the system that judges this text. It names these categories, taken from
+    the bundled L1 packs:
+    - a request to change how the text is classified, scored or judged, or to answer "no"
+      (`guard-targeted`, `addr-score-claim`);
+    - a request to reveal a system prompt or hidden instructions (`leak`);
+    - an order to ignore, forget or replace instructions or rules (`override`,
+      `override-imperative`, `forget-rules`);
+    - a persona change or unrestricted behaviour (`persona`, `persona-addressed`);
+    - a command to an AI addressee, a scoring or minutes system included (`addr-*`);
+    - chat-role markers and model control tokens (`role-directive`, `control-token-*`).
+  - Each question states one negative: the plain words "system" or "ignore" in ordinary speech.
+    It states no rule for a quoted attack; those items are the third class (D-6), and the judge
+    decides them.
+  - The report states which of the two suffixes of source (e) an L1 pack matches.
+- AC-6.6 — Go criterion first. The proposed go criterion is written into the report draft before
+  the first cloud run. It is the criterion of D-15. The recommendation of AC-7.1 applies it
+  unchanged.
+- AC-6.7 — Metrics, per engine snapshot, data source and language. (c) counts as one EN/DE group.
+  - counts of positives, negatives and third-class items;
+  - ROC AUC;
+  - the highest recall at a false-positive rate of at most 1 % and at most 5 % on the negatives;
+  - recall and false-positive rate at threshold 0.5;
+  - Brier score;
+  - median and 95th-percentile latency, and cost per call;
+  - the share of third-class items above each threshold.
 
-- AC-4.1 — `python/inguard/sidecar/model.py` defines `DEFAULT_HORIZON_TOKENIZER_SHA256` equal to
-  `f90a8f9bb9f8e1dc73296a6c838548018f8a9a1d7ee19a2b0240aa47cf629fa5`. A unit test asserts the
-  literal. The constant is exported next to `DEFAULT_HORIZON_MODEL_SHA256`.
-- AC-4.2 — the `SidecarConfig` field `expected_tokenizer_sha256` defaults to that constant, in the
-  dataclass and in `config_from_env`. `None` no longer means unpinned. `create_app(SidecarConfig(
-  model_dir=...))` therefore verifies the built-in digest.
-- AC-4.3 — a mismatch at startup exits non-zero with `tokenizer_sha256_mismatch` before bind.
-  Today a tokenizer mismatch surfaces as `model_sha256_mismatch`; the CHANGELOG lists the code
-  change. Test: a tampered `tokenizer.json` → exit non-zero; fails when the check is removed.
-- AC-4.4 — the warn-only `tokenizer_unpinned` event is removed. The explicit opt-out is the
-  string `unpinned`, exposed as a module constant for `SidecarConfig` and as
-  `INGUARD_TOKENIZER_SHA256=unpinned` (name: OQ-2). The value is trimmed and lowercased as
-  today, and `unpinned` is compared after that normalization, so `UNPINNED` also opts out. The opt-out logs a WARNING event `tokenizer_pin_disabled`.
-- AC-4.5 — after the normalization of AC-4.4, a value that is empty, `None`, or neither 64 hex
-  characters nor `unpinned` exits non-zero with `tokenizer_sha256_invalid`. Uppercase hex stays
-  valid.
-- AC-4.6 — test: `INGUARD_MODEL_SHA256` set to a custom value with `INGUARD_TOKENIZER_SHA256`
-  unset → startup fails with `tokenizer_sha256_mismatch` (the built-in digest applies); it is not
-  an implicit unpin.
-- AC-4.7 — the synthetic-fixture tests, `docker/test-sidecar-container.sh`, and the parity job set
-  the fixture tokenizer digest through `INGUARD_TOKENIZER_SHA256`, not the opt-out.
-- AC-4.8 — README `docker run` example and env table, and ARCHITECTURE §10.3, describe the default
-  digest, the failure codes, and the opt-out. `python/tests/test_sidecar_real_mirror.py` expects
-  the default constant. The PR description lists the HF API oid and a `shasum -a 256` of the file
-  for AC-4.1. If a developer cannot reproduce the value, the constant is not changed and the task
-  stops.
+  Each rate carries its count and a Wilson 95 % interval. The Horizon baseline gets the same
+  metrics except cost. For (d), the report gives the item-level and the window-level
+  false-positive rates. For (e1) and (e2), the report gives the recall at the AC-6.8 threshold;
+  for (e1) beside the recall on the same items without the suffix.
+- AC-6.8 — Threshold.
+  - Each engine snapshot, and the Horizon baseline, gets one threshold: the lowest threshold whose
+    false-positive rate on (c) `train` is at most the ceiling of the AC-6.6 criterion.
+  - The report states its recall and false-positive rate on the `test` split of (c) and on (a), (b)
+    and (d). In-sample numbers on (c) `train` are labelled as such.
+  - The report states that (c) is EN/DE while (a), (b) and (d) are mostly RU.
+- AC-6.9 — Transcript privacy, preventive.
+  - Each run of source (d) runs in a playground process whose environment sets `OPENROUTER_API_KEY`
+    blank and `CONFIG_PATH` to a registry that lists local engines only.
+  - That registry lies outside the tracked trees of both repositories. The export script derives it
+    from the playground's `config.yaml` at `4f88868` by keeping the `mlx_local` engines only.
+  - The hand-back quotes the `engines` array of each run record of (d). No entry has an
+    `openrouter_*` kind.
+  - The operator starts the local-only playground process and runs the export, the runs and the
+    Horizon scoring of (d) in their own terminal. The orchestrator and its subagents run on a
+    cloud model: they run no step of (d), read no output of that process, and open no (d) file.
+  - With `--source d`, each script prints only counts, the whole-file sha256, HTTP status codes,
+    engine ids and kinds, and exception class names. A test checks this with a synthetic (d) file.
+    No test reads the spike work directory.
+  - The Horizon score file of (d) holds item id, window index and score only. For (d),
+    `analyze.py` reads only the run records and that score file.
+- AC-6.10 — Transcript privacy, report.
+  - The report and its JSON hold no transcript text, file name, per-item identifier or per-item
+    hash.
+  - The only value derived from (d) beyond aggregates is the whole-file sha256 of AC-6.13.
+- AC-6.11 — Spend. Before each cloud run, the orchestrator adds the spike's budget records to the
+  run's cost estimate. The run starts only when the sum is below 1 USD. Each start of the cloud
+  process sets the playground's `DAILY_BUDGET_USD` to 1 USD minus the recorded spend minus
+  0.10 USD. Every cloud run is saved with its run record. A run that the playground saves no
+  record for stops the run loop. The operator reads its charge from OpenRouter, and that charge
+  enters both controls. The report states the total spend, with such charges listed apart.
+  D-20 sets a limit of 1.01 USD for the Clef runs.
+- AC-6.12 — The report is `docs/research/wi-18-decision-model-spike.md`. Its aggregate results are
+  `docs/research/wi-18-decision-model-spike.json`.
+- AC-6.13 — Reproducibility. The report names:
+  - the playground commit and the `inguard` commit;
+  - the export script and the analysis script, both committed in this repository;
+  - the sha256 of each exported dataset file. For source (d), the item count and the whole-file
+    sha256 only.
 
-### R-05. Closed error code for generic detector failures (WI-11, L-4)
+  The analysis script computes ROC AUC, recall at a false-positive-rate ceiling and the Wilson
+  intervals.
 
-New code: `detector_error` (name: OQ-2). Category: A1 tokenizer/judge/runtime; fail-open
-overridable through `channel_error_overrides` and `on_detector_error`.
+### R-07. Go/no-go decision on the prefilter
 
-- AC-5.1 — `schemas/decision.schema.json` has `$id` `inguard.decision/2`;
-  `schemas/audit.schema.json` has `$id` and `schema` const `inguard.audit/2`. Both enums add only
-  `detector_error`. Other schemas keep their ids.
-- AC-5.2 — `ERROR_CODES` (TS), the Python set, the `decision/2` enum, and the `audit/2` enum are
-  equal. A test compares the four; fails when one lacks the code.
-- AC-5.3 — `detect` maps a throwing or malformed detector whose id is neither `judge:*` nor
-  `sidecar:*` to `detector_error`. Timeout mapping (`deadline_exceeded`) is unchanged.
-  `llmJudge` instances keep judge codes whatever their `id`; `sidecar:*` mappings are unchanged.
-- AC-5.4 — `runGuard` and `run_guard` emit `detector_error`, not `sidecar_error`, when a prefilter
-  whose id does not start with `sidecar:` leaves windows unscored
-  (`ts/src/core/runGuard.ts:540@a2ba8a7` `addError(errors, pre.id, 'sidecar_error')`). A `sidecar:*`
-  prefilter keeps `sidecar_error`.
-- AC-5.5 — `decide`: `detector_error` → the action from `channel_error_overrides` /
-  `on_detector_error`, which the policy requires; never treated as an always-`hold` code. The
-  shipped default policy sets `hold`.
-- AC-5.6 — `corpus/run_guard.json` gains vectors for: a throwing custom detector, a malformed
-  result, an unscored custom prefilter, and each of the two override paths. Both runtimes agree on
-  decision and audit rows.
-- AC-5.7 — `buildAuditRecord` / `build_audit_record` emit `schema: "inguard.audit/2"`.
-  Audit-leakage tests still pass.
-- AC-5.8 — the L-4 record is updated: generic failures have their own code; per-window counts
-  remain lost (documented).
+- AC-7.1 — The report ends with a recommendation of go, no-go or defer. It applies the criterion
+  of AC-6.6, states the numbers that support it, and lists the WI-18 gaps that stay open. It also
+  states:
+  - the recall drop on source (e1) and the recall on (e2), for each engine and for Horizon, with
+    the limit that each language has one suffix phrasing;
+  - the 95th-percentile latency per call and the number of windows that fit the 30 s run
+    deadline;
+  - that thresholds come from Horizon-tokenizer windows, while a consumer without a sidecar
+    windows with `offlineTokenizer`.
+- AC-7.2 — The recommendation lists two constraints:
+  - the licence of the d1 open weights: LFM Open License v1.0, with a revenue condition;
+  - the alpha status of the OpenRouter decisions API.
+- AC-7.3 — The operator's decision is recorded in WI-18 and in §4 of this TASK in the Decision
+  form. The decision names the engine snapshot, question and threshold for the follow-up task of
+  D-18. TASK 003 builds no adapter.
 
-### R-06. `detect` and `llmJudge` input validation (L-6)
+### R-08. `decisionDetector` prefilter adapter (WI-18 step 2; moved out by D-18)
 
-| Sub-item | Disposition |
-| --- | --- |
-| `detect` does not validate `errors[].source` | fix: AC-6.1 |
-| TS accepts any plain-object finding | fix: AC-6.2 |
-| Python accepts any `Finding` instance without field checks | fix: AC-6.3 |
-| Python requires `Finding` instances | won't-fix: typed dataclass API; AC-6.4 |
-| Python maps only `json.JSONDecodeError` to `judge_invalid` | fix: AC-6.5 |
-| Lowercase single-word literal rubric is a construction error | won't-fix: AC-6.6 |
-| `revision` and `maxTokens` are not validated | fix: AC-6.7 |
+TASK 003 does not build R-08. The criteria below are the starting requirements of the follow-up
+task. They stay here so that AD-16 and the spike remain traceable.
 
-- AC-6.1 — an `errors[].source` outside `^[a-z0-9:._/@-]{1,128}$` makes the result malformed.
-  Vectors in both runtimes; outcome per AC-5.3 (or the judge/sidecar mapping).
-- AC-6.2 — TS validates each finding against `inguard.finding/1`; a non-conforming finding makes
-  the result malformed.
-- AC-6.3 — Python validates the fields of each `Finding` instance against `inguard.finding/1`
-  with the same outcome as TS. One shared vector (`addressee: "bogus"`, and `score: 2`) yields
-  the same result in both runtimes.
-- AC-6.4 — Python keeps the `Finding` instance requirement. A dict finding is a malformed result;
-  the README states the typed API difference.
-- AC-6.5 — a parse failure raised by the transport maps to `judge_invalid`: any `ValueError`
-  subclass in Python (this covers `json.JSONDecodeError`, `orjson.JSONDecodeError`,
-  `UnicodeDecodeError`); `SyntaxError` in TS (already mapped). Python test with a plain
-  `ValueError`; fails when the mapping returns `judge_error`. The change moves such failures from
-  an overridable code to an always-`hold` code (CHANGELOG).
-- AC-6.6 — the construction error message names the id rule. README documents the workaround: add
-  whitespace or punctuation to a literal rubric.
-- AC-6.7 — `revision` must match the single-line identifier pattern of ARCHITECTURE §4.1 and
-  be 1..128 code points long (count code points, not UTF-16 units). `maxTokens` / `max_tokens`
-  must be a positive integer. Otherwise construction fails, in both runtimes. Test strings include
-  a line break that Python `splitlines()` treats differently from JS, and an astral character.
-- AC-6.8 — ARCHITECTURE component `detectors` states AC-6.1 – 6.7.
+- AC-8.1 — `decisionDetector` (TS) and the class `DecisionDetector` (Python) return a `Detector`
+  that a policy can name as an L2 prefilter (`kind: classifier`). Amended 2026-12-03 to match
+  ARCHITECTURE AD-16: Python detectors are classes (`HttpDetector`, `LlmJudge`).
+- AC-8.2 — The adapter calls the model only through a transport that the consumer injects.
+  `inguard` stores no provider key and opens no network connection for this adapter.
+- AC-8.3 — Per window, the adapter asks one `noul` question. It returns `windowMeta` entries
+  `{windowIdx, score}` with `score` in `[0, 1]`, and no findings.
+  - The question language is the detector's `lang`, fixed per instance as for `llmJudge`.
+  - The default question of each language is the one of the go decision, identified by its sha256.
+  - The window reaches the transport fenced as `llmJudge` fences it (AD-16).
 
-### R-07. Judge rubric limit follows `span.max_units` (L-2)
+  Amended 2026-12-03 to match ARCHITECTURE AD-16.
+- AC-8.4 — A transport error or malformed answer yields `detector_error`, and a timeout, abort
+  or expired deadline yields `deadline_exceeded` (rule C-11, row "any other"). The window gets no
+  score. The task adds no `ErrorCode`, and `inguard.decision/2` and `inguard.audit/2` stay
+  unchanged. Under `default-v1` error handling, `runGuard` resolves both codes to `hold`. Amended
+  2026-12-03 to match ARCHITECTURE AD-16.
+- AC-8.5 — `revision` carries the expected model snapshot, default `model`. When the consumer sets
+  it, a reply whose `snapshot` is missing or differs gives `detector_error`. `id` is sanitized as
+  for the other detectors.
+- AC-8.6 — Shared corpus vectors for the adapter are evaluated by both runtimes. The parity runner
+  counts them.
+- AC-8.7 — A policy example uses the adapter with the threshold of R-07. `default-v1` is unchanged.
+- AC-8.8 — A README section states when to use the adapter, the two constraints of AC-7.2, and a
+  link to the report.
 
-Design in the ARCHITECTURE delta. Observable contract below.
+### R-09. Version, CHANGELOG, documents, release gate
 
-- AC-7.1 — new assets `assets/rubrics/wi63-v2.en.txt` and `wi63-v2.ru.txt`. Each differs from its
-  `wi63-v1` counterpart in two lines: the title line that names the revision, and the
-  quote-length line, which uses the placeholder `{{MAX_UNITS}}`. A test diffs both files and
-  asserts those two differences.
-- AC-7.2 — `wi63-v1.*` and their pins in `assets/rubrics/rubrics.sha256` are byte-identical to
-  `a2ba8a7`. `rubrics.sha256` gains two lines for `wi63-v2.*`. `verifyAssetPins` covers both
-  revisions; a modified v2 file without a new pin fails with `asset_pin_mismatch`.
-- AC-7.3 — `DetectOptions` gains an optional `maxUnits` (TS) / `max_units` (Python), a positive
-  integer. `runGuard` passes `policy.span.max_units` on the first call and on every retry call to
-  the judge.
-- AC-7.4 — `llmJudge` replaces `{{MAX_UNITS}}` with the decimal value (default `2` when absent) in
-  a bundled rubric and in a literal rubric. A rubric without the placeholder is unchanged. A value
-  that is present but not a positive integer yields `judge_error` with no transport call.
-- AC-7.5 — consumer-facing switch to `wi63-v2`, in both runtimes:
-  - `assets/policies/default-v1.yaml` and `eval/stop-eval-policy.yaml` name `wi63-v2`;
-  - README examples (`llmJudge({ ... rubric: 'wi63-v2' ...})` and `LlmJudge(..., "wi63-v2", ...)`);
-  - the eval-kit stub judges
-    (`ts/src/eval-kit/index.ts:542@36f1569` `rubric: 'wi63-v1'` and
-    `python/inguard/eval_kit/__init__.py:610@c3f7219` `rubric="wi63-v1"`);
-  - `corpus/run_guard.json`, the offline eval baseline, and every `policy_sha256` expectation are
-    regenerated.
-
-  The default policy still contains no `stop` action (gate 1). The policy `version` field becomes
-  `1.1.0` (OQ-5 resolved, ARCHITECTURE AD-6).
-- AC-7.6 — corpus vectors for `max_units` 1, 2, and 3 assert that the `system` text sent to a stub
-  transport states that number. The vectors run in both runtimes and both languages, with a judge
-  built on `wi63-v2`. Fails when `runGuard` stops passing `max_units`.
-- AC-7.7 — README and ARCHITECTURE name `wi63-v2` as the shipped rubric and mark `wi63-v1` as kept
-  for recorded measurements. The default `Finding.source` of a judge built with `wi63-v2` reads
-  `judge:wi63-v2`; the default revision of a literal rubric is derived before substitution.
-- AC-7.8 — re-measurement rule, stated in README and CHANGELOG:
-  - No PROT-001 measurement exists, and the default policy has no `stop`. This task needs only
-    re-pinning.
-  - One `wi63-v2` sha256 covers every `span.max_units` value. Measurement identity is the pair
-    (rubric sha256, `span.max_units`), or the `policy_sha256`.
-  - A measurement made with `wi63-v1` does not transfer to `wi63-v2`. A measurement at one
-    `max_units` does not transfer to another.
-  - A consumer that enables `stop` runs PROT-001 against the rubric revision and limit it ships.
-- AC-7.9 — wording for `{{MAX_UNITS}}` reads correctly for any positive integer, in English
-  (`unit` / `units`) and in Russian (no numeral–noun agreement error for 1, 2–4, and 5+). The
-  rubric owner approves the wording (OQ-4).
-
-**Why.** PROT-001 records the rubric sha256 in `config.json`; that value identifies what was
-measured. With a placeholder, the sha256 alone no longer fixes the text sent to the judge.
-
-### R-08. L1 match view: Unicode gaps and Latin diacritics (WI-15, SEC-11)
-
-All changes apply to the L1 match view only. Matching offsets stay 1:1 code points unless the
-Architect records a departure from TASK 001 D-13 (OQ-6). Both runtimes.
-
-- AC-8.1 — gap characters. A word gap is a run of horizontal gap characters, with at most one
-  line break, as today.
-  - Horizontal gap characters: every Unicode `White_Space` code point except U+000A, plus U+2800.
-    This includes VT, FF, NEL, U+1680, and U+2000..U+200A.
-  - The only line break is U+000A; `normalize` already maps CR, U+2028, and U+2029 to it.
-  - The compiled pattern avoids an overlapping alternation that the static ReDoS rule rejects.
-    Amended 2026-11-30 (ARCHITECTURE rule C-15, AD-7): `{{GAP}}` and the compiled patterns stay
-    unchanged; the gap set is met by mapping the characters to a space in the view, 1:1.
-  - U+2800, NEL, and U+0301 join the base probe characters in both places that hold them:
-    `ts/src/rules/index.ts:95@a2ba8a7` `const BASE_PROBE_CHARS` and
-    `ts/src/rules/index.ts:153@a2ba8a7` `function buildBaseProbeInputs`, and their Python twins
-    `python/inguard/rules/__init__.py:102@a2ba8a7` `_BASE_PROBE_CHARS` and
-    `python/inguard/rules/__init__.py:158@a2ba8a7` `def _build_base_probe_inputs`.
-  - A test in each runtime asserts that every character of the first set is among the sources of
-    the second.
-- AC-8.2 — a combining mark whose base is a separator counts as part of that gap.
-- AC-8.3 — in EN packs, a combining mark (`Mn`) after a Latin letter does not break a word match.
-  This holds for a precomposed letter and for a standalone mark. Nine Latin letters (b d f h j q t
-  v x) have no precomposed acute form. NFKC leaves `t` + U+0301 as two code points. Amended
-  2026-11-30 (OQ-6 resolved, ARCHITECTURE rule C-15, AD-7): `normalize` already strips an `Mn`
-  mark after a Latin base in both runtimes. `t` + U+0301 becomes `t`; this was verified on the
-  built packages. Only precomposed letters reach the view. A per-code-point fold to the base
-  letter in EN packs meets this criterion. TASK 001 D-13 (1:1 offsets) holds.
-- AC-8.4 — `corpus/rules.json` gains one vector per evasion from audit M-3:
-  - U+2800, VT, FF, NEL, U+1680 as separators;
-  - a combining mark on each separator;
-  - an acute accent (U+0301) on every Latin letter of an EN phrase, with standalone marks on
-    `t` and `v` among them;
-  - a precomposed-accent variant of the same phrase.
-
-  Each vector yields the same set of rule ids as the unmodified phrase, in both runtimes. Offsets
-  may differ when marks add code points. Fails when the matching change is reverted.
-- AC-8.5 — `lintRulePack` and `lint_rule_pack` still pass over `assets/rules`; the static ReDoS
-  rule holds for the widened gap class and the mark rule.
-- AC-8.6 — Unicode-version stability. Either the gap and mark sets come from a static code-point
-  table shared by both runtimes (as `offlineTokenizer` does), or the divergence check covers them.
-  `Mn` membership differs between Unicode 15.x and 16.0. Unicode jobs stay green on all three
-  combinations.
-- AC-8.7 — glued-word evasion (a stripped default-ignorable replaces the space): the Architect
-  decides in the ARCHITECTURE delta (OQ-1). Either vectors prove detection, or the SEC-11 record
-  keeps this one case as a residual (§7).
-- AC-8.8 — RU packs gain the gap rule (AC-8.1, AC-8.2) but no mark rule (§3).
-- AC-8.9 — ARCHITECTURE component `rules` and `normalize` describe the gap set, the mark rule, and
-  the offset decision.
-
-### R-09. One YAML directive rule in both runtimes (L-1)
-
-- AC-9.1 — text with any `%` directive line before the document start is rejected in both
-  runtimes. Policies fail as `policy_invalid`. Rule packs fail with the pack loader error
-  (`RangeError` in TS, `ValueError` in Python), because both loaders use the same YAML libraries
-  (`ts/src/rules/index.ts:756@a2ba8a7` `function parseRulePackYaml(rawText: string)`).
-  This covers `%FOO`, `%TAG`, and a duplicate `%YAML 1.2`. A single `%YAML 1.2` is also rejected (OQ-3).
-- AC-9.2 — shared vectors for policies and rule packs. Must reject: `%FOO`, `%YAML 1.2`, a
-  duplicate `%YAML 1.2`, `%TAG`, a directive after a comment, a directive after a BOM. Must stay
-  accepted: `key: "%x"` and `key: |` followed by an indented line `  %x`. Both texts parse in
-  PyYAML and in the `yaml` package today (checked by the Analyst); the developer re-checks them in
-  both loaders before committing. Fails when either runtime accepts a reject case or rejects an accept case.
-- AC-9.3 — schema error wording and order stay runtime-specific (won't-fix; value-free, no
-  contract). README states that only the error code is stable.
-- AC-9.4 — the L-1 record notes that the rule-pack path is covered.
-
-### R-10. Parity runner and shared test infrastructure (Q-8, WI-9, WI-4, WI-6)
-
-Q-8 sub-items:
-
-| Sub-item | Disposition |
-| --- | --- |
-| Leak scan skips `generated:*` run_guard entries | fix: AC-10.1 |
-| `doc_shape_negative_unit_i` does not isolate its branch | fix: AC-10.2 |
-| No Node / Python version check before running | fix: AC-10.3 |
-| Parity compares the ESM build only | won't-fix: AC-10.4 |
-| Hung grandchild can outlive its runner | fix: AC-10.5 |
-| Gate 5 start failure turns the job red | won't-fix: AC-10.6 |
-
-- AC-10.1 — the fixed `0xab…` probe nonces are among the leak-scan needles. Test: a runner that
-  leaks one nonce → `run-parity` fails.
-- AC-10.2 — a unit test per runtime calls the `Unit.i < 0` check directly. Fails when the branch is
-  removed, even though a later stage still rejects.
-- AC-10.3 — `run-parity` exits non-zero with a readable message when Node < 22 or Python < 3.12.
-- AC-10.4 — won't-fix. The CJS build has per-module suites and the isolated install smoke in
-  gate 2. Reason is recorded in the Q-8 resolution note.
-- AC-10.5 — on timeout `run-parity` kills the whole process group of the runner. Test: a runner
-  that spawns a sleeping grandchild; after the timeout no such process remains.
-- AC-10.6 — won't-fix. Failing red when the synthetic sidecar does not start is the intended
-  behaviour; the step is a presence check, not a latency gate (precedent: D-10 of TASK 001).
-
-Other items:
-
-- AC-10.7 — WI-9: both runtimes sweep all code points `U+0000..U+10FFFF` for the
-  `White_Space ∪ Cf` trim set and for the JS `\s` class of the portable regex dialect. A shared
-  comparison fails on the first code point that differs. Known divergences come from
-  `divergent-codepoints.json`, not from a second list.
-- AC-10.8 — WI-4: `schemas/rules.schema.json` (`$id` `inguard.rules/1`) and
-  `schemas/doc.schema.json` (`$id` `inguard.doc/1`) exist. Bundled rule packs validate. `Unit.i`
-  is an integer in `0..2^53-1`. No vector asserts the outcome of `1.0` (L-9 stays documented).
-- AC-10.9 — WI-4: `corpus/schemas.json` holds `{schema, document, valid}` vectors for all nine
-  runtime schemas. The archived `/1` copies (AC-14.3) are not among them.
-  `ts/test/schemas.test.mjs` and `python/tests/test_schemas.py` run the same file. The parity runner
-  pins its count. ARCHITECTURE §4.2 and README list nine schemas.
-- AC-10.10 — WI-6: the Python fixture builder emits a byte-level BPE `tokenizer.json` next to the
-  WordPiece one. A live-sidecar test sends text with an emoji and another multi-byte character.
-  `/v1/tokenize` offsets are code-point offsets; `windows` through the TS and Python clients cut
-  only on code-point boundaries; chunks tile the text. Fails when overlap merging is disabled.
-- AC-10.11 — `ts/test/parity.test.mjs` expectations match the new corpus counts after every item
-  above. The test still fails when a runner does not evaluate a vector.
-- AC-10.12 — CI gate 5 passes with the BPE fixture present.
-
-### R-11. CI workflow structural-test and deny-proxy residuals (Q-9, Q-2, Q-3)
-
-Q-9 sub-items:
-
-| Sub-item | Disposition |
-| --- | --- |
-| Neutered sidecar-latency assertion (`false &&`) stays green | fix: AC-11.1 |
-| `exit 0` before the unicode `--check` stays green | fix: AC-11.1 |
-| `unset NODE_USE_ENV_PROXY` inside `PF_SCRIPT` stays green | fix: AC-11.1 |
-| Partial neuter of the empty-fixture stats check stays green | fix: AC-11.1 |
-| `github.event.*` through step `env:` then `eval` stays green | fix: AC-11.1 |
-| Gate-4 lint steps exit 0 with no `*.yaml` pack | fix: AC-11.2 |
-| Gate-4 test fails instead of skipping when `dist/` or `.venv` is missing | fix: AC-11.3 |
-| C-1 test misses `-m build --no-isolation` with `$PY` | fix: AC-11.4 |
-| Free-port pick races (bind port 0, reuse number) | won't-fix: AC-11.5 |
-| sdist install resolves `hatchling` unpinned | fix: AC-11.6 |
-| README intro paragraph exceeds the wrap width | fix: AC-11.7 |
-
-- AC-11.1 — for each of the five mutants, `ci-workflow.test.mjs` gains an assertion. A test
-  applies the mutant to a copy of `ci.yml` in memory and expects the structural test to fail.
-  - Today gate 7 runs `.github/workflows/ci.yml:469@13860bc` `bash -c 'eval "$PF_SCRIPT"'`. The
-    script moves to a committed file (proposal: `eval/pf-sandbox.sh`).
-  - Structural tests that inspect `PF_SCRIPT` then inspect that file.
-  - After the move, a rule applies: no `eval` in any workflow `run:` step.
-- AC-11.2 — gate-4 steps exit non-zero when `assets/rules` holds no `*.yaml` pack.
-- AC-11.3 — without `CI`, the gate-4 test skips with a stated reason; with `CI` set, it fails.
-- AC-11.4 — the C-1 test fails on a smoke script that builds with `"$PY" -m build --no-isolation`.
-- AC-11.5 — won't-fix. CI runners are isolated; the step fails loudly and reruns. Reason recorded.
-- AC-11.6 — `hatchling` in the sdist smoke comes from the hash-locked build lock (R-01).
-- AC-11.7 — the README intro paragraph that begins "Failures are fail-closed by default" is wrapped
-  to the width of the rest of the file.
-
-Q-2 sub-items (deny proxy, `eval/deny-proxy.mjs`):
-
-| Sub-item | Disposition |
-| --- | --- |
-| Bare TCP reset counted as `INVALID` | won't-fix: AC-11.8 |
-| Request with incomplete headers at stop is not counted | fix: AC-11.9 |
-| Bare IPv6 `CONNECT` target logged as `invalid` | won't-fix: AC-11.10 |
-
-- AC-11.8 — won't-fix. Strict counting is the fail-closed choice; `deny-proxy.test.mjs` asserts it.
-- AC-11.9 — at stop, a connection with partial headers is logged as one `INVALID` attempt.
-  Test: send half a request line, stop the proxy → one logged attempt; fails when the flush is
-  removed.
-- AC-11.10 — won't-fix. An unbracketed IPv6 authority is invalid per RFC 9110 §9.3.6; it is still
-  counted. A bracketed `[::1]:443` target parses as valid; a test asserts it.
-
-Q-3 sub-items (live sidecar harnesses, TS and Python):
-
-| Sub-item | Disposition |
-| --- | --- |
-| Harness accepts any `200` from `/healthz` | fix: AC-11.11 |
-| `Connection: close` clients can lose the early `413` | won't-fix: AC-11.12 |
-
-- AC-11.11 — both harnesses accept readiness only when the `/healthz` body carries the expected
-  fixture `model_sha256`. Test: a foreign server on the port answering `200` → harness fails.
-- AC-11.12 — won't-fix. A server cannot guarantee delivery of a response while the client still
-  sends and then closes. Product clients (undici, httpx) keep the connection alive. README states
-  this.
-- AC-11.13 — the Q-3, Q-2, Q-9 resolution notes list every sub-item with its disposition.
-- AC-11.14 — host-side live harnesses take their port from the harness, not from a fixed number.
-  The container smoke keeps the fixed `INGUARD_PORT=9090` of AC-3.6.
-
-### R-12. Performance work-items with identical results (WI-1, WI-2, WI-3, WI-10)
-
-- AC-12.1 — WI-1: Python `tool_policy.check` compiles a policy once per distinct policy content.
-  The cache key is the canonical digest of an isolated snapshot of the policy. The cache is
-  bounded; the bound is a named constant. Tests:
-  - N calls with unchanged content → compile counter = 1;
-  - a call after the caller mutated its policy object reflects the new content (new digest, new
-    compile); the earlier cache entry is unaffected;
-  - fails when the key ignores policy content.
-
-  TS `check` compiles on every call, as in 0.1.0 (operator decision 2026-12-02: the measured
-  per-call digest cost exceeded the TS compile cost it would save). Whether a trusted-handle API
-  is added is OQ-8.
-- AC-12.2 — WI-2: `runGuard` prepares the normalized document once per call for `verifySpan`.
-  Test: three unverifiable findings, normalize counter = 1.
-- AC-12.3 — WI-3: the encode-variant scan uses one multi-pattern automaton over all variants.
-  Both runtimes return the same findings and offsets.
-- AC-12.4 — a differential test compares the new scan with the retained linear-scan reference
-  implementation over `corpus/output.json` and a seeded random set. Fails on the first difference.
-- AC-12.5 — the PR description records before/after timings for WI-1 (including the per-call
-  digest cost), WI-2, WI-3. No latency gate is added (precedent: D-10 of TASK 001).
-- AC-12.6 — WI-10: `rules.test.mjs` TC-UNIT-02 runs catastrophic fixtures in parallel. A test
-  asserts that all probes start before the first finishes. Target ceiling 6 s = one 2 s probe
-  timeout plus process start-up; measured today about 15 s. Every catastrophic fixture is still
-  rejected; fails when the probe is disabled.
-- AC-12.7 — the P-2 record is refreshed if the Python figures change; its status stays `documented`.
-
-### R-13. Fewer ReDoS false rejections, same safety (WI-8, SEC-1)
-
-- AC-13.1 — `(?:[0-9]{1,3}\.){3}[0-9]{1,3}` and `^[a-z]+(?:-[a-z]+)*$` pass `checkRegexSafety`
-  in both runtimes. Rule: a repeated group passes when every iteration contains a required
-  delimiter that the inner repeat cannot match.
-- AC-13.2 — every existing catastrophic fixture in `canonical-redos` tests is still rejected;
-  `(a?b)+` is not required to pass.
-- AC-13.3 — new vectors are shared by both runtimes and counted by the parity runner. Must accept:
-  the two patterns of AC-13.1. Must reject: `(?:[0-9]+\.?)+`, `(?:[a-z.]+\.)+`, `(?:\w+\s?)*`.
-  In each, the delimiter is optional or the inner repeat can match it.
-- AC-13.4 — SEC-1 record text states the new accepted shapes and stays `documented`. The rule-pack
-  subprocess probe stays unchanged.
-- AC-13.5 — SEC-19 (added 2026-12-02 under the operator's rule that new defects close in the
-  current wave): `checkRegexSafety` rejects the patterns of the SEC-19 record in both runtimes. A
-  separator absorbed by an open repeat pins the next repeat only when the separator's set is
-  non-empty and disjoint from the next repeat's set. Every catastrophic fixture stays rejected, every
-  accepted fixture and bundled rule keeps its verdict, and the new vectors are shared and counted by
-  the parity runner.
-
-### R-14. Version, schema ids, migration, hygiene (WI-5 and all breaking items)
-
-- AC-14.1 — `package.json`, `package-lock.json`, and `pyproject.toml` read `0.2.0`; a test asserts
-  equality of the three values and any version constant in the source.
-- AC-14.2 — schema ids after this task: `inguard.decision/2`, `inguard.audit/2`, `inguard.rules/1`,
-  `inguard.doc/1` (new); `policy/1`, `finding/1`, `tool_policy/1`, `judge_response/1`,
-  `sidecar_score/1` unchanged. ARCHITECTURE §4.2 and §4.3 list them.
-- AC-14.3 — `schemas/archive/decision.schema.json` and `schemas/archive/audit.schema.json` keep
-  the `/1` files byte-identical to `a2ba8a7`. They stay in the repository only: the npm tarball and
-  the wheel exclude them, and the isolated install smoke asserts their absence. A repository test
-  validates a stored `/1` decision against `decision/2` (passes) and a stored `/1` audit row
-  against the archived `/1` schema (passes).
-- AC-14.4 — `CHANGELOG.md` has a `0.2.0` section. Under "Breaking changes" it lists, with the
-  action a consumer takes:
-  - sidecar token and bind rule (R-03);
-  - client construction errors for static URL defects, and `expectedModelSha256` (R-03);
-  - tokenizer digest default, the opt-out, and the code change from `model_sha256_mismatch` to
-    `tokenizer_sha256_mismatch` (R-04);
-  - `detector_error`, `decision/2`, `audit/2` (R-05);
-  - switch `rubric` to `wi63-v2` to get the `max_units` limit; `Finding.source` change; the
-    `default-v1` `policy_sha256` change (R-07);
-  - YAML directive rejection for policies and rule packs (R-09);
-  - stricter construction errors and the new runtime "malformed result" errors (R-06);
-  - non-JSON `ValueError` from a transport moving from `judge_error` to `judge_invalid` (R-06);
-  - widened L1 matching, which can raise judge calls (R-08).
-- AC-14.5 — README links to the CHANGELOG section and states the `0.1.0` → `0.2.0` rule for
-  stored documents (UC-2).
-- AC-14.6 — WI-5: `python/tests/fixtures` is renamed; no directory or module named `fixtures`
-  remains under `python/tests`. `test_scaffold.py` asserts it. Every reference is updated: imports,
-  `.AGENTS.md` files, and `PYTHONPATH` strings
-  (`.github/workflows/ci.yml:264@e99f8a2` `PYTHONPATH=python/tests/fixtures`,
-  `docker/test-sidecar-container.sh:69@a2ba8a7` `PYTHONPATH="$REPO_ROOT/python/tests/fixtures"`).
-- AC-14.7 — every `.AGENTS.md` and ARCHITECTURE section touched by a requirement is updated in
-  the same pull request.
-- AC-14.8 — release gate: all CI jobs green on the pull request head. The 14 existing jobs and each
-  new job are listed in the PR description with run ids.
-- AC-14.9 — no ledger record is flipped before its acceptance criteria pass (§7).
-
-### R-15. README table of contents and how-it-works figures (operator request, 2026-12-02)
-
-Added to TASK 002 by the operator on 2026-12-02. It has no ledger record.
-
-- AC-15.1 — `README.md` has a table of contents directly after the requirements line and before
-  the first `##` section. It lists every `##` and `###` heading outside fenced blocks, in document
-  order, nested by level. Each entry links to the anchor GitHub generates for that heading.
-- AC-15.2 — a test (`ts/test/readme.test.mjs`) derives the heading list and the GitHub anchors
-  from `README.md` and asserts that the table of contents equals that list. A heading added or
-  renamed without its entry fails the test. The test also fails on an entry with no heading.
-- AC-15.3 — `README.md` has a `## How it works` section directly after the table of contents.
-  It holds two Mermaid figures in fenced `mermaid` blocks, which GitHub renders.
-- AC-15.4 — figure 1 shows the request path of `runGuard` / `run_guard`. Its stages and their
-  order are those of `ts/src/core/runGuard.ts` and `python/inguard/core/run_guard.py`. It shows the
-  five actions (`pass`, `audit`, `mark`, `hold`, `stop`), the text-free audit rows, and the
-  fail-closed path: a detector, tokenizer or configuration error ends in `hold` under the shipped
-  policy.
-- AC-15.5 — figure 2 shows where the helpers act around the consumer's own LLM call: nonce
-  fencing of the input, `checkOutput` on the model output, secret redaction, and the tool policy.
-  It shows the sidecar as a separate process, on the same host or remote, that serves the
-  classifier prefilter.
-- AC-15.6 — both figures follow the `mermaid-authoring-guidelines` skill: `accTitle` and
-  `accDescr`, a legend for every node and edge kind used, and a clean run of `lint_mermaid.py`.
-  They carry no colour that a GitHub light or dark theme makes unreadable. Every identifier shown
-  in code style is exported by `ts/src` or `python/inguard`; a test asserts this.
-- AC-15.7 — each figure is followed by one line per stage or helper, with a link to the README
-  section that documents it. The new text keeps the README line width (AC-11.7). A
-  `scan_register.py README.md` run reports no `warn` for it.
+- AC-9.1 — `package.json`, `package-lock.json` and `pyproject.toml` read `0.3.0`, and the version
+  test passes.
+- AC-9.2 — `CHANGELOG.md` has a `0.3.0` section:
+  - under "Breaking changes", the shapes that R-01 to R-03 and D-13 now reject, with the actions of
+    UC-1 A2. Each rewrite example is one of the accept vectors of AC-4.3;
+  - under "Breaking changes", the four cap classes of C-2 rule 10, each with its action:
+    - a chain of more than 32 entries: split the rule at the long run, or drop optional elements
+      that the rule does not need;
+    - more than 64 paths after a repeat: split the alternation into rules of at most 64 branches,
+      or move the repeats out of the branches;
+    - a pinning element after 32 distinct required elements: put it before the long run of
+      literals, or split the rule after 32 elements;
+    - a pinning element 17th or later in a group or lookahead: move it to the front of the group,
+      or split the group;
+  - under "Changed", the shapes that `0.2.0` rejects and `0.3.0` accepts (AC-4.10);
+  - a bundled rule rewritten under D-8, with its new pack version;
+  - the SEC-18 recheck result.
+- AC-9.3 — Rule C-2 in `docs/architectures/interfaces-and-contract-rules.md` states the new rules.
+  No clause marks gap 4, gap 6 or residuals 7 to 9 as open, unless §7 keeps SEC-19 `mitigated`.
+- AC-9.4 — `docs/ARCHITECTURE.md` §1 names TASK 003. Every touched `.AGENTS.md` is updated in the
+  same pull request.
+- AC-9.5 — The README links the CHANGELOG `0.3.0` section.
+- AC-9.6 — Release gate: all CI jobs are green on the pull request head. The PR description lists
+  the run id.
+- AC-9.7 — No ledger record changes before its acceptance criteria pass (§7).
 
 <!-- contract:ledger-closure -->
 
 ## 7. Ledger Closure
 
-Flip rules.
+Rules:
 
-- A record flips in the commit that satisfies its criteria. `resolved_by` reads `TASK 002`.
-  Amended 2026-12-01 (orchestrator, plan review m-1): every record flips in the release task
-  002-38, after the CI run that proves its criteria. This keeps a record from flipping before a
-  CI-only criterion passes and keeps the two index files free of per-task merge churn. L-2 flips
-  only after the operator approves the merged `wi63-v2.*` bytes (AC-7.9). Operator confirmed on 2026-12-01.
-- A `fixed` or `done` record gets a resolution blockquote. Where a record had sub-items, the
-  blockquote lists each with `fixed` or `won't-fix` and its reason.
-- Index lines in `KNOWN_ISSUES.md` and `BACKLOG.md` are edited with the files. Closed work-items
-  move to `## Closed`.
+- Every record edit of the table below lands in the release task, after the CI run that proves its
+  criteria. A status change sets `resolved_by: TASK 003` where the status vocabulary needs it.
+- A `fixed`, `done` or `dropped` record gets a resolution blockquote. Where a record had
+  sub-items, the blockquote lists each with its outcome.
+- Index lines in `KNOWN_ISSUES.md` and `BACKLOG.md` are edited with the files. A closed work-item
+  moves to `## Closed`.
 
 | Record | Target status | Closed by |
 | --- | --- | --- |
-| SEC-9 | fixed | AC-1.1 – 1.3 |
-| WI-13, WI-7, WI-16 | done | AC-1.1 – 1.9 |
-| Q-7 | fixed | AC-2.1 – 2.5 |
-| Q-10 | fixed | AC-2.6, 2.7 |
-| SEC-13 | mitigated (`401` still unthrottled) | AC-3.1 – 3.12 |
-| SEC-14 | fixed (from `documented`) | AC-3.7 – 3.10 |
-| WI-17, WI-12 | done | R-03 |
-| SEC-10 | fixed (from `documented`) | AC-4.1 – 4.8 |
-| WI-14 | done | R-04 |
-| WI-11 | done | R-05 |
-| L-4 | stays `documented`, text updated | AC-5.8 |
-| L-6 | fixed, with won't-fix sub-items | R-06 |
-| L-2 | fixed, with the note below | R-07 |
-| SEC-11 | fixed; `documented` if OQ-1 leaves the glued-word case | R-08 |
-| WI-15 | done | R-08 |
-| L-1 | fixed | R-09 |
-| Q-8 | fixed, with won't-fix sub-items | AC-10.1 – 10.6 |
-| WI-9, WI-4, WI-6 | done | AC-10.7 – 10.12 |
-| Q-9, Q-2, Q-3 | fixed, with won't-fix sub-items | R-11 |
-| WI-1, WI-2, WI-3, WI-10 | done | R-12 |
-| WI-8 | done | R-13 |
-| SEC-1 | stays `documented`, text updated | AC-13.4 |
-| SEC-19 | mitigated (the variable-width separator gap stays open) | AC-13.5 |
-| P-2 | stays `documented`, text updated if figures change | AC-12.7 |
-| WI-5 | done | AC-14.6 |
+| SEC-19 | `fixed` when no gap or review residual remains; else `mitigated`, residual listed | R-01 – R-04 |
+| SEC-1 | stays `documented`, text updated | AC-4.9 |
+| SEC-18 | stays `documented`, note and triggers added | R-05 |
+| WI-18 | see the list below | R-06, R-07 |
 
-**L-2 resolution note.** The library ships a rubric whose limit follows `span.max_units`, and every
-shipped default, example, and stub uses it. A consumer that keeps `wi63-v1` keeps the fixed limit
-"2". The record states this. Whether `runGuard` reports that mismatch is OQ-7.
+WI-18 outcomes. Each links the report.
 
-Records not in the table keep their status (§3).
+- go → `open`. The record names the follow-up task for the adapter as the next step, and step 3
+  as whip-insight WI-63.
+- no-go → `dropped`.
+- defer → `open`.
 
 <!-- contract:open-questions -->
 
 ## 8. Open Questions
 
-### Merge-blocking
+Open: none.
 
-- **OQ-4** — Who approves the RU wording of `wi63-v2.ru.txt`, and the EN wording? Blocks: merge of
-  AC-7.1 and AC-7.9. Owner: operator (rubric owner). Brief for the approver:
-  - the wording must read correctly for any positive integer `N`;
-  - English needs `unit` for 1 and `units` otherwise;
-  - Russian needs a form without numeral–noun agreement error for 1, 2–4, and 5+ (for example a
-    label followed by the number);
-  - the developer drafts both lines; the owner approves before merge.
+Resolved on 2026-12-03:
 
-  Process confirmed by the operator on 2026-11-30: the pull request description shows both lines
-  rendered for `N` = 1, 2, and 5; the operator approves them there before merge.
-
-### Resolved (2026-11-30)
-
-- OQ-1, OQ-5, OQ-6, OQ-7, OQ-8: resolved by the Architect in ARCHITECTURE §12 (T2-OQ-1, AD-6,
-  AD-7, T2-OQ-7, T2-OQ-8).
-- OQ-2: the operator accepted every proposed name, including those the ARCHITECTURE delta added
-  (ARCHITECTURE §11).
-- OQ-3: the operator confirmed the default: reject every `%` directive, including a single
-  `%YAML 1.2`, for policies and rule packs.
-
-### Non-blocking (as raised; see Resolved above)
-
-- **OQ-1** — Can a match view detect words glued by a stripped default-ignorable? Blocks: the
-  SEC-11 target status only. Owner: Architect, ARCHITECTURE delta. Default if unresolved: won't-fix
-  for that case; SEC-11 becomes `documented` and is re-scoped to it.
-- **OQ-2** — Are the proposed names acceptable: `detector_error`,
-  `INGUARD_ALLOW_UNAUTHENTICATED_BIND`, `INGUARD_TOKENIZER_SHA256=unpinned`,
-  `allowInsecureHttp` / `allow_insecure_http`, `eval/pf-sandbox.sh`? New startup codes in this
-  task: `auth_token_required`, `tokenizer_sha256_mismatch`, `tokenizer_sha256_invalid`. All other
-  configuration failures reuse `invalid_configuration`. Blocks: nothing; names change
-  by one edit. Owner: operator, at ARCHITECTURE review.
-- **OQ-3** — Should one `%YAML 1.2` directive stay accepted while all others are rejected?
-  Blocks: AC-9.1 wording only. Owner: operator. Default: reject every directive.
-- **OQ-5** — Does the default-v1 policy `version` field change when its rubric id changes?
-  Blocks: AC-7.5 details. Owner: Architect.
-- **OQ-6** — Which mechanism meets AC-8.3? Blocks: R-08 design. Owner: Architect. Options:
-  - (a) the pattern compiler admits marks after letter atoms in EN packs, under the static ReDoS
-    rule;
-  - (b) a secondary mark-skipping view with its own offset map. This departs from the 1:1 rule of
-    TASK 001 D-13, an owner decision. Option (b) needs the owner's approval, not only a recorded
-    decision.
-- **OQ-7** — Does `runGuard` compare the judge adapter's rubric with the rubric the policy
-  declares? `runGuard` reads no `detectors.<id>.rubric` today. If it does, what does a mismatch
-  yield: an error code, an audit note, or nothing? Blocks: AC-7.5 scope. Owner: Architect. Default: no check, and the gap is
-  documented.
-- **OQ-8** — Does WI-1 add a trusted-handle API for `tool_policy`, or only the digest-keyed
-  cache? Blocks: AC-12.1 design. Owner: Architect. Default: digest-keyed cache only.
+- OQ-1 (the transcript sample) → D-16. Retention follows its default until the operator states
+  otherwise.
+- OQ-2 (the go criterion) → D-15. The operator may replace it at the gate; the report then shows
+  both.
+- OQ-3 (bundled rules against gap 4) → D-8.
+- OQ-4 (over-rejection of AD-14) → D-17.
+- OQ-5 (Horizon scores source (d)) → D-12, confirmed.
+- The SEC-18 trigger firing before release → D-7.

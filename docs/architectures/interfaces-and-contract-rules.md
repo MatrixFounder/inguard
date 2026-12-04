@@ -308,51 +308,349 @@ state**, and **Neighbour-rule trace**.
 - **Input owner:** `Doc` text is **untrusted**; rule packs are **trusted** assets gated in CI.
 - **Static polynomial rule:** `checkRegexSafety` also rejects two or more unbounded quantified
   atoms with overlapping character sets separated only by nullable elements (`a*a*b`,
-  `.*.*=`), and accepts `\uXXXX` escapes. The rule sees through non-quantified groups and
-  alternation branches (leading/trailing repeated sets plus a nullable flag), does not reset on
-  a required element that the open repeat can absorb (`.*a.*a`), and treats a finite upper bound
-  above `32` as unbounded. `\s` is the exact JS whitespace set and `\S` its exact complement.
+  `.*.*=`), and accepts `\uXXXX` escapes. The rule sees through groups and alternation
+  branches (rules 7 to 9) and does not reset on a required element that the open repeat can
+  absorb (`.*a.*a`). It treats a finite upper bound above `32` as unbounded. `\s` is the exact
+  JS whitespace set and `\S` its exact complement.
   `MAX_REGEX_LENGTH` counts code points. `lang` is trimmed, lowercased, and reduced to its
   primary subtag (`'RU'`, `'ru-RU'` equal `'ru'`). Static analysis is a heuristic; the
   subprocess probe in `lintRulePack` remains the gate for shipped rule packs.
-- **Crossing, absorption and assertions (SEC-19, Task 002-40):**
-  1. A required element absorbed by an open repeat pins the next repeat only when the absorbed
-     characters are non-empty and disjoint from every character the next repeat can match. This
-     holds also when the next repeat starts a group body (`[a-z-]*-((?:a-)+)$`); a repeat that a
-     group body reaches only after a fixed-width element is not compared (SEC-19, residual 7:
-     `.*(secret.*)$`). Rejected: `\S+[^a][0-9]+!`, `[ab-]*[a-]-*!`, `[a-z-]*-((?:a-)+)$`.
-     Accepted: `[a-z]+-[0-9]+`, `[ \t>]*>[ \t]*x`.
-  2. A required fixed-width element of any width (`[a-z]{2}`, `(?:ab)`, a literal word) whose
-     characters overlap the open repeat is absorbed like a single-character separator and no
-     longer resets the chain (`[a-z]*[a-z]{2}[a-z]*!`, `.*token=.*$` rejected). A variable-width
-     required element still resets it (SEC-19, open: `[ab-]*[-b]{1,3}(?:a-b)+!`,
-     `.*(?:password|secret).*$`). A fixed-width element at the start of a group body is not
-     absorbed (residual 7).
+- **Crossing, absorption, assertions and groups (SEC-19, Task 002-40, TASK 003):** every reject of
+  rules 1 to 10 carries the reason `polynomial_backtracking`. This text is normative: where it and
+  the AD-14 prototype (`_redos_fin4.py`) differ, the text governs. The prototype produced the
+  evidence. Known differences between the text and the prototype: one. The prototype runs the
+  nested-quantifier, overlapping-alternation and nullable-body checks and condition 3 of AD-13 in
+  the second pass too, on inlined text (rule 7). The text and the library run them in the first
+  pass only. Terms of the rules:
+  - **Sets.** The **whole set** of an element holds every character it can match, over all
+    branches. Its **first set** holds the characters that can start a match. It includes the first
+    sets of the nullable parts that precede the first required part. For a repeated group it is
+    the first set of its body. The **lead set** of a delimiter-guarded group (AD-13) is the set of
+    `D` when `D` starts the body, else the first set of the group.
+  - **Width.** An element has **variable width** when its minimum width differs from its maximum
+    width, or when it holds a variable repeat. An element is **required** when its minimum width is
+    above 0. A zero-width assertion is not required.
+  - **Structure.** The structure of an element is a tree. A class is a leaf with its set. A
+    sequence lists the structures of its parts. An alternation lists the structures of its
+    branches. A part with minimum width 0 is a leaf that holds its first set. A zero-width
+    assertion is no part. A quantifier with minimum 1 or more does not change the structure, so
+    `a{2}` equals `a` and `[ \t]+` equals `[ \t]`. Two structures are **equal** when the trees are
+    equal.
+  - **Open.** A repeat is **open** when its upper bound is unbounded or above `32`.
+  - **Chain.** The chain is the list of repeats that the next element can follow through nullable
+    elements and absorbed required elements. An entry holds the fields below. The rotated copy that
+    rule 6 adds beside an entry is dropped when an equal entry is in the chain. Other equal entries
+    stay, and the chain cap counts them (rule 10).
+    - Its **set** is the first set of a group entry and the whole set of every other entry.
+    - Its **whole set**.
+    - Its **`req`**: for a group, the classes that every iteration must contain. They are one
+      class for each required element that is a class, the `req` classes of each required nested
+      group, and the whole set of each required alternation. A body with none gives the whole set
+      of the group. A single-character repeat has no `req`.
+    - Its **open count** `o` and **range product** `p` (below).
+    - Its **own-open** flag `oo`.
+    - Its **group number** `grp`.
+    - Its **absorbed list** `blk`: the distinct structures of the required elements it has crossed
+      since it joined the chain, at most 32 (rule 10).
+  - **Open count, degree.** The open count of an entry is the number of open repeats in the overlap
+    run that ends at it, the entry included. Its range product is the product of the range sizes
+    (`max - min + 1`) of the bounded variable repeats in that run. Two overlapping entries
+    **violate** when their open counts sum to 2 or more, or when the product of their range
+    products exceeds `10^4`. The **degree** of a violation is the sum of the open counts, and 99
+    when the product limit is exceeded.
+  - **Inherited count.** The entries that an element leaves in the chain, its **trailing entries**,
+    take one inherited count together. It is the largest open count and the largest range product
+    among the unpinned chain entries (rule 1) that meet a path of the element with an empty prefix.
+    Every trailing entry takes it, also one that does not meet that chain entry. It adds to the
+    count that the entry holds from the repeats inside the element, and a repeat that is open
+    adds 1.
+  - **Own-open.** An entry is **own-open** when its open count at the end of the element that holds
+    it is at least 1. That count includes the open repeats inside the element and excludes the
+    chain before it. A bounded repeat that inherits an open count inside a group is own-open after
+    the group; one that inherits it only from the chain before the group is not.
+  - **Group number.** The entries made from one delimiter-guarded group repeat (AD-13), lead and
+    trailing, share one nonzero number. Every other entry has number 0.
+  - **Fits.** An element **fits** a set when some match of it uses only characters of the set. A
+    class fits when it meets the set. A part with minimum 0 fits every set, and so does an
+    assertion. A part with minimum 1 or more fits when its body fits. A sequence fits when each
+    part fits. An alternation fits when one branch fits.
+  - **Crosses.** An entry `R` **crosses** a required element `E` when `E` fits the whole set of `R`
+    and `E` can start where an iteration of `R` starts. For a group entry the second condition is
+    that the first set of `E` meets the set of the entry: the first set of the group, or the whole
+    set of a rotated copy. For every other entry it follows from the first. A later repeat `B`
+    crosses `E` when `E` fits the whole set of `B`; `B` is entered at any alignment, so the start
+    condition does not apply to it. **Cannot cross** is the negation of the test that applies.
+  - **Rotated copy.** The rotated copy of a group entry is the same entry with its set replaced by
+    its whole set. It stands for an iteration that is entered in the middle. For the test of option
+    B (rule 6) an entry counts as rotated when its set equals its whole set. No flag marks it.
+  - **Absorb.** An entry that crosses `E` **absorbs** `E`: `E` joins its absorbed list.
+  - **Path.** A **path** of an element is a repeat that is reached from the start of the element
+    through required elements. Nullable elements before it are skipped. Its **prefix** lists the
+    required elements it passes, each as its structure and a variable-width flag. A group with an
+    upper bound above 1 offers only its own entry as a path. A group that is optional or has several
+    branches offers the paths of its body or of every branch, recursively. A path is
+    **required-after** when a required element follows its repeat inside the element.
+
+  Each rule below carries four checks. **Input:** the pattern comes from a trusted policy author,
+  and the text is untrusted and never reaches the analysis. **Norms:** `MAX_REGEX_LENGTH = 512`
+  bounds the number of elements, and rule 10 bounds the cost of the check itself. **State:** the
+  analysis keeps only the fields named beside the rule. **Neighbours:** the interaction with rules
+  1 to 5, the delimiter-guarded repeats (AD-13) and rule 4's `^` exception is traced beside the
+  rule. The chain analysis runs in the second pass only; the first pass keeps the dialect checks and
+  the nested-quantifier check of the original text (rule 7).
+
+  1. **Pin.** A repeat is pinned against a later repeat `B` when it has absorbed a required element
+     that `B` cannot cross. Only elements that follow the repeat in the sequence count for it. A
+     pinned pair adds no overlap. The test holds also when the next repeat starts a group body.
+     - Rejected: `\S+[^a][0-9]+!`, `[ab-]*[a-]-*!`, `[a-z-]*-((?:a-)+)$`, `.*x[a]*[a]*!`,
+       `[ab]*b(?:ab)+!`.
+     - Accepted: `[a-z]+-[0-9]+`, `[ \t>]*>[ \t]*x`, `[^\n]{0,60}?five[ \t]+of[ \t]+six`.
+     - Amended 2026-12-03: Task 002-40 compared the union of the absorbed characters, and one
+       absorbed character that the later repeat can match hid a separating element.
+       `[^\n]{0,60}?five[ \t]+of[ \t]+six` would then be rejected once rule 2 carries variable-width
+       elements. The union also covered elements that precede the pair: `x` pinned
+       `[a]*[a]*` in `.*x[a]*[a]*!`, which doubles its time 6.8 times (0.135 s at 1,600
+       characters, 0.913 s at 3,200).
+     - `[ab]*b(?:ab)+!` guards the test against the first set of `B`. `b` lies outside the first
+       set `{a}` of `(?:ab)+` and inside its whole set `{a,b}`. `B` can start in the middle of an
+       iteration, so `b` does not pin. On `(ab)^n` the `[ab]*` split costs `O(n)`, the `(ab)+`
+       backtrack `O(n)`, and there are `n` starts. `0efbcf9` rejects it.
+     - State: per repeat, the absorbed list (`blk`). Norms: one test per (repeat, absorbed element)
+       pair; at most 512 elements. Neighbours: rule 2 adds elements, rule 5 and rule 8 add the
+       prefix of a path, and AD-13 compares the lead set of a guarded group with the same test.
+     - Trace: in `[^\n]{0,60}?five[ \t]+of[ \t]+six`, `[^\n]{0,60}` (open, since `60 > 32`)
+       absorbs `five`, `[ \t]+` and `of`. `of` holds `o`, which `[ \t]+` cannot match. The pair is
+       pinned. The text `five of ` repeated takes 0.8 ms at 1,600 characters and 3.2 ms at 6,400.
+  2. **Carry through required elements.** A required element `E` carries each chain entry that
+     crosses `E`. A carried entry stays in the chain and absorbs `E` (rule 1). A group entry is
+     replaced by its rotated copy when it crosses `E` (rule 6). An entry that does not cross `E`
+     leaves the chain, unless another entry with the same nonzero group number crosses `E`. Then
+     every entry with that number stays and absorbs `E`, because another iteration can follow. An
+     `E` of variable width counts only own-open entries as crossing, and the group-number clause
+     reads that result. The clause keeps every entry with the number, own-open or not. A
+     fixed-width `E` carries every entry that crosses it. Within one element the order is fixed.
+     The paths of the element are compared with the chain first (rules 1, 3, 5, 6 and 8). Rule 2
+     then carries the chain across the element. The trailing entries of the element join last.
+     - Rejected (SEC-19 gap 4): `[ab-]*[-b]{1,3}(?:a-b)+!`, `(?:-*[ab])*[-b]{1,3}(?:a[ab]*-)*!`,
+       `(?:-a*){2,}a{1,3}(?:--*a){2,}!`, `.*(?:password|secret).*$`,
+       `(?:-a*){1,3}a{1,3}-(?:-*a)+!`, `a*(?:ab?|z)a*!` (`ab?` fits `{a}`, because `b?` fits every
+       set; `0efbcf9` accepts it).
+     - Accepted: `[a-z]+[0-9]{1,3}[a-z]+!` (no repeat crosses `E`), `[ab-]*[-b]{1,3}x(?:a-b)+!`
+       (no repeat crosses `x`, so the chain empties and nothing is pinned),
+       `[ \t]*[^\n]{0,30}(?:word|words)[^\n]*!`, `^.*(?:password|secret).*$` (rule 4),
+       `a+(?:-a)[ab]*x!` (rule 7 inlines `(?:-a)`; `a+` cannot cross `-`; `0efbcf9` rejects it).
+     - Why. Without the own-open limit, `ru-core.yaml:override` is rejected: `[^\n]{0,20}`,
+       `[^\n]{0,30}` and `[^\n]{0,30}` multiply to `21 * 31 * 31 = 20,181 > 10^4`. Without the
+       per-repeat crossing test, `en-core.yaml:persona-addressed` is rejected: `[ \t]+` before
+       `with[ \t]+no` and `[ \t]+` after it are compared, although `w` stops the first. Without the
+       group-number clause, `(?:-a*){2,}a{1,3}(?:--*a){2,}!` is accepted.
+     - State: per repeat, the own-open flag (`oo`) and the group number (`grp`). Norms: the 23
+       bundled rules stay accepted, and no rule rewrite under D-8 is needed. Neighbours: rule 4
+       still exempts one degree-2 pair after `^` (`^.*(?:password|secret).*$`); a required
+       element after the pair rejects (`^[ab-]*[-b]{1,3}(?:a-b)+!`); guarded groups of AD-13 get
+       one `grp` for their lead and trailing entries.
+     - Trace: in `.*(?:password|secret).*$`, `.*` is open and own-open. `password` and `secret`
+       both lie inside the dot set, so `.*` crosses the alternation and stays in the chain. The
+       second `.*` finds `.*` in the chain, and `p`, `s` and the other letters of `password` are
+       crossable by it, so no pin. The pair has degree 2, `$` follows, and no `^` exempts it. The
+       pattern is rejected. 800 characters of `secret` doubled to 1,600 give a factor 7.8.
+     - Order, trace: in `(?:-a*){1,3}a{1,3}-(?:-*a)+!` the group repeat is bounded, so only its
+       trailing `a*` is own-open. `a{1,3}` has variable width and crosses `a*`. The clause keeps the
+       lead entry `-` of the group, which is not own-open. The element `-` is crossed by the lead
+       entry, and the clause then keeps `a*`. `a*` and `(?:-*a)+` are open and overlap, and `!`
+       follows, so the pattern is rejected. A build that drops entries that are not own-open
+       after the clause accepts it. `0efbcf9` accepts it.
   3. A zero-width assertion after an overlapping pair counts as a required element: `$`, `^`,
      `\b`, `\B`, a lookahead or a lookbehind, also inside a group or an alternation branch
-     (`a+a+$`, `a+a+(?:x|$)` rejected). An overlap counts only when the later repeat can match a
-     character of every class that each iteration of the earlier group requires
-     (`(?:[a-z0-9-]+\.)+[a-z]{2,}$` accepted). A lookahead right after an unbounded
-     single-character repeat does not count when it holds wherever that repeat must stop. Two
-     forms qualify. The first is `(?=B)` whose every branch is one character class or `$`, with a
-     `$` branch and classes that cover every character the repeat cannot match. The second is
+     (`a+a+$`, `a+a+(?:x|$)` rejected). An overlap with an assertion after it counts only when the
+     later repeat can match a character of every class in `req` of the earlier group
+     (`(?:[a-z0-9-]+\.)+[a-z]{2,}$` accepted). Rule 6 extends the test to rotated copies, for every
+     element that can follow. A lookahead right after an
+     unbounded single-character repeat does not count when it holds wherever that repeat must stop.
+     Two forms qualify. The first is `(?=B)` whose every branch is one character class or `$`, with
+     a `$` branch and classes that cover every character the repeat cannot match. The second is
      `(?!B)` whose body needs at least one character and cannot start with a character the repeat
      cannot match. Accepted: `.*secret.*(?=\s|$)`, `[^\s@]+@[^\s@]+\.[^\s@]+(?![a-z0-9])`. An
-     overlap with the leading repeat of a group is treated as followed by nothing even when the
-     group requires a character after it (SEC-19, residual 8: `a*(a*b)`).
+     overlap at the leading repeat of a group counts as followed by the required elements that
+     the group holds after that repeat (rule 7 inlines `a*(a*b)` to `a*a*b`, a flat pair).
   4. Exception to 3: a top-level branch that starts with `^` may hold one overlapping pair of open
-     repeats (degree 2, no bounded product above 10^4) followed only by assertions. No lookahead
-     after the pair may reach a repeat that overlaps the pair (rule 5). One start position bounds
-     it to quadratic time (`^.*password.*$`, `^a*a*(?=b*x)` accepted; `^a*a*a*$`, `^a*a*b*b*$`,
-     `^a*a*(?=.*x)` rejected). With nothing after the pair, the first split that fits ends the
-     match (`.*secret.*`, `(?:[a-z]+-)+[a-z]+` accepted).
+     repeats (degree 2, no bounded product above 10^4) followed only by assertions. The `^` may
+     also start a leading group that rule 7 inlines: `(^.*)(?:password|secret).*$` becomes
+     `^.*(?:password|secret).*$`, and both are accepted. No lookahead after the pair may reach a
+     repeat that overlaps the pair (rule 5). One start position bounds it to quadratic time
+     (`^.*password.*$`, `^a*a*(?=b*x)` accepted; `^a*a*a*$`, `^a*a*b*b*$`, `^a*a*(?=.*x)`
+     rejected). A required element after the pair rejects, also for a rotated pair (rule 6:
+     `^(?:ab)+a(?:ba)+!`). With nothing after the pair, the first split that fits ends the match
+     (`.*secret.*`, `(?:[a-z]+-)+[a-z]+` accepted). This holds at the top level only. A violation
+     inside a group or lookaround body rejects whatever follows (`(?:a*a*|z)` and `x(?=.*.*)` are
+     rejected). `0efbcf9` behaves the same way, and the prototype keeps it.
   5. A lookahead is tried at every split of the open repeat before it. A repeat that the lookahead
-     body can reach through fixed-width elements absorbable by the open repeat counts as the next
-     repeat. This holds also inside a group, an alternation, a nested lookaround or a lookbehind.
-     An overlap is rejected (`a*(?=a*x)`, `.*(?=b.*x)`, `.*(?:(?=.*x))`). A lookaround inside a
-     repeated group is rejected when such a repeat overlaps the group (`(?:a(?=.*x))*!`).
-     `(?=.*password).*` and `^(?=.*[0-9])(?=.*[a-z]).{8,}$` stay accepted. A variable-width
-     element of the body ends the path (SEC-19, residual 9: `.*(?=c{1,3}.*x)`).
+     body can reach through required elements counts as the next repeat. The prefix of the path
+     is crossed like a flat sequence of required elements (rule 2): entries that do not cross an
+     element leave, and the rest absorb it. A variable-width element of the body joins the prefix
+     and no longer ends it. This holds also inside a group, an alternation, a nested lookaround or
+     a lookbehind. An overlap is rejected (`a*(?=a*x)`, `.*(?=b.*x)`, `.*(?:(?=.*x))`, SEC-19
+     residual 9: `.*(?=c{1,3}.*x)`, `.*(?:c{1,3}(?=.*x))`, `.*(?=(?:password|secret).*x)`). A
+     lookaround inside a repeated group is rejected when such a repeat overlaps the group
+     (`(?:a(?=.*x))*!`). `(?=.*password).*` and `^(?=.*[0-9])(?=.*[a-z]).{8,}$` stay accepted, and
+     so do `.*(?=c{1,3}x)` (the body holds no open repeat), `a*(?=c{1,3}a*x)` (`c` lies outside the
+     repeat's set) and `(?:ab)+(?=b(?:ab)+!)` (`b` does not start an iteration; `0efbcf9` rejects
+     it).
+     - State: the prefix of a path holds variable-width elements. Norms: the same path list as
+       rule 8. Neighbours: a lookahead path rejects at once, and rule 8 rejects a group path only
+       with a required element or a strict assertion after it (rule 3).
+     - Trace: in `.*(?=c{1,3}.*x)` the path of the body is `.*` after the prefix `{c}`. `c` lies
+       inside the dot set, so the path reaches `.*` with no pin. The pair has degree 2 and the
+       pattern is rejected. 2,000 characters take 4.8 s in V8 at `0efbcf9`.
+  6. **Rotated groups (SEC-19 gap 6).** A group entry that crosses `E` is replaced by its rotated
+     copy, because the next iteration is then entered in the middle. A nullable element can hold a
+     repeat on a path with an empty prefix. When the set of a group entry meets the set of that
+     repeat, the entry leaves its rotated copy in the chain beside it, unless the chain already
+     holds an equal entry. Pins do not apply to this step. The copy compares by the whole set, so it meets every repeat that the original meets.
+     The test of option B (rule 3) is the exception. A pair whose earlier entry is rotated, that
+     is, whose set equals its whole set, does not count when the later repeat cannot match a
+     character of some class in `req`. A group whose first set is its whole set passes this test
+     without a crossing. This applies in the sequence and at group paths (rule 8), not at
+     lookahead paths (rule 5).
+     - Rejected: `(?:ab)+a(?:ba)+!`, `(?:a-)+a*(?:-a)*$`, `(?:abc)+ab(?:cab)+!`,
+       `(?:ab)+a?(?:ba)+!`, `^(?:ab)+a(?:ba)+!`, `(?:ba)+(?:b?a|z)(?:ba)+!`.
+     - Accepted: `(?:ab)+c(?:ba)+!` (`c` lies outside the group), `(?:ab)+b(?:ba)+!` and
+       `(?:abc)+b(?:cab)+!` (`b` does not start an iteration, so one input has one split),
+       `(?:[0-9]{1,3}\.){3}[0-9]{1,3}`, `^[a-z]+(?:-[a-z]+)*$`, `(?:ab){1,40}[a-][-b]*!`,
+       `(?:a-)*a?-{0,40}!`, `(?:[ab]b)+a*!` and `(?:.x)+y*!` (the later repeat cannot match `b`
+       or `x`, which each iteration requires).
+     - State: one entry per repeat, with the rotated copy replacing the original at a crossing;
+       a copy equal to a chain member is dropped. Norms: rule 10 caps the chain. Neighbours: rule 2
+       makes the crossing, rule 1 pins the copy like any repeat, rule 4 does not exempt the pair,
+       and AD-13 groups cross by their lead set.
+     - Trace: in `(?:ab)+a(?:ba)+!` the first group has set `{a}` and whole set `{a,b}`. `a`
+       starts an iteration, so the group crosses it. The copy has set `{a,b}`. `(?:ba)+` starts
+       with `b`, finds the copy, and no element pins it. `req` holds the classes `{a}` and `{b}`,
+       and `(?:ba)+` matches both. The pair has degree 2 and `!` follows.
+       The input `(ab)^k a` splits the iterations at any of `k` places. At `0efbcf9` 4,000
+       characters take about 1.2 s.
+     - Nullable part, trace: in `(?:ba)+(?:b?a|z)(?:ba)+!` the first set of the alternation is
+       `{a,b,z}`, because it includes the nullable `b?`. The branch `b?a` fits `{a,b}`. The first
+       group has first set `{b}`, so it crosses the alternation and leaves a rotated copy. `(?:ba)+`
+       overlaps the copy, nothing pins it, and `(?:ba)+` matches `a` and `b`. The pair has degree 2
+       and `!` follows. On `(ba)^k` the check gives back one pair at each of `k` starts, and the
+       work grows with `k^3`. `0efbcf9` accepts it.
+  7. **Inline groups (SEC-19 residuals 7 and 8).** Before the polynomial pass, every
+     single-branch group that has no quantifier and is no lookaround is replaced by its body.
+     The pass sees the pattern without the parentheses, so `X(Y)`, `X(?:Y)`, `(X)Y`, `(?:X)Y` and
+     `(X)(Y)` get the verdict of `XY`. The first pass keeps the original text, so the reason
+     codes of the dialect checks and of the nested-quantifier check do not change.
+     - Rejected: `.*(secret.*)$`, `.*(b.*)x`, `\S+(@\S+)$`, `[a-z]*([a-z]{2}[a-z]*)!`, `a*(a*b)`,
+       `.*(.*x)`, `\S+(\S+@)`, `(.*secret).*$`, `(?:.*secret).*$`.
+     - Accepted: `[a-z]+(-[0-9]+)`, `.*(secret)`, `.*(.*)`, `(.*b)x`, `(^.*)(?:password|secret).*$`.
+     - State: none; the pass reads a rewritten string. Norms: one scan of at most 512 code points,
+       nesting at most 128. Neighbours: a group that carries a quantifier, a branch or a lookaround
+       keeps its body (rules 8 and 9); the `^` of a leading group becomes the `^` of rule 4.
+     - Trace: `.*(secret.*)$` becomes `.*secret.*$`. `.*` crosses `secret`, no element pins the
+       second `.*`, and `$` follows, so the pattern is rejected. `.*(secret)` becomes `.*secret`
+       with nothing after it and is accepted. 215 splits of 26 patterns give the verdict of the
+       unsplit pattern.
+  8. **Paths of other groups (SEC-19 residuals 7 and 8, alternation and optional groups).** A group
+     that has several branches, or the quantifier `?` or `{0,1}`, offers every path of every
+     branch. The prefix of a path is crossed like a flat sequence of required elements (rule 2):
+     chain entries that do not cross an element leave, and the rest absorb it and become rotated
+     copies. The remaining entries are compared with the repeat by rule 1. A violation counts as
+     followed by a required element when a required element follows the group, or when the path is
+     required-after and the group is required.
+     - Rejected: `a*(?:a*b|c)`, `.*(?:secret.*|zzz)$`, `.*(?:b.*x|y)x`, `.*(?:secret.*)?$`,
+       `\S+(?:@\S+|zzz)$`, `[a-z]*(?:[a-z]{2}[a-z]*|9)!`.
+     - Accepted: `a*(?:b|c)`, `.*(?:secret|x)$`, `^[a-z]+(?:-[a-z]+)?$`,
+       `(?:ab)+(?:b(?:ab)+|q)!`. The last has the verdict of the flat `(?:ab)+b(?:ab)+!`: `b` does
+       not start an iteration of `(?:ab)+`, so the group leaves the chain at `b`.
+     - State: per path, a triple of prefix, repeat and `required-after`. Norms: rule 10 caps the
+       paths and the prefix steps. Neighbours: a violation at a group path rejects only under rule
+       3, and rule 4 exempts the same pair as for a flat sequence. A path with an empty prefix adds
+       the count of the chain entry it meets to the trailing entries of the group (Terms,
+       inherited count), and a path with a prefix adds none. A path never adds the product of its
+       own range with that entry; the `override` rule would then reach a product of 100,905.
+     - Trace: in `a*(?:a*b|c)` the first branch offers the repeat `a*` with an empty prefix and
+       `b` after it. `a*` overlaps the leading `a*`, and `b` is required, so the pattern is
+       rejected. In CPython 2,000 characters of `a` take 0.674 s and 4,000 take 5.19 s, a factor 7.7.
+       In `a*(?:b|c)` no branch holds a repeat, and the pattern is accepted.
+  9. **Optional groups keep their trailing repeats.** A group with `?` or `{0,1}` adds the
+     trailing repeats of its body to the chain, beside the entry of the group itself. A body that
+     starts with a repeat gives the group no entry of its own, because that repeat is the entry
+     (rule 8); its trailing repeats still join. A rotated copy that equals a chain member is
+     dropped.
+     - Rejected: `(?:[ab]b+)?b+$`, `(?:[ab-]b+)?b+!`. Accepted: `(?:a-)?[a-z]+$`.
+     - State: none beyond the chain. Norms: 63 groups `(?:ab*)?` and `c` (505 code points) take
+       42 ms with the caps off and 17 ms with the caps. `0efbcf9` takes 4 ms. Without the equal-copy
+       rule the time doubles per group.
+       Neighbours: rule 8 reads the same group, rule 1 pins the trailing repeats like any repeat.
+     - Trace: in `(?:[ab]b+)?b+$` the trailing `b+` of the group meets the later `b+`. `$` can fail,
+       so the pair of degree 2 is rejected. `0efbcf9` accepts it. In CPython the text `b` repeated
+       takes 0.55 s at 1,000 characters, 4.36 s at 2,000 and 34.6 s at 4,000, a factor 7.9.
+  10. **Cost of the check.** The chain analysis keeps four caps and three per-check tables. Two caps
+     reject the pattern with `polynomial_backtracking`, so the closed reason set does not change.
+     Two caps truncate: a hit does not reject, but the pins it loses can (classes 3 and 4 below).
+     - The chain holds at most 32 entries. A longer chain rejects.
+     - An element that follows a non-empty chain offers at most 64 paths (rule 5 and rule 8
+       together). More paths reject.
+     - An entry absorbs at most 32 distinct elements. It then stops absorbing and stays in the
+       chain with the pins it holds. Rule 2 still carries or drops it. Fewer pins can only reject
+       more.
+     - A path prefix is crossed for at most 16 elements. The walk then stops and the chain stays as
+       it is. It keeps the pins of the first 16 elements and gains none. Every group entry still in the
+       chain then becomes its rotated copy, so the stop can only reject more. This holds for
+       group paths and for lookahead paths (rule 5).
+     - The three tables hold `fits(element, set)`, the first set of a structure and the id of a
+       structure. Each is filled once per structure node, and per set for `fits`, in one check. They
+       change no verdict. Each entry also keeps the structure ids of its absorbed list as a set, so
+       a membership test is one lookup.
+     - One element walks each distinct prefix once. Its paths and lookahead bodies share the result
+       when their first 16 prefix elements are the same and each has, or each lacks, a 17th. The
+       walk reads nothing else of the prefix, so the sharing changes no verdict.
+     - Vectors at the caps. Python and TS give the same verdict at `0efbcf9` for each of them.
+       - Chain: `a?b?c?` and so on, with 32 distinct letters, is accepted, and with 33 it is
+         rejected. `0efbcf9` accepts both. Sixteen groups `(?:ab*)?` with distinct letters are
+         accepted and seventeen are rejected.
+       - Paths: `a*(?:` followed by `b*c` joined by `|` 64 times and `)` is accepted. With 65
+         branches it is rejected. `0efbcf9` accepts both.
+       - Absorbed, truncating: `.*` followed by 32 distinct literals is accepted, and so is `.*`
+         followed by 33. `.*` + the literals `0-9A-U` + `Z[0-9A-U]*!` is accepted, because `Z` is the
+         32nd element and pins. `.*` + `0-9A-V` + `Z[0-9A-V]*!` is rejected. `Z` is the 33rd element,
+         so it is not absorbed and pins nothing. `0efbcf9` rejects both.
+       - Walk, truncating: `.*(?:` + `a` 15 times + `-a*x|z)!` is accepted, because `-` is the 16th
+         prefix element and pins `a*`. With 16 `a` it is rejected, because `-` is the 17th and is
+         not crossed. `0efbcf9` accepts both. The stop rotates the group entry (rule 10), so
+         `(?:-xa*){2,}(?:` + `a` 16 times + `-(?:xa*-)+y|z)!` is rejected. It is cubic on
+         `(-x` + `a` 16 times`)^k#`: factor 7.2 in CPython and 7.7 in V8 at 256 and 512 repetitions.
+     - False rejections of the caps. None has a slow input: growth stays below 4.3 per doubling in
+       CPython and V8. There are four classes.
+       - A chain of more than 32 entries: 33 optional elements in a row, or 17 optional groups that
+         each end in a repeat.
+       - More than 64 paths at one element after a repeat: 65 branches that each hold a repeat.
+       - An open repeat followed by 32 or more distinct required elements before the one that pins
+         the next repeat.
+       - A path whose pinning element is the 17th or later in its prefix.
+     - Why. The 23 bundled rules reach a chain of 9, 8 absorbed elements, 17 paths and 11 prefix
+       steps; the samples of AD-14 reach 12, 7, 10 and 4. Without the caps and the tables, a
+       pattern of 397 code points (`.?` 31 times, `(?:`, `x` 140 times, `a*x` 63 times, `)?x`) takes
+       205 ms in CPython, against 3 ms at `0efbcf9`. With both it takes 16 to 21 ms, and 5 ms
+       with the id set and the walk sharing above (library).
+     - State: four counters, the three tables, the id set of each entry and the walks of the
+       current element. Norms: a test is one table lookup or one set lookup. One crossing step
+       tests an entry at most 3 times (2 table lookups, 1 id-set lookup). One element costs at most
+       `32 * 3 + 64 * (16 * 32 * 3 + 32 * 32) = 163,936` tests. The path counts of all elements of
+       a pattern add up to at most 8,320. A repeat takes 2 code points and a group level 4, so the
+       sum is at most `(256 - 2d)(d + 1)` for nesting depth `d`. A pattern of 512 code points
+       therefore costs at most 21.4 million tests and 0.6 million structure-node visits
+       (`512 * 1,024` pairs of node and set, plus one hash per element and level). No crafted
+       pattern approaches that bound. The slowest crafted pattern of AD-14 takes 43 ms in CPython
+       (S1, round 3 of the Task 003-03 code review), and AC-4.8 sets 100 ms for each of them in
+       each runtime. Neighbours: no cap or table changes a verdict in the bundled rules, the
+       vectors of AC-4.3 or the samples of AD-14, except the vectors at the caps above.
+
+  No known open SEC-19 shapes after TASK 003. Shapes that the rules reject without a measured
+  cubic time go to the SEC-1 list of false rejections. One is `(?:xb+)?b+$`: it is quadratic,
+  because only an `x` starts the group. The others are the four cap classes of rule 10, the
+  rule 6 reading vector `(?:-a*){1,3}a{1,3}-(?:-*a)+!` of AD-14 and the patterns of the AD-14
+  sample that miss the AC-4.4 bar.
 - **Windowed norms:** `lintRulePack` runs in BOTH TS and Python (`MAX_REGEX_LENGTH = 512`,
   `REDOS_PROBE_MS = 50`, `START_ALLOWANCE_MS = 2000` outer kill). The 50 ms per-rule budget is
   measured as CPU time of the probe child (Node `process.cpuUsage`, Python `time.process_time`),

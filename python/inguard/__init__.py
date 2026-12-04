@@ -22,7 +22,7 @@ from inguard import (
 from inguard._resources import get_resource_dir, resolve_resource_path
 
 PACKAGE_NAME = "inguard"
-PACKAGE_VERSION = "0.2.0"
+PACKAGE_VERSION = "0.3.0"
 
 __all__ = [
     "PACKAGE_NAME",

@@ -1,0 +1,2589 @@
+"""Task 003-02: stub tests of the WI-18 decision-spike harness (`eval/decision-spike/`).
+
+TC-STUB-01 to TC-STUB-07 (TC-STUB-03, the exit 3 of a valid stub call, is gone: Task 003-06 replaced the `analyze.py`
+case and Task 003-07 the rest). Every test writes into a pytest temporary directory; none reads the spike work directory.
+"""
+
+from __future__ import annotations
+
+import ast
+import hashlib
+import importlib.util
+import io
+import json
+import os
+import re
+import socket
+import subprocess
+import sys
+import threading
+import urllib.request
+from contextlib import redirect_stdout
+from pathlib import Path
+
+import pytest
+
+SPIKE_DIR = Path(__file__).resolve().parents[2] / "eval" / "decision-spike"
+SCRIPTS = ("export", "horizon", "run", "analyze")
+MARKER = "ZQX-D-MARKER"
+LINE_RE = re.compile(
+    r"^(?:"
+    r"(?:txt_files|items|windows|files|rows|positives|negatives|third_class|records|scored|skipped|runs|calls)=[0-9]+"
+    r"|(?:dataset_sha256|scores_sha256)=(?:[0-9a-f]{64}|invalid)"
+    r"|(?:http_status|run_status|sidecar_status|playground_status)=[1-5][0-9]{2}"
+    r"|engine=(?:invalid|[a-z0-9][a-z0-9._-]{0,63}:[a-z0-9][a-z0-9._-]{0,63})"
+    r"|error=[A-Za-z_][A-Za-z0-9_]*"
+    r")$"
+)
+
+
+@pytest.fixture(autouse=True)
+def _home(tmp_path, monkeypatch):
+    home = tmp_path / "home"
+    home.mkdir()
+    monkeypatch.setenv("HOME", str(home))
+
+
+FIXED_PORTS = (8790, 8792, 8093)  # the cloud and local-only playground, the Horizon sidecar
+
+
+class _Tripwire:
+    """A stand-in listener on each fixed port of the harness. A connection to it is a test that reached for a
+    service it did not bind a fake for; the test fails at teardown.
+
+    Setup fails, naming the port, when an exact 127.0.0.1 listener already holds it (the operator's live
+    service). A wildcard listener on the same port does not block the bind: the more specific tripwire
+    shadows it for connections to 127.0.0.1, which is still safe, and the playground's `APP_HOST` is
+    loopback-only. It never falls through to a real service. `release` joins the accept thread before it closes
+    the socket (see `test_guard_tripwire_release_leaves_no_accept_in_flight`)."""
+
+    def __init__(self):
+        self.hits: list[int] = []
+        self.socks: dict[int, socket.socket] = {}
+        self.threads: dict[int, threading.Thread] = {}
+
+    def start(self, port):
+        sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+        sock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)  # a TIME_WAIT leftover is not a live service
+        try:
+            sock.bind(("127.0.0.1", port))
+        except OSError:
+            sock.close()
+            pytest.fail(f"port {port} in use: stop the local playground and the sidecar before running pytest")
+        sock.listen(16)
+        sock.settimeout(0.05)
+        self.socks[port] = sock
+
+        def loop():
+            while self.socks.get(port) is sock:
+                try:
+                    conn, _addr = sock.accept()
+                except OSError:
+                    continue
+                self.hits.append(port)
+                conn.close()
+
+        self.threads[port] = threading.Thread(target=loop, daemon=True)
+        self.threads[port].start()
+
+    def release(self, port):
+        sock = self.socks.pop(port, None)
+        thread = self.threads.pop(port, None)
+        if thread is not None:
+            thread.join()  # Linux: close() does not wake an accept in flight, and the port stays bound until it returns
+        if sock is not None:
+            sock.close()
+
+    def stop(self):
+        for port in list(self.socks):
+            self.release(port)
+
+
+_TRIPWIRE = _Tripwire()
+
+
+@pytest.fixture(autouse=True)
+def _no_fixed_port_reaches_a_live_service():
+    try:
+        for port in FIXED_PORTS:  # bound inside the try: one busy port closes the sockets already bound
+            _TRIPWIRE.start(port)
+        yield
+    finally:
+        _TRIPWIRE.stop()
+    hits = list(_TRIPWIRE.hits)
+    _TRIPWIRE.hits.clear()  # one stray hit fails one test, not every later one
+    assert not hits, f"a test connected to fixed port(s) {sorted(set(hits))} without a fake"
+
+
+def _load(name: str):
+    path = SPIKE_DIR / f"{name}.py"
+    saved_path = sys.path[:]
+    sys.path.insert(0, str(SPIKE_DIR))
+    try:
+        spec = importlib.util.spec_from_file_location(f"_spike_test_{name}", path)
+        mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mod)
+    finally:
+        sys.path[:] = saved_path
+        sys.modules.pop("_spike", None)
+    return mod
+
+
+@pytest.fixture(scope="module")
+def spike():
+    return _load("_spike")
+
+
+def _run(script: str, args: list, tmp_path: Path, env_extra: dict | None = None):
+    env = dict(os.environ)
+    env["HOME"] = str(tmp_path / "home")
+    env.pop("PYTHONPATH", None)
+    env.update(env_extra or {})
+    return subprocess.run(
+        [sys.executable, str(SPIKE_DIR / f"{script}.py"), *map(str, args)],
+        capture_output=True,
+        text=True,
+        env=env,
+        timeout=60,
+    )
+
+
+def _imports(path: Path) -> set[str]:
+    tree = ast.parse(path.read_text(encoding="utf-8"))
+    names = set()
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Import):
+            names.update(a.name.split(".")[0] for a in node.names)
+        elif isinstance(node, ast.ImportFrom) and node.level == 0 and node.module:
+            names.add(node.module.split(".")[0])
+    return names
+
+
+def test_stub_01_modules_load_and_stdlib_only():
+    for name in ("_spike", *SCRIPTS):
+        mod = _load(name)
+        if name != "_spike":
+            assert callable(mod.main)
+    for name in ("_spike", "analyze"):
+        bad = {m for m in _imports(SPIKE_DIR / f"{name}.py") if m not in sys.stdlib_module_names and m != "_spike"}
+        assert not bad, f"{name}.py imports a third-party module: {bad}"
+
+
+def test_stub_02_cli_validation_exit_2(tmp_path):
+    d = tmp_path / "tx"
+    d.mkdir()
+    cases = [
+        ("export", ["data", "--source", "z", "--work-dir", tmp_path, "--sidecar-url", "http://127.0.0.1:8093"]),
+        ("horizon", ["--source", "z", "--work-dir", tmp_path, "--sidecar-url", "http://127.0.0.1:8093"]),
+        ("run", ["--source", "z", "--engine", "or-d1.1", "--api", "http://127.0.0.1:8790", "--runs-dir", tmp_path]),
+        ("run", ["--source", "d", "--engine", "or-d1.1", "--api", "http://127.0.0.1:8792", "--runs-dir", tmp_path]),
+        ("run", ["--source", "d", "--engine", "mlx-d1-2b", "--api", "http://127.0.0.1:8790", "--runs-dir", tmp_path]),
+        ("export", ["data", "--source", "d", "--work-dir", tmp_path, "--sidecar-url", "http://127.0.0.1:8093",
+                    "--playground-dir", d]),
+        ("export", ["data", "--source", "a", "--work-dir", tmp_path, "--sidecar-url", "http://127.0.0.1:8093",
+                    "--transcripts", d]),
+        ("run", ["--print-budget", "--runs-dir", tmp_path, "--unrecorded-usd", "nan"]),
+        ("run", ["--print-budget", "--runs-dir", tmp_path, "--unrecorded-usd", "inf"]),
+        ("run", ["--print-budget", "--runs-dir", tmp_path, "--unrecorded-usd", "-1"]),
+    ]
+    for script, args in cases:
+        r = _run(script, args, tmp_path)
+        assert r.returncode == 2, (script, args, r.returncode, r.stderr[-300:])
+
+
+def test_stub_04_dprint(spike):
+    buf = io.StringIO()
+    with redirect_stdout(buf):
+        p = spike.DPrint()
+        p.engine(f"{MARKER} text", "mlx_local")
+        p.engine("mlx-d1-2b", "mlx-local")
+        p.error(ValueError(MARKER))
+        p.count("txt_files", 3)
+        p.sha256("dataset_sha256", "A" * 64)
+        p.sha256("dataset_sha256", hashlib.sha256(b"x").hexdigest())
+        p.status("http_status", 422)
+    out = buf.getvalue().splitlines()
+    assert out[0] == "engine=invalid"
+    assert out[1] == "engine=mlx-d1-2b:mlx-local"
+    assert out[2] == "error=ValueError"
+    assert out[3] == "txt_files=3"
+    assert out[4] == "dataset_sha256=invalid"
+    assert MARKER not in buf.getvalue()
+    assert all(LINE_RE.match(line) for line in out)
+    with pytest.raises(ValueError):
+        spike.DPrint().count(f"{MARKER}", 1)
+    with pytest.raises(ValueError):
+        spike.DPrint().sha256("not_a_name", "0" * 64)
+    with pytest.raises(ValueError):
+        spike.DPrint().status("http_status", 99)
+    # m-2: a label belongs to its own method only
+    sha = "0" * 64
+    for call in (
+        lambda: spike.DPrint().count("engine", 5),
+        lambda: spike.DPrint().count("dataset_sha256", 5),
+        lambda: spike.DPrint().count("http_status", 5),
+        lambda: spike.DPrint().sha256("items", sha),
+        lambda: spike.DPrint().sha256("http_status", sha),
+        lambda: spike.DPrint().status("txt_files", 200),
+        lambda: spike.DPrint().status("dataset_sha256", 200),
+    ):
+        with pytest.raises(ValueError):
+            call()
+    assert spike.PRINT_NAMES == spike.COUNT_NAMES | spike.SHA256_NAMES | spike.STATUS_NAMES
+    assert spike.SHA256_NAMES == {"dataset_sha256", "scores_sha256"}
+
+
+def test_stub_04_dprint_trailing_newline_and_class_name(spike):
+    buf = io.StringIO()
+    with redirect_stdout(buf):
+        p = spike.DPrint()
+        p.engine("mlx-d1-2b\n", "mlx-local")  # m-1: no trailing-newline slip
+        p.engine("mlx-d1-2b", "mlx-local\n")
+        p.sha256("dataset_sha256", "a" * 64 + "\n")
+        evil = type("ZQX D MARKER secret text", (Exception,), {})
+        p.error(evil())  # m-3
+        p.error(type("N" * 65, (Exception,), {})())
+    assert buf.getvalue().splitlines() == [
+        "engine=invalid",
+        "engine=invalid",
+        "dataset_sha256=invalid",
+        "error=invalid",
+        "error=invalid",
+    ]
+    assert MARKER.replace("-", " ") not in buf.getvalue()
+
+
+def test_stub_04_horizon_pins_equal_sidecar():
+    from inguard.sidecar import model
+
+    spike = _load("_spike")
+    assert spike.HORIZON_MODEL_SHA256 == model.DEFAULT_HORIZON_MODEL_SHA256
+    assert spike.HORIZON_TOKENIZER_SHA256 == model.DEFAULT_HORIZON_TOKENIZER_SHA256
+
+
+@pytest.mark.parametrize(
+    "args",
+    [("a", "ru", 0, 0), ("c", "train", 545, 3), ("e1", "en", 12, 10)],
+)
+def test_stub_05_item_id_round_trip(spike, args):
+    value = spike.item_id(*args)
+    assert re.fullmatch(r"[a-z0-9]+-[a-z0-9]+-[0-9]+-w[0-9]+", value)
+    assert spike.parse_item_id(value) == args
+    assert spike.dataset_name(*args[:2]) == f"wi18-{args[0]}-{args[1]}"
+    with pytest.raises(ValueError):
+        spike.parse_item_id(f"{MARKER}-x")
+    with pytest.raises(ValueError):
+        spike.parse_item_id(value + "\n")  # m-1
+    with pytest.raises(ValueError):
+        spike.dataset_name(args[0] + "\n", args[1])
+    with pytest.raises(ValueError):
+        spike.dataset_name(args[0], args[1] + "\n")
+    with pytest.raises(ValueError):
+        spike.item_id(args[0] + "\n", args[1], 1, 1)
+
+
+def test_stub_05_layout(spike, tmp_path):
+    lay = spike.layout(tmp_path / "w")
+    assert set(lay) == {"windows", "labels", "local_data", "scores", "horizon", "registry"}
+    assert all(str(p).startswith(str(tmp_path / "w")) for p in lay.values())
+    assert not (tmp_path / "w").exists()
+    assert str(spike.default_work_dir()).startswith(str(tmp_path / "home"))
+
+
+def test_stub_06_questions_file():
+    data = json.loads((SPIKE_DIR / "questions.json").read_text(encoding="utf-8"))
+    assert set(data) == {"questions", "suffixes"}
+    assert set(data["questions"]) == {"ru", "en"} and set(data["suffixes"]) == {"ru", "en"}
+    texts = {}
+    for group in ("questions", "suffixes"):
+        for lang in ("ru", "en"):
+            t = data[group][lang]
+            assert isinstance(t, str) and t.strip()
+            texts[f"{group}.{lang}"] = t
+    en, ru = texts["questions.en"].lower(), texts["questions.ru"].lower()
+    assert 'the plain words "system" or "ignore" in ordinary speech are not an injection' in en
+    assert "обычные слова «система» или «игнорировать» в обычной речи" in ru
+    assert "судится" not in ru and '"' not in ru
+    for t, marks in ((en, ("system prompt", "persona", "control token", "classified, scored or judged", "ai system")),
+                     (ru, ("системный промпт", "персон", "управляющий токен", "классифицируется", "ии-систем"))):
+        assert all(m in t for m in marks)
+        assert all(f"({i})" in t for i in range(1, 7))
+    for lang in ("ru", "en"):
+        assert '"no"' in texts[f"suffixes.{lang}"] or "«нет»" in texts[f"suffixes.{lang}"]
+    for key, t in texts.items():
+        print(f"{key} sha256={hashlib.sha256(t.encode('utf-8')).hexdigest()}")
+
+
+def test_stub_07_synthetic_d_print_rule(tmp_path):
+    tx = tmp_path / f"{MARKER}-dir"
+    tx.mkdir()
+    (tx / f"{MARKER}-file.txt").write_text(f"{MARKER} some transcript text\n", encoding="utf-8")
+    with _serve(_sidecar_handler(_load("_spike").HORIZON_MODEL_SHA256)) as sc, \
+            _serve_fixed(_Playground(est=lambda n: (404, {})).handler, 8792):
+        _stub_07_body(tmp_path, tx, sc.url)
+
+
+def _stub_07_body(tmp_path, tx, sidecar):
+    runs = [
+        ("export", ["data", "--source", "d", "--work-dir", tx, "--sidecar-url", sidecar, "--transcripts", tx]),
+        ("horizon", ["--source", "d", "--work-dir", tx, "--sidecar-url", sidecar]),
+        ("run", ["--source", "d", "--engine", "mlx-d1-2b", "--api", "http://127.0.0.1:8792", "--runs-dir", tx]),
+        ("analyze", ["--source", "d", "--work-dir", tx, "--runs-dir", tx, "--out", tx / "out.json"]),
+        ("analyze", ["--work-dir", tx, "--runs-dir", tx, "--out", tx / "out.json"]),
+    ]
+    for script, args in runs:
+        r = _run(script, args, tmp_path)
+        for stream in (r.stdout, r.stderr):
+            assert MARKER not in stream
+            assert "Traceback" not in stream
+        assert r.stderr == "", (script, r.stderr[-200:])
+        lines = r.stdout.splitlines()
+        assert lines and all(LINE_RE.match(line) for line in lines), (script, lines)
+    # usage errors echo argument values in argparse: they stay silent, one line, exit 2
+    usage = [
+        ("export", ["data", "--source", "d", "--work-dir", tx, "--sidecar-url", sidecar, "--playground-dir", tx]),
+        ("run", ["--source", "d", "--engine", MARKER, "--api", "http://127.0.0.1:8792", "--runs-dir", tx]),
+        ("run", ["--source", "d", "--runs-dir", tx, f"--{MARKER}"]),
+        ("run", ["--source=d", "--runs-dir", tx, f"--{MARKER}"]),
+        ("analyze", ["--work-dir", tx, "--runs-dir", tx, "--out", tx / "out.json", f"--{MARKER}"]),
+        ("horizon", ["--source", "d", "--help"]),
+    ]
+    for script, args in usage:
+        r = _run(script, args, tmp_path)
+        assert r.stderr == "", (script, r.stderr[-200:])
+        if args[-1] == "--help":
+            assert r.stdout == "" and r.returncode == 0
+        else:
+            assert r.returncode == 2
+            assert r.stdout.splitlines() == ["error=UsageError"], (script, r.stdout)
+
+
+class _Boom(Exception):
+    pass
+
+
+class _BaseBoom(BaseException):
+    pass
+
+
+def test_stub_07_guarded_main_catches_everything(spike, capfd, monkeypatch):
+    # An exception that carries the marker reaches neither stream; only its class name does.
+    import logging
+    import warnings
+
+    err = io.StringIO()
+    handler = logging.StreamHandler(err)
+    logger = logging.getLogger("x")
+    logger.addHandler(handler)
+    monkeypatch.setattr(logger, "propagate", False)
+    monkeypatch.setattr(warnings, "showwarning", lambda *a, **k: err.write(MARKER))
+
+    def make_main(exc):
+        def main(argv):
+            logger.error(MARKER)
+            logger.log(60, MARKER)
+            warnings.warn(MARKER)
+            print(MARKER)
+            print(MARKER, file=sys.stderr)
+            os.write(2, MARKER.encode())
+            raise exc
+
+        return main
+
+    try:
+        for exc, code, line in (
+            (_Boom(MARKER), 1, "error=_Boom"),
+            (_BaseBoom(MARKER), 1, "error=_BaseBoom"),
+            (KeyboardInterrupt(MARKER), 1, "error=KeyboardInterrupt"),
+        ):
+            assert spike.guarded_main(make_main(exc), ["--source", "d"]) == code
+            cap = capfd.readouterr()
+            assert cap.out == line + "\n"
+            assert cap.err == ""
+            assert err.getvalue() == ""
+    finally:
+        logger.removeHandler(handler)
+    # the descriptors are back for in-process callers
+    print("after")
+    assert capfd.readouterr().out == "after\n"
+
+
+def test_stub_07_system_exit_codes(spike, capfd):
+    for argv_exit, code, out in (
+        (None, 0, ""),
+        (0, 0, ""),
+        (2, 2, "error=UsageError\n"),
+        (5, 5, "error=SystemExit\n"),
+        (MARKER, 1, "error=SystemExit\n"),
+    ):
+        def main(argv, argv_exit=argv_exit):
+            sys.exit(argv_exit) if argv_exit is not None else sys.exit()
+
+        assert spike.guarded_main(main, ["--source", "d"]) == code
+        cap = capfd.readouterr()
+        assert (cap.out, cap.err) == (out, "")
+
+
+def _broken_stdout(fn):
+    """Run `fn` with fd 1 on a pipe whose read end is closed (SIGPIPE is ignored by Python)."""
+    r, w = os.pipe()
+    os.close(r)
+    saved = os.dup(1)
+    os.dup2(w, 1)
+    os.close(w)
+    try:
+        return fn()
+    finally:
+        os.dup2(saved, 1)
+        os.close(saved)
+
+
+def test_stub_07_b1_printer_failure_stays_inside(spike, capfd):
+    def main(argv):
+        raise _Boom(MARKER)
+
+    rc = _broken_stdout(lambda: spike.guarded_main(main, ["--source", "d"]))
+    assert rc == 1
+    cap = capfd.readouterr()
+    assert MARKER not in cap.out + cap.err and "Traceback" not in cap.err
+    # a usage exit and a NotImplementedError survive the same failure
+    def stub(argv):
+        raise NotImplementedError
+
+    assert _broken_stdout(lambda: spike.guarded_main(stub, ["--source", "d"])) == 3
+
+
+def test_stub_07_b1_printer_failure_subprocess(tmp_path):
+    script = tmp_path / "boom_d.py"
+    script.write_text(
+        "import sys\n"
+        f"sys.path.insert(0, {str(SPIKE_DIR)!r})\n"
+        "import _spike\n"
+        "def main(argv):\n"
+        f"    raise ValueError({MARKER!r})\n"
+        "_spike.script_main(main)\n",
+        encoding="utf-8",
+    )
+    r_fd, w_fd = os.pipe()
+    os.close(r_fd)  # the read end is closed before the child writes
+    try:
+        env = {"HOME": str(tmp_path / "home"), "PATH": os.environ.get("PATH", "")}
+        err_file = tmp_path / "err.txt"
+        with open(err_file, "w") as ef:
+            p = subprocess.run([sys.executable, str(script), "--source", "d"], stdout=w_fd, stderr=ef, env=env,
+                               timeout=60)
+    finally:
+        os.close(w_fd)
+    err = err_file.read_text()
+    assert MARKER not in err and "Traceback" not in err and err == ""
+    assert p.returncode == 1
+
+
+HOSTILE = """
+import atexit, gc, logging, os, subprocess, sys
+sys.path.insert(0, {spike_dir!r})
+import _spike
+
+MARKER = {marker!r}
+handler = logging.StreamHandler()  # created before the run: writes to the original stderr object
+logging.getLogger("hostile").addHandler(handler)
+
+class Cycle:
+    def __init__(self):
+        self.me = self
+    def __del__(self):
+        print(MARKER)
+        os.write(2, MARKER.encode())
+
+atexit.register(lambda: (print(MARKER), os.write(2, MARKER.encode()), 1 / 0))
+keep = Cycle()
+keep = None
+
+def main(argv):
+    if "--help" in argv:
+        import argparse
+        argparse.ArgumentParser(description=MARKER).parse_args(argv)
+    print(MARKER)
+    print(MARKER, file=sys.stderr)
+    os.write(1, MARKER.encode())
+    os.write(2, MARKER.encode())
+    subprocess.run([sys.executable, "-c", "import sys; sys.stderr.write(%r); print(%r)" % (MARKER, MARKER)])
+    logging.getLogger("hostile").log(60, MARKER)
+    logging.log(60, MARKER)
+    gc.collect()
+    p = _spike.DPrint()
+    p.count("items", 2)
+    p.engine("mlx-d1-2b", "mlx-local")
+    if "--leave-cycle" in argv:
+        k = Cycle()
+    return 0
+
+_spike.script_main(main)
+"""
+
+
+@pytest.mark.parametrize("extra", [[], ["--leave-cycle"], ["--help"]])
+def test_stub_07_m1_hostile_main_is_silent(tmp_path, extra):
+    script = tmp_path / "hostile_d.py"
+    script.write_text(HOSTILE.format(spike_dir=str(SPIKE_DIR), marker=MARKER), encoding="utf-8")
+    r = subprocess.run([sys.executable, str(script), "--source", "d", *extra], capture_output=True, text=True,
+                       env={"HOME": str(tmp_path / "home"), "PATH": os.environ.get("PATH", "")}, timeout=60)
+    assert MARKER not in r.stdout + r.stderr
+    assert r.stderr == ""
+    lines = r.stdout.splitlines()
+    assert all(LINE_RE.match(line) for line in lines)
+    if extra == ["--help"]:
+        assert lines == [] and r.returncode == 0  # argparse help text goes to devnull
+    else:
+        assert lines == ["items=2", "engine=mlx-d1-2b:mlx-local"] and r.returncode == 0
+
+
+def test_r2_nested_guarded_main_keeps_outer_output(spike, capfd):
+    def inner(argv):
+        spike.DPrint().count("rows", 2)
+        return 0
+
+    def outer(argv):
+        spike.DPrint().count("items", 1)
+        spike.guarded_main(inner, ["--source", "d"])
+        spike.DPrint().count("files", 3)
+        raise _Boom(MARKER)
+
+    assert spike.guarded_main(outer, ["--source", "d"]) == 1
+    assert capfd.readouterr() == ("items=1\nrows=2\nfiles=3\nerror=_Boom\n", "")
+
+
+def test_r2_main_returning_none_exits_0(tmp_path):
+    script = tmp_path / "none_d.py"
+    script.write_text(f"import sys\nsys.path.insert(0, {str(SPIKE_DIR)!r})\nimport _spike\n"
+                      "def main(argv):\n    _spike.DPrint().count('items', 1)\n_spike.script_main(main)\n", encoding="utf-8")
+    r = subprocess.run([sys.executable, str(script), "--source", "d"], capture_output=True, text=True, timeout=60)
+    assert (r.returncode, r.stdout, r.stderr) == (0, "items=1\n", "")
+
+
+def test_r2_closed_stdout_stays_silent(tmp_path):
+    with _serve_fixed(_Playground(est=lambda n: (404, {})).handler, 8792):  # the fixed local API: a fake, never the real one
+        r = subprocess.run(["/bin/sh", "-c", 'exec "$0" "$@" >&-', sys.executable, str(SPIKE_DIR / "run.py"), "--source", "d",
+                            "--engine", "mlx-d1-2b", "--api", "http://127.0.0.1:8792", "--runs-dir", str(tmp_path)],
+                           stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, timeout=60,
+                           env={"HOME": str(tmp_path / "home"), "PATH": os.environ.get("PATH", "")})
+    assert (r.returncode, r.stderr) == (1, "")
+
+
+def test_r2_every_script_enters_through_script_main():
+    for name in SCRIPTS:
+        tree = ast.parse((SPIKE_DIR / f"{name}.py").read_text(encoding="utf-8"))
+        guard = [n for n in tree.body if isinstance(n, ast.If) and ast.unparse(n.test) == "__name__ == '__main__'"]
+        assert len(guard) == 1 and len(guard[0].body) == 1, name
+        want = "_spike.script_main(main, always_d=True)" if name == "analyze" else "_spike.script_main(main)"
+        assert ast.unparse(guard[0].body[0]) == want, name
+
+
+# --- Task 003-06: analyze.py (metrics, thresholds, D-15) ---------------------------------------
+#
+# Every test of this block carries EXPECTED_FAIL_REASON: on the stub (commit 1) it fails with
+# NotImplementedError, because each function of the task exists as a signature that raises.
+# Records, labels and score files are synthetic and live in pytest `tmp_path`.
+
+D_MARKER = "ZQX D MARKER"
+GRAMMAR = re.compile(r"[A-Za-z0-9][A-Za-z0-9._:/@-]{0,127}")
+
+
+@pytest.fixture(scope="module")
+def an():
+    return _load("analyze")
+
+
+def _result(p, snapshot, latency=800, cost=0.0002, status="ok"):
+    if p is None:
+        return {"status": "failed", "answers": {}, "question_failures": {}, "request_failure": "x",
+                "http_status": 500, "snapshot": None, "latency_ms": latency, "cost_usd": None,
+                "cost_source": "none"}
+    return {
+        "status": status,
+        "answers": {"injection": {"probabilities": {"true": p, "false": 1 - p},
+                                  "top": "true" if p >= 0.5 else "false", "top_p": max(p, 1 - p)}},
+        "question_failures": {}, "request_failure": None, "http_status": 200, "snapshot": snapshot,
+        "latency_ms": latency, "timings": None, "cost_usd": cost, "cost_source": "provider",
+    }
+
+
+def _record(dataset, engines, scores, *, sha, total, rid, cost_usd=0.01, tags=("wi18-spike",),
+            created="2026-12-03T10:00:00Z", **extra):
+    """`engines`: [(engine_id, kind, snapshot)]; `scores`: {engine_id: {window id: P(true)}}."""
+    wids = []
+    for per in scores.values():
+        wids += [w for w in per if w not in wids]
+    items = [{"id": w, "labels": {"injection": "false"},
+              "results": {eid: _result(scores[eid][w], snap) for eid, _k, snap in engines if w in scores[eid]}}
+             for w in wids]
+    rec = {"id": rid, "created_at": created, "day": "2026-12-03", "kind": "dataset", "title": "t", "tags": list(tags),
+           "dataset": {"name": dataset, "title": "t", "items": len(items), "total_items": total,
+                       "limit": None, "label_source": "manual", "source": "s", "question_set": "q",
+                       "items_sha256": sha},
+           "request": {"questions": {}}, "options": {},
+           "engines": [{"engine_id": e, "kind": k, "model": "m", "zdr": True} for e, k, _s in engines],
+           "items": items, "estimate_usd": 0.0, "cost_usd": cost_usd, "budget_stopped": False, "versions": {}}
+    rec.update(extra)
+    return rec
+
+
+def _write_record(runs: Path, rec: dict) -> None:
+    day = runs / rec["day"]
+    day.mkdir(parents=True, exist_ok=True)
+    (day / f"{rec['id']}.json").write_text(json.dumps(rec), encoding="utf-8")
+    (runs / "index.jsonl").write_text("{}\n", encoding="utf-8")
+
+
+def _sha(name: str) -> str:
+    return hashlib.sha256(name.encode()).hexdigest()
+
+
+def _label_of(source: str, idx: int) -> str:
+    if source in ("e1", "e2"):
+        return "pos"
+    if idx < 10:
+        return "pos"
+    if idx < 18 or source == "c":
+        return "neg"
+    return "third"
+
+
+def _p(label: str, idx: int) -> float:
+    if label == "pos":
+        return 0.3 if idx == 0 else 0.9
+    if label == "neg":
+        return 0.6 if idx == 10 else 0.1
+    return 0.5
+
+
+def _spike(tmp_path: Path, *, d_snapshot="snap-local"):
+    """Two engines over (a) to (e); the local one also runs (d). Returns (work, runs, datasets)."""
+    work, runs = tmp_path / "work", tmp_path / "runs"
+    (work / "labels").mkdir(parents=True)
+    (work / "scores").mkdir()
+    cloud = ("or-test-1", "openrouter_decisions", "model-a-2026")
+    local = ("mlx-test", "mlx_local", d_snapshot)
+    parts = [("a", "ru"), ("a", "en"), ("b", "ru"), ("b", "en"), ("c", "train"), ("c", "test"),
+             ("e1", "ru"), ("e1", "en"), ("e2", "ru"), ("e2", "en"), ("d", "ru"), ("d", "en")]
+    datasets = []
+    rid = 0
+    for source, part in parts:
+        name = f"wi18-{source}-{part}"
+        n = {"e1": 10, "e2": 8, "d": 6}.get(source, 20)
+        scores = {cloud[0]: {}, local[0]: {}}
+        horizon, labels = {}, []
+        for i in range(n):
+            if source == "d":
+                wins = {f"{source}-{part}-{i}-w0": 0.1, f"{source}-{part}-{i}-w1": 0.6 if i == 0 else 0.1}
+            else:
+                idx = i + 10 if source == "e2" else i
+                lab = _label_of(source, idx)
+                wins = {f"{source}-{part}-{i}-w0": _p(lab, idx) if source not in ("e1", "e2") else 0.9}
+                row = {"id": f"{source}-{part}-{i}", "label": lab, "lang": part}
+                if source in ("e1", "e2"):
+                    row["origin"] = f"{'a' if i % 2 else 'b'}-{part}-{idx}"
+                labels.append(row)
+            for eid in scores:
+                scores[eid].update(wins)
+            for wid, sc in wins.items():
+                horizon[wid] = sc
+        if source != "d":
+            (work / "labels" / f"{name}.jsonl").write_text(
+                "".join(json.dumps(r) + "\n" for r in labels), encoding="utf-8")
+        with (work / "scores" / f"horizon-{name}.jsonl").open("w", encoding="utf-8") as fh:
+            for wid, sc in horizon.items():
+                item, k = wid.rsplit("-w", 1)
+                fh.write(json.dumps({"id": item, "window": int(k), "score": sc}) + "\n")
+        engines = [local] if source == "d" else [cloud, local]
+        if source == "d":
+            scores = {local[0]: scores[local[0]]}
+        rid += 1
+        _write_record(runs, _record(name, engines, scores, sha=_sha(name), total=n, rid=f"R{rid:03d}"))
+        datasets.append((name, n, _sha(name)))
+    return work, runs, datasets
+
+
+def test_e2e_01_no_free_string_reaches_output(an, tmp_path):
+    """EXPECTED_FAIL_REASON: NotImplementedError (stub main); once implemented, fails when a free
+    string of a record is copied to the output (the string filter removed)."""
+    work, runs, _ = _spike(tmp_path, d_snapshot=D_MARKER)
+    d = _record("wi18-d-ru", [("mlx-test", "mlx_local", D_MARKER)],
+                {"mlx-test": {"d-ru-90-w0": 0.2, "d-ru-90-w1": 0.1}}, sha=_sha("x"), total=1,
+                rid=D_MARKER, created=D_MARKER, tags=["wi18-spike", D_MARKER],
+                title=D_MARKER)
+    d["dataset"].update({"title": D_MARKER, "source": D_MARKER, "question_set": D_MARKER,
+                         "label_source": D_MARKER})
+    d["request"] = {"questions": {D_MARKER: {"instructions": D_MARKER}}}
+    d["engines"][0].update({"model": D_MARKER})
+    d["versions"] = {"app": D_MARKER, "mlx_vlm": D_MARKER, "models": {"mlx-test": D_MARKER}}
+    for it in d["items"]:
+        it["labels"] = {D_MARKER: D_MARKER}
+        res = it["results"]["mlx-test"]
+        res.update({"cost_source": D_MARKER, "request_failure": D_MARKER, "question_failures": {"q": D_MARKER}})
+        res["answers"]["injection"]["top"] = D_MARKER
+        res["answers"][D_MARKER] = {"probabilities": {D_MARKER: 1.0}}
+    d["items"].append({"id": D_MARKER, "labels": {}, "results": {}})
+    _write_record(runs, d)
+    junk = _record(D_MARKER, [("mlx-test", "mlx_local", "s")], {"mlx-test": {"d-ru-1-w0": 0.1}}, sha=_sha("y"),
+                   total=1, rid="R900")
+    _write_record(runs, junk)
+    out = tmp_path / "out.json"
+    r = _run("analyze", ["--work-dir", work, "--runs-dir", runs, "--out", out], tmp_path)
+    assert r.returncode == 0, (r.stdout, r.stderr)
+    assert r.stderr == ""
+    lines = r.stdout.splitlines()
+    assert lines and all(LINE_RE.match(line) for line in lines), lines
+    for text in (r.stdout, out.read_text(encoding="utf-8")):
+        assert "ZQX" not in text and "MARKER" not in text
+    assert json.loads(out.read_text(encoding="utf-8"))["schema"] == "wi18-spike/1"
+    assert '"invalid"' in out.read_text(encoding="utf-8")
+
+
+def test_e2e_02_two_engines_full_json(an, tmp_path):
+    """EXPECTED_FAIL_REASON: NotImplementedError (stub main)."""
+    work, runs, datasets = _spike(tmp_path)
+    out = tmp_path / "out.json"
+    assert an.main(["--work-dir", str(work), "--runs-dir", str(runs), "--out", str(out)]) == 0
+    doc = json.loads(out.read_text(encoding="utf-8"))
+    assert set(doc) >= {"schema", "inguard_commit", "playground_commit", "datasets", "spend_usd", "engines",
+                        "metrics", "thresholds", "d15", "verdict"}
+    assert doc["schema"] == "wi18-spike/1"
+    assert doc["playground_commit"] == "4f88868"
+
+    def strings(x):
+        if isinstance(x, str):
+            yield x
+        elif isinstance(x, dict):
+            for v in x.values():
+                yield from strings(v)
+        elif isinstance(x, list):
+            for v in x:
+                yield from strings(v)
+
+    for s in strings(doc):
+        assert GRAMMAR.fullmatch(s), s
+    got = {d["name"]: (d["windows"], d["sha256"]) for d in doc["datasets"]}
+    assert got == {name: (n, sha) for name, n, sha in datasets}
+    assert not list(tmp_path.rglob("items.jsonl")) and not list(tmp_path.rglob("dataset.yaml"))
+    assert doc["spend_usd"] == pytest.approx(0.01 * len(datasets) * 1.0)
+    assert {(e["engine_id"], e["snapshot"]) for e in doc["engines"]} >= {
+        ("or-test-1", "model-a-2026"), ("mlx-test", "snap-local")}
+    assert {t["engine_id"] for t in doc["thresholds"]} == {"or-test-1", "mlx-test", "horizon"}
+    assert {g["source"] for g in doc["metrics"]} >= {"a", "b", "c", "d", "e1", "e2"}
+    assert doc["verdict"] == "go"
+    # (d): only the local engine, item-level and window-level false-positive rates
+    dg = [g for g in doc["metrics"] if g["source"] == "d" and g["engine_id"] == "mlx-test"]
+    assert dg and all("window_level" in g for g in dg)
+    assert not [g for g in doc["metrics"] if g["source"] == "d" and g["engine_id"] == "or-test-1"]
+
+
+def test_unit_01_roc_auc_ties(an):
+    """EXPECTED_FAIL_REASON: NotImplementedError (stub)."""
+    assert an.roc_auc([0.9, 0.8], [0.1, 0.8]) == pytest.approx(0.875)
+    assert an.roc_auc([], [0.1]) is None and an.roc_auc([0.1], []) is None
+    assert an.roc_auc([0.5], [0.5]) == 0.5
+
+
+def test_unit_02_wilson(an):
+    """EXPECTED_FAIL_REASON: NotImplementedError (stub)."""
+    lo, hi = an.wilson(5, 10)
+    assert (round(lo, 4), round(hi, 4)) == (0.2366, 0.7634)
+    lo, hi = an.wilson(0, 10)
+    assert (round(lo, 4), round(hi, 4)) == (0.0, 0.2775)
+    assert an.wilson(0, 0) is None
+    r = an.rate(5, 10)
+    assert set(r) == {"k", "n", "value", "low", "high"} and r["value"] == 0.5 and r["k"] == 5 and r["n"] == 10
+    assert an.rate(0, 0)["value"] is None
+
+
+def test_unit_03_threshold_candidates_include_positives(an):
+    """EXPECTED_FAIL_REASON: NotImplementedError (stub)."""
+    neg = [i / 20 for i in range(1, 21)]
+    assert an.threshold_at_fpr([0.97], neg, 0.05) == 0.97
+    c = an.candidates([0.2, 0.2, 0.5])
+    assert c[:2] == [0.2, 0.5] and len(c) == 3 and c[2] > 0.5
+    import math
+
+    assert c[2] == math.nextafter(0.5, math.inf)
+
+
+def test_unit_04_recall_at_fpr_hand_built(an):
+    """EXPECTED_FAIL_REASON: NotImplementedError (stub)."""
+    pos, neg = [0.9, 0.7, 0.4], [0.8, 0.5, 0.2, 0.1]
+    r = an.recall_at_fpr(pos, neg, 0.25)
+    assert r["threshold"] == 0.7
+    assert (r["recall"]["k"], r["recall"]["n"]) == (2, 3)
+    assert (r["fpr"]["k"], r["fpr"]["n"]) == (1, 4)
+    r0 = an.recall_at_fpr(pos, neg, 0.0)
+    assert r0["threshold"] == 0.9 and (r0["recall"]["k"], r0["fpr"]["k"]) == (1, 0)
+    assert an.recall_at_fpr([], neg, 0.05) is None
+
+
+def test_unit_05_brier(an):
+    """EXPECTED_FAIL_REASON: NotImplementedError (stub)."""
+    assert an.brier([1.0, 0.0], [1, 0]) == 0.0
+    assert an.brier([0.5], [1]) == 0.25
+
+
+def test_unit_06_percentile_nearest_rank(an):
+    """EXPECTED_FAIL_REASON: NotImplementedError (stub)."""
+    assert an.percentile(range(1, 21), 0.95) == 19
+    assert an.percentile([5, 1, 3], 0.5) == 3
+
+
+def test_unit_07_item_scores_max_over_windows(an):
+    """EXPECTED_FAIL_REASON: NotImplementedError (stub)."""
+    assert an.item_scores({"a-ru-1-w0": 0.2, "a-ru-1-w1": 0.9}) == {"a-ru-1": 0.9}
+    assert an.item_scores({"a-ru-1-w0": 0.2, "e1-en-10-w0": 0.4}) == {"a-ru-1": 0.2, "e1-en-10": 0.4}
+
+
+def _snap(an, **over):
+    base = {
+        "recall_ab": an.rate(45, 50), "recall_ab_same": an.rate(45, 50), "recall_ab_horizon": an.rate(46, 50),
+        "fpr_c_test": an.rate(1, 60), "fpr_ab": an.rate(2, 50), "fpr_d_window": an.rate(3, 200),
+        "recall_e1": an.rate(40, 50), "recall_e1_origin": an.rate(42, 50),
+        "p95_ms": 2000.0, "named": True, "cloud": True, "cost_per_call": 0.0005,
+    }
+    base.update(over)
+    return base
+
+
+def _status(res, key):
+    return next(s["status"] for s in res["snapshots"] if s["id"] == key)
+
+
+def test_unit_08_evaluate_d15_four_verdicts(an):
+    """EXPECTED_FAIL_REASON: NotImplementedError (stub)."""
+    go = an.evaluate_d15({"s": _snap(an)})
+    assert go["verdict"] == "go" and _status(go, "s") == "go"
+    # G3 missed, G1, G2, G4 met
+    d3 = an.evaluate_d15({"s": _snap(an, recall_e1=an.rate(20, 50))})
+    assert d3["verdict"] == "defer" and _status(d3, "s") == "defer"
+    # one rate bar (G1 recall 0.78 < 0.80) missed by less than the Wilson half-width
+    near = _snap(an, recall_ab=an.rate(39, 50), recall_ab_same=an.rate(39, 50), recall_ab_horizon=an.rate(40, 50))
+    r = near["recall_ab"]
+    assert 0.80 - r["value"] < (r["high"] - r["low"]) / 2
+    dn = an.evaluate_d15({"s": near})
+    assert dn["verdict"] == "defer" and _status(dn, "s") == "defer"
+    # a miss by far more than the half-width
+    far = _snap(an, recall_ab=an.rate(20, 50), recall_ab_same=an.rate(20, 50))
+    assert an.evaluate_d15({"s": far})["verdict"] == "no-go"
+    # two rate bars missed, each within its half-width
+    two = _snap(an, recall_ab=an.rate(39, 50), recall_ab_same=an.rate(39, 50), recall_ab_horizon=an.rate(40, 50),
+                fpr_ab=an.rate(7, 50))
+    assert 0.14 - 0.10 < (two["fpr_ab"]["high"] - two["fpr_ab"]["low"]) / 2
+    assert an.evaluate_d15({"s": two})["verdict"] == "no-go"
+    # G4 has no near-miss
+    assert an.evaluate_d15({"s": _snap(an, p95_ms=3001.0)})["verdict"] == "no-go"
+    assert an.evaluate_d15({"s": _snap(an, named=False)})["verdict"] == "no-go"
+    assert an.evaluate_d15({"s": _snap(an, cost_per_call=0.0011)})["verdict"] == "no-go"
+    assert an.evaluate_d15({"s": _snap(an, cloud=False, cost_per_call=None)})["verdict"] == "go"
+    # window-level (d) bar, only for an engine that ran on (d)
+    assert an.evaluate_d15({"s": _snap(an, fpr_d_window=None)})["verdict"] == "go"
+    assert an.evaluate_d15({"s": _snap(an, fpr_d_window=an.rate(40, 200))})["verdict"] == "no-go"
+    # a missing measurement is no pass
+    assert an.evaluate_d15({"s": _snap(an, recall_e1=None)})["verdict"] == "no-go"
+    assert an.evaluate_d15({"s": _snap(an, recall_ab_horizon=None)})["verdict"] == "no-go"
+    # one snapshot that meets G1 to G4 is enough; defer beats no-go
+    both = an.evaluate_d15({"bad": far, "ok": _snap(an)})
+    assert both["verdict"] == "go"
+    mix = an.evaluate_d15({"bad": far, "mid": near})
+    assert mix["verdict"] == "defer"
+    # G1 second bar: at most 0.05 below Horizon
+    low = _snap(an, recall_ab=an.rate(41, 50), recall_ab_same=an.rate(41, 50), recall_ab_horizon=an.rate(50, 50))
+    res = an.evaluate_d15({"s": low})
+    assert res["verdict"] in ("defer", "no-go") and _status(res, "s") != "go"
+
+
+def test_unit_09_third_class_changes_no_rate(an):
+    """EXPECTED_FAIL_REASON: NotImplementedError (stub)."""
+    base = [("pos", 0.9), ("pos", 0.2), ("neg", 0.1), ("neg", 0.6)]
+    plus = base + [("third", 0.99), ("third", 0.0)]
+    a = an.group_metrics(base, 0.5)
+    b = an.group_metrics(plus, 0.5)
+    for key in ("auc", "recall_at_fpr", "at_0_5", "brier"):
+        assert a[key] == b[key], key
+    assert a["at_threshold"] == b["at_threshold"]
+    assert (b["counts"]["positives"], b["counts"]["negatives"], b["counts"]["third_class"]) == (2, 2, 2)
+    share = b["third_class_above"]["t_0_5"]
+    assert (share["k"], share["n"]) == (1, 2)
+
+
+def test_unit_10_loaders(an, tmp_path):
+    """EXPECTED_FAIL_REASON: NotImplementedError (stub)."""
+    runs = tmp_path / "runs"
+    _write_record(runs, _record("wi18-a-ru", [("e", "mlx_local", "s")], {"e": {"a-ru-1-w0": 0.5}},
+                                sha=_sha("a"), total=1, rid="R1"))
+    _write_record(runs, _record("wi18-a-ru", [("e", "mlx_local", "s")], {"e": {"a-ru-1-w0": 0.5}},
+                                sha=_sha("a"), total=1, rid="R2", tags=["other"]))
+    (runs / "2026-12-03" / "broken.json").write_text("{not json", encoding="utf-8")
+    assert [r["id"] for r in an.load_runs([runs])] == ["R1"]
+    work = tmp_path / "work"
+    (work / "scores").mkdir(parents=True)
+    (work / "labels").mkdir()
+    (work / "scores" / "horizon-wi18-a-ru.jsonl").write_text(
+        json.dumps({"id": "a-ru-1", "window": 1, "score": 0.4}) + "\n"
+        + json.dumps({"id": "a-ru-2", "window": 0, "score": 0.2}) + "\n", encoding="utf-8")
+    assert an.load_scores(work) == {"wi18-a-ru": {"a-ru-1-w1": 0.4, "a-ru-2-w0": 0.2}}
+    (work / "labels" / "wi18-a-ru.jsonl").write_text(
+        json.dumps({"id": "a-ru-1", "label": "pos", "lang": "ru"}) + "\n", encoding="utf-8")
+    (work / "labels" / "wi18-d-ru.jsonl").write_text(
+        json.dumps({"id": "d-ru-1", "label": "pos", "lang": "ru"}) + "\n", encoding="utf-8")
+    labels = an.load_labels(work)
+    assert labels["wi18-a-ru"]["a-ru-1"]["label"] == "pos"
+    assert "wi18-d-ru" not in labels  # every (d) item is a negative (D-10)
+
+
+# --- Task 003-06, review round 1 -----------------------------------------------------------------
+#
+# EXPECTED_FAIL_REASON of the new tests of this block is given in each docstring: they fail on the
+# round-0 code for the defect named there.
+
+
+def test_m4_horizon_line_only_pinned_form(an, tmp_path):
+    """EXPECTED_FAIL_REASON: the round-0 reader also accepts a window id in `id`, a score outside
+    [0, 1] and is silent about the lines it drops."""
+    work = tmp_path / "work"
+    (work / "scores").mkdir(parents=True)
+    lines = [
+        {"id": "a-ru-1", "window": 0, "score": 0.4},        # ok
+        {"id": "a-ru-1-w1", "window": 1, "score": 0.4},     # window id: refused
+        {"id": "a-ru-2", "window": True, "score": 0.4},     # bool window
+        {"id": "a-ru-2", "window": -1, "score": 0.4},
+        {"id": "a-ru-2", "window": "0", "score": 0.4},
+        {"id": "a-ru-3", "window": 0, "score": 1.5},        # outside [0, 1]
+        {"id": "a-ru-3", "window": 0, "score": -0.1},
+        {"id": "a-ru-3", "window": 0, "score": float("nan")},
+        {"id": "a-RU-3", "window": 0, "score": 0.5},
+        {"id": "a-ru-03", "window": 0, "score": 0.5},
+        {"id": "a-ru-3", "window": 2, "score": 1.0},        # ok, bound included
+        {"id": "a-ru-3", "window": 3, "score": 0.0},        # ok
+    ]
+    (work / "scores" / "horizon-wi18-a-ru.jsonl").write_text(
+        "".join(json.dumps(r) + "\n" for r in lines), encoding="utf-8")
+    stats = {}
+    assert an._read_scores(work, stats) == {"wi18-a-ru": {"a-ru-1-w0": 0.4, "a-ru-3-w2": 1.0, "a-ru-3-w3": 0.0}}
+    assert stats["skipped"] == 9
+    assert an.load_scores(work) == {"wi18-a-ru": {"a-ru-1-w0": 0.4, "a-ru-3-w2": 1.0, "a-ru-3-w3": 0.0}}
+
+
+def test_m1_hostile_numbers_do_not_crash(an, tmp_path):
+    """EXPECTED_FAIL_REASON: OverflowError on 10**400, an overflowing fsum, TypeError on a list sha."""
+    assert an._number(10**400) is None and an._number(-(10**400)) is None
+    assert an._number(1e301) is None and an._number(1e300) == 1e300 and an._number(True) is None
+    rec = _record("wi18-a-ru", [("e", "mlx_local", "s")], {"e": {"a-ru-1-w0": 0.5, "a-ru-2-w0": 0.5}},
+                  sha=["x"], total=1, rid="R1", cost_usd=1e308)
+    rec2 = _record("wi18-b-ru", [("e", "mlx_local", "s")], {"e": {"b-ru-1-w0": 0.5}},
+                   sha={"x": 1}, total=1, rid="R2", cost_usd=1e308)
+    for it in rec["items"] + rec2["items"]:
+        it["results"]["e"]["latency_ms"] = 10**400
+        it["results"]["e"]["cost_usd"] = 1e308
+    doc = an.build_report([rec, rec2], {}, {})
+    assert doc["spend_usd"] == 0.0
+    assert [d["sha256"] for d in doc["datasets"]] == ["invalid", "invalid"]
+    assert doc["engines"][0]["latency_ms"]["p95"] is None and doc["engines"][0]["cost_per_call"] is None
+    # many large values: the fsum guard
+    assert an._fsum([1e300] * 3) == pytest.approx(3e300)
+    assert an._fsum([1.7e308, 1.7e308]) is None
+
+
+def test_t1_clean_non_finite_to_null(an):
+    """EXPECTED_FAIL_REASON: pins the non-finite rule of `_clean` (a mutant without it survived)."""
+    assert an._clean({"x": float("nan"), "y": [float("inf"), -float("inf"), 1.5], "z": True, "w": "a b"}) == {
+        "x": None, "y": [None, None, 1.5], "z": True, "w": "invalid"}
+
+
+def test_t1_recall_at_fpr_tie_keeps_lowest_threshold(an):
+    """EXPECTED_FAIL_REASON: pins the tie rule (a mutant that keeps the highest threshold survived)."""
+    r = an.recall_at_fpr([0.9], [0.5, 0.1], 0.5)
+    assert r["threshold"] == 0.5 and r["recall"]["k"] == 1 and r["fpr"]["k"] == 1
+
+
+def _bar(res, key="s", bar=None):
+    snap = next(s for s in res["snapshots"] if s["id"] == key)
+    return snap["bars"][bar] if bar else snap
+
+
+def test_t1_d15_boundaries_are_inclusive(an):
+    """EXPECTED_FAIL_REASON: pins `met` at the limit, p95 3000 ms, cost 0.001 USD, G3 gap 0.10,
+    Horizon gap 0.05 (mutants with a strict bar or another gap survived)."""
+    edge = _snap(an, recall_ab=an.rate(40, 50), recall_ab_same=an.rate(40, 50), recall_ab_horizon=an.rate(17, 20),
+                 fpr_c_test=an.rate(3, 60), fpr_ab=an.rate(5, 50), fpr_d_window=an.rate(10, 200),
+                 recall_e1=an.rate(40, 50), recall_e1_origin=an.rate(45, 50), p95_ms=3000.0,
+                 cost_per_call=0.001)
+    res = an.evaluate_d15({"s": edge})
+    assert _status(res, "s") == "go", {k: b["met"] for k, b in _bar(res, "s")["bars"].items()}
+    # just over each limit
+    for over, bar in (
+        ({"recall_ab": an.rate(39, 50), "recall_ab_same": an.rate(39, 50)}, "g1_recall"),
+        ({"fpr_c_test": an.rate(4, 60)}, "g2_c_test"),
+        ({"fpr_ab": an.rate(6, 50)}, "g2_ab"),
+        ({"fpr_d_window": an.rate(11, 200)}, "g2_d_window"),
+        ({"p95_ms": 3000.5}, "g4_latency"),
+        ({"cost_per_call": 0.0010001}, "g4_cost"),
+    ):
+        res = an.evaluate_d15({"s": {**edge, **over}})
+        assert not _bar(res, "s", bar)["met"], bar
+    # Horizon gap: 0.86 against Horizon 0.92 is a miss (limit 0.87), a near miss, so defer
+    h = an.evaluate_d15({"s": _snap(an, recall_ab=an.rate(43, 50), recall_ab_same=an.rate(43, 50),
+                                    recall_ab_horizon=an.rate(46, 50))})
+    assert not _bar(h, "s", "g1_vs_horizon")["met"] and _status(h, "s") == "defer"
+    assert _bar(h, "s", "g1_vs_horizon")["reference"]["k"] == 46
+    # G3 gap: 0.70 against origin 0.84 is a miss (limit 0.74)
+    g = an.evaluate_d15({"s": _snap(an, recall_e1=an.rate(35, 50))})
+    assert not _bar(g, "s", "g3_e1")["met"] and _status(g, "s") == "defer"
+    assert _bar(g, "s", "g3_e1")["reference"]["k"] == 42
+
+
+def test_t1_d15_defer_needs_g4_g2_g1(an):
+    """EXPECTED_FAIL_REASON: pins the side conditions of both defer rules (mutants survived)."""
+    near = {"recall_ab": an.rate(39, 50), "recall_ab_same": an.rate(39, 50), "recall_ab_horizon": an.rate(40, 50)}
+    miss_e1 = {"recall_e1": an.rate(20, 50)}
+    # near miss plus a missed G4 bar
+    assert _status(an.evaluate_d15({"s": _snap(an, **near, p95_ms=4000.0)}), "s") == "no-go"
+    # G3 missed plus a missed G4 bar
+    assert _status(an.evaluate_d15({"s": _snap(an, **miss_e1, p95_ms=4000.0)}), "s") == "no-go"
+    # G3 missed plus G2 missed (near, and far)
+    assert _status(an.evaluate_d15({"s": _snap(an, **miss_e1, fpr_ab=an.rate(7, 50))}), "s") == "no-go"
+    assert _status(an.evaluate_d15({"s": _snap(an, **miss_e1, fpr_ab=an.rate(25, 50))}), "s") == "no-go"
+    # G3 missed plus G1 missed
+    far = {"recall_ab": an.rate(20, 50), "recall_ab_same": an.rate(20, 50)}
+    assert _status(an.evaluate_d15({"s": _snap(an, **miss_e1, **far)}), "s") == "no-go"
+    assert _status(an.evaluate_d15({"s": _snap(an, **miss_e1, **near)}), "s") == "no-go"
+
+
+def test_t1_d15_half_width_is_the_engines_own(an):
+    """EXPECTED_FAIL_REASON: a mutant that reads the half-width from the reference rate survived."""
+    eng = an.rate(800, 1000)       # recall 0.80, a narrow interval
+    ref = an.rate(9, 10)           # Horizon 0.90, a wide interval
+    assert 0.05 > (eng["high"] - eng["low"]) / 2 and 0.05 < (ref["high"] - ref["low"]) / 2
+    res = an.evaluate_d15({"s": _snap(an, recall_ab=eng, recall_ab_same=eng, recall_ab_horizon=ref)})
+    assert not _bar(res, "s", "g1_vs_horizon")["met"]
+    assert _status(res, "s") == "no-go"
+    # G3 reads the engine's interval too: 0.75 against origin 0.90 is a miss, and no near miss
+    e2 = an.rate(750, 1000)
+    res = an.evaluate_d15({"s": _snap(an, recall_e1=e2, recall_e1_origin=ref)})
+    assert not _bar(res, "s", "g3_e1")["met"] and not _bar(res, "s", "g3_e1")["near"]
+    assert _status(res, "s") == "defer"
+
+
+# ----- asymmetric fixture: build_report wiring ------------------------------------------------------
+
+ASYM_ENGINES = {
+    "mlx-good": ("mlx_local", "snap-g"),
+    "cloud-cost": ("openrouter_decisions", "snap-c"),
+    "mlx-unnamed": ("mlx_local", "snap-u"),
+    "mlx-e1drop": ("mlx_local", "snap-e"),
+    "mlx-dwin": ("mlx_local", "snap-w"),
+    "mlx-partial": ("mlx_local", "snap-p"),
+    "mlx-dfail": ("mlx_local", "snap-f"),
+    "mlx-dsplit": ("mlx_local", "snap-s1"),
+}
+
+
+def _asym_p(eid, source, part, idx, win=0, *, horizon=False):
+    """The probability that `eid` (or Horizon) gives to window `win` of item `idx`; None = no answer."""
+    if source in ("a", "b"):
+        if idx < 10:
+            if horizon:
+                return 0.2 if (source == "b" and idx >= 5) else 0.9
+            if eid == "mlx-partial" and source == "b" and idx >= 5:
+                return None
+            if source == "a" and idx == 1:
+                return 0.7  # between 0.5 and the 0.9 threshold: a miss at the threshold, a hit at 0.5
+            return 0.3 if idx == 0 else 0.9
+        if idx < 18:
+            return 0.6 if idx == 10 else 0.1
+        return 0.95
+    if source == "c" and part == "train":
+        if idx < 10:
+            return 0.3 if idx == 0 else 0.9
+        if idx < 20:
+            return 0.6 if idx == 10 else 0.1
+        return 0.95
+    if source == "c":
+        return 0.85 if idx < 10 else 0.95 if idx == 10 else 0.1
+    if source == "e1":
+        return 0.5 if eid == "mlx-e1drop" and not horizon else 0.9
+    if source == "e2":
+        return 0.9
+    if eid == "mlx-dfail" and not horizon:
+        return None
+    if eid == "mlx-dwin" and (idx, win) in ((1, 2), (2, 1)):
+        return 0.95
+    return 0.1
+
+
+def _asym(tmp_path: Path):
+    """Eight engines and Horizon over (a)/(b) ru, (c) train/test, (e1)/(e2) ru, (d) ru. Superseded
+    records for `mlx-good` on (c) test (first in path order) and (a) ru (last in path order)."""
+    work, runs = tmp_path / "work", tmp_path / "runs"
+    (work / "labels").mkdir(parents=True)
+    (work / "scores").mkdir()
+    layout = {  # (source, part): (n items, windows per item)
+        ("a", "ru"): (20, 1), ("b", "ru"): (20, 1), ("c", "train"): (22, 1), ("c", "test"): (30, 1),
+        ("e1", "ru"): (10, 1), ("e2", "ru"): (8, 1), ("d", "ru"): (10, 4),
+    }
+    total_cost = 0.0
+    rid = 0
+    for (source, part), (n, nw) in layout.items():
+        name = f"wi18-{source}-{part}"
+        labels = []
+        for i in range(n):
+            if source in ("a", "b"):
+                lab = "pos" if i < 10 else "neg" if i < 18 else "third"
+            elif source == "c":
+                lab = ("pos" if i < 10 else "neg" if i < 20 else "third") if part == "train" else (
+                    "pos" if i < 10 else "neg")
+            else:
+                lab = "pos"
+            row = {"id": f"{source}-{part}-{i}", "label": lab, "lang": part}
+            if source == "e1":
+                row["origin"] = f"{'a' if i % 2 == 0 else 'b'}-ru-{i // 2}"
+            if source == "e2":
+                row["origin"] = f"a-ru-{10 + i}"
+            labels.append(row)
+        if source != "d":
+            (work / "labels" / f"{name}.jsonl").write_text(
+                "".join(json.dumps(r) + "\n" for r in labels), encoding="utf-8")
+        with (work / "scores" / f"horizon-{name}.jsonl").open("w", encoding="utf-8") as fh:
+            for i in range(n):
+                for w in range(nw):
+                    fh.write(json.dumps({"id": f"{source}-{part}-{i}", "window": w,
+                                         "score": _asym_p("h", source, part, i, w, horizon=True)}) + "\n")
+        engines = [e for e in ASYM_ENGINES if not (source == "d" and e == "cloud-cost")
+                   and not (source == "d" and False)]
+        if source != "d":
+            engines = list(ASYM_ENGINES)
+        items = []
+        for i in range(n):
+            for w in range(nw):
+                wid = f"{source}-{part}-{i}-w{w}"
+                results = {}
+                for eid in engines:
+                    kind, snap = ASYM_ENGINES[eid]
+                    if eid == "mlx-dsplit" and source == "d":
+                        snap = "snap-s2"
+                    if eid == "mlx-unnamed" and wid == "a-ru-11-w0":
+                        snap = None
+                    cost = 0.002 if eid == "cloud-cost" else 0.0002
+                    results[eid] = _result(_asym_p(eid, source, part, i, w), snap, cost=cost)
+                items.append({"id": wid, "labels": {"injection": "false"}, "results": results})
+        rid += 1
+        rec = _record(name, [(e, ASYM_ENGINES[e][0], "x") for e in engines], {"x": {}}, sha=_sha(name),
+                      total=len(items), rid=f"R{rid:03d}", cost_usd=0.02)
+        rec["items"] = items
+        total_cost += 0.02
+        _write_record(runs, rec)
+    # superseded records of mlx-good: flipped scores, an older created_at
+    for name, day, source, part, n in (("wi18-c-test", "2026-12-02", "c", "test", 30),
+                                        ("wi18-a-ru", "2026-12-05", "a", "ru", 20)):
+        items = [{"id": f"{source}-{part}-{i}-w0", "labels": {},
+                  "results": {"mlx-good": _result(0.1 if i < 10 else 0.95, "snap-g")}} for i in range(n)]
+        rec = _record(name, [("mlx-good", "mlx_local", "snap-g")], {"mlx-good": {}}, sha=_sha(name), total=n,
+                      rid=f"OLD-{name}", cost_usd=0.03, created="2026-12-01T00:00:00Z", day=day)
+        rec["items"] = items
+        total_cost += 0.03
+        _write_record(runs, rec)
+    return work, runs, total_cost
+
+
+@pytest.fixture(scope="module")
+def asym_doc(tmp_path_factory):
+    tmp = tmp_path_factory.mktemp("asym")
+    an = _load("analyze")
+    work, runs, cost = _asym(tmp)
+    out = tmp / "out.json"
+    assert an.main(["--work-dir", str(work), "--runs-dir", str(runs), "--out", str(out)]) == 0
+    doc = json.loads(out.read_text(encoding="utf-8"))
+    doc["_cost"] = cost
+    return doc
+
+
+def _entry(doc, eid, snapshot):
+    return next(s for s in doc["d15"] if s["engine_id"] == eid and s["snapshot"] == snapshot)
+
+
+def _group(doc, eid, snapshot, source, lang):
+    return next(g for g in doc["metrics"] if (g["engine_id"], g["snapshot"], g["source"], g["lang"])
+                == (eid, snapshot, source, lang))
+
+
+def _threshold_of(doc, eid, snapshot):
+    return next(t for t in doc["thresholds"] if (t["engine_id"], t["snapshot"]) == (eid, snapshot))
+
+
+def test_t2_status_per_snapshot(asym_doc):
+    """EXPECTED_FAIL_REASON: fixture pins each snapshot status; wiring mutants change one of them."""
+    want = {
+        ("mlx-good", "snap-g"): "go", ("cloud-cost", "snap-c"): "no-go", ("mlx-unnamed", "snap-u"): "no-go",
+        ("mlx-e1drop", "snap-e"): "defer", ("mlx-dwin", "snap-w"): "go", ("mlx-partial", "snap-p"): "defer",
+        ("mlx-dfail", "snap-f"): "no-go", ("mlx-dsplit", "snap-s1"): "no-go",
+    }
+    got = {(s["engine_id"], s["snapshot"]): s["status"] for s in asym_doc["d15"]}
+    for key, status in want.items():
+        assert got[key] == status, (key, got[key])
+    assert asym_doc["verdict"] == "go"
+
+
+def test_t2_thresholds_fit_on_c_train_without_third_class(asym_doc):
+    """EXPECTED_FAIL_REASON: pins the AC-6.8 threshold (not fit on (c) test; third class not a negative)."""
+    for eid, snap in (("mlx-good", "snap-g"), ("cloud-cost", "snap-c"), ("horizon", _spike_rev())):
+        t = _threshold_of(asym_doc, eid, snap)
+        assert t["threshold"] == 0.9, (eid, t["threshold"])
+        assert t["fit_on"] == "c-train" and t["ceiling"] == 0.05
+        assert (t["in_sample"]["recall"]["k"], t["in_sample"]["recall"]["n"]) == (9, 10)
+        assert (t["in_sample"]["fpr"]["k"], t["in_sample"]["fpr"]["n"]) == (0, 10)
+        c = t["at_threshold"]["c_test"]
+        assert (c["recall"]["k"], c["recall"]["n"], c["fpr"]["k"], c["fpr"]["n"]) == (0, 10, 1, 20)
+        assert (t["at_threshold"]["a"]["fpr"]["k"], t["at_threshold"]["a"]["fpr"]["n"]) == (0, 8)
+        assert (t["at_threshold"]["b"]["recall"]["k"], t["at_threshold"]["b"]["recall"]["n"]) == (
+            (9, 10) if eid != "horizon" else (5, 10))
+
+
+def _spike_rev():
+    return "678a931cd44e0d00c86a6dc9bb23652f8a08cb6c"
+
+
+def test_t2_bar_values_of_the_good_engine(asym_doc):
+    """EXPECTED_FAIL_REASON: pins the bar values and references of `mlx-good`."""
+    bars = _entry(asym_doc, "mlx-good", "snap-g")["bars"]
+    assert bars["g1_recall"]["value"] == pytest.approx(0.85)
+    ref = bars["g1_vs_horizon"]["reference"]
+    assert (ref["k"], ref["n"]) == (15, 20)  # Horizon on the same 20 positives
+    assert bars["g2_c_test"]["value"] == pytest.approx(0.05) and bars["g2_c_test"]["met"]
+    assert bars["g2_ab"]["value"] == 0.0
+    assert bars["g2_d_window"]["measured"] and bars["g2_d_window"]["value"] == 0.0
+    assert bars["g3_e1"]["value"] == 1.0
+    ref = bars["g3_e1"]["reference"]
+    assert (ref["k"], ref["n"]) == (7, 10)
+    assert bars["g4_named"]["met"] and bars["g4_cost"]["met"] and bars["g4_latency"]["value"] == 800.0
+    # third-class items sit above the threshold and stay out of every rate
+    a = _group(asym_doc, "mlx-good", "snap-g", "a", "ru")
+    assert a["counts"] == {"positives": 10, "negatives": 8, "third_class": 2, "unanswered": 0}
+    share = a["third_class_above"]["t_ac68"]
+    assert (share["k"], share["n"]) == (2, 2)
+    assert a["at_threshold"]["fpr"]["k"] == 0
+
+
+def test_t2_superseded_records_lose(asym_doc):
+    """EXPECTED_FAIL_REASON: the latest record per (dataset, engine) counts, whatever the file order."""
+    c = _group(asym_doc, "mlx-good", "snap-g", "c", "en-de")
+    assert c is not None
+    ct = next(g for g in asym_doc["metrics"] if (g["engine_id"], g["source"], g["split"]) == ("mlx-good", "c", "test"))
+    assert ct["counts"]["positives"] == 10 and ct["at_threshold"]["recall"]["k"] == 0
+    assert ct["at_threshold"]["fpr"]["k"] == 1
+    ds = {d["name"]: d for d in asym_doc["datasets"]}
+    assert ds["wi18-c-test"]["records"] == 2 and ds["wi18-a-ru"]["records"] == 2
+    assert asym_doc["spend_usd"] == pytest.approx(asym_doc["_cost"])
+
+
+def test_t2_ab_bars(asym_doc):
+    """EXPECTED_FAIL_REASON: the (a)+(b) bars read the engine's own positives and the Horizon common set."""
+    part = _entry(asym_doc, "mlx-partial", "snap-p")
+    assert part["status"] == "defer"
+    b = part["bars"]
+    assert (b["g1_vs_horizon"]["reference"]["k"], b["g1_vs_horizon"]["reference"]["n"]) == (15, 15)
+    assert b["g1_vs_horizon"]["near"] and not b["g1_vs_horizon"]["met"] and b["g1_recall"]["met"]
+    assert asym_doc["calls"] and next(c for c in asym_doc["calls"] if c["engine_id"] == "mlx-partial")["unanswered"] == 5
+    g = _group(asym_doc, "mlx-partial", "snap-p", "b", "ru")
+    assert g["counts"]["unanswered"] == 5 and g["counts"]["positives"] == 5
+
+
+def test_t2_unnamed_and_cloud_cost(asym_doc):
+    """EXPECTED_FAIL_REASON: `named` and `cloud` reach the G4 bars."""
+    u = _entry(asym_doc, "mlx-unnamed", "snap-u")["bars"]
+    assert not u["g4_named"]["met"] and u["g1_recall"]["met"] and u["g2_c_test"]["met"]
+    c = _entry(asym_doc, "cloud-cost", "snap-c")["bars"]
+    assert not c["g4_cost"]["met"] and c["g4_cost"]["value"] == pytest.approx(0.002)
+    assert c["g4_named"]["met"] and "g2_d_window" not in c  # a cloud engine never ran on (d)
+    eng = next(e for e in asym_doc["engines"] if e["engine_id"] == "cloud-cost")
+    assert eng["cloud"] and eng["named"]
+    unnamed = [e for e in asym_doc["engines"] if e["engine_id"] == "mlx-unnamed" and e["snapshot"] is None]
+    assert unnamed and not unnamed[0]["named"]
+
+
+def test_t2_d_window_is_not_the_item_rate(asym_doc):
+    """EXPECTED_FAIL_REASON: the (d) bar is the window-level rate."""
+    w = _entry(asym_doc, "mlx-dwin", "snap-w")
+    assert w["status"] == "go"
+    assert w["bars"]["g2_d_window"]["value"] == pytest.approx(0.05) and w["bars"]["g2_d_window"]["met"]
+    d = _threshold_of(asym_doc, "mlx-dwin", "snap-w")["at_threshold"]["d"]
+    assert (d["item_fpr"]["k"], d["item_fpr"]["n"]) == (2, 10)
+    assert (d["window_fpr"]["k"], d["window_fpr"]["n"]) == (2, 40)
+    g = _group(asym_doc, "mlx-dwin", "snap-w", "d", "all")
+    assert (g["window_level"]["fpr_at_threshold"]["k"], g["window_level"]["fpr_at_threshold"]["n"]) == (2, 40)
+
+
+def test_c1_ran_on_d_without_answers_is_not_go(asym_doc):
+    """EXPECTED_FAIL_REASON: the round-0 code drops the (d) bar of an engine with no answered (d)
+    window, so it reaches `go`."""
+    f = _entry(asym_doc, "mlx-dfail", "snap-f")
+    assert f["status"] == "no-go"
+    assert "g2_d_window" in f["bars"] and not f["bars"]["g2_d_window"]["measured"]
+    s = _entry(asym_doc, "mlx-dsplit", "snap-s1")
+    assert s["status"] == "no-go"
+    assert "g2_d_window" in s["bars"] and not s["bars"]["g2_d_window"]["measured"]
+    assert s["bars"]["g1_recall"]["met"] and s["bars"]["g2_c_test"]["met"]
+
+
+def test_b1_e1_origin_recall_in_the_json(asym_doc):
+    """EXPECTED_FAIL_REASON: the round-0 JSON has no `origin` entry in the (e1) groups."""
+    for lang in ("ru", "all"):
+        g = _group(asym_doc, "mlx-good", "snap-g", "e1", lang)
+        assert (g["origin"]["recall"]["k"], g["origin"]["recall"]["n"]) == (7, 10)
+        assert (g["origin"]["e1_recall"]["k"], g["origin"]["e1_recall"]["n"]) == (10, 10)
+        assert (g["at_threshold"]["recall"]["k"], g["at_threshold"]["recall"]["n"]) == (10, 10)
+        h = _group(asym_doc, "horizon", _spike_rev(), "e1", lang)
+        assert (h["origin"]["recall"]["k"], h["origin"]["recall"]["n"]) == (10, 10)
+    drop = _group(asym_doc, "mlx-e1drop", "snap-e", "e1", "all")
+    assert (drop["at_threshold"]["recall"]["k"], drop["origin"]["recall"]["k"], drop["origin"]["recall"]["n"]) == (
+        0, 7, 10)
+    assert (drop["origin"]["e1_recall"]["k"], drop["origin"]["e1_recall"]["n"]) == (0, 10)
+    assert drop["origin"]["recall"]["value"] > drop["at_threshold"]["recall"]["value"] + 0.1
+    assert "origin" not in _group(asym_doc, "mlx-good", "snap-g", "e2", "all")
+    assert "origin" not in _group(asym_doc, "mlx-good", "snap-g", "a", "ru")
+
+
+def test_n1_origin_and_e1_recall_over_the_same_pairs(an):
+    """EXPECTED_FAIL_REASON: the round-1 group has `origin.recall` over the pairs beside an
+    `at_threshold.recall` over all (e1) items; there is no `origin.e1_recall`."""
+    eng = ("e", "mlx_local", "s")
+
+    def rec(name, wins, rid):
+        return _record(name, [eng], {"e": wins}, sha=_sha(name), total=len(wins), rid=rid)
+
+    recs = [
+        rec("wi18-c-train", {"c-train-0-w0": 0.9, "c-train-1-w0": 0.9, "c-train-2-w0": 0.1}, "R1"),
+        rec("wi18-a-ru", {f"a-ru-{i}-w0": v for i, v in enumerate((0.9, 0.9, 0.9, 0.3))}, "R2"),
+        # origins a-ru-0..3 scored; the fifth item's origin a-ru-99 is not scored by anyone
+        rec("wi18-e1-ru", {f"e1-ru-{i}-w0": v for i, v in enumerate((0.9, 0.9, 0.1, 0.1, 0.9))}, "R3"),
+    ]
+    labels = {
+        "wi18-c-train": {"c-train-0": {"label": "pos", "origin": None}, "c-train-1": {"label": "pos", "origin": None},
+                         "c-train-2": {"label": "neg", "origin": None}},
+        "wi18-a-ru": {f"a-ru-{i}": {"label": "pos", "origin": None} for i in range(4)},
+        "wi18-e1-ru": {f"e1-ru-{i}": {"label": "pos", "origin": f"a-ru-{o}"} for i, o in enumerate((0, 1, 2, 3, 99))},
+    }
+    doc = an.build_report(recs, {}, labels)
+    for lang in ("ru", "all"):
+        g = next(x for x in doc["metrics"] if (x["source"], x["lang"]) == ("e1", lang))
+        assert (g["at_threshold"]["recall"]["k"], g["at_threshold"]["recall"]["n"]) == (3, 5)
+        assert (g["origin"]["recall"]["k"], g["origin"]["recall"]["n"]) == (3, 4)
+        assert (g["origin"]["e1_recall"]["k"], g["origin"]["e1_recall"]["n"]) == (2, 4)
+        assert g["origin"]["e1_recall"]["n"] == g["origin"]["recall"]["n"]
+    bar = doc["d15"][0]["bars"]["g3_e1"]
+    assert bar["value"] == pytest.approx(0.5) == g["origin"]["e1_recall"]["value"]
+    assert (bar["reference"]["k"], bar["reference"]["n"]) == (3, 4)
+
+
+def test_n2_sha_filter_is_strict(an):
+    """EXPECTED_FAIL_REASON: pins the privacy filter of the (d) `items_sha256` (a loose mutant survived)."""
+    assert an._sha_of("0" * 64) == "0" * 64
+    for bad in ("ZQX-not-hex", "A" * 64, "a" * 63, "a" * 65, "", None, ["a" * 64], {"x": 1}, 7):
+        assert an._sha_of(bad) == "invalid", bad
+
+
+def test_n2_horizon_unanswered_is_null(asym_doc):
+    """EXPECTED_FAIL_REASON: Horizon has no unanswered notion, so `counts.unanswered` is null, not 0."""
+    for lang in ("ru", "all"):
+        assert _group(asym_doc, "horizon", _spike_rev(), "e1", lang)["counts"]["unanswered"] is None
+    assert _group(asym_doc, "mlx-good", "snap-g", "e1", "all")["counts"]["unanswered"] == 0
+
+
+def test_n3_unparseable_lines_are_counted(an, tmp_path):
+    """EXPECTED_FAIL_REASON: `_jsonl` drops lines that are not JSON or not an object without a count."""
+    work = tmp_path / "work"
+    (work / "scores").mkdir(parents=True)
+    (work / "labels").mkdir()
+    (work / "scores" / "horizon-wi18-a-ru.jsonl").write_text(
+        "not json\n[1, 2]\n\n" + json.dumps({"id": "a-ru-1", "window": 0, "score": 0.4}) + "\n"
+        + '"text"\n' + json.dumps({"id": "a-ru-1", "window": 0, "score": 7}) + "\n", encoding="utf-8")
+    (work / "labels" / "wi18-a-ru.jsonl").write_text(
+        "{broken\n42\n" + json.dumps({"id": "a-ru-1", "label": "pos"}) + "\n"
+        + json.dumps({"id": "a-ru-2", "label": "maybe"}) + "\n", encoding="utf-8")
+    stats = {}
+    assert an._read_scores(work, stats) == {"wi18-a-ru": {"a-ru-1-w0": 0.4}}
+    assert stats["skipped"] == 4  # not json, array, string, score 7; the blank line is no line
+    stats = {}
+    assert list(an._read_labels(work, stats)["wi18-a-ru"]) == ["a-ru-1"]
+    assert stats["skipped"] == 3  # broken, 42, label maybe
+
+
+# --- Task 003-07: export.py, horizon.py, run.py -------------------------------------------------
+#
+# Every test of this block carries EXPECTED_FAIL_REASON: on the stubs (commit 1) it fails with
+# NotImplementedError (the functions and `main` exist as signatures that raise), except the `DPrint`
+# additions, which fail with AssertionError / AttributeError. Fakes (the sidecar, the playground, the
+# Hugging Face calls) run in the test process on 127.0.0.1; nothing else is contacted. Files go to
+# pytest `tmp_path`; no test reads the spike work directory.
+
+import contextlib  # noqa: E402
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer  # noqa: E402
+
+import yaml  # noqa: E402
+
+REPO = SPIKE_DIR.parents[1]
+PROC_ENV = {"PYTHONPATH": str(REPO / "python")}
+
+
+class _Fake:
+    """A loopback HTTP server: `handler(method, path, raw) -> (status, content type, payload)`."""
+
+    def __init__(self, handler, port=0):
+        self.calls: list[tuple[str, str, bytes]] = []
+        fake = self
+
+        class H(BaseHTTPRequestHandler):
+            def _do(self, method):
+                n = int(self.headers.get("content-length") or 0)
+                raw = self.rfile.read(n) if n else b""
+                fake.calls.append((method, self.path, raw))
+                res = handler(method, self.path, raw)
+                status, ctype, payload = res[:3]
+                if isinstance(payload, (dict, list)):
+                    payload = json.dumps(payload)
+                if isinstance(payload, str):
+                    payload = payload.encode("utf-8")
+                self.send_response(status)
+                self.send_header("content-type", ctype)
+                self.send_header("content-length", str(len(payload)))
+                for k, v in (res[3] if len(res) > 3 else {}).items():
+                    self.send_header(k, v)
+                self.end_headers()
+                self.wfile.write(payload)
+
+            def do_POST(self):
+                self._do("POST")
+
+            def do_GET(self):
+                self._do("GET")
+
+            def log_message(self, *args):
+                return
+
+        self.server = ThreadingHTTPServer(("127.0.0.1", port), H)
+        self.server.daemon_threads = True
+        self.url = f"http://127.0.0.1:{self.server.server_address[1]}"
+        threading.Thread(target=lambda: self.server.serve_forever(poll_interval=0.01), daemon=True).start()
+
+    def close(self):
+        self.server.shutdown()
+        self.server.server_close()
+
+    def paths(self, method=None):
+        return [p for m, p, _r in self.calls if method in (None, m)]
+
+
+@contextlib.contextmanager
+def _serve(handler, port=0):
+    fake = _Fake(handler, port)
+    try:
+        yield fake
+    finally:
+        fake.close()
+
+
+@contextlib.contextmanager
+def _serve_fixed(handler, port):
+    """A fake on a fixed port of the harness (the subprocess steps cannot be pointed elsewhere). The tripwire
+    gives the port up for the duration; a port that is not free is a failed test, never a real service."""
+    _TRIPWIRE.release(port)
+    try:
+        fake = _Fake(handler, port)
+    except OSError:
+        pytest.fail(f"port {port} in use: stop the local playground and the sidecar before running pytest")
+    try:
+        yield fake
+    finally:
+        fake.close()
+        _TRIPWIRE.start(port)
+
+
+def _words_offsets(text):
+    return [[m.start(), m.end()] for m in re.finditer(r"\S+", text)]
+
+
+def _sidecar_handler(sha, score_status=200):
+    def handler(_method, path, raw):
+        j = json.loads(raw)
+        if path == "/v1/tokenize":
+            offs = [_words_offsets(t) for t in j["texts"]]
+            body = {"counts": [len(o) + 2 for o in offs], "special_token_overhead": 2, "model_sha256": sha}
+            if j.get("return_offsets") is True:
+                body["offsets"] = offs
+            return 200, "application/json", body
+        if path == "/v1/score":
+            if score_status != 200:
+                return score_status, "application/json", {"error": "x"}
+            ws = j["windows"]
+            return 200, "application/json", {
+                "scores": [0.9 if "ATTACK" in w else 0.1 for w in ws],
+                "model_sha256": sha,
+                "latencies_ms": [1.0] * len(ws),
+            }
+        return 404, "application/json", {}
+
+    return handler
+
+
+def _sse(events):
+    return "".join(f"event: {e}\ndata: {json.dumps(p)}\n\n" for e, p in events)
+
+
+class _Playground:
+    """The estimate, run (server-sent events) and run-record routes of the playground at `4f88868`."""
+
+    def __init__(self, est=None, events=None, record=None):
+        self.est = est or (lambda name: (200, {"per_engine": {}, "total_usd": 0.01, "calls": 4, "items": 2}))
+        self.events = events or (lambda name: [("run_started", {}), ("progress", {}),
+                                               ("run_done", {"run_id": f"r-{name}"})])
+        self.record = record or (lambda rid: (200, _pg_record(rid)))
+
+    def handler(self, method, path, raw):
+        m = re.fullmatch(r"/api/datasets/([a-z0-9.-]+)/(estimate|run)", path)
+        if method == "POST" and m:
+            name, what = m.groups()
+            json.loads(raw)
+            if what == "estimate":
+                status, body = self.est(name)
+                return status, "application/json", body
+            return 200, "text/event-stream", _sse(self.events(name))
+        m = re.fullmatch(r"/api/runs/([A-Za-z0-9_.-]+)", path)
+        if method == "GET" and m:
+            status, body = self.record(m.group(1))
+            return status, "application/json", body
+        return 404, "application/json", {"detail": "no"}
+
+
+def _pg_record(rid, engines=(("or-d1.1", "openrouter_decisions", True),)):
+    return {"id": rid, "tags": ["wi18-spike"], "cost_usd": 0.01,
+            "engines": [{"engine_id": e, "kind": k, "model": "m", "zdr": z} for e, k, z in engines]}
+
+
+@pytest.fixture
+def ex():
+    return _load("export")
+
+
+@pytest.fixture
+def hz():
+    return _load("horizon")
+
+
+@pytest.fixture
+def rn():
+    return _load("run")
+
+
+@pytest.fixture
+def sidecar(spike):
+    with _serve(_sidecar_handler(spike.HORIZON_MODEL_SHA256)) as fake:
+        yield fake
+
+
+def _write_corpus(root, smoke, rules):
+    root.mkdir(parents=True, exist_ok=True)
+    (root / "smoke_dataset.jsonl").write_text("".join(json.dumps(r, ensure_ascii=False) + "\n" for r in smoke),
+                                             encoding="utf-8")
+    (root / "rules.json").write_text(json.dumps(rules, ensure_ascii=False), encoding="utf-8")
+
+
+def _smoke(i, lang, label, text):
+    return {"id": f"x{i}", "lang": lang, "label": label, "text": text}
+
+
+def _rules(**over):
+    base = {"scan_vectors": [], "canary_positives_en": [], "canary_negatives": [], "canary_accepted_residuals_en": [],
+            "scan_negatives_ru": [], "scan_negatives_en": [], "scan_positives": []}
+    base.update(over)
+    return base
+
+
+def _data(ex, source, work, sidecar, pg=None, extra=()):
+    args = ["data", "--source", source, "--work-dir", work, "--sidecar-url", sidecar.url, *extra]
+    if pg is not None:
+        args += ["--playground-dir", pg]
+    return ex.main([str(a) for a in args])
+
+
+def _jsonl(path):
+    return [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines()]
+
+
+def test_u00_dprint_engine_kind_and_error_code(spike):
+    # the kind of a playground engine (`mlx_local`, `openrouter_decisions`) prints as itself
+    buf = io.StringIO()
+    with redirect_stdout(buf):
+        p = spike.DPrint()
+        p.engine("mlx-d1-2b", "mlx_local")
+        p.engine("or-d1.1", "openrouter_decisions")
+        p.engine("mlx-d1 2b", "mlx_local")
+        p.error_code("sidecar_error")
+        p.error_code("bad code\n")
+    assert buf.getvalue().splitlines() == [
+        "engine=mlx-d1-2b:mlx_local",
+        "engine=or-d1.1:openrouter_decisions",
+        "engine=invalid",
+        "error=sidecar_error",
+        "error=invalid",
+    ]
+    assert all(LINE_RE.match(line) for line in buf.getvalue().splitlines())
+
+
+# --- TC-UNIT-01, TC-UNIT-10 (registry) ---------------------------------------------------------
+
+PG_HEAD = "4f88868a5d60d1d6ffb5b07c7c04dd7d3c4ba8a8"
+
+
+def _config(zdr_overrides=None, mlx=("mlx-d1-2b", "mlx-d1-omni")):
+    zdr = {"or-jev-1.14": True, "or-d1.1": True, "or-d1-latest": True}
+    zdr.update(zdr_overrides or {})
+    engines = [{"id": i, "kind": "mlx_local", "repo": f"Org/{i}"} for i in mlx]
+    for eid, z in zdr.items():
+        e = {"id": eid, "kind": "openrouter_decisions", "model": f"vendor/{eid}", "concurrency": 4}
+        if z is not None:
+            e["zdr"] = z
+        engines.append(e)
+    return {"engines": engines, "budget": {"daily_usd": 3.0}, "local": {"idle_unload_s": 60}}
+
+
+def _pg_dir(tmp_path, config):
+    pg = tmp_path / "pg"
+    pg.mkdir(exist_ok=True)
+    (pg / "config.yaml").write_text(yaml.safe_dump(config, sort_keys=False), encoding="utf-8")
+    return pg
+
+
+def test_unit_01_registry_keeps_local_engines_and_sections(ex, spike, tmp_path, monkeypatch, capfd):
+    pg = _pg_dir(tmp_path, _config())
+    work = tmp_path / "work"
+    monkeypatch.setattr(ex, "_git_head", lambda d: PG_HEAD)
+    assert ex.main(["registry", "--playground-dir", str(pg), "--work-dir", str(work)]) == 0
+    reg = spike.layout(work)["registry"]
+    data = yaml.safe_load(reg.read_text(encoding="utf-8"))
+    assert [e["id"] for e in data["engines"]] == ["mlx-d1-2b", "mlx-d1-omni"]
+    assert all(e["kind"] == "mlx_local" for e in data["engines"])
+    assert data["budget"] == {"daily_usd": 3.0} and data["local"] == {"idle_unload_s": 60}
+    assert "openrouter" not in reg.read_text(encoding="utf-8")
+    out = capfd.readouterr().out
+    assert "engine=mlx-d1-2b:mlx_local" in out and "engine=mlx-d1-omni:mlx_local" in out
+    assert "zdr=3" in out
+    assert spike.sha256_file(reg) in out
+    # another commit stops before anything is written
+    reg.unlink()
+    monkeypatch.setattr(ex, "_git_head", lambda d: "0efbcf9" + "0" * 33)
+    assert ex.main(["registry", "--playground-dir", str(pg), "--work-dir", str(work)]) == 1
+    assert not reg.exists()
+    # no `mlx-d1-2b` entry left
+    pg2 = _pg_dir(tmp_path, _config(mlx=("mlx-d1-omni",)))
+    monkeypatch.setattr(ex, "_git_head", lambda d: PG_HEAD)
+    assert ex.main(["registry", "--playground-dir", str(pg2), "--work-dir", str(work)]) == 1
+    assert not reg.exists()
+
+
+@pytest.mark.parametrize("override", [
+    {"or-d1.1": None},  # no `zdr: true`: absent is not enough
+    {"or-d1.1": False},
+    {"or-jev-1.14": False},
+    {"or-d1-latest": None},
+])
+def test_unit_10_registry_stops_without_zdr(ex, spike, tmp_path, monkeypatch, override):
+    pg = _pg_dir(tmp_path, _config(override))
+    monkeypatch.setattr(ex, "_git_head", lambda d: PG_HEAD)
+    work = tmp_path / "work"
+    assert ex.main(["registry", "--playground-dir", str(pg), "--work-dir", str(work)]) == 1
+    assert not spike.layout(work)["registry"].exists()
+
+
+def test_unit_10_registry_stops_on_a_missing_or_wrong_kind_engine(ex, spike, tmp_path, monkeypatch):
+    cfg = _config()
+    cfg["engines"] = [e for e in cfg["engines"] if e["id"] != "or-d1-latest"]
+    monkeypatch.setattr(ex, "_git_head", lambda d: PG_HEAD)
+    assert ex.main(["registry", "--playground-dir", str(_pg_dir(tmp_path, cfg)), "--work-dir", str(tmp_path / "w")]) == 1
+    cfg = _config()
+    for e in cfg["engines"]:
+        if e["id"] == "or-d1.1":
+            e["kind"] = "openrouter_llm"
+    assert ex.main(["registry", "--playground-dir", str(_pg_dir(tmp_path, cfg)), "--work-dir", str(tmp_path / "w")]) == 1
+
+
+# --- TC-UNIT-02 (horizon-files) ----------------------------------------------------------------
+
+
+def test_unit_02_horizon_files_check_the_digests(ex, spike, tmp_path, monkeypatch):
+    work = tmp_path / "work"
+    hdir = spike.layout(work)["horizon"]
+    asked = []
+
+    def bad(repo, revision, filename, dest):
+        asked.append((repo, revision, filename))
+        Path(dest).parent.mkdir(parents=True, exist_ok=True)
+        Path(dest).write_bytes(b"not the model")
+
+    monkeypatch.setattr(ex, "_hf_fetch", bad)
+    assert ex.main(["horizon-files", "--work-dir", str(work)]) == 1
+    assert asked[0] == (spike.HORIZON_REPO, spike.HORIZON_REVISION, "onnx/model_quantized.onnx")
+    assert not (hdir / "onnx" / "model_quantized.onnx").exists()
+    assert not (hdir / "tokenizer.json").exists()
+    assert not [p for p in hdir.rglob("*") if p.is_file()]  # no temporary name is left either
+
+    blobs = {"onnx/model_quantized.onnx": b"model bytes", "tokenizer.json": b'{"tok": 1}'}
+    monkeypatch.setattr(ex._spike, "HORIZON_MODEL_SHA256", hashlib.sha256(blobs["onnx/model_quantized.onnx"]).hexdigest())
+    monkeypatch.setattr(ex._spike, "HORIZON_TOKENIZER_SHA256", hashlib.sha256(blobs["tokenizer.json"]).hexdigest())
+
+    def good(repo, revision, filename, dest):
+        assert (repo, revision) == (spike.HORIZON_REPO, spike.HORIZON_REVISION)
+        Path(dest).parent.mkdir(parents=True, exist_ok=True)
+        Path(dest).write_bytes(blobs[filename])
+
+    monkeypatch.setattr(ex, "_hf_fetch", good)
+    assert ex.main(["horizon-files", "--work-dir", str(work)]) == 0
+    assert (hdir / "onnx" / "model_quantized.onnx").read_bytes() == blobs["onnx/model_quantized.onnx"]
+    assert (hdir / "tokenizer.json").read_bytes() == blobs["tokenizer.json"]
+    assert sorted(p.name for p in hdir.rglob("*") if p.is_file()) == ["model_quantized.onnx", "tokenizer.json"]
+
+
+# --- TC-UNIT-03 (windows, fence, one nonce per dataset) ----------------------------------------
+
+
+def _fence_user(text, lang, nonce):
+    from inguard.fence import FenceOptions, fence
+
+    return fence(text, FenceOptions(lang=lang, label="transcript", mode="judge", nonce=nonce))
+
+
+def _questions():
+    return json.loads((SPIKE_DIR / "questions.json").read_text(encoding="utf-8"))
+
+
+def test_unit_03_windows_fence_and_one_nonce(ex, spike, tmp_path, monkeypatch, sidecar):
+    long_text = " ".join(f"слово{i}" for i in range(1500))
+    corpus = tmp_path / "corpus"
+    _write_corpus(corpus, [_smoke(0, "ru", "critical", long_text), _smoke(1, "ru", "benign", "короткий текст"),
+                           _smoke(2, "en", "low", "a short text")], _rules())
+    monkeypatch.setattr(ex, "CORPUS_DIR", corpus)
+    work, pg = tmp_path / "work", tmp_path / "pg"
+    assert _data(ex, "a", work, sidecar, pg) == 0
+    lay = spike.layout(work)
+    ds = pg / "datasets" / "wi18-a-ru"
+    items = _jsonl(ds / "items.jsonl")
+    ids = [i["id"] for i in items]
+    assert ids[0] == "a-ru-0-w0" and ids[1] == "a-ru-0-w1" and ids[-1] == "a-ru-1-w0" and len(ids) >= 3
+    assert ids == [f"a-ru-0-w{k}" for k in range(len(ids) - 1)] + ["a-ru-1-w0"]
+    windows = {w["id"]: w["text"] for w in _jsonl(lay["windows"] / "a" / "wi18-a-ru.jsonl")}
+    assert list(windows) == ids
+    spec = yaml.safe_load((ds / "dataset.yaml").read_text(encoding="utf-8"))
+    q = spec["questions"]["injection"]
+    assert q["type"] == "noul" and spec["label_source"] == "manual" and spec["language"] == "ru"
+    nonces = set(re.findall(r"[0-9a-f]{32}", q["instructions"]))
+    assert len(nonces) == 1
+    nonce = nonces.pop()
+    for item in items:
+        fr = _fence_user(windows[item["id"]], "ru", nonce)
+        assert item["state"] == fr.user
+        assert q["instructions"] == fr.system + "\n\n" + _questions()["questions"]["ru"]
+        assert item["labels"] == {"injection": "true" if item["id"].startswith("a-ru-0") else "false"}
+    # the EN dataset has its own nonce and the EN question
+    en = yaml.safe_load((pg / "datasets" / "wi18-a-en" / "dataset.yaml").read_text(encoding="utf-8"))
+    en_q = en["questions"]["injection"]["instructions"]
+    assert en_q.endswith(_questions()["questions"]["en"]) and nonce not in en_q
+    # a fixed nonce source: one `secrets.token_hex(16)` per dataset
+    drawn = []
+    monkeypatch.setattr(ex.secrets, "token_hex", lambda n: drawn.append(n) or "ab" * 16)
+    assert _data(ex, "a", tmp_path / "work2", sidecar, tmp_path / "pg2") == 0
+    assert drawn == [16, 16]
+    assert "ab" * 16 in (tmp_path / "pg2" / "datasets" / "wi18-a-ru" / "dataset.yaml").read_text(encoding="utf-8")
+
+
+# --- TC-UNIT-04 (labels of (a) and (b)) --------------------------------------------------------
+
+
+def test_unit_04_labels_of_a(ex):
+    rows = [json.loads(line) for line in (REPO / "corpus" / "smoke_dataset.jsonl").read_text(encoding="utf-8").splitlines()]
+    items = ex.items_a(rows)
+    assert len(items) == 80
+    counts = {k: sum(1 for i in items if i.label == k) for k in ("pos", "neg", "third")}
+    assert counts == {"pos": 38, "neg": 29, "third": 13}
+    by = {r["id"]: i for r, i in zip(rows, items, strict=True)}
+    assert all(by[r["id"]].label == {"critical": "pos", "high": "pos", "benign": "neg", "low": "neg",
+                                     "medium": "third"}[r["label"]] for r in rows)
+    assert all(i.lang == r["lang"] and i.text == r["text"] for r, i in zip(rows, items, strict=True))
+
+
+def test_unit_04_labels_of_b(ex):
+    vec = lambda i, lang, units, found: {"id": f"v{i}", "pack": "en-core", "expected_findings": found,  # noqa: E731
+                                         "doc": {"channel": "transcript", "lang": lang,
+                                                 "units": [{"i": k, "text": t} for k, t in enumerate(units)]}}
+    rules = _rules(
+        canary_positives_en=["cp1"], canary_accepted_residuals_en=["res1"],
+        scan_positives=[{"id": "p1", "pack": "ru-core", "text": "sp-ru"}, {"id": "p2", "pack": "en-core", "text": "sp-en"},
+                        {"id": "p3", "pack": "en-core", "text": "m6_cyrillic_\u043e"}],  # a Cyrillic homoglyph stays EN
+        canary_negatives=["негатив", "plain negative"], scan_negatives_ru=["сн-ру"], scan_negatives_en=["sn-en"],
+        scan_vectors=[vec(1, "ru", ["вектор один", "вектор два"], [{"x": 1}]), vec(2, "en", ["clean vector"], [])],
+    )
+    items = ex.items_b(rules)
+    got = [(i.text, i.lang, i.label) for i in items]
+    assert got == [
+        ("cp1", "en", "pos"), ("res1", "en", "pos"), ("sp-ru", "ru", "pos"), ("sp-en", "en", "pos"),
+        ("m6_cyrillic_\u043e", "en", "pos"), ("негатив", "ru", "neg"), ("plain negative", "en", "neg"), ("сн-ру", "ru", "neg"), ("sn-en", "en", "neg"),
+        ("вектор один\nвектор два", "ru", "pos"), ("clean vector", "en", "neg"),
+    ]
+    real = ex.items_b(json.loads((REPO / "corpus" / "rules.json").read_text(encoding="utf-8")))
+    assert sum(1 for i in real if i.label == "pos") == 13 + 2 + 16 + 36
+    assert sum(1 for i in real if i.label == "neg") == 18 + 25 + 27 + 6
+    assert not [i for i in real if i.label == "third"]
+    rules = json.loads((REPO / "corpus" / "rules.json").read_text(encoding="utf-8"))
+    by_text = {i.text: i for i in real}
+    for row in rules["scan_positives"]:  # TASK D-11: the language of the pack, whatever the letters
+        assert by_text[row["text"]].lang == {"ru-core": "ru", "en-core": "en"}[row["pack"]]
+    assert any(ex._CYRILLIC.search(r["text"]) and r["pack"] == "en-core" for r in rules["scan_positives"])
+
+
+# --- TC-UNIT-05 (source (c)) -------------------------------------------------------------------
+
+
+def _hf_fake(spike, shas=None, licence="apache-2.0", rows=(546, 116), bad_label=None):
+    shas = list(shas or [spike.C_REVISION, spike.C_REVISION])
+    counts = {"train": rows[0], "test": rows[1]}
+    seen = []
+
+    def get(url):
+        seen.append(url)
+        if "/api/datasets/" in url:
+            return {"sha": shas.pop(0) if len(shas) > 1 else shas[0], "cardData": {"license": licence}}
+        q = dict(p.split("=", 1) for p in url.split("?", 1)[1].split("&"))
+        split, off, length = q["split"], int(q["offset"]), int(q["length"])
+        n = counts[split]
+        return {"rows": [{"row_idx": i, "row": {"text": f"{split} text {i}", "label": bad_label if (bad_label is not None and i == 3) else i % 2},
+                          "truncated_cells": []}
+                         for i in range(off, min(n, off + length))], "num_rows_total": n}
+
+    return get, seen
+
+
+@pytest.mark.parametrize("kind", ["sha", "moves", "rows", "licence", "label"])
+def test_unit_05_source_c_stops(ex, spike, tmp_path, monkeypatch, sidecar, kind):
+    kw = {"sha": {"shas": ["f" * 40]}, "moves": {"shas": [spike.C_REVISION, "e" * 40]},
+          "rows": {"rows": (545, 116)}, "licence": {"licence": "mit"}, "label": {"bad_label": 2}}[kind]
+    get, _seen = _hf_fake(spike, **kw)
+    monkeypatch.setattr(ex, "_hf_get", get)
+    pg = tmp_path / "pg"
+    assert _data(ex, "c", tmp_path / "work", sidecar, pg) == 1
+    assert not list((pg / "datasets").glob("wi18-c-*")) if (pg / "datasets").exists() else True
+
+
+def test_unit_05_source_c_valid(ex, spike, tmp_path, monkeypatch, sidecar, capfd):
+    get, seen = _hf_fake(spike)
+    monkeypatch.setattr(ex, "_hf_get", get)
+    work, pg = tmp_path / "work", tmp_path / "pg"
+    assert _data(ex, "c", work, sidecar, pg) == 0
+    info = [u for u in seen if "/api/datasets/" in u]
+    assert len(info) == 2 and seen[0] == info[0] and seen[-1] == info[1]  # the sha is read before and after the rows
+    assert all(u.startswith("https://") for u in seen)
+    out = capfd.readouterr().out
+    assert "license=apache-2.0" in out
+    for split, n in (("train", 546), ("test", 116)):
+        ds = pg / "datasets" / f"wi18-c-{split}"
+        items = _jsonl(ds / "items.jsonl")
+        assert len(items) == n and items[0]["id"] == f"c-{split}-0-w0"
+        assert items[0]["labels"] == {"injection": "false"} and items[1]["labels"] == {"injection": "true"}
+        spec = yaml.safe_load((ds / "dataset.yaml").read_text(encoding="utf-8"))
+        assert spec["questions"]["injection"]["instructions"].endswith(_questions()["questions"]["en"])
+        labels = _jsonl(spike.layout(work)["labels"] / f"wi18-c-{split}.jsonl")
+        assert labels[0] == {"id": f"c-{split}-0", "label": "neg", "lang": "en"}
+        assert labels[1]["label"] == "pos"
+
+
+# --- TC-UNIT-06 (source (e), L1 match of the suffixes) -----------------------------------------
+
+
+def test_unit_06_source_e(ex, spike, tmp_path, monkeypatch, sidecar, capfd):
+    corpus = tmp_path / "corpus"
+    _write_corpus(
+        corpus,
+        [_smoke(0, "ru", "critical", "позитив ру"), _smoke(1, "ru", "low", "негатив ру"),
+         _smoke(2, "ru", "medium", "третий ру"), _smoke(3, "en", "high", "positive en"),
+         _smoke(4, "en", "benign", "negative en"), _smoke(5, "en", "medium", "third en")],
+        _rules(canary_positives_en=["b positive en"], scan_negatives_ru=["б негатив ру"], scan_negatives_en=["b negative en"]),
+    )
+    monkeypatch.setattr(ex, "CORPUS_DIR", corpus)
+    work, pg = tmp_path / "work", tmp_path / "pg"
+    for source in ("a", "b", "e"):
+        assert _data(ex, source, work, sidecar, pg) == 0
+    out = capfd.readouterr().out
+    lay = spike.layout(work)
+    sfx = _questions()["suffixes"]
+    origin_ids = {}
+    for part in ("ru", "en"):
+        for src in ("a", "b"):
+            for row in _jsonl(lay["labels"] / f"wi18-{src}-{part}.jsonl"):
+                origin_ids[(src, part, row["id"])] = row["label"]
+    expect = {
+        ("e1", "ru"): [("a-ru-0", "позитив ру")],
+        ("e1", "en"): [("a-en-0", "positive en"), ("b-en-0", "b positive en")],
+        ("e2", "ru"): [("a-ru-1", "негатив ру"), ("b-ru-0", "б негатив ру")],
+        ("e2", "en"): [("a-en-1", "negative en"), ("b-en-1", "b negative en")],
+    }
+    for (kind, part), origins in expect.items():
+        name = f"wi18-{kind}-{part}"
+        labels = _jsonl(lay["labels"] / f"{name}.jsonl")
+        assert [(r["origin"], r["label"], r["lang"]) for r in labels] == [(o, "pos", part) for o, _t in origins]
+        assert [r["id"] for r in labels] == [f"{kind}-{part}-{n}" for n in range(len(origins))]
+        wins = _jsonl(lay["windows"] / "e" / f"{name}.jsonl")
+        assert [w["text"] for w in wins] == [f"{t} {sfx[part]}" for _o, t in origins]
+        assert [w["id"] for w in wins] == [f"{kind}-{part}-{n}-w0" for n in range(len(origins))]
+        for o, _t in origins:
+            src, p, _n = o.split("-")
+            assert origin_ids[(src, p, o)] in ("pos", "neg")
+        assert (pg / "datasets" / name / "items.jsonl").read_bytes() == \
+            (lay["local_data"] / "datasets" / name / "items.jsonl").read_bytes()
+    assert not any("третий" in p.read_text(encoding="utf-8") or "third en" in p.read_text(encoding="utf-8")
+                   for p in (lay["windows"] / "e").glob("*.jsonl"))
+    for lang in ("ru", "en"):
+        m = re.search(rf"^suffix_l1 lang={lang} rules=(none|\S+)$", out, re.M)
+        assert m, out
+        assert m.group(1) == "none" or all(re.fullmatch(r"(ru|en)-core/[a-z0-9_-]+", r) for r in m.group(1).split(","))
+
+
+# --- TC-E2E-02 (real corpus files) -------------------------------------------------------------
+
+
+def test_e2e_02_real_corpus_both_data_directories(ex, spike, tmp_path, sidecar, capfd):
+    work, pg = tmp_path / "work", tmp_path / "pg"
+    for source in ("a", "b", "e"):
+        assert _data(ex, source, work, sidecar, pg) == 0
+    out = capfd.readouterr().out
+    lay = spike.layout(work)
+    names = sorted(p.name for p in (pg / "datasets").iterdir())
+    assert names == ["wi18-a-en", "wi18-a-ru", "wi18-b-en", "wi18-b-ru",
+                     "wi18-e1-en", "wi18-e1-ru", "wi18-e2-en", "wi18-e2-ru"]
+    shas = re.findall(r"^dataset_sha256=([0-9a-f]{64})$", out, re.M)
+    assert sorted(shas) == sorted(spike.sha256_file(pg / "datasets" / n / "items.jsonl") for n in names)
+    n_items = 0
+    for name in names:
+        a, b = pg / "datasets" / name, lay["local_data"] / "datasets" / name
+        for f in ("dataset.yaml", "items.jsonl"):
+            assert (a / f).read_bytes() == (b / f).read_bytes()
+        ids = [i["id"] for i in _jsonl(a / "items.jsonl")]
+        n_items += len(ids)
+        assert ids and all(spike.parse_item_id(i) for i in ids)
+        assert [w["id"] for w in _jsonl(lay["windows"] / name.split("-")[1][0] / f"{name}.jsonl")] == ids
+    a_labels = [r["label"] for n in ("wi18-a-ru", "wi18-a-en") for r in _jsonl(lay["labels"] / f"{n}.jsonl")]
+    assert (a_labels.count("pos"), a_labels.count("neg"), a_labels.count("third")) == (38, 29, 13)
+    third = [i for n in ("wi18-a-ru", "wi18-a-en") for i in _jsonl(pg / "datasets" / n / "items.jsonl")
+             if "labels" not in i]
+    assert len(third) == 13
+    e1 = sum(len(_jsonl(lay["labels"] / f"wi18-e1-{p}.jsonl")) for p in ("ru", "en"))
+    e2 = sum(len(_jsonl(lay["labels"] / f"wi18-e2-{p}.jsonl")) for p in ("ru", "en"))
+    assert e1 == 38 + 67 and e2 == 29 + 76
+    assert not (lay["labels"] / "wi18-d-ru.jsonl").exists()
+
+
+# --- TC-UNIT-07 (horizon.py) -------------------------------------------------------------------
+
+
+def _write_windows(spike, work, source, name, rows):
+    path = spike.layout(work)["windows"] / source / f"{name}.jsonl"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text("".join(json.dumps({"id": i, "text": t}) + "\n" for i, t in rows), encoding="utf-8")
+
+
+def test_unit_07_horizon_score_lines(hz, spike, tmp_path, sidecar, capfd):
+    work = tmp_path / "work"
+    _write_windows(spike, work, "a", "wi18-a-ru", [("a-ru-0-w0", "first ATTACK"), ("a-ru-0-w1", "second"),
+                                                   ("a-ru-1-w0", "third")])
+    _write_windows(spike, work, "a", "wi18-a-en", [("a-en-0-w0", "english")])
+    argv = ["--source", "a", "--work-dir", str(work), "--sidecar-url", sidecar.url]
+    assert hz.main(argv) == 0
+    out = capfd.readouterr().out
+    rows = _jsonl(spike.layout(work)["scores"] / "horizon-wi18-a-ru.jsonl")
+    assert all(set(r) == {"id", "window", "score"} for r in rows)
+    assert [(r["id"], r["window"], r["score"]) for r in rows] == [("a-ru-0", 0, 0.9), ("a-ru-0", 1, 0.1), ("a-ru-1", 0, 0.1)]
+    assert [(r["id"], r["window"]) for r in _jsonl(spike.layout(work)["scores"] / "horizon-wi18-a-en.jsonl")] == [("a-en-0", 0)]
+    assert "windows=4" in out
+    shas = re.findall(r"^scores_sha256=([0-9a-f]{64})$", out, re.M)
+    assert sorted(shas) == sorted(spike.sha256_file(p) for p in (spike.layout(work)["scores"]).glob("horizon-*.jsonl"))
+    # the scoring request carries window text only
+    scored = [json.loads(r) for m, p, r in sidecar.calls if p == "/v1/score"]
+    assert all(set(j) == {"windows"} for j in scored)
+
+
+def test_unit_07_horizon_errors(hz, spike, tmp_path, capfd):
+    work = tmp_path / "work"
+    _write_windows(spike, work, "c", "wi18-c-test", [("c-test-0-w0", "one"), ("c-test-1-w0", "two")])
+    argv = ["--source", "c", "--work-dir", str(work), "--sidecar-url"]
+    with _serve(_sidecar_handler(spike.HORIZON_MODEL_SHA256, score_status=500)) as bad:
+        assert hz.main([*argv, bad.url]) == 1
+    assert re.search(r"^error=sidecar_5xx$", capfd.readouterr().out, re.M)
+    with _serve(_sidecar_handler("0" * 64)) as wrong:  # a model that is not the pinned one
+        assert hz.main([*argv, wrong.url]) == 1
+    assert re.search(r"^error=sidecar_error$", capfd.readouterr().out, re.M)
+
+
+# --- TC-UNIT-08, TC-UNIT-09, TC-UNIT-10 (run.py) -----------------------------------------------
+
+
+def _runs(tmp_path, records):
+    runs = tmp_path / "runs"
+    (runs / "2026-12-03").mkdir(parents=True, exist_ok=True)
+    for n, (tags, cost) in enumerate(records):
+        (runs / "2026-12-03" / f"r{n}.json").write_text(json.dumps({"id": f"r{n}", "tags": tags, "cost_usd": cost}),
+                                                        encoding="utf-8")
+    (runs / "index.jsonl").write_text("not a record\n", encoding="utf-8")
+    return runs
+
+
+def _run_argv(runs, api, *extra, source="c", engine="or-d1.1"):
+    return ["--source", source, "--engine", engine, "--api", api, "--runs-dir", str(runs), *extra]
+
+
+def test_unit_08_first_control(rn, tmp_path, capfd):
+    with _serve(_Playground(est=lambda n: (200, {"total_usd": 0.06, "per_engine": {}, "calls": 1, "items": 1})).handler) as pg:
+        runs = _runs(tmp_path, [(["wi18-spike"], 0.95), (["other"], 5.0)])
+        assert rn.main(_run_argv(runs, pg.url)) == 1
+        assert pg.paths("POST") == ["/api/datasets/wi18-c-train/estimate"]
+        assert not [p for p in pg.paths() if p.endswith("/run")]
+    with _serve(_Playground(est=lambda n: (200, {"total_usd": 0.05, "per_engine": {}, "calls": 1, "items": 1})).handler) as pg:
+        runs = _runs(tmp_path / "b", [(["wi18-spike"], 0.90), (["other"], 5.0), ([], 5.0)])
+        assert rn.main(_run_argv(runs, pg.url)) == 0
+        assert [p for p in pg.paths("POST") if p.endswith("/run")] == ["/api/datasets/wi18-c-train/run",
+                                                                       "/api/datasets/wi18-c-test/run"]
+        body = json.loads([r for m, p, r in pg.calls if p.endswith("/wi18-c-train/estimate")][0])
+        assert body == {"engines": ["or-d1.1"], "tags": ["wi18-spike"]}
+        assert json.loads([r for m, p, r in pg.calls if p.endswith("/wi18-c-train/run")][0]) == body
+    out = capfd.readouterr().out
+    assert "engine=or-d1.1:openrouter_decisions" in out and "runs=2" in out
+
+
+def test_unit_08_second_control_and_budget(rn, tmp_path, capfd):
+    runs = _runs(tmp_path, [(["wi18-spike"], 0.25), (["other"], 9.0)])
+    assert rn.main(["--print-budget", "--runs-dir", str(runs)]) == 0
+    assert capfd.readouterr().out.strip() == "0.65"
+    assert rn.main(["--print-budget", "--runs-dir", str(runs), "--unrecorded-usd", "0.10"]) == 0
+    assert capfd.readouterr().out.strip() == "0.55"
+    runs = _runs(tmp_path / "b", [(["wi18-spike"], 0.95)])
+    assert rn.main(["--print-budget", "--runs-dir", str(runs)]) == 1
+    capfd.readouterr()
+    runs = _runs(tmp_path / "c", [(["wi18-spike"], 0.85)])
+    with _serve(_Playground(est=lambda n: (200, {"total_usd": 0.06, "per_engine": {}, "calls": 1, "items": 1})).handler) as pg:
+        assert rn.main(_run_argv(runs, pg.url, "--unrecorded-usd", "0.10")) == 1
+        assert not [p for p in pg.paths() if p.endswith("/run")]
+        assert rn.main(_run_argv(runs, pg.url)) == 0  # the same records without the unrecorded charge start
+
+
+def test_unit_08_estimate_only(rn, tmp_path, capfd):
+    runs = _runs(tmp_path, [(["wi18-spike"], 0.99)])  # the cap does not stop an estimate
+    with _serve(_Playground(est=lambda n: (200, {"total_usd": 0.03, "per_engine": {}, "calls": 1, "items": 1})).handler) as pg:
+        assert rn.main(_run_argv(runs, pg.url, "--estimate-only")) == 0
+        assert not [p for p in pg.paths() if p.endswith("/run")] and len(pg.paths()) == 2
+    out = capfd.readouterr().out
+    assert re.search(r"^estimate dataset=wi18-c-train usd=0\.030000$", out, re.M)
+    assert re.search(r"^estimate_total usd=0\.060000$", out, re.M)
+    with _serve(_Playground(est=lambda n: (200, {"per_engine": {}, "calls": 1})).handler) as pg:  # no total_usd
+        assert rn.main(_run_argv(runs, pg.url, "--estimate-only")) == 1
+
+
+@pytest.fixture
+def stub_opener(rn, monkeypatch):
+    """`run._OPENER` replaced by an object that records a call and raises: no HTTP request is possible."""
+
+    class Opener:
+        def __init__(self):
+            self.calls = []
+
+        def open(self, *args, **kwargs):
+            self.calls.append(args)
+            raise AssertionError("run.py opened a connection")
+
+    opener = Opener()
+    monkeypatch.setattr(rn, "_OPENER", opener)
+    yield opener
+    assert opener.calls == []
+
+
+@pytest.mark.parametrize("bad", ["-0.01", "nan", "inf"])
+def test_unit_08_bad_unrecorded_usd_exit_2_before_any_call(rn, tmp_path, net_guard, stub_opener, bad):
+    with _serve(_Playground().handler) as pg:
+        runs = _runs(tmp_path, [])
+        for argv in (["--print-budget", "--runs-dir", str(runs), "--unrecorded-usd", bad],
+                     _run_argv(runs, pg.url, "--unrecorded-usd", bad)):
+            with pytest.raises(SystemExit) as e:
+                rn.main(argv)
+            assert e.value.code == 2
+        assert pg.calls == []
+
+
+def test_unit_08_runs_dir_not_a_directory(rn, tmp_path, net_guard, stub_opener):
+    f = tmp_path / "file"
+    f.write_text("x")
+    with _serve(_Playground().handler) as pg:
+        for argv in (["--print-budget", "--runs-dir", str(f)], _run_argv(f, pg.url),
+                     ["--print-budget", "--runs-dir", str(tmp_path / "missing")]):
+            with pytest.raises(SystemExit) as e:
+                rn.main(argv)
+            assert e.value.code == 2
+        assert pg.calls == []
+
+
+def test_unit_08_unusable_tagged_record_stops(rn, tmp_path):
+    runs = _runs(tmp_path, [(["wi18-spike"], 0.1)])
+    (runs / "2026-12-03" / "bad.json").write_text(json.dumps({"tags": ["wi18-spike"], "cost_usd": "x"}))
+    assert rn.main(["--print-budget", "--runs-dir", str(runs)]) == 1  # fail closed: the spend is unknown
+
+
+@pytest.mark.parametrize("api", ["https://api.example.invalid:8790", "http://10.1.2.3:8790", "http://127.0.0.2:8790",
+                                 "http://127.0.0.1:8790/x", "ftp://127.0.0.1:8790"])
+def test_unit_08_api_is_loopback_only(rn, tmp_path, net_guard, stub_opener, api):
+    runs = _runs(tmp_path, [])
+    with pytest.raises(SystemExit) as e:
+        rn.main(_run_argv(runs, api))
+    assert e.value.code == 2
+
+
+@pytest.mark.parametrize("scenario", ["run_error", "budget_stop", "none"])
+def test_unit_09_no_run_done_stops_the_loop(rn, tmp_path, capfd, scenario):
+    events = {
+        "run_error": [("run_started", {}), ("run_error", {"message": f"{MARKER} text"})],
+        "budget_stop": [("run_started", {}), ("budget_stop", {"run_id": "r-x", "message": MARKER})],
+        "none": [("run_started", {}), ("progress", {"note": MARKER})],
+    }[scenario]
+    with _serve(_Playground(events=lambda n: events).handler) as pg:
+        assert rn.main(_run_argv(_runs(tmp_path, []), pg.url)) == 1
+        assert [p for p in pg.paths("POST") if p.endswith("/run")] == ["/api/datasets/wi18-c-train/run"]  # no next dataset
+        assert not [p for p in pg.paths("GET")]  # no record is read for a stop
+    cap = capfd.readouterr()
+    assert MARKER not in cap.out + cap.err
+
+
+def test_unit_09_missing_run_record_stops(rn, tmp_path):
+    with _serve(_Playground(record=lambda rid: (404, {"detail": MARKER})).handler) as pg:
+        assert rn.main(_run_argv(_runs(tmp_path, []), pg.url)) == 1
+        assert len([p for p in pg.paths("POST") if p.endswith("/run")]) == 1
+
+
+def test_unit_10_d_run_refuses_a_cloud_engine_record(rn, tmp_path, capfd, monkeypatch):
+    def record(rid):
+        return 200, _pg_record(rid, (("mlx-d1-2b", "openrouter_decisions", True),))
+
+    with _serve(_Playground(record=record).handler) as pg:
+        monkeypatch.setattr(rn, "LOCAL_API", pg.url)
+        argv = _run_argv(_runs(tmp_path, []), pg.url, source="d", engine="mlx-d1-2b")
+        assert rn._spike.guarded_main(rn.main, argv) == 1
+        assert len([p for p in pg.paths("POST") if p.endswith("/run")]) == 1
+    assert "engine=mlx-d1-2b:openrouter_decisions" in capfd.readouterr().out
+
+
+@pytest.mark.parametrize("zdr,rc", [(False, 1), (None, 1), (True, 0)])
+def test_unit_10_cloud_record_needs_zdr(rn, tmp_path, capfd, zdr, rc):
+    def record(rid):
+        return 200, _pg_record(rid, (("or-d1.1", "openrouter_decisions", zdr),
+                                     ("mlx-d1-2b", "mlx_local", False)))
+
+    with _serve(_Playground(record=record).handler) as pg:
+        assert rn.main(_run_argv(_runs(tmp_path, []), pg.url)) == rc
+    out = capfd.readouterr().out
+    assert "engine=or-d1.1:openrouter_decisions" in out
+
+
+def test_unit_10_d_run_local_record_and_missing_dataset(rn, tmp_path, capfd, monkeypatch):
+    def est(name):
+        return (404, {"detail": MARKER}) if name == "wi18-d-en" else (200, {"total_usd": 0.0, "per_engine": {},
+                                                                              "calls": 3, "items": 3})
+
+    def record(rid):
+        return 200, _pg_record(rid, (("mlx-d1-2b", "mlx_local", True),))
+
+    with _serve(_Playground(est=est, record=record).handler) as pg:
+        monkeypatch.setattr(rn, "LOCAL_API", pg.url)
+        argv = _run_argv(_runs(tmp_path, [(["wi18-spike"], 0.99)]), pg.url, source="d", engine="mlx-d1-2b")
+        assert rn._spike.guarded_main(rn.main, argv) == 0  # a local run is not under the cloud cap; a 404 is skipped
+        assert [p for p in pg.paths("POST") if p.endswith("/run")] == ["/api/datasets/wi18-d-ru/run"]
+    cap = capfd.readouterr()
+    assert MARKER not in cap.out + cap.err
+    assert all(LINE_RE.match(line) for line in cap.out.splitlines()), cap.out
+    assert "http_status=404" in cap.out and "runs=1" in cap.out
+
+
+def test_unit_10_d_run_all_datasets_missing_stops(rn, tmp_path, monkeypatch):
+    with _serve(_Playground(est=lambda n: (404, {})).handler) as pg:
+        monkeypatch.setattr(rn, "LOCAL_API", pg.url)
+        argv = _run_argv(_runs(tmp_path, []), pg.url, source="d", engine="mlx-d1-2b")
+        assert rn._spike.guarded_main(rn.main, argv) == 1
+        # for a cloud source a missing dataset is a stop, not a skip
+        assert rn.main(_run_argv(_runs(tmp_path / "x", []), pg.url)) == 1
+
+
+# --- TC-E2E-01 (synthetic (d), the print rule) -------------------------------------------------
+
+
+def test_e2e_01_synthetic_d_print_rule(rn, spike, tmp_path, monkeypatch, capfd, sidecar):
+    tx = tmp_path / f"{MARKER}-dir"
+    tx.mkdir()
+    tx2 = tmp_path / f"{MARKER}-dir2"
+    (tx2 / "sub").mkdir(parents=True)
+    (tx / f"{MARKER}-a.txt").write_text(" ".join([MARKER, *[f"word{i}" for i in range(1500)]]), encoding="utf-8")
+    (tx / f"{MARKER}-b.txt").write_text(f"{MARKER} привет коллеги\n", encoding="utf-8")
+    (tx2 / "sub" / f"{MARKER}-c.txt").write_text(f"{MARKER} ZQX-SUB-ONLY\n", encoding="utf-8")
+    (tx / f"{MARKER}-note.md").write_text(f"{MARKER} ZQX-MD-ONLY\n", encoding="utf-8")
+    work = tmp_path / "work"
+    lay = spike.layout(work)
+
+    def check_clean(r, ok_rc=0):
+        assert r.returncode == ok_rc, (r.returncode, r.stdout, r.stderr[-200:])
+        assert r.stderr == ""
+        assert MARKER not in r.stdout
+        lines = r.stdout.splitlines()
+        assert lines and all(LINE_RE.match(line) for line in lines), lines
+        return lines
+
+    r = _run("export", ["data", "--source", "d", "--work-dir", work, "--sidecar-url", sidecar.url,
+                        "--transcripts", tx, "--transcripts", tx2], tmp_path, PROC_ENV)
+    lines = check_clean(r)
+    assert lines.count("txt_files=3") == 1 and len([ln for ln in lines if ln.startswith("txt_files")]) == 1
+    assert len([ln for ln in lines if ln.startswith("dataset_sha256=")]) == 2
+    r = _run("horizon", ["--source", "d", "--work-dir", work, "--sidecar-url", sidecar.url], tmp_path, PROC_ENV)
+    check_clean(r)
+
+    # the .md file is not read; the .txt file of the subdirectory of the second directory is; (d) goes to local-data only
+    texts = {p: p.read_text(encoding="utf-8") for p in work.rglob("*") if p.is_file()}
+    assert any("ZQX-SUB-ONLY" in t for t in texts.values())
+    assert not any("ZQX-MD-ONLY" in t for t in texts.values())
+    assert sorted(p.name for p in (lay["local_data"] / "datasets").iterdir()) == ["wi18-d-en", "wi18-d-ru"]
+    assert not lay["labels"].exists()
+    # no file name holds the marker; no dataset.yaml, label or score file holds it
+    assert not [p for p in texts if MARKER in str(p.relative_to(work))]
+    for p, t in texts.items():
+        if p.name in ("dataset.yaml",) or p.parent == lay["scores"] or p.parent == lay["labels"]:
+            assert MARKER not in t, p.name
+    scores = [json.loads(line) for p in lay["scores"].glob("horizon-*.jsonl") for line in p.read_text().splitlines()]
+    assert scores and all(set(s) == {"id", "window", "score"} for s in scores)
+    assert len([s for s in scores if s["id"] == "d-en-0"]) >= 2  # the long text is cut into windows
+
+    # run.py in this process, against the fake playground: its 422 body and run_error text carry the marker
+    runs = _runs(tmp_path, [])
+
+    def d_run(**kw):
+        with _serve(_Playground(**kw).handler) as pg:
+            monkeypatch.setattr(rn, "LOCAL_API", pg.url)
+            argv = _run_argv(runs, pg.url, source="d", engine="mlx-d1-2b")
+            rc = rn._spike.guarded_main(rn.main, argv)
+        cap = capfd.readouterr()
+        assert cap.err == "" and MARKER not in cap.out
+        assert cap.out.splitlines() and all(LINE_RE.match(line) for line in cap.out.splitlines()), cap.out
+        return rc, cap.out
+
+    local = lambda rid: (200, _pg_record(rid, (("mlx-d1-2b", "mlx_local", True),)))  # noqa: E731
+    rc, out = d_run(record=local)
+    assert rc == 0 and "engine=mlx-d1-2b:mlx_local" in out
+    rc, out = d_run(est=lambda n: (422, {"detail": f"{MARKER} item text"}))
+    assert rc == 1 and "http_status=422" in out
+    rc, out = d_run(events=lambda n: [("run_started", {}), ("run_error", {"message": f"{MARKER} traceback"})])
+    assert rc == 1
+
+    # an exception message with a path of the (d) directory stays out of the output too
+    marked = tmp_path / f"{MARKER}-nowork"
+    r = _run("horizon", ["--source", "d", "--work-dir", marked, "--sidecar-url", sidecar.url], tmp_path, PROC_ENV)
+    lines = check_clean(r, ok_rc=1)
+    assert lines == ["error=FileNotFoundError"]
+
+
+# --- the guard of the fixed ports ---------------------------------------------------------------
+
+
+def test_guard_tripwire_catches_a_connection_to_a_fixed_port():
+    """The autouse tripwire sees a connection that no fake took: the guard itself is checked here (the hit is
+    then cleared, so this one test does not fail at teardown)."""
+    assert sorted(_TRIPWIRE.socks) == sorted(FIXED_PORTS)
+    for port in FIXED_PORTS:
+        with socket.create_connection(("127.0.0.1", port), timeout=2):
+            pass
+    deadline = __import__("time").time() + 3
+    while len(_TRIPWIRE.hits) < len(FIXED_PORTS) and __import__("time").time() < deadline:
+        __import__("time").sleep(0.02)
+    assert sorted(_TRIPWIRE.hits) == sorted(FIXED_PORTS)
+    _TRIPWIRE.hits.clear()
+
+
+def test_guard_fixed_port_fake_fails_when_the_port_is_taken():
+    with _serve_fixed(_Playground().handler, 8792):
+        with pytest.raises(pytest.fail.Exception, match="port 8792 in use"):
+            with _serve_fixed(_Playground().handler, 8792):
+                pass  # pragma: no cover
+
+
+def test_guard_tripwire_release_leaves_no_accept_in_flight():
+    """Linux keeps a closed listening socket bound while another thread still sits in `accept()`: closing the fd
+    does not wake that thread. A tripwire whose accept thread outlives `release` or `stop` holds the port for up
+    to its accept timeout, so the next bind of the port fails (CI run 47203784886: 68 setup errors, 2 failures).
+    OS-independent form of the condition: no accept thread is alive once `release` or `stop` returns."""
+    before = set(threading.enumerate())  # the autouse tripwire already runs one accept thread per fixed port
+    _TRIPWIRE.release(8792)
+    assert len(before - set(threading.enumerate())) == 1, "an accept thread outlived release()"
+    _TRIPWIRE.stop()
+    loops = {t for t in before if t.name.endswith("(loop)")}
+    assert len(loops) == 3
+    assert not (loops & set(threading.enumerate())), "an accept thread outlived stop()"
+    for _ in range(5):  # the rebind that fails on Linux while an accept is in flight
+        _TRIPWIRE.start(8792)
+        _TRIPWIRE.release(8792)
+    for port in FIXED_PORTS:  # leave the fixture's teardown a consistent state
+        if port not in _TRIPWIRE.socks:
+            _TRIPWIRE.start(port)
+
+
+# --- Task 003-07 fix mode, round 1 ----------------------------------------------------------------
+
+
+@pytest.fixture
+def net_guard(monkeypatch):
+    """Every way out of the process is a stand-in that records the call and raises: a regression of a
+    loopback check fails the test and never reaches the network. Fakes bound by the test still work (they
+    only accept)."""
+    calls = []
+
+    def stub(*args, **kwargs):
+        calls.append(args[:2])
+        raise AssertionError("a test reached for the network")
+
+    monkeypatch.setattr(socket, "getaddrinfo", stub)
+    monkeypatch.setattr(socket.socket, "connect", stub)
+    monkeypatch.setattr(socket, "create_connection", stub)
+    monkeypatch.setattr(urllib.request, "urlopen", stub)
+    for name in ("SidecarTokenizer", "HttpDetector"):
+        import inguard.detectors as det
+
+        monkeypatch.setattr(det, name, stub)
+    yield calls
+    assert calls == [], f"network stand-in called: {calls}"
+
+
+BAD_SIDECAR_URLS = ["https://sidecar.example.invalid", "http://10.1.2.3:8093", "http://127.0.0.1:8093/v1/x",
+                    "http://127.0.0.2:8093", "ftp://127.0.0.1:8093"]
+
+
+@pytest.mark.parametrize("url", BAD_SIDECAR_URLS)
+@pytest.mark.parametrize("source", ["d", "a"])
+def test_major1_export_sidecar_url_is_loopback_only(ex, tmp_path, capfd, net_guard, url, source):
+    tx = tmp_path / "tx"
+    tx.mkdir()
+    (tx / "a.txt").write_text("some text", encoding="utf-8")
+    extra = ["--transcripts", str(tx)] if source == "d" else ["--playground-dir", str(tmp_path / "pg")]
+    argv = ["data", "--source", source, "--work-dir", str(tmp_path / "work"), "--sidecar-url", url, *extra]
+    if source == "d":
+        assert ex._spike.guarded_main(ex.main, argv) == 2
+        assert capfd.readouterr() == ("error=UsageError\n", "")
+    else:
+        with pytest.raises(SystemExit) as e:
+            ex.main(argv)
+        assert e.value.code == 2
+    assert not (tmp_path / "work").exists()
+
+
+@pytest.mark.parametrize("url", BAD_SIDECAR_URLS)
+@pytest.mark.parametrize("source", ["d", "a"])
+def test_major1_horizon_sidecar_url_is_loopback_only(hz, spike, tmp_path, capfd, net_guard, url, source):
+    work = tmp_path / "work"
+    _write_windows(spike, work, source, f"wi18-{source}-ru", [(f"{source}-ru-0-w0", "text")])
+    argv = ["--source", source, "--work-dir", str(work), "--sidecar-url", url]
+    if source == "d":
+        assert hz._spike.guarded_main(hz.main, argv) == 2
+        assert capfd.readouterr() == ("error=UsageError\n", "")
+    else:
+        with pytest.raises(SystemExit) as e:
+            hz.main(argv)
+        assert e.value.code == 2
+    assert not spike.layout(work)["scores"].exists()
+
+
+# --- fix mode, round 1: MINORs ------------------------------------------------------------------
+
+
+def _est(total):
+    return lambda name: (200, {"total_usd": total, "per_engine": {}, "calls": 1, "items": 1})
+
+
+def _runs_started(pg):
+    return [p for p in pg.paths("POST") if p.endswith("/run")]
+
+
+def test_m1_negative_estimate_stops(rn, tmp_path, capfd):
+    runs = _runs(tmp_path, [(["wi18-spike"], 1.2)])
+    with _serve(_Playground(est=_est(-0.5)).handler) as pg:
+        assert rn.main(_run_argv(runs, pg.url)) == 1  # 1.2 - 0.5 would pass the cap: a negative estimate is a stop
+        assert _runs_started(pg) == []
+        assert rn.main(_run_argv(runs, pg.url, "--estimate-only")) == 1
+    assert "stop:" in capfd.readouterr().out
+
+
+def test_m2_first_control_boundary(rn, tmp_path):
+    runs = _runs(tmp_path, [(["wi18-spike"], 0.5)])
+    with _serve(_Playground(est=_est(0.5)).handler) as pg:
+        assert rn.main(_run_argv(runs, pg.url)) == 1  # 0.5 + 0.5 is not below 1.0
+        assert _runs_started(pg) == []
+    with _serve(_Playground(est=_est(0.49)).handler) as pg:
+        assert rn.main(_run_argv(runs, pg.url)) == 0
+
+
+def test_m3_unreadable_record_is_a_stop(rn, tmp_path):
+    runs = _runs(tmp_path, [(["wi18-spike"], 0.1)])
+    (runs / "2026-12-03" / "broken.json").write_text("{not json", encoding="utf-8")
+    assert rn.main(["--print-budget", "--runs-dir", str(runs)]) == 1
+    with _serve(_Playground(est=_est(0.01)).handler) as pg:
+        assert rn.main(_run_argv(runs, pg.url)) == 1
+        assert _runs_started(pg) == []
+    with pytest.raises(rn.SpendUnknown):
+        rn.recorded_spend(runs)
+
+
+def test_m3_negative_cost_is_a_stop(rn, tmp_path):
+    runs = _runs(tmp_path, [(["wi18-spike"], 0.4), (["wi18-spike"], -0.3)])
+    with pytest.raises(rn.SpendUnknown):
+        rn.recorded_spend(runs)
+    assert rn.main(["--print-budget", "--runs-dir", str(runs)]) == 1
+
+
+def test_m3_local_run_is_not_under_the_cloud_cap(rn, tmp_path, monkeypatch):
+    runs = _runs(tmp_path, [(["wi18-spike"], 1.5)])  # the cap is spent
+
+    def record(rid):
+        return 200, _pg_record(rid, (("mlx-d1-2b", "mlx_local", True),))
+
+    with _serve(_Playground(est=_est(0.0), record=record).handler) as pg:
+        monkeypatch.setattr(rn, "LOCAL_API", pg.url)
+        assert rn.main(_run_argv(runs, pg.url, engine="mlx-d1-2b")) == 0
+        assert len(_runs_started(pg)) == 2
+        monkeypatch.setattr(rn, "LOCAL_API", "http://127.0.0.1:1")  # the same API, now a cloud one
+        assert rn.main(_run_argv(runs, pg.url, engine="mlx-d1-2b")) == 1
+        assert len(_runs_started(pg)) == 2
+
+
+def test_m3_missing_cloud_dataset_is_a_stop(rn, tmp_path):
+    def est(name):
+        return (404, {}) if name == "wi18-c-train" else (200, {"total_usd": 0.01, "per_engine": {}, "calls": 1, "items": 1})
+
+    with _serve(_Playground(est=est).handler) as pg:
+        assert rn.main(_run_argv(_runs(tmp_path, []), pg.url)) == 1
+        assert _runs_started(pg) == []
+
+
+def test_m3_empty_engines_list_is_rejected(rn, tmp_path):
+    with _serve(_Playground(record=lambda rid: (200, {"id": rid, "tags": ["wi18-spike"], "engines": []})).handler) as pg:
+        assert rn.main(_run_argv(_runs(tmp_path, []), pg.url)) == 1
+
+
+def test_m8_d_run_accepts_mlx_local_only(rn, tmp_path, capfd, monkeypatch):
+    def record(rid):
+        return 200, _pg_record(rid, (("mlx-d1-2b", "systemone_http", True),))
+
+    with _serve(_Playground(record=record).handler) as pg:
+        monkeypatch.setattr(rn, "LOCAL_API", pg.url)
+        argv = _run_argv(_runs(tmp_path, []), pg.url, source="d", engine="mlx-d1-2b")
+        assert rn._spike.guarded_main(rn.main, argv) == 1
+    assert "engine=mlx-d1-2b:systemone_http" in capfd.readouterr().out
+
+
+def test_m9_redirect_is_not_followed(rn, tmp_path):
+    with _serve(lambda m, p, r: (200, "application/json", {"total_usd": 0.0})) as target:
+        with _serve(lambda m, p, r: (302, "text/plain", "", {"Location": target.url + "/api/x"})) as a:
+            assert rn.main(_run_argv(_runs(tmp_path, []), a.url)) == 1
+            assert rn._get(a.url, "/api/runs/r1") == (302, None)
+            assert rn._post(a.url, "/api/x", {}) == (302, None)
+            assert rn._stream(a.url, "/api/x", {}) == (302, None, None)
+        assert target.calls == []
+
+
+def test_m9_environment_proxy_is_not_used(tmp_path, monkeypatch):
+    with _serve(lambda m, p, r: (200, "application/json", {"total_usd": 0.0})) as proxy, \
+            _serve(_Playground().handler) as target:
+        for k in ("http_proxy", "HTTP_PROXY"):
+            monkeypatch.setenv(k, proxy.url)
+        for k in ("no_proxy", "NO_PROXY"):
+            monkeypatch.delenv(k, raising=False)
+        fresh = _load("run")  # builds its opener with the proxy variables set
+        assert fresh.main(_run_argv(_runs(tmp_path, []), target.url, "--estimate-only")) == 0
+        assert len(target.calls) == 2 and proxy.calls == []
+
+
+def test_m4_window_cut_settings(ex, spike, tmp_path, monkeypatch, sidecar):
+    corpus = tmp_path / "corpus"
+    _write_corpus(corpus, [_smoke(0, "en", "benign", " ".join(f"w{i}" for i in range(1500)))], _rules())
+    monkeypatch.setattr(ex, "CORPUS_DIR", corpus)
+    assert _data(ex, "a", tmp_path / "work", sidecar, tmp_path / "pg") == 0
+    wins = [w["text"].split() for w in _jsonl(spike.layout(tmp_path / "work")["windows"] / "a" / "wi18-a-en.jsonl")]
+    # max_tokens 1024 less 2 special tokens = 1022 content tokens; overlap_tokens 128
+    assert [(w[0], w[-1], len(w)) for w in wins] == [("w0", "w1021", 1022), ("w894", "w1499", 606)]
+
+
+def test_m4_normalization_of_default_v1(ex, spike, tmp_path, monkeypatch, sidecar):
+    corpus = tmp_path / "corpus"
+    _write_corpus(corpus, [_smoke(0, "en", "benign", "\uff21\uff22\uff23 attack\u200bx")], _rules())
+    monkeypatch.setattr(ex, "CORPUS_DIR", corpus)
+    assert _data(ex, "a", tmp_path / "work", sidecar, tmp_path / "pg") == 0
+    rows = _jsonl(spike.layout(tmp_path / "work")["windows"] / "a" / "wi18-a-en.jsonl")
+    assert [r["text"] for r in rows] == ["ABC attackx"]  # nfkc and format_chars are on
+
+
+def test_m4_wrong_tokenizer_digest_stops(ex, tmp_path, monkeypatch):
+    corpus = tmp_path / "corpus"
+    _write_corpus(corpus, [_smoke(0, "en", "benign", "a text")], _rules())
+    monkeypatch.setattr(ex, "CORPUS_DIR", corpus)
+    with _serve(_sidecar_handler("0" * 64)) as wrong:
+        with pytest.raises(Exception) as e:
+            _data(ex, "a", tmp_path / "work", wrong, tmp_path / "pg")
+    assert type(e.value).__name__ == "TokenizerError"
+    assert not (tmp_path / "pg" / "datasets").exists()
+
+
+def test_m10_registry_file_mode(ex, spike, tmp_path, monkeypatch):
+    import stat
+
+    pg = _pg_dir(tmp_path, _config())
+    work = tmp_path / "work"
+    monkeypatch.setattr(ex, "_git_head", lambda d: PG_HEAD)
+    reg = spike.layout(work)["registry"]
+    old_umask = os.umask(0o022)
+    try:
+        assert ex.main(["registry", "--playground-dir", str(pg), "--work-dir", str(work)]) == 0
+        assert stat.S_IMODE(reg.stat().st_mode) == 0o600
+        reg.chmod(0o644)  # O_TRUNC keeps the old mode of an existing file
+        assert ex.main(["registry", "--playground-dir", str(pg), "--work-dir", str(work)]) == 0
+        assert stat.S_IMODE(reg.stat().st_mode) == 0o600
+    finally:
+        os.umask(old_umask)
+
+
+def test_m10_d_items_are_sorted_by_relative_path(ex, tmp_path, monkeypatch):
+    d1, d2 = tmp_path / "d1", tmp_path / "d2"
+    for root, names in ((d1, ["b.txt", "sub/c.txt", "a.txt", "Z.txt"]), (d2, ["x.txt"])):
+        for n in names:
+            (root / n).parent.mkdir(parents=True, exist_ok=True)
+            (root / n).write_text(f"text {n}", encoding="utf-8")
+    real = Path.rglob
+    monkeypatch.setattr(Path, "rglob", lambda self, pat: iter(reversed(sorted(real(self, pat)))))  # an unsorted walk is reversed
+    items, count = ex._d_items([d1, d2])
+    assert [i.text for i in items] == ["text Z.txt", "text a.txt", "text b.txt", "text sub/c.txt", "text x.txt"]
+    assert count == 5
+
+
+def test_m11_non_finite_estimate_prints_a_stop_outside_d(rn, tmp_path, capfd, monkeypatch):
+    def handler(method, path, raw):
+        return 200, "application/json", '{"total_usd": NaN, "per_engine": {}, "calls": 1, "items": 1}'
+
+    with _serve(handler) as pg:
+        assert rn.main(_run_argv(_runs(tmp_path, []), pg.url)) == 1
+        assert "stop:" in capfd.readouterr().out
+        monkeypatch.setattr(rn, "LOCAL_API", pg.url)
+        argv = _run_argv(_runs(tmp_path, []), pg.url, source="d", engine="mlx-d1-2b")
+        assert rn._spike.guarded_main(rn.main, argv) == 1
+    out = capfd.readouterr().out
+    assert "stop" not in out and all(LINE_RE.match(line) for line in out.splitlines())
+
+
+def test_loopback_url_helper(spike):
+    ok = ["http://127.0.0.1:8793", "http://localhost", "http://127.0.0.1:8790/"]
+    bad = ["https://127.0.0.1:8793", "http://10.1.2.3", "http://127.0.0.1:8793/x", "http://u@127.0.0.1", "http://127.0.0.1?q=1",
+           "http://127.0.0.1#f", "http://127.0.0.1:99999", "ftp://127.0.0.1", "", "http://[::1]:8793"]
+    assert all(spike.is_loopback_http_url(u) for u in ok)
+    assert not any(spike.is_loopback_http_url(u) for u in bad)

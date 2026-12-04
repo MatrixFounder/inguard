@@ -155,4 +155,4 @@ frontmatter above (body preserved verbatim — never drop a clause); ③ add one
 - **SEC-16** [Fail-open error overrides turn induced detector errors into bypasses](issues/sec-16-fail-open-error-overrides-turn-induced-detector-errors-into-bypasses.md) — severity `LOW`, status `by-design`, opened 2026-11-30
 - **SEC-17** [ws advisory in the CI-only promptfoo harness](issues/sec-17-ws-advisory-in-the-ci-only-promptfoo-harness.md) — severity `LOW`, status `fixed`, opened 2026-12-01
 - **SEC-18** [CI-only checkov closure carries asteval and ecdsa advisories](issues/sec-18-ci-only-checkov-closure-carries-asteval-and-ecdsa-advisories.md) — severity `LOW`, status `documented`, opened 2026-12-02
-- **SEC-19** [Static ReDoS check accepts high-degree polynomial patterns](issues/sec-19-static-redos-check-accepts-high-degree-polynomial-patterns.md) — severity `SEV-3`, status `mitigated`, opened 2026-12-02
+- **SEC-19** [Static ReDoS check accepts high-degree polynomial patterns](issues/sec-19-static-redos-check-accepts-high-degree-polynomial-patterns.md) — severity `SEV-3`, status `fixed`, opened 2026-12-02

@@ -1,13 +1,73 @@
 ---
 id: SEC-19
 type: known-issue
-status: mitigated
+status: fixed
 opened_at: 2026-12-02
 category: security
 severity: SEV-3
 slug: sec-19-static-redos-check-accepts-high-degree-polynomial-patterns
+resolved_at: 2026-12-04
+resolved_by: TASK 003 (CI run 47306304309)
 ---
 # SEC-19: Static ReDoS check accepts high-degree polynomial patterns
+
+> **Resolved 2026-12-04 (TASK 003).** Rule C-2, rules 1 to 10, closes gap 4, gap 6, residuals 7, 8
+> and 9, and the five shapes of TASK 003 D-13. CI run 47306304309 on `1a6518d`, all 17 jobs green.
+> Evidence: `docs/reviews/evidence-003-05-sec19.md` (Task 003-05, seed 20261203, 30,000
+> patterns, 0 runtime differences). The sections below keep the text of the earlier notes.
+>
+> - **Gap 4**, a variable-width required element between two overlapping repeats. Rule 2.
+>   - Vectors: `reject-t3-sec19-gap4-class-bounded-group`, `-group-bounded-group`,
+>     `-groups-bounded-run`, `-dot-star-alternation`.
+>   - AC-4.5 timings: growth 6.85 to 7.83 per doubling after the quiet re-timing.
+>     In step 1, on the loaded host, the first vector grew 7.41 in CPython (n = 128, 62.4 to
+>     462.9 ms) and 6.76 in V8 (n = 256, 20.5 to 138.6 ms). The quiet re-timing read 7.56 and
+>     6.85.
+>   - Mutant M-R01 (variable-width element ends the chain and the lookahead path again): 9 rows
+>     fail in TypeScript (Task 003-04 review, round 1). In Python (Task 003-03 review, round 2),
+>     the 9 failing rows are the four gap 4 vectors, `-res9-lookahead-bounded`,
+>     `-res9-lookahead-alternation`, `-n1-nullable-branch-rotation`, `-n1-nullable-branch-carry`
+>     and `reject-t3-sec1-false-rule6-reading`.
+> - **Gap 6**, a rotated copy of a repeated group. Rule 6.
+>   - Vectors: `reject-t3-sec19-gap6-rotation`, `-gap6-rotation-dollar`.
+>   - Timings: 7.61 and 7.25 (first vector), 7.44 and 7.42 (second), CPython and V8.
+>   - Mutant M-R02 (rule 6 off): 5 rows fail in TypeScript. In Python, the two gap 6 vectors,
+>     `-d13-rotation-by-two` and the C-2 examples `^(?:ab)+a(?:ba)+!` and `(?:ab)+a?(?:ba)+!`
+>     fail.
+> - **Residual 7**, a required fixed-width element at the start of a group body. Rules 7 and 8.
+>   - Vectors: `reject-t3-sec19-res7-dot-star-group-dollar`, `-dot-star-group-x`,
+>     `-nonspace-group-dollar`, `-class-group-bang`.
+>   - Timings: 7.11 to 7.86.
+>   - Mutant M-R03 (rule 7 off): the accept vector `accept-t3-ac34-anchor-in-leading-group` fails,
+>     with the group wrap test in both runtimes (Python `test_unit_group_wrap_invariance`).
+> - **Residual 8**, an overlap with the leading repeat of a group. Rules 7 and 8.
+>   - Vectors: `reject-t3-sec19-res8-letter-group`, `-dot-star-group`, `-nonspace-group`.
+>   - Timings: 7.14 to 7.86.
+>   - Mutants: in the Python run, no mutant fails a residual 8 row.
+> - **Residual 9**, a variable-width element in a lookahead body. Rule 5, with the carry of
+>   rule 2.
+>   - Vectors: `reject-t3-sec19-res9-lookahead-bounded`, `-group-lookahead`,
+>     `-lookahead-alternation`.
+>   - Timings: 6.68 to 7.83 after the quiet re-timing.
+>   - Mutant M-R01: `-res9-lookahead-bounded` and `-res9-lookahead-alternation` fail (see gap 4).
+> - **The five shapes of D-13.**
+>   - Vectors: `reject-t3-sec19-d13-absorbed-before-pair`, `-alternation-group`, `-optional-group`,
+>     `-optional-trailing-repeat`, `-rotation-by-two`.
+>   - Timings: 6.73 to 7.88 after the quiet re-timing.
+>   - Mutant M-R02: `-d13-rotation-by-two` fails (see gap 6).
+> - **Further rejects of the task:** `reject-t3-sec19-rule9-optional-trailing-bang`, the two N1
+>   vectors (`-n1-nullable-branch-rotation`, `-n1-nullable-branch-carry`) and the two walk-stop
+>   vectors (`-walkstop-group`, `-walkstop-lookahead`). All meet the bar. The lookahead walk-stop
+>   vector meets it in CPython only (7.24); V8 reads 3.8. One runtime suffices (AC-4.4).
+> - **Totals.** The 26 new reject vectors of AC-4.3 all meet the AC-4.4 bar at `0efbcf9` (26 of
+>   26). No pattern of AC-4.5 missed the bar, so none is listed here. `corpus/redos.json` holds 177
+>   vectors (69 new). Parity: `compared=1658`, `corpus-items=1645`, 0 diffs. Mutants M-R01 to
+>   M-R03 fail rows in both runtimes (code reviews of Tasks 003-03 and 003-04).
+> - **Loosening check (AC-4.10).** Of the 72 patterns of the sample that `0efbcf9` rejects and
+>   rule C-2 accepts, 0 meet the bar after the quiet re-timing. The five accept vectors that
+>   `0efbcf9` rejects all miss it.
+> - **Open residuals:** none. Rejections that no measurement shows to be slow are false
+>   rejections, not gaps of this record. They are listed in SEC-1 (AC-4.9, TASK 003 D-17).
 
 Found in the Task 002-35 code review (2026-12-02). The static check of `0.1.0` and of the task
 branch before Task 002-35 (`checkRegexSafety`, `ts/src/_redos.ts` and `python/inguard/_redos.py`)

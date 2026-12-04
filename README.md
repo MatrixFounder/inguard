@@ -18,6 +18,7 @@ install a pinned git tag or a release artifact.
 
 - [How it works](#how-it-works)
 - [Install](#install)
+- [Upgrading from 0.2.0](#upgrading-from-020)
 - [Upgrading from 0.1.0](#upgrading-from-010)
 - [Quick start: `runGuard`](#quick-start-runguard)
   - [Detector clients: URL rule and options](#detector-clients-url-rule-and-options)
@@ -213,6 +214,19 @@ The packages bundle nine runtime schemas in `schemas/`:
 - `doc.schema.json` (`inguard.doc/1`)
 
 The archived `/1` copies of the decision and audit schemas are not runtime schemas.
+
+## Upgrading from 0.2.0
+
+The [CHANGELOG `0.3.0` section](CHANGELOG.md#030) lists every breaking change with the action to
+take. A custom pattern that `0.2.0` accepted can be rejected where the library checks it, with
+the reason `polynomial_backtracking`. Before you upgrade, check each custom pattern on a public
+path that runs the check:
+
+- a rule pack that holds it fails `loadRulePack` / `load_rule_pack` (`RangeError` / `ValueError`);
+- `redactSecrets` / `redact_secrets` with it throws;
+- tool-policy `check` returns `deny` with `policy_invalid`.
+
+The packages do not export `checkRegexSafety` / `check_regex_safety`.
 
 ## Upgrading from 0.1.0
 
