@@ -1191,7 +1191,8 @@ def test_b2b_overlap_step_does_counted_linear_work() -> None:
 def test_b2c_isolated_overlap_step_is_linear_in_cpu_time() -> None:
     """Q-11: per-window work outside Python-level lines (list copies, `sorted`, C-level scans) is invisible to the
     line-event count of B2b. Here W = H grows 32x and W * H dominates at the big size: a quadratic step costs
-    ~1000x the small one, a linear one ~50-55x, so the bound sits far from both and load noise cannot bridge it."""
+    ~1000x the small one, a linear one ~50-55x. The bound 250 is their geometric midpoint, about 4x from each, as
+    in the TS twin, whose former bound 120 failed at 122.8x on a shared CI runner (run 47317428449)."""
     import signal
 
     from inguard.core import _overlap
@@ -1222,7 +1223,7 @@ def test_b2c_isolated_overlap_step_is_linear_in_cpu_time() -> None:
         signal.setitimer(signal.ITIMER_VIRTUAL, 0)
         signal.signal(signal.SIGVTALRM, previous)
     ratio = min(bigs) / max(min(smalls), 0.05)
-    assert ratio < 110, f"32x input took {ratio:.1f}x CPU (linear ~50-55x, quadratic ~1000x)"
+    assert ratio < 250, f"32x input took {ratio:.1f}x CPU (linear ~50-55x, quadratic ~1000x)"
 
 
 # ---------------------------------------------------------------------------

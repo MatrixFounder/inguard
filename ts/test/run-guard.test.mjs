@@ -1097,7 +1097,8 @@ for (const rt of ['esm', 'cjs']) {
   test(`B2c (${rt}): the isolated overlap step is linear in CPU time (W = H scaled 32x)`, { timeout: 60_000 }, () => {
     // Counted work (B2b) cannot see per-window work outside the comparator (inline comparisons, array
     // copies, re-sorts). Here W * H dominates at the big size: a quadratic step is ~1000x the small one,
-    // a linear one ~55-65x, so the bound sits far from both and load noise cannot bridge the gap.
+    // a linear one ~55-65x. The bound 250 is their geometric midpoint, about 4x from each; the former
+    // bound 120 failed at 122.8x on a shared CI runner (run 47317428449).
     const SMALL = 500;
     const BIG = 16000;
     const REPS = 80;
@@ -1118,7 +1119,7 @@ for (const rt of ['esm', 'cjs']) {
       bigs.push(cpu(() => run(big)));
     }
     const ratio = Math.min(...bigs) / Math.max(Math.min(...smalls), 0.05);
-    assert.ok(ratio < 120, `32x input took ${ratio.toFixed(1)}x CPU (linear ~55-65x, quadratic ~1000x)`);
+    assert.ok(ratio < 250, `32x input took ${ratio.toFixed(1)}x CPU (linear ~55-65x, quadratic ~1000x)`);
   });
 }
 
