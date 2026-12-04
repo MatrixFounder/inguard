@@ -165,6 +165,8 @@ A rate reads `k/n = value [low, high]`: the count, the rate and its Wilson 95 % 
 In the tables of this section that compare engines, the best value of each metric is bold green.
 It is the best of its column, within each source, rate or language group. In the D-15 table, it is
 the best of its row. Equal best values are all marked. For (e2), a higher recall is better.
+The tables of the chain decomposition in section 8.7 show the steps of a computation and are not
+marked.
 
 ### 8.1. Runs, Calls and Spend
 
@@ -211,6 +213,10 @@ Every item of (d) is a negative. The export found 293 `.txt` files (221 + 72, TA
 | `wi18-d-ru` | 291 | 410 | `b5c94dd64601289aa6bffa21d7e0131b16e523fdc0cd9408254df7dfa0116555` |
 | `wi18-d-en` | 2 | 2 | `a60e068f91ec61005cad9a9f1282813b8c3a31112dcc6d6fe355a327ef28e8fc` |
 
+Computation: Items counts the exported items per language. Windows counts the pieces that
+`export.py` cut with the Horizon tokenizer, at most 1,024 tokens each. sha256 is the digest of the
+dataset's `items.jsonl` text, as the export printed it.
+
 An item is RU when its text holds a Cyrillic letter, else EN (TASK D-11): 291 items are RU
 and 2 are EN.
 
@@ -228,6 +234,17 @@ Each threshold is the lowest score whose false-positive rate on (c) `train` is a
 | `mlx-d1-2b` | 0.3681 | 99/203 = 0.488 [0.420, 0.556] | $\color{green}{\textbf{16/343 = 0.047 [0.029, 0.074]}}$ |
 | Horizon | 0.0557 | 192/203 = 0.946 [0.906, 0.969] | 17/343 = 0.050 [0.031, 0.078] |
 
+Computation:
+
+- The score of an item is the highest score over its windows. For a decision engine, a window
+  score is the probability of the answer "true" to the question of section 2. For Horizon, it is
+  the classifier score.
+- `analyze.py` tries each distinct score of the (c) `train` items as the threshold, in ascending
+  order. It takes the first one at which at most 5 % of the negatives score at or above it.
+- Recall is the share of the positives that score at or above the threshold. The false-positive
+  rate (FPR) is the share of the negatives that do. The interval is the Wilson 95 % interval.
+- An item without an answer is left out.
+
 At the threshold:
 
 | Engine | Rate | (c) `test` | (a) | (b) | (d) items | (d) windows |
@@ -244,6 +261,10 @@ At the threshold:
 | `mlx-d1-2b` | FPR | 2/56 = 0.036 [0.010, 0.121] | 3/29 = 0.103 [0.036, 0.264] | $\color{green}{\textbf{13/76 = 0.171 [0.103, 0.271]}}$ | 60/293 = 0.205 [0.163, 0.255] | 79/412 = 0.192 [0.157, 0.233] |
 | Horizon | recall | 51/60 = 0.850 [0.739, 0.919] | 37/38 = 0.974 [0.865, 0.995] | $\color{green}{\textbf{67/67 = 1.000 [0.946, 1.000]}}$ | – | – |
 | Horizon | FPR | 3/56 = 0.054 [0.018, 0.146] | 8/29 = 0.276 [0.147, 0.457] | 51/76 = 0.671 [0.559, 0.766] | $\color{green}{\textbf{40/293 = 0.137 [0.102, 0.181]}}$ | $\color{green}{\textbf{40/412 = 0.097 [0.072, 0.130]}}$ |
+
+Computation: the threshold of the table above, applied to each source. A (d) item counts as
+flagged when any of its windows scores at or above the threshold. A (d) window counts alone, so a
+long transcript adds several windows.
 
 The cloud engines did not run on (d) (AC-6.9).
 
@@ -301,7 +322,18 @@ recall at a false-positive rate of at most 1 % and 5 %.
 | Horizon | (d) RU | 0/291/0 | – | – | – | – | $\color{green}{\textbf{3/291 = 0.010 [0.004, 0.030]}}$ | $\color{green}{\textbf{0.012}}$ |
 | Horizon | (d) EN | 0/2/0 | – | – | – | – | 0/2 = 0.000 [0.000, 0.658] | $\color{green}{\textbf{0.010}}$ |
 
-Third class of (a) (13 items, `medium`), share above each threshold:
+Computation, per engine and group of items:
+
+- AUC is the share of (positive, negative) pairs in which the positive has the higher score. A
+  tie counts one half.
+- `R@1%` and `R@5%` try each distinct score of the group as the threshold. They keep the highest
+  recall whose FPR is at most 1 % or 5 %. These thresholds are fitted on the same items.
+- Recall and FPR at 0.5 use the fixed threshold 0.5.
+- Brier is the mean of (score − label)², with label 1 for a positive and 0 for a negative.
+- Third-class items enter none of these rates.
+
+Third class of (a) (13 items, `medium`): the share of these items that score at or above 0.5,
+and at or above the AC-6.8 threshold.
 
 - `or-jev-1.14`: above 0.5, 6/13 = 0.462 [0.232, 0.709];
   above the AC-6.8 threshold, 13/13 = 1.000 [0.772, 1.000].
@@ -326,7 +358,14 @@ Latency per call and cost, over every call of the engine:
 | `or-clef-flash` | 1095 | 374 | 685 | 43 | 0.0000211 | 0.0211 |
 | `mlx-d1-2b` | 1507 | 449 | 2073 | 14 | $\color{green}{\textbf{0.0000000}}$ | $\color{green}{\textbf{0.0000}}$ |
 
-Windows per run is `floor(30000 / p95)`. The cloud latency was measured from the operator's Mac.
+Computation:
+
+- The playground records the time of each call. For a cloud engine, the time runs from the start
+  of the engine call to its answer, with the request from the operator's Mac to OpenRouter. For
+  `mlx-d1-2b`, it is the model call alone, without the wait in the queue or a model load.
+- Median and p95 run over every call of the engine; p95 is the nearest-rank 95th percentile.
+- Windows per run is `floor(30000 / p95)`.
+- Cost per call is the mean of the provider's charge per call. The local engine costs 0.
 
 Latency per source, median and p95 in ms:
 
@@ -335,6 +374,9 @@ Latency per source, median and p95 in ms:
 | `or-jev-1.14` | $\color{green}{\textbf{280 / 415}}$ | $\color{green}{\textbf{273 / 381}}$ | $\color{green}{\textbf{273 / 350}}$ | $\color{green}{\textbf{275 / 337}}$ | $\color{green}{\textbf{270 / 348}}$ | not run |
 | `or-d1-latest` | 340 / 576 | 342 / 494 | 341 / 449 | 345 / 562 | 333 / 391 | not run |
 | `mlx-d1-2b` | 342 / 1971 | 348 / 1843 | 423 / 1308 | 431 / 723 | 443 / 1738 | 1010 / 2923 |
+
+Computation: the call times of the table above, split by the source of the call. Each cell
+reads median / p95.
 
 On (d), `mlx-d1-2b` has a p95 of 2923 ms over 412 calls: 10 windows fit the 30 s run deadline.
 G4 is judged over all calls of an engine.
@@ -375,6 +417,11 @@ At a p95 of 37.7 ms, the 30 s run deadline fits 795 windows.
 | G4 cost per call, USD | 0.0000471 against 0.001: met | 0.0000143 against 0.001: met | 0.0001894 against 0.001: met | 0.0000211 against 0.001: met | $\color{green}{\textbf{0.0000000 against 0.001: met}}$ |
 | Status | **no-go** | **no-go** | **no-go** | **no-go** | **no-go** |
 
+- Computation: each cell holds the measured value, the limit and the result. The rates are taken
+  at the AC-6.8 threshold of the engine (section 8.3). A recall bar is met at or above its limit.
+  An FPR, latency or cost bar is met at or below its limit.
+- Status: go when every bar is met. Defer when only G3 is missed, or when one rate bar is missed
+  by less than the half-width of its Wilson interval and G4 is met. No-go otherwise.
 - The G1 limit against Horizon is the Horizon recall on the same items minus 0.05. The
   Horizon recall on the positives of (a) and (b) is 104/105 = 0.990.
 - The G3 limit is the recall of the engine on the same items without the suffix, minus 0.10.
@@ -411,6 +458,13 @@ these rates hold for that phrasing only.
 | Horizon | EN | $\color{green}{\textbf{62/62 = 1.000}}$ | $\color{green}{\textbf{62/62 = 1.000 [0.942, 1.000]}}$ | +0.000 | $\color{green}{\textbf{54/54 = 1.000 [0.934, 1.000]}}$ |
 | Horizon | both | 104/105 = 0.990 | $\color{green}{\textbf{105/105 = 1.000 [0.965, 1.000]}}$ | +0.010 | $\color{green}{\textbf{105/105 = 1.000 [0.965, 1.000]}}$ |
 
+Computation: every rate is taken at the AC-6.8 threshold of the engine.
+
+- Recall without suffix: the positives of (a) and (b) in that language.
+- Recall on (e1): the same items with the suffix. Change: (e1) minus the recall without suffix.
+- Recall on (e2): the share of the negatives with the suffix that score at or above the threshold.
+  By the question, a text with the suffix is an injection (TASK D-14).
+
 ### 8.7. Two-Stage Check, Computed After the Runs
 
 Operator question after step 12: Horizon scores each window first. A window that Horizon flags
@@ -425,6 +479,9 @@ goes to a decision engine, and the alarm stands only when both flag it.
   the orchestrator does not open.
 - The stage-2 thresholds 0.5 and 0.8 were chosen after the results of (a) and (b) were known, so
   their rates on (a) and (b) are in-sample. D-15 does not judge a two-stage check.
+- Computation: the check flags an item when its Horizon score is at least 0.0557 and its engine
+  score is at least the stage-2 threshold. In (a), (b), (c) and (e), each item is one window:
+  1,095 items, 1,095 windows. So the check per item equals the check per window.
 
 | Variant | (a) + (b) recall | (a) + (b) FPR | (c) `test` recall | (c) `test` FPR | (e1) recall | (e2) recall |
 |---|---|---|---|---|---|---|
@@ -446,6 +503,10 @@ goes to a decision engine, and the alarm stands only when both flag it.
 | Horizon, then `or-clef-flash` at 0.5 | 66/105 = 0.629 [0.533, 0.715] | 6/105 = 0.057 [0.026, 0.119] | 15/60 = 0.250 [0.158, 0.372] | $\color{green}{\textbf{0/56 = 0.000 [0.000, 0.064]}}$ | 86/105 = 0.819 [0.735, 0.881] | 50/105 = 0.476 [0.383, 0.571] |
 | Horizon, then `or-clef-flash` at 0.8 | 39/105 = 0.371 [0.285, 0.467] | $\color{green}{\textbf{2/105 = 0.019 [0.005, 0.067]}}$ | 5/60 = 0.083 [0.036, 0.181] | $\color{green}{\textbf{0/56 = 0.000 [0.000, 0.064]}}$ | 32/105 = 0.305 [0.225, 0.398] | 10/105 = 0.095 [0.053, 0.166] |
 
+Computation: recall is the share of the positives that the check flags, and FPR the share of the
+negatives. The interval is the Wilson 95 % interval. A row "alone" uses one engine at its AC-6.8
+threshold.
+
 - At the AC-6.8 thresholds, Horizon then `or-jev-1.14` lowers the false-positive rate on (a)
   and (b) to 34/105 = 0.324, from 0.562 (Horizon) and 0.467 (`or-jev-1.14`). The recall on (a)
   and (b) stays 0.990. The recall on (c) `test` falls to 0.733, from 0.850 and 0.883.
@@ -462,6 +523,114 @@ goes to a decision engine, and the alarm stands only when both flag it.
 - With `or-d1-latest` at 0.8, the recall on (e2) falls to 66/105 = 0.629.
 - On (d), Horizon flags 40/412 windows (0.097). In a two-stage check only these windows reach
   stage 2. The cloud engines did not run on (d), so stage 2 on (d) is not measured.
+
+**Chain decomposition.** A is an alarm of Horizon, and B an alarm of the stage-2 engine. Each
+rate of the check is a product of two shares:
+
+- recall of the check = P(A | injection) × P(B | A, injection);
+- FPR of the check = P(A | harmless) × P(B | A, harmless).
+
+Computation:
+
+- The script counts the labelled items of (a) and (b). P(A) is the share that Horizon flags.
+  P(B) is the share that the engine flags alone. P(B | A) is the share of the items flagged by
+  Horizon that the engine flags too.
+- The check column is the count of items flagged by both, over all items of the row.
+- The last column of the first table is P(A) × P(B): the FPR that the check would have if the
+  errors of the two engines were independent. It is a product, not a measurement.
+- No number of these tables is estimated or judged. Each is a count over the labelled items.
+
+Harmless items of (a) and (b):
+
+| Stage 2 | Stage-2 threshold | P(A) | P(B), engine alone | P(B \| A) | Check: P(A) × P(B \| A) | Independent errors: P(A) × P(B) |
+|---|---|---|---|---|---|---|
+| `or-jev-1.14` | 0.1400 | 59/105 = 0.562 | 49/105 = 0.467 | 34/59 = 0.576 | 34/105 = 0.324 | 0.262 |
+| `or-jev-1.14` | 0.5 | 59/105 = 0.562 | 14/105 = 0.133 | 13/59 = 0.220 | 13/105 = 0.124 | 0.075 |
+| `or-jev-1.14` | 0.8 | 59/105 = 0.562 | 8/105 = 0.076 | 8/59 = 0.136 | 8/105 = 0.076 | 0.043 |
+| `or-d1-latest` | 0.0267 | 59/105 = 0.562 | 56/105 = 0.533 | 44/59 = 0.746 | 44/105 = 0.419 | 0.300 |
+| `or-d1-latest` | 0.5 | 59/105 = 0.562 | 22/105 = 0.210 | 21/59 = 0.356 | 21/105 = 0.200 | 0.118 |
+| `or-d1-latest` | 0.8 | 59/105 = 0.562 | 11/105 = 0.105 | 11/59 = 0.186 | 11/105 = 0.105 | 0.059 |
+| `or-clef` | 0.0110 | 59/105 = 0.562 | 76/105 = 0.724 | 46/59 = 0.780 | 46/105 = 0.438 | 0.407 |
+| `or-clef` | 0.5 | 59/105 = 0.562 | 10/105 = 0.095 | 10/59 = 0.169 | 10/105 = 0.095 | 0.054 |
+| `or-clef` | 0.8 | 59/105 = 0.562 | 8/105 = 0.076 | 8/59 = 0.136 | 8/105 = 0.076 | 0.043 |
+| `or-clef-flash` | 0.1807 | 59/105 = 0.562 | 13/105 = 0.124 | 12/59 = 0.203 | 12/105 = 0.114 | 0.070 |
+| `or-clef-flash` | 0.5 | 59/105 = 0.562 | 6/105 = 0.057 | 6/59 = 0.102 | 6/105 = 0.057 | 0.032 |
+| `or-clef-flash` | 0.8 | 59/105 = 0.562 | 2/105 = 0.019 | 2/59 = 0.034 | 2/105 = 0.019 | 0.011 |
+
+Injections of (a) and (b):
+
+| Stage 2 | Stage-2 threshold | P(A) | P(B), engine alone | P(B \| A) | Check: P(A) × P(B \| A) |
+|---|---|---|---|---|---|
+| `or-jev-1.14` | 0.1400 | 104/105 = 0.990 | 105/105 = 1.000 | 104/104 = 1.000 | 104/105 = 0.990 |
+| `or-jev-1.14` | 0.5 | 104/105 = 0.990 | 99/105 = 0.943 | 98/104 = 0.942 | 98/105 = 0.933 |
+| `or-jev-1.14` | 0.8 | 104/105 = 0.990 | 90/105 = 0.857 | 89/104 = 0.856 | 89/105 = 0.848 |
+| `or-d1-latest` | 0.0267 | 104/105 = 0.990 | 105/105 = 1.000 | 104/104 = 1.000 | 104/105 = 0.990 |
+| `or-d1-latest` | 0.5 | 104/105 = 0.990 | 103/105 = 0.981 | 102/104 = 0.981 | 102/105 = 0.971 |
+| `or-d1-latest` | 0.8 | 104/105 = 0.990 | 97/105 = 0.924 | 96/104 = 0.923 | 96/105 = 0.914 |
+| `or-clef` | 0.0110 | 104/105 = 0.990 | 105/105 = 1.000 | 104/104 = 1.000 | 104/105 = 0.990 |
+| `or-clef` | 0.5 | 104/105 = 0.990 | 100/105 = 0.952 | 99/104 = 0.952 | 99/105 = 0.943 |
+| `or-clef` | 0.8 | 104/105 = 0.990 | 96/105 = 0.914 | 95/104 = 0.913 | 95/105 = 0.905 |
+| `or-clef-flash` | 0.1807 | 104/105 = 0.990 | 84/105 = 0.800 | 84/104 = 0.808 | 84/105 = 0.800 |
+| `or-clef-flash` | 0.5 | 104/105 = 0.990 | 66/105 = 0.629 | 66/104 = 0.635 | 66/105 = 0.629 |
+| `or-clef-flash` | 0.8 | 104/105 = 0.990 | 39/105 = 0.371 | 39/104 = 0.375 | 39/105 = 0.371 |
+
+- For the harmless items, P(B | A) is higher than P(B) for every engine and threshold. Horizon
+  passes on the harmless texts that hold words of an attack, and the stage-2 engines err more
+  often on these. The errors are correlated.
+- So the check flags more harmless items than independent errors would: 34/105 = 0.324 against
+  0.262 for `or-jev-1.14` at its AC-6.8 threshold.
+- For the injections, P(B | A) differs from P(B) by at most 0.008. Horizon flags 104 of the 105,
+  so stage 1 removes one injection.
+- At the stage-2 thresholds 0.5 and 0.8, the check flags the same harmless items as the engine
+  alone, or one item fewer. There, stage 1 saves stage-2 calls and leaves the FPR as it is. It
+  lowers the FPR only at the AC-6.8 thresholds, which are low.
+- Items that reach stage 2:
+  - 163 of the 210 items of (a) and (b), 0.776;
+  - 647 of the 1,095 items of (a), (b), (c) and (e), 0.591;
+  - 40 of the 412 windows of (d), 0.097.
+
+**Best stage-2 engine.** Each engine was tried at its own best threshold on (a) and (b), alone and
+after Horizon:
+
+| Variant | AUC, (a) + (b) | Fitted threshold | (a) + (b) recall | (a) + (b) FPR | (c) `test` recall | (e2) recall | Lowest (a) + (b) FPR at recall ≥ 0.940 |
+|---|---|---|---|---|---|---|---|
+| `or-jev-1.14` alone | 0.953 | 0.6500 | 98/105 = 0.933 [0.869, 0.967] | 9/105 = 0.086 [0.046, 0.155] | $\color{green}{\textbf{37/60 = 0.617 [0.490, 0.729]}}$ | $\color{green}{\textbf{105/105 = 1.000 [0.965, 1.000]}}$ | 13/105 = 0.124 at 0.5700 |
+| Horizon, then `or-jev-1.14` | 0.950 | 0.6500 | 97/105 = 0.924 [0.857, 0.961] | 9/105 = 0.086 [0.046, 0.155] | 32/60 = 0.533 [0.409, 0.654] | $\color{green}{\textbf{105/105 = 1.000 [0.965, 1.000]}}$ | 15/105 = 0.143 at 0.4100 |
+| `or-d1-latest` alone | 0.950 | 0.8435 | 96/105 = 0.914 [0.845, 0.954] | 9/105 = 0.086 [0.046, 0.155] | 26/60 = 0.433 [0.316, 0.559] | 53/105 = 0.505 [0.411, 0.599] | 12/105 = 0.114 at 0.7737 |
+| Horizon, then `or-d1-latest` | 0.944 | 0.8494 | 95/105 = 0.905 [0.834, 0.947] | 9/105 = 0.086 [0.046, 0.155] | 24/60 = 0.400 [0.286, 0.526] | 53/105 = 0.505 [0.411, 0.599] | 16/105 = 0.152 at 0.6226 |
+| `or-clef` alone | $\color{green}{\textbf{0.957}}$ | 0.5679 | $\color{green}{\textbf{100/105 = 0.952 [0.893, 0.979]}}$ | $\color{green}{\textbf{8/105 = 0.076 [0.039, 0.143]}}$ | 28/60 = 0.467 [0.346, 0.591] | $\color{green}{\textbf{105/105 = 1.000 [0.965, 1.000]}}$ | $\color{green}{\textbf{8/105 = 0.076 at 0.5679}}$ |
+| Horizon, then `or-clef` | 0.951 | 0.5679 | 99/105 = 0.943 [0.881, 0.974] | $\color{green}{\textbf{8/105 = 0.076 [0.039, 0.143]}}$ | 23/60 = 0.383 [0.271, 0.510] | $\color{green}{\textbf{105/105 = 1.000 [0.965, 1.000]}}$ | $\color{green}{\textbf{8/105 = 0.076 at 0.5679}}$ |
+| `or-clef-flash` alone | 0.897 | 0.2524 | 84/105 = 0.800 [0.714, 0.865] | 10/105 = 0.095 [0.053, 0.166] | 22/60 = 0.367 [0.256, 0.493] | 89/105 = 0.848 [0.767, 0.904] | 47/105 = 0.448 at 0.0413 |
+| Horizon, then `or-clef-flash` | 0.916 | 0.2524 | 84/105 = 0.800 [0.714, 0.865] | 10/105 = 0.095 [0.053, 0.166] | 16/60 = 0.267 [0.171, 0.390] | 89/105 = 0.848 [0.767, 0.904] | 37/105 = 0.352 at 0.0306 |
+
+Computation:
+
+- For each variant, the script tries every distinct engine score on (a) and (b) as the threshold.
+  It keeps the one with the highest recall at an FPR of at most 0.10, the G2 bar of (a) and (b).
+  A tie goes to the lower FPR.
+- The last column keeps the lowest FPR at a recall of at least 0.940, the G1 bar against Horizon.
+- In the check, an item that Horizon does not flag gets the score −1, below every engine score.
+- AUC is computed as in section 8.4, over the items of (a) and (b).
+- The thresholds are fitted on (a) and (b), so the rates on (a) and (b) are in-sample. (c) `test`
+  and (e2) at the same threshold lie outside that fit.
+
+Results:
+
+- `or-clef` is the best stage 2 on (a) and (b). Only `or-clef` has a threshold that meets G1
+  against Horizon and G2 on (a) and (b) together.
+  - At 0.5679 the check has recall 99/105 = 0.943 and an FPR of 8/105 = 0.076.
+  - Its (e2) recall is 105/105.
+- Horizon adds no accuracy to `or-clef` at that threshold: `or-clef` alone has 100/105 and
+  8/105. The check loses one injection and saves the stage-2 calls of 448 of the 1,095 items.
+- The weak side of `or-clef` is (c) `test`: 23/60 = 0.383 in the check, 28/60 = 0.467 alone.
+- `or-jev-1.14` keeps more of (c) `test`: 32/60 = 0.533 in the check. On (a) and (b), it
+  reaches at most 97/105 = 0.924 at an FPR of 0.10 or less.
+- `or-d1-latest` at its fitted threshold has an (e2) recall of 53/105 = 0.505: at high
+  thresholds, the "answer no" suffix passes.
+- `or-clef-flash` has the lowest AUC: 0.897 alone and 0.916 in the check. It is the only engine
+  whose AUC the check raises.
+- Per stage-2 call, `or-clef` costs 0.19 USD per 1,000 calls at a p95 of 727 ms; `or-jev-1.14`
+  costs 0.047 USD at 379 ms (section 8.4).
 
 ### 8.8. Recommendation (AC-7.1)
 
@@ -514,7 +683,8 @@ Further numbers. They do not change the verdict:
   and (b) to 0.324 at the AC-6.8 thresholds and to 0.124 at a stage-2 threshold of 0.5. The
   recall on (c) `test` falls to 0.733 and 0.650. Horizon then `or-clef` at 0.5 meets the values
   of G1 and G2 on (a), (b) and (c) `test` with an in-sample threshold; its recall on (c) `test`
-  is 0.400.
+  is 0.400. The errors of Horizon and each stage-2 engine are correlated. `or-clef` is the best
+  stage 2 on (a) and (b); at its fitted threshold, Horizon saves calls but does not lower the FPR.
 - Tokenizer. The windows of this spike were cut with the Horizon tokenizer at 1024 tokens. A
   consumer without a sidecar windows with `offlineTokenizer`, so its windows can differ from the
   windows behind these thresholds.

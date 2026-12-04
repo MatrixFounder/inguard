@@ -546,3 +546,12 @@ commits move onto the task branch when each task closes.
   - Figures: 3 · lint 0 error · rendered 11.17.2 + 10.9.8 + dark: pass. Regression with the
     spike ports free: npm 700 of 701 (1 skipped), pytest 1430 passed, 5 skipped, parity
     `compared=1658 diffs=0`; `source-hygiene.test.mjs` pass after the last document edit.
+- Two-stage check, operator review 2026-12-04: the operator asked whether the check used the
+  conditional share P(B | A). Recount from the stored scores: each rate of section 8.7 is the
+  count of items flagged by both stages, so it equals P(A) × P(B | A). No number was judged.
+  - Report section 8.7 now holds the chain decomposition per engine and threshold, the product
+    under independent errors, and the best stage-2 threshold per engine, fitted on (a) and (b).
+  - Findings: the errors of Horizon and each engine are correlated (P(B | A) above P(B) on the
+    harmless items in all 12 rows). At 0.5 and 0.8 the check flags the same harmless items as
+    the engine alone, or one fewer. `or-clef` is the best stage 2 on (a) and (b), in-sample.
+  - Every table of report section 8 and of the summary now has a note on its computation.
