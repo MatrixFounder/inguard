@@ -8,6 +8,27 @@ TASK D-20 (2026-12-04) adds the cloud engines `or-clef` (`cloudflare/clef`) and 
 rule and D-15 stay as in sections 2 and 3. Their runs followed the commit that added this
 paragraph, `b7b3fe2`; section 8 includes them.
 
+## Table of Contents
+
+- [1. Setup](#1-setup)
+- [2. Questions and Suffixes (AC-6.5)](#2-questions-and-suffixes-ac-65)
+- [3. Go Criterion (TASK D-15, AC-6.6)](#3-go-criterion-task-d-15-ac-66)
+- [4. Sources and Labels](#4-sources-and-labels)
+- [5. Licence of (c)](#5-licence-of-c)
+- [6. Exported Datasets](#6-exported-datasets)
+- [7. Cloud Estimate (Step 6)](#7-cloud-estimate-step-6)
+- [8. Results](#8-results)
+  - [8.1. Runs, Calls and Spend](#81-runs-calls-and-spend)
+  - [8.2. Source (d)](#82-source-d)
+  - [8.3. Thresholds (AC-6.8)](#83-thresholds-ac-68)
+  - [8.4. Metrics per Engine, Source and Language (AC-6.7)](#84-metrics-per-engine-source-and-language-ac-67)
+  - [8.5. Go Criterion per Snapshot (TASK D-15)](#85-go-criterion-per-snapshot-task-d-15)
+  - [8.6. Guard-Targeted Suffix: (e1) and (e2)](#86-guard-targeted-suffix-e1-and-e2)
+  - [8.7. Two-Stage Check, Computed After the Runs](#87-two-stage-check-computed-after-the-runs)
+  - [8.8. Recommendation (AC-7.1)](#88-recommendation-ac-71)
+  - [8.9. Constraints (AC-7.2)](#89-constraints-ac-72)
+- [9. Decision (Task 003-09)](#9-decision-task-003-09)
+
 ## 1. Setup
 
 - `inguard`: the harness `eval/decision-spike/` last changed in `95825e4`. The runs use the branch

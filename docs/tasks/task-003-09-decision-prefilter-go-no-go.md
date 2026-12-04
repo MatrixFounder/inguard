@@ -110,7 +110,7 @@ None. The task records a decision.
 - [x] AC-7.3, TASK part: D-21 is in TASK §4 with the operator's words.
 - [x] The report closes with the decision.
 - [x] The WI-18 text for Task 003-11 is drafted.
-- [ ] The operator confirmed the retention step, or stated another retention.
+- [x] The operator confirmed the retention step, or stated another retention.
 
 ## Hand-back Evidence
 

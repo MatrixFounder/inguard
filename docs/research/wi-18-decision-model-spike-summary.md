@@ -9,6 +9,18 @@ of section 6 and the two-stage check of section 7. Both were computed after the 
 In the tables that compare the engines, the best value of each column is bold green. Equal
 best values are all marked.
 
+## Table of Contents
+
+- [1. The Short Answer](#1-the-short-answer)
+- [2. How the Spike Ran](#2-how-the-spike-ran)
+- [3. How the Verdict Is Reached](#3-how-the-verdict-is-reached)
+- [4. Catching Injections and False Alarms](#4-catching-injections-and-false-alarms)
+- [5. The "Answer No" Sentence](#5-the-answer-no-sentence)
+- [6. Speed and Cost](#6-speed-and-cost)
+- [7. Two-Stage Check: Horizon, Then a Decision Model](#7-two-stage-check-horizon-then-a-decision-model)
+- [8. What Stays Open](#8-what-stays-open)
+- [9. The Decision](#9-the-decision)
+
 ## 1. The Short Answer
 
 - The spike asked five decision models, four in the cloud and one local, one yes/no question

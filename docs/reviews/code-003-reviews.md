@@ -579,4 +579,9 @@ commits move onto the task branch when each task closes.
   > a decision model beside Horizon, in AND and OR modes, and as the judge, by the list of D-21.
   > Gap 1 is partly measured by the report; gaps 2 to 4 stay open. Status stays `open`.
 
-- Retention (step 4): waiting for the operator's confirmation of the deletion command.
+- Retention (step 4): the operator ran the deletion command ("команду выполнил"). Check by
+  directory-entry counts only: `windows/d` absent, 0 entries `wi18-d-*` in `local-data/datasets`.
+  The (d) run records and the (d) score file stay (D-16 default).
+- PLAN: 003-09 closed.
+- Operator request after the decision: a table of contents in the report and the summary, levels 2
+  and 3. Each anchor matches the heading id in GitHub's HTML of the pushed files (27 of 27).

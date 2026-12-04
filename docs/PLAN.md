@@ -216,7 +216,7 @@ One item maps one RTM requirement of [TASK.md](TASK.md) §1 to its tasks:
   - Description File: [003-08](tasks/task-003-08-research-spike-runs-report.md)
   - Priority: High
   - Dependencies: Task 003-06, Task 003-07
-- [ ] [R-07] **Task 003-09** — The operator's go/no-go decision and its record (`[DECISION]`)
+- [x] [R-07] **Task 003-09** — The operator's go/no-go decision and its record (`[DECISION]`)
   - Use Cases: UC-4
   - Description File: [003-09](tasks/task-003-09-decision-prefilter-go-no-go.md)
   - Priority: High
@@ -273,7 +273,7 @@ The `v0.3.0` tag is an operator action after the merge (TASK §3).
     {"id": "003-06", "title": "Spike analyze.py", "stage": "Stage 3 Spike", "est": 3, "deps": ["003-02"], "status": "done"},
     {"id": "003-07", "title": "Spike export, run", "stage": "Stage 3 Spike", "est": 4, "deps": ["003-02"], "status": "done"},
     {"id": "003-08", "title": "Spike runs, report", "stage": "Stage 3 Spike", "est": 4, "deps": ["003-06", "003-07"], "status": "done"},
-    {"id": "003-09", "title": "Go/no-go decision", "stage": "Stage 3 Spike", "est": 1, "deps": ["003-08"], "status": "in-progress"},
+    {"id": "003-09", "title": "Go/no-go decision", "stage": "Stage 3 Spike", "est": 1, "deps": ["003-08"], "status": "done"},
     {"id": "003-10", "title": "Version, CHANGELOG", "stage": "Stage 4 Release", "est": 3, "deps": ["003-05"], "status": "done"},
     {"id": "003-11", "title": "Ledger, SEC-18, release", "stage": "Stage 4 Release", "est": 4, "deps": ["003-09", "003-10"], "status": "not-started"}
   ]
@@ -304,19 +304,19 @@ gantt
     003-06 Spike analyze.py:done, t003x06, 3, 3ms
     003-07 Spike export, run:done, t003x07, 3, 4ms
     003-08 Spike runs, report:done, t003x08, 7, 4ms
-    003-09 Go/no-go decision:active, t003x09, 11, 1ms
+    003-09 Go/no-go decision:done, t003x09, 11, 1ms
   section Stage 4 Release
     003-10 Version, CHANGELOG:done, crit, t003x10, 11, 3ms
     003-11 Ledger, SEC-18, release:crit, t003x11, 14, 4ms
 ```
 
-Legend: green fill — done · amber fill — in progress · white fill — not started · red border — critical path.
+Legend: green fill — done · white fill — not started · red border — critical path.
 
 Ready to start — every dependency done:
 
-- **003-09** Go/no-go decision — 1 h, slack 2 h, in progress
+- **003-11** Ledger, SEC-18, release — 4 h, critical path
 
-Critical path — 18 h by estimates, 4 of 5 tasks done, 5 h remaining: 003-03 → 003-04 → 003-05 → 003-10 → 003-11.
+Critical path — 18 h by estimates, 4 of 5 tasks done, 4 h remaining: 003-03 → 003-04 → 003-05 → 003-10 → 003-11.
 
 <!-- generated:plan-gantt-end -->
 
