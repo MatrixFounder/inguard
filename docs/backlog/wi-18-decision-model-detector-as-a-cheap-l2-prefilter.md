@@ -64,3 +64,12 @@ playground and measure them, at a later time.
 **Proposed steps.** (1) A measurement spike with the playground over the inguard corpora; (2) if the
 numbers hold, a `decisionDetector` prefilter adapter in both runtimes, with corpus vectors and a
 policy example; (3) the whip-insight `guard_input` step under WI-63.
+
+> **TASK 003 spike outcome, 2026-12-04: defer (TASK 003 D-21).** The spike measured five
+> decision-model snapshots against the Horizon classifier on sources (a) to (e). Report:
+> [`wi-18-decision-model-spike.md`](../research/wi-18-decision-model-spike.md). No snapshot
+> meets the go criterion D-15. Each misses G2 on the negatives of (a) and (b); `or-clef-flash`
+> and `mlx-d1-2b` also miss G1 against Horizon. The next step is a follow-up task that measures
+> a decision model beside Horizon, in AND and OR modes, and as the judge, by the list of D-21.
+> Gap 1 is partly measured by the report; gaps 2 to 4 stay open. Status stays `open`. Recorded
+> in Task 003-11 after CI run 47306304309 on `1a6518d`, all 17 jobs green.

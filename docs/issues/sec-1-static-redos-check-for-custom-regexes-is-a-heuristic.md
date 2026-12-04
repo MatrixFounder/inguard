@@ -43,3 +43,41 @@ slug: sec-1-static-redos-check-for-custom-regexes-is-a-heuristic
 > (`[a-z]:\\(?:[^\\]+\\)*[^\\]*$`). All three are accepted.
 >
 > The static check stays a heuristic and the status stays `documented`. Work-item WI-8 is done.
+
+> **Note 2026-12-04 (TASK 003, Task 003-11), status `documented`.** AC-4.9. Rule C-2 of TASK 003
+> (rules 1 to 10) rejects the shapes below with `polynomial_backtracking`, and no measurement
+> shows cubic time for them. They are false rejections of the heuristic, not gaps of SEC-19 (TASK
+> 003 D-17). CI run 47306304309 on `1a6518d`, all 17 jobs green. Evidence:
+> `docs/reviews/evidence-003-05-sec19.md`.
+>
+> - **Shapes of the AC-4.6 over-rejected list.** In the seeded sample of 30,000 patterns
+>   (seed 20261203), `0efbcf9` accepts 54 patterns that rule C-2 rejects. Both runtimes give the
+>   same verdict on every pattern (`runtime_diff` 0). Timing of the 54 against the AC-4.4 bar: 26
+>   meet it (true rejects), 14 miss it and 14 are not measured. The 28 that do not meet the bar
+>   fall into four shapes, grouped by the first two overlapping open repeats:
+>   - one repeat is a group or sits in a group: 14 (8 miss, 6 not measured), for example
+>     `x*(?:(a|x)+x)`;
+>   - a group repeat whose whole set the other repeat absorbs: 2 (1 miss, 1 not measured), for
+>     example `x?a+(^)(?:x+-ax|(a)+x)`;
+>   - two overlapping open repeats, neither in a group: 9 (4 miss, 5 not measured), for example
+>     `\S*(?:b?a+b*a)|(ba|xb|-)+a+x+!`;
+>   - fewer than two overlapping open repeats: 3 (1 miss, 2 not measured), for example
+>     `b{32,}\S?(?:.|--+ba)?!`.
+>   The grouping is a heuristic, and its counts are indicative.
+> - **The quadratic `(?:xb+)?b+$` of rule 9 of rule C-2.** Rejected, and quadratic: only an `x`
+>   starts the group. Vector `reject-t3-sec1-false-quadratic-optional`, growth 3.83 per doubling in
+>   both runtimes.
+> - **The rule 6 reading vector `(?:-a*){1,3}a{1,3}-(?:-*a)+!` of AD-14.** Rejected, and
+>   quadratic. Vector `reject-t3-sec1-false-rule6-reading`, growth 4.04 (CPython) and 4.05 (V8).
+> - **The four cap classes of rule 10.** No slow input is known for any of them.
+>   - A chain of more than 32 entries is rejected, such as 33 optional elements in a row.
+>   - More than 64 paths after a repeat are rejected, such as 65 branches that each hold a repeat.
+>   - A pinning element after 32 distinct required elements that follow an open repeat is rejected.
+>   - A pinning element that is the 17th or later in a group or a lookahead is rejected.
+> - **AC-4.5 rejects that missed the bar.** None of the 26 new reject vectors of AC-4.3 missed it.
+>   `reject-t3-sec19-walkstop-lookahead` meets it in CPython only (7.24); V8 reads 3.8. The six
+>   false-rejection vectors grow by 3.69 to 4.07 per doubling or are not measured (`chain-33`,
+>   `groups-17`).
+> - **Unchanged.** The subprocess probe of `lintRulePack` is unchanged.
+>
+> The static check stays a heuristic, and the status stays `documented`.
