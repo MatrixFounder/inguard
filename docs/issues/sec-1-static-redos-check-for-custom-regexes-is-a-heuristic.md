@@ -63,6 +63,7 @@ slug: sec-1-static-redos-check-for-custom-regexes-is-a-heuristic
 >     `\S*(?:b?a+b*a)|(ba|xb|-)+a+x+!`;
 >   - fewer than two overlapping open repeats: 3 (1 miss, 2 not measured), for example
 >     `b{32,}\S?(?:.|--+ba)?!`.
+>
 >   The grouping is a heuristic, and its counts are indicative.
 > - **The quadratic `(?:xb+)?b+$` of rule 9 of rule C-2.** Rejected, and quadratic: only an `x`
 >   starts the group. Vector `reject-t3-sec1-false-quadratic-optional`, growth 3.83 per doubling in

@@ -98,7 +98,10 @@ Release line `redos-residuals-decision-spike` (TASK 003) on top of `0.2.0`.
 ### Security
 
 - SEC-19: gap 4, gap 6, and residuals 7 to 9 are closed by rule C-2.
-- SEC-18: the checkov closure of the CI-only scan keeps `asteval==1.0.6` and stays `documented`. The PyPI read of 2026-12-03 found that checkov 3.4.8 to 3.4.14 require it. The read of 2026-12-04 found no release newer than 3.4.14. The recheck fires on a release that allows `asteval>=1.0.9` and is 7 days old, or on the maintainer's recheck on 2027-01-04.
+- SEC-18: the checkov closure of the CI-only scan keeps `asteval==1.0.6` and stays `documented`.
+  The PyPI read of 2026-12-03 found that checkov 3.4.8 to 3.4.14 require it. The read of
+  2026-12-04 found no release newer than 3.4.14. The recheck fires on a release that allows
+  `asteval>=1.0.9` and is 7 days old, or on the maintainer's recheck on 2027-01-04.
 
 ## 0.2.0
 

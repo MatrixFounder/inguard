@@ -20,8 +20,9 @@ resolved_by: TASK 003 (CI run 47306304309)
 >   - Vectors: `reject-t3-sec19-gap4-class-bounded-group`, `-group-bounded-group`,
 >     `-groups-bounded-run`, `-dot-star-alternation`.
 >   - AC-4.5 timings: growth 6.85 to 7.83 per doubling after the quiet re-timing.
->     The first vector grows 7.41 in CPython (n = 128, 62.4 to 462.9 ms) and 6.76 in V8 (n = 256,
->     20.5 to 138.6 ms).
+>     In step 1, on the loaded host, the first vector grew 7.41 in CPython (n = 128, 62.4 to
+>     462.9 ms) and 6.76 in V8 (n = 256, 20.5 to 138.6 ms). The quiet re-timing read 7.56 and
+>     6.85.
 >   - Mutant M-R01 (variable-width element ends the chain and the lookahead path again): 9 rows
 >     fail in TypeScript (Task 003-04 review, round 1). In Python (Task 003-03 review, round 2),
 >     the 9 failing rows are the four gap 4 vectors, `-res9-lookahead-bounded`,
@@ -42,15 +43,18 @@ resolved_by: TASK 003 (CI run 47306304309)
 > - **Residual 8**, an overlap with the leading repeat of a group. Rules 7 and 8.
 >   - Vectors: `reject-t3-sec19-res8-letter-group`, `-dot-star-group`, `-nonspace-group`.
 >   - Timings: 7.14 to 7.86.
+>   - Mutants: in the Python run, no mutant fails a residual 8 row.
 > - **Residual 9**, a variable-width element in a lookahead body. Rule 5, with the carry of
 >   rule 2.
 >   - Vectors: `reject-t3-sec19-res9-lookahead-bounded`, `-group-lookahead`,
 >     `-lookahead-alternation`.
 >   - Timings: 6.68 to 7.83 after the quiet re-timing.
+>   - Mutant M-R01: `-res9-lookahead-bounded` and `-res9-lookahead-alternation` fail (see gap 4).
 > - **The five shapes of D-13.**
 >   - Vectors: `reject-t3-sec19-d13-absorbed-before-pair`, `-alternation-group`, `-optional-group`,
 >     `-optional-trailing-repeat`, `-rotation-by-two`.
->   - Timings: 6.73 to 8.04.
+>   - Timings: 6.73 to 7.88 after the quiet re-timing.
+>   - Mutant M-R02: `-d13-rotation-by-two` fails (see gap 6).
 > - **Further rejects of the task:** `reject-t3-sec19-rule9-optional-trailing-bang`, the two N1
 >   vectors (`-n1-nullable-branch-rotation`, `-n1-nullable-branch-carry`) and the two walk-stop
 >   vectors (`-walkstop-group`, `-walkstop-lookahead`). All meet the bar. The lookahead walk-stop

@@ -20,7 +20,7 @@ Gate 6 does not audit the tool locks (`ci/locks/checkov.lock`, `ci/locks/pip-aud
 
 Revisit: the first of two triggers applies.
 
-- A checkov release newer than 3.4.14 that allows `asteval>=1.0.9` and is at least 7 days old. When it fires, a work-item for the regeneration of `ci/locks/checkov.lock` is filed under the minimum-release-age rule (TASK 003 D-7).
+- A checkov release newer than 3.4.14 that allows `asteval>=1.0.9` and is at least 7 days old. When it fires, a work-item for the regeneration of the eight generated locks is filed under the minimum-release-age rule (UC-3 A1, TASK 003 D-7); `ci/locks/checkov.lock` stays until it is done.
 - A dated recheck by the maintainer on 2027-01-04.
 
 No automated watcher exists for the first trigger. The dated recheck bounds the time it goes unnoticed. The recheck of 2026-12-08 that this record first scheduled is dropped (TASK 003 D-3): every release that the 7-day age rule admits on that date requires `asteval==1.0.6`.
@@ -48,4 +48,5 @@ No automated watcher exists for the first trigger. The dated recheck bounds the 
 > latest release is checkov 3.4.14, uploaded 2026-12-01 12:20 UTC. No checkov release newer than
 > 3.4.14 exists, so no `requires_dist` of a newer release was read. The first trigger has not
 > fired. No work-item is filed. The lock stays. The next recheck is the maintainer's on
-> 2027-01-04, or earlier when a newer release appears.
+> 2027-01-04, or earlier when a newer release appears. Recorded in Task 003-11 after CI run
+> 47306304309 on `1a6518d`, all 17 jobs green.
