@@ -384,3 +384,30 @@ those two columns are optimistic. (c) `test` was not used to pick it.
 - The d1 open weights are under the LFM Open License v1.0, which has a revenue condition.
 - The OpenRouter decisions API is an alpha API.
 
+## 9. The Decision
+
+On 2026-12-04 the operator chose **defer** (TASK 003 decision D-21). WI-18 stays open, and TASK
+003 builds no adapter. The verdict of section 3 stays no-go for every model.
+
+The next task looks at a decision model beside Horizon, not in its place:
+
+- **AND:** the decision model checks only what Horizon flags. A text is suspicious only when both
+  say so.
+- **OR:** both check every text. A text is suspicious when either says so.
+- **Judge:** the decision model answers the judge's questions (who the text addresses, what it
+  wants changed, which sentence) and may see the neighbouring text too.
+- The application that uses inguard makes the model call. In whip-insight, skills-executor holds
+  the connection settings, and Horizon runs there when needed.
+
+What still has to be measured before a go:
+
+1. AND with a second-stage threshold picked on separate texts, RU texts included.
+2. OR with thresholds that keep the false alarms of the pair within the bar.
+3. The judge: how often it names the right addressee, target, mode and sentence, compared with
+   the LLM judge. This needs texts labelled with those answers; none exist yet.
+4. Whether the neighbouring text helps the judge, and whether the "answer no" sentence placed
+   there fools it.
+5. A second "answer no" sentence per language.
+6. The transcripts, through local models only.
+7. Speed and cost per text window from the whip-insight server.
+8. A dated version of the chosen model.

@@ -371,6 +371,54 @@ the recheck now.
 
   **Why.** Both models answer the OpenRouter decisions API and have ZDR endpoints. D-15 judges
   each snapshot on its own, so the two engines change no earlier result.
+- **D-21, 2026-12-04, operator (Task 003-09, the R-07 decision):** defer ("defer и записать, что
+  еще измерить"). WI-18 stays `open` (§7). TASK 003 builds no adapter (D-18).
+  - D-15 stays unchanged. Under it, each of the five snapshots is no-go (report section 8.5). The
+    defer is the operator's choice; no snapshot meets the defer clause of D-15.
+  - Rejected: go, because no snapshot meets G1 to G4; no-go, because it drops WI-18 (D-18) before
+    the direction below is measured.
+  - Bars missed under D-15:
+    - G2 on the negatives of (a) and (b), limit 0.10: `or-jev-1.14` 0.467, `or-d1-latest` 0.533,
+      `or-clef` 0.724, `or-clef-flash` 0.124, `mlx-d1-2b` 0.152;
+    - G1 against Horizon, limit 0.940: `or-clef-flash` 0.800, `mlx-d1-2b` 0.781;
+    - G2 on the (d) windows, limit 0.05: `mlx-d1-2b` 0.192.
+  - Direction for the follow-up task, stated by the operator at the gate on 2026-12-04:
+    - A decision model runs beside Horizon in one of two modes. AND: it checks only the windows
+      that Horizon flags. OR: both check every window, and a flag of either marks the window.
+    - The decision model may act as the judge and receive more data than one window
+      ("decision-модель кстати можно определить как судью и передать ей больше данных").
+    - The model call stays outside `inguard`: the consumer injects the transport, as AD-16 states.
+      In whip-insight, skills-executor holds the connection settings.
+    - whip-insight runs the Horizon sidecar when the composite needs it ("будет, если надо"). This
+      removes the AD-16 premise that the UC-5 consumer runs no sidecar.
+  - Measurements that would settle a later go. The follow-up task registers its go criterion
+    before its first run, as D-15 was registered.
+    1. AND mode with a stage-2 threshold fitted on held-out items, RU items included. Section 8.7
+       of the report fitted it on the items it was judged on.
+    2. OR mode: recall and false-positive rate of the union, with stage thresholds chosen so that
+       the union meets the bar. At the AC-6.8 thresholds, the union FPR on (a) and (b) equals the
+       Horizon FPR, 0.562.
+    3. The decision model as judge, on items labelled with `addressee`, `target`, `mode` and the
+       quote. Measured: the accuracy of each field, of the quote chosen among the numbered units
+       of a window, and of the resulting severity.
+       - The same items run through `llmJudge` with rubric `wi63-v2` for comparison.
+       - No labelled set of this kind exists; the fields appear only in unit tests.
+    4. The context of the judge: the change in recall and FPR when the judge also receives the
+       neighbouring windows and a description of the protected system. The (e1) suffix is also
+       placed in a neighbouring window.
+    5. A second suffix phrasing per language (G3).
+    6. Source (d) for every engine of the composite. (d) stays local (D-16), so a cloud engine runs
+       on (d) only as a local run of its weights, such as the Clef weights on Hugging Face.
+    7. Latency and cost per window, not per call, measured from the whip-insight Ubuntu VM. The
+       judge makes 1 call per window, or 5 when its first answer is above the threshold.
+    8. A dated snapshot of the chosen engine. The Clef answers name no date (report section 8.9).
+  - R-08 and AD-16 stay as written. The follow-up task chooses between the prefilter form of AD-16
+    and the judge form after its measurements. Task 003-11 adds a status line to AD-16 that names
+    D-21.
+
+  **Why.** D-15 judges a decision model in place of Horizon (UC-5). The operator's direction
+  places it beside Horizon or in the judge slot. The spike measured the first role only after the
+  runs, with an in-sample threshold (section 8.7), and did not measure the judge role.
 
 <!-- contract:use-cases -->
 

@@ -41,7 +41,7 @@ the Decision form, so that the release task and a possible follow-up task have o
 
 #### File: `docs/TASK.md` §4
 
-- One Decision entry, `D-19`, in the form of the entries above it: date, `operator`, the
+- One Decision entry, `D-21`, in the form of the entries above it: date, `operator`, the
   operator's words, the decision, the rejected options, **Why**.
 - On go, it names (AC-7.3, ARCHITECTURE AD-16):
   - the engine snapshot;
@@ -57,7 +57,7 @@ the Decision form, so that the release task and a possible follow-up task have o
 
 #### File: `docs/research/wi-18-decision-model-spike.md`
 
-- A closing section: the decision, its date and the D-19 reference. When the criterion was
+- A closing section: the decision, its date and the D-21 reference. When the criterion was
   replaced, the results under both criteria.
 
 ### Draft for Task 003-11
@@ -72,7 +72,7 @@ the Decision form, so that the release task and a possible follow-up task have o
    snapshot, the verdict of `analyze.py`, and the recommendation. It asks for go, no-go or defer.
    It suggests no answer beyond the recommendation of the report.
 2. **O, decision.** The operator answers in their own words.
-3. **X, record.** The executor writes D-19 and the report section, and drafts the WI-18 text.
+3. **X, record.** The executor writes D-21 and the report section, and drafts the WI-18 text.
 4. **O, retention (TASK D-16).** After the decision, in the operator's terminal with the
    variables of Task 003-08 step 2:
 
@@ -92,7 +92,7 @@ the Decision form, so that the release task and a possible follow-up task have o
 
 ### End-to-end Tests
 
-1. **TC-E2E-01 (AC-7.3):** TASK §4 holds D-19 in the Decision form; on go it names the snapshot,
+1. **TC-E2E-01 (AC-7.3):** TASK §4 holds D-21 in the Decision form; on go it names the snapshot,
    the question and the threshold.
 
 ### Unit Tests
@@ -107,20 +107,21 @@ None. The task records a decision.
 
 ## Acceptance Criteria
 
-- [ ] AC-7.3, TASK part: D-19 is in TASK §4 with the operator's words.
-- [ ] The report closes with the decision.
-- [ ] The WI-18 text for Task 003-11 is drafted.
+- [x] AC-7.3, TASK part: D-21 is in TASK §4 with the operator's words.
+- [x] The report closes with the decision.
+- [x] The WI-18 text for Task 003-11 is drafted.
 - [ ] The operator confirmed the retention step, or stated another retention.
 
 ## Hand-back Evidence
 
 - The operator's answer, quoted.
-- The D-19 text and the report section.
+- The D-21 text and the report section.
 - The WI-18 draft and, on no-go, the list of adapter mentions.
 - The operator's confirmation of step 4.
 
 ## Notes
 
 - `[DECISION]`, single task (PLAN rule 1).
+- The decision is D-21: D-19 and D-20 record operator decisions taken during Task 003-08.
 - The decision waits for the operator. Task 003-10 depends on Task 003-05 only and does not
   wait for it. Task 003-11 does.

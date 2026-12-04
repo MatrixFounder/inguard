@@ -555,3 +555,28 @@ commits move onto the task branch when each task closes.
     harmless items in all 12 rows). At 0.5 and 0.8 the check flags the same harmless items as
     the engine alone, or one fewer. `or-clef` is the best stage 2 on (a) and (b), in-sample.
   - Every table of report section 8 and of the summary now has a note on its computation.
+
+## 003-09 — the operator's decision (no code change)
+
+- No code review: the task records a decision.
+- Operator's answer, 2026-12-04: "defer и записать, что еще измерить". On the Horizon sidecar in
+  whip-insight: "будет, если надо".
+- The decision is TASK §4 D-21: D-19 and D-20 record operator decisions of Task 003-08. The task
+  files of 003-09 and 003-11 now name D-21.
+- D-21 names the bars missed under D-15 and eight measurements for a later go. It also records
+  the operator's direction: AND and OR modes beside Horizon, the judge form, an injected
+  transport. Report section 9 and summary section 9 restate them.
+- Task 003-11 gains one item: on defer, a `Status` bullet at the top of AD-16 that names D-21.
+- PLAN schedule: 003-08 and 003-10 set to `done` (the task list had them checked; the schedule
+  block did not), 003-09 `in-progress` until the retention step; plan chart regenerated.
+- WI-18 draft for Task 003-11 (backlog record, outcome defer → `open`):
+
+  > **TASK 003 spike outcome, 2026-12-04: defer (TASK 003 D-21).** The spike measured five
+  > decision-model snapshots against the Horizon classifier on sources (a) to (e). Report:
+  > [`wi-18-decision-model-spike.md`](../research/wi-18-decision-model-spike.md). No snapshot
+  > meets the go criterion D-15. Each misses G2 on the negatives of (a) and (b); `or-clef-flash`
+  > and `mlx-d1-2b` also miss G1 against Horizon. The next step is a follow-up task that measures
+  > a decision model beside Horizon, in AND and OR modes, and as the judge, by the list of D-21.
+  > Gap 1 is partly measured by the report; gaps 2 to 4 stay open. Status stays `open`.
+
+- Retention (step 4): waiting for the operator's confirmation of the deletion command.

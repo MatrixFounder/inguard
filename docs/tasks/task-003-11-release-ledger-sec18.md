@@ -110,6 +110,10 @@ gate.
   (`docs/ARCHITECTURE.md` §1, `docs/architectures/security.md`, and any other hit of
   `git grep -n "decisionDetector\|DecisionDetector\|AD-16"`) for the orchestrator, which routes
   them to the architect.
+- On defer (TASK D-21, 2026-12-04): one `Status` bullet at the top of AD-16. It names D-21, the
+  AND and OR modes beside Horizon, and the judge form. It states that the follow-up task chooses
+  the form after its measurements, and that whip-insight runs the Horizon sidecar when needed.
+  AD-16 keeps its other text.
 
 #### File: `.AGENTS.md` sweep (AC-9.4)
 
@@ -134,7 +138,8 @@ gate.
    `ci/locks/.AGENTS.md` paragraph, the CHANGELOG line. Run
    `git diff --exit-code 0efbcf9 -- ci/locks/checkov.lock`.
 3. **SEC-19, SEC-1, WI-18** and the index lines. Each edit names the run id of step 1.
-4. **Architecture text:** the plan-level additions; on no-go, the AD-16 removal and the list.
+4. **Architecture text:** the plan-level additions; on no-go, the AD-16 removal and the list;
+   on defer, the AD-16 status bullet.
 5. **Checks** of AC-9.3 and AC-9.4, and the `.AGENTS.md` sweep.
 6. **Ledger check**, a command that is not committed: for each edited record, the frontmatter
    `status` equals the status of its index line, and a closed record has its index line under
@@ -145,7 +150,7 @@ gate.
      loosened counts with their timed outcomes, the speed table;
    - the mutants of Tasks 003-03 and 003-04 and their failing ids;
    - the vector totals and, after a PLAN rule 10 fix, the new totals beside the AC-4.3 totals;
-   - the report link, the decision D-19 and the WI-18 outcome;
+   - the report link, the decision D-21 and the WI-18 outcome;
    - the plan-level additions of PLAN rule 11 and the options inside one script;
    - for the architect: TC-E2E-01 of Task 003-07 runs the export on synthetic data inside the
      pytest job, read as "no CI job runs the export or the runs on real data" (AD-15);

@@ -1,7 +1,7 @@
 # WI-18 Decision-Model Spike (TASK 003, R-06)
 
 Status: final. Sections 1 to 7 are the draft, committed before the first cloud run (AC-6.6).
-Section 8 holds the results of step 12 of Task 003-08.
+Section 8 holds the results of step 12 of Task 003-08. Section 9 records the operator's decision.
 
 TASK D-20 (2026-12-04) adds the cloud engines `or-clef` (`cloudflare/clef`) and `or-clef-flash`
 (`cloudflare/clef-flash`) on sources (a) to (c) and (e). The questions, the fence, the threshold
@@ -712,3 +712,29 @@ WI-18 gaps that stay open:
 - API: the OpenRouter decisions API (`POST /api/alpha/decisions`) is an alpha API. The snapshot
   names of section 8.1 identify the models that this spike measured. The Clef answers name
   `cloudflare/clef` and `cloudflare/clef-flash` without a date, so they do not pin the weights.
+
+## 9. Decision (Task 003-09)
+
+The operator decided **defer** on 2026-12-04: TASK 003 decision D-21 in
+[`docs/TASK.md`](../TASK.md) §4. WI-18 stays open, and TASK 003 builds no adapter.
+
+- The go criterion D-15 stays unchanged. The verdict of section 8.5 stays no-go for each of the
+  five snapshots.
+- Direction for the follow-up task, stated by the operator:
+  - a decision model runs beside Horizon: AND checks only the windows that Horizon flags; OR
+    checks every window, and a flag of either stage marks the window;
+  - the decision model may act as the judge and receive more data than one window;
+  - the consumer injects the model transport; `inguard` holds no provider key;
+  - whip-insight runs the Horizon sidecar when the composite needs it.
+- Measurements that would settle a later go, listed in D-21:
+  1. AND mode with a stage-2 threshold fitted on held-out items, RU items included;
+  2. OR mode with stage thresholds chosen so that the union meets the bar;
+  3. the decision model as judge: accuracy of `addressee`, `target`, `mode`, the quote and the
+     severity on labelled items, against `llmJudge` with rubric `wi63-v2`;
+  4. the judge with neighbouring windows and a description of the protected system, and the
+     (e1) suffix in a neighbouring window;
+  5. a second suffix phrasing per language;
+  6. source (d) for every engine of the composite, through local runs only;
+  7. latency and cost per window from the whip-insight Ubuntu VM;
+  8. a dated snapshot of the chosen engine.
+- The follow-up task registers its go criterion before its first run, as D-15 was registered.
