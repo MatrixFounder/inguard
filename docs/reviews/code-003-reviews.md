@@ -585,3 +585,42 @@ commits move onto the task branch when each task closes.
 - PLAN: 003-09 closed.
 - Operator request after the decision: a table of contents in the report and the summary, levels 2
   and 3. Each anchor matches the heading id in GitHub's HTML of the pushed files (27 of 27).
+
+## 003-11 — ledger closure, SEC-18 recheck record, PR description (no code change)
+
+- Precondition (step 1): CI run 47306304309 on `1a6518d`, 17 of 17 jobs green. Every record edit
+  names it; the run precedes the edit commits (AC-9.7).
+- Developer commits `8cf675a` (SEC-18, `ci/locks/.AGENTS.md`, CHANGELOG), `4a2b7fe` (SEC-19,
+  SEC-1, WI-18, index line), `078b010` (AD-16 `Status` bullet, `system-architecture.md`,
+  `eval/.AGENTS.md`).
+  - SEC-18 release read of 2026-12-04: latest checkov 3.4.14, uploaded 2026-12-01 12:20 UTC; no
+    newer release, so the first trigger has not fired and no work-item is filed. The orchestrator
+    repeated the read with the same result. `ci/locks/checkov.lock` equals `0efbcf9`.
+  - SEC-19 `fixed` (`resolved_by: TASK 003 (CI run 47306304309)`): 26 of 26 new reject vectors
+    meet the bar; 0 of the 72 loosened patterns meet it after the quiet re-timing; the remaining
+    false rejections are listed in SEC-1 (D-17, AC-4.9).
+  - SEC-1 and SEC-18 stay `documented`; WI-18 stays `open` with the 003-09 draft text.
+  - Regression at `078b010`: npm 700 of 701 (1 skipped), pytest 1430 passed, 5 skipped, parity
+    `compared=1658 diffs=0`.
+- Orchestrator fix `c41fdb4` before the review: the SEC-19 note maps gap 4, residuals 7 to 9 to
+  the C-2 rules and names the failing mutant rows. The repository held only the counts; the ids
+  come from the Python mutant run of the Task 003-03 review, round 2. The PR body draft had the
+  loosened counts as 0, 38 and 33 (71); corrected to 0, 39 and 33 (72).
+- **Round 1** (`HEAD` `c41fdb4`): CHANGES_REQUESTED, `has_critical_issues: false`, 10 MINOR.
+  - F1: the SEC-18 record text did not name the CI run. F2: its first trigger named only
+    `ci/locks/checkov.lock`, while D-7 regenerates all eight locks.
+  - F3: residual 8, residual 9 and the D-13 shapes named no mutant. F4: the D-13 timing range
+    mixed step-1 and quiet readings, and the gap 4 detail was unlabelled.
+  - F5 to F8, PR body: the vector-total history, the M-R02 runtime wording, the missing speed
+    table, the report given as a path instead of a link.
+  - F9: the CHANGELOG SEC-18 line and the AD-16 `Status` bullet were not wrapped at 100.
+    F10: the SEC-1 heuristic caveat rendered inside the last shape bullet.
+  - Fix `4b776be` (orchestrator) and the PR body draft. The speed table renders as 17 rows through
+    GitHub's markdown API.
+- **Round 2** (`HEAD` `4b776be`): APPROVED, `has_critical_issues: false`. All ten fixed, nothing
+  broken. Register scan: no new warning; the PR body's only warning is the attribution glyph.
+- Ledger check (step 6): SEC-1 `documented`, SEC-18 `documented`, SEC-19 `fixed`, WI-18 `open`;
+  each frontmatter status equals its index line.
+- Not fixed, earlier text: 19 register warnings in `eval/.AGENTS.md` and 1 in
+  `architecture-decisions.md:236`, on lines this task does not touch.
+

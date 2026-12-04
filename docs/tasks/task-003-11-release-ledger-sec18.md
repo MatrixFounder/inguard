@@ -184,14 +184,14 @@ None. The task edits records and documents.
 
 ## Acceptance Criteria
 
-- [ ] AC-4.9: SEC-1 stays `documented` and lists the six items above.
-- [ ] AC-5.1 to AC-5.6: the SEC-18 note, the two triggers, the `ci/locks/.AGENTS.md` paragraph,
+- [x] AC-4.9: SEC-1 stays `documented` and lists the six items above.
+- [x] AC-5.1 to AC-5.6: the SEC-18 note, the two triggers, the `ci/locks/.AGENTS.md` paragraph,
   the unchanged lock, the status, the release read; a UC-3 A1 work-item when a trigger fired.
-- [ ] AC-7.3, WI-18 part: WI-18 holds the outcome of TASK §7 and links the report.
-- [ ] AC-9.2: the SEC-18 line is in CHANGELOG `0.3.0`.
-- [ ] AC-9.3, AC-9.4: the checks pass; every touched `.AGENTS.md` is updated.
-- [ ] AC-9.7: TC-E2E-02 holds.
-- [ ] SEC-19 is `fixed` or `mitigated` by TASK §7, with its resolution blockquote.
+- [x] AC-7.3, WI-18 part: WI-18 holds the outcome of TASK §7 and links the report.
+- [x] AC-9.2: the SEC-18 line is in CHANGELOG `0.3.0`.
+- [x] AC-9.3, AC-9.4: the checks pass; every touched `.AGENTS.md` is updated.
+- [x] AC-9.7: TC-E2E-02 holds.
+- [x] SEC-19 is `fixed` or `mitigated` by TASK §7, with its resolution blockquote.
 
 ## Hand-back Evidence
 

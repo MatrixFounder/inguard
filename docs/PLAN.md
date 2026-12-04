@@ -140,18 +140,18 @@ branch push without an open pull request produces no run id.
 
 One item maps one RTM requirement of [TASK.md](TASK.md) §1 to its tasks:
 
-- [ ] [R-01] Variable-width elements keep the overlap chain (gap 4, residual 9) — Tasks `003-03`,
+- [x] [R-01] Variable-width elements keep the overlap chain (gap 4, residual 9) — Tasks `003-03`,
   `003-04`, `003-05`, `003-11`
-- [ ] [R-02] Rotated repeated groups count as overlapping (gap 6) — Tasks `003-03`, `003-04`,
+- [x] [R-02] Rotated repeated groups count as overlapping (gap 6) — Tasks `003-03`, `003-04`,
   `003-05`, `003-11`
-- [ ] [R-03] Group bodies are transparent to the neighbour rule (residuals 7, 8) — Tasks `003-03`,
+- [x] [R-03] Group bodies are transparent to the neighbour rule (residuals 7, 8) — Tasks `003-03`,
   `003-04`, `003-05`, `003-11`
-- [ ] [R-04] Verdict stability and evidence for the static check — Tasks `003-01`, `003-03`,
+- [x] [R-04] Verdict stability and evidence for the static check — Tasks `003-01`, `003-03`,
   `003-04`, `003-05`, `003-10`, `003-11`
-- [ ] [R-05] SEC-18 recheck recorded with a new trigger — Task `003-11`
-- [ ] [R-06] Decision-model measurement spike — Tasks `003-02`, `003-06`, `003-07`, `003-08`,
+- [x] [R-05] SEC-18 recheck recorded with a new trigger — Task `003-11`
+- [x] [R-06] Decision-model measurement spike — Tasks `003-02`, `003-06`, `003-07`, `003-08`,
   `003-11`
-- [ ] [R-07] Go/no-go decision on the prefilter — Tasks `003-08`, `003-09`, `003-11`
+- [x] [R-07] Go/no-go decision on the prefilter — Tasks `003-08`, `003-09`, `003-11`
 - [R-08] `decisionDetector` prefilter adapter — not planned. TASK D-18 moves it to a follow-up
   task. That task starts only on a go decision (Task 003-09).
 - [ ] [R-09] Version, CHANGELOG, documents, release gate — Tasks `003-10`, `003-11`, Release Gate
@@ -230,7 +230,7 @@ One item maps one RTM requirement of [TASK.md](TASK.md) §1 to its tasks:
   - Description File: [003-10](tasks/task-003-10-release-version-changelog.md)
   - Priority: High
   - Dependencies: Task 003-05
-- [ ] [R-01] [R-02] [R-03] [R-04] [R-05] [R-06] [R-07] [R-09] **Task 003-11** — Ledger closure,
+- [x] [R-01] [R-02] [R-03] [R-04] [R-05] [R-06] [R-07] [R-09] **Task 003-11** — Ledger closure,
   SEC-18 recheck record, final sweep, PR description (`[RELEASE]`)
   - Use Cases: UC-2, UC-3, UC-4
   - Description File: [003-11](tasks/task-003-11-release-ledger-sec18.md)
@@ -275,7 +275,7 @@ The `v0.3.0` tag is an operator action after the merge (TASK §3).
     {"id": "003-08", "title": "Spike runs, report", "stage": "Stage 3 Spike", "est": 4, "deps": ["003-06", "003-07"], "status": "done"},
     {"id": "003-09", "title": "Go/no-go decision", "stage": "Stage 3 Spike", "est": 1, "deps": ["003-08"], "status": "done"},
     {"id": "003-10", "title": "Version, CHANGELOG", "stage": "Stage 4 Release", "est": 3, "deps": ["003-05"], "status": "done"},
-    {"id": "003-11", "title": "Ledger, SEC-18, release", "stage": "Stage 4 Release", "est": 4, "deps": ["003-09", "003-10"], "status": "not-started"}
+    {"id": "003-11", "title": "Ledger, SEC-18, release", "stage": "Stage 4 Release", "est": 4, "deps": ["003-09", "003-10"], "status": "done"}
   ]
 }
 ```
@@ -307,16 +307,14 @@ gantt
     003-09 Go/no-go decision:done, t003x09, 11, 1ms
   section Stage 4 Release
     003-10 Version, CHANGELOG:done, crit, t003x10, 11, 3ms
-    003-11 Ledger, SEC-18, release:crit, t003x11, 14, 4ms
+    003-11 Ledger, SEC-18, release:done, crit, t003x11, 14, 4ms
 ```
 
-Legend: green fill — done · white fill — not started · red border — critical path.
+Legend: green fill — done · red border — critical path.
 
-Ready to start — every dependency done:
+Ready to start: none.
 
-- **003-11** Ledger, SEC-18, release — 4 h, critical path
-
-Critical path — 18 h by estimates, 4 of 5 tasks done, 4 h remaining: 003-03 → 003-04 → 003-05 → 003-10 → 003-11.
+Critical path — 18 h by estimates, 5 of 5 tasks done, 0 h remaining: 003-03 → 003-04 → 003-05 → 003-10 → 003-11.
 
 <!-- generated:plan-gantt-end -->
 
