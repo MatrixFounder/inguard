@@ -731,6 +731,11 @@ Open-question ids below carry the prefix `T2-` to separate them from TASK 001 OQ
 
 ## AD-16. `decisionDetector`, conditional on the go decision (WI-18, follow-up of TASK 003 D-18)
 
+- Status: deferred by the operator, 2026-12-04 (TASK 003 D-21, WI-18 stays `open`). No snapshot of the spike met the go criterion D-15.
+  - The direction for the follow-up task: a decision model runs beside Horizon in one of two modes. AND: it checks only the windows that Horizon flags. OR: both check every window, and a flag of either marks the window.
+  - The decision model may also act as the judge and receive more data than one window.
+  - The follow-up task chooses the form after its measurements (D-21).
+  - whip-insight runs the Horizon sidecar when the composite needs it. This removes the premise below that the UC-5 consumer runs no sidecar.
 - AD-16, 2026-12-03, orchestrator: TASK 003 does not build it (TASK D-18). A follow-up task builds
   it after the R-07 go decision. On no-go, this section and the `decisionDetector` item of the
   functional architecture are removed. The spike (AD-15) uses its fencing and its question, so it

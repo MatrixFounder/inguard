@@ -82,8 +82,8 @@ injection-guard/
   eval/                        # offline promptfoo 0.126.0 config, provider, baseline.json,
                                # stop-eval-policy.yaml, deny-proxy.mjs (loopback deny proxy),
                                # pf-sandbox.sh (gate 7 sandbox script, no `eval` in workflows)
-    decision-spike/            # WI-18 spike harness, maintainer-run (AD-15): export.py,
-                               # horizon.py, run.py, analyze.py; not in any package or CI job
+    decision-spike/            # WI-18 spike harness, maintainer-run (AD-15): _spike.py,
+                               # export.py, horizon.py, run.py, analyze.py; not in any package or CI job
   scripts/                     # run-parity.mjs, parity-env.mjs, smoke-install-ts.sh,
                                # smoke-install-py.sh, check_wheel_metadata.py,
                                # requirements-pip.lock, install-trivy.sh, install-cosign.sh,
@@ -200,6 +200,9 @@ injection-guard/
   - `analyze.py` — reads the run records and the Horizon score files, computes the AC-6.7 metrics,
     picks the AC-6.8 thresholds, and writes `docs/research/wi-18-decision-model-spike.json`. It
     opens no `items.jsonl` and no window file, and follows the `--source d` print rule.
+  - `_spike.py` — the shared helper of the four scripts, standard library only: constants (ports,
+    pins, budget), the work-directory layout, the item id format, the file hash, the print rule and
+    the guarded entry point.
 - **Technologies:** Python standard library plus the project `.venv` (`inguard`, `tokenizers`,
   `onnxruntime`); decision-models-playground at commit `4f88868` with its own `.venv`.
 - **Interfaces:**
@@ -219,8 +222,9 @@ injection-guard/
 - **Implemented Functions:**
   - a seeded pattern generator, at least 30,000 patterns per run;
   - Python verdicts of the work tree and of a base revision, the latter from
-    `git show <base>:python/inguard/...` into a temporary package;
-  - TS verdicts of the work tree through `scripts/redos-verdicts.mjs` over `dist/`;
+    `git archive <base> python/inguard` extracted into a temporary directory;
+  - TS verdicts of the work tree through `scripts/redos-verdicts.mjs` over `dist/`. The option
+    `--dist DIR` points it at the `dist/` of another build, such as a base-revision worktree;
   - the list of patterns that the base accepts and the work tree rejects, and the runtime diff;
   - a timing mode: one child process per probe, a kill timeout of 10 s, the AC-4.4 bar. Probes run
     one after another, never in parallel, because CPU contention distorts the ratio. V8 probes run
