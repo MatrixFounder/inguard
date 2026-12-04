@@ -624,3 +624,19 @@ commits move onto the task branch when each task closes.
 - Not fixed, earlier text: 19 register warnings in `eval/.AGENTS.md` and 1 in
   `architecture-decisions.md:236`, on lines this task does not touch.
 
+## Release Gate — TASK 003, `0.3.0`
+
+- CI run 47312449947 on `19cdbc4` (the head that carries the Task 003-11 commits): 17 of 17 jobs
+  green (AC-9.6).
+- Local regression on `19cdbc4`: npm 700 of 701 (1 skipped, 0 failed); pytest 1430 passed,
+  5 skipped; `node scripts/run-parity.mjs`: `compared=1658`, `corpus-items=1645`, 0 diffs (AC-4.3);
+  `bash scripts/smoke-install-ts.sh`: all install paths passed.
+- AC-5.2: `git diff --exit-code 0efbcf9 -- ci/locks/checkov.lock` exits 0.
+- AC-7.3: TASK §4 holds D-21; WI-18 holds the defer outcome (`open`). AC-9.7: each record edit of
+  Task 003-11 names CI run 47306304309, which precedes the edit commits.
+- TASK D-22 (operator, 2026-12-04): the operator created the tag `v0.3.0` locally on `19cdbc4` and
+  asked the orchestrator to reconcile it and merge the PR. The CHANGELOG release line is in this
+  PR, and the orchestrator creates the GitHub release.
+  - This commit is the last commit of the branch. The tag moves to it with the same message.
+  - The PR merges with a merge commit, as PR #1 of `0.2.0` did.
+

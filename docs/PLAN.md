@@ -154,7 +154,7 @@ One item maps one RTM requirement of [TASK.md](TASK.md) §1 to its tasks:
 - [x] [R-07] Go/no-go decision on the prefilter — Tasks `003-08`, `003-09`, `003-11`
 - [R-08] `decisionDetector` prefilter adapter — not planned. TASK D-18 moves it to a follow-up
   task. That task starts only on a go decision (Task 003-09).
-- [ ] [R-09] Version, CHANGELOG, documents, release gate — Tasks `003-10`, `003-11`, Release Gate
+- [x] [R-09] Version, CHANGELOG, documents, release gate — Tasks `003-10`, `003-11`, Release Gate
 
 <!-- contract:sequence -->
 
@@ -242,20 +242,21 @@ One item maps one RTM requirement of [TASK.md](TASK.md) §1 to its tasks:
 The orchestrator runs these steps after Task 003-11 is `done`, after the operator's push and PR
 authorization (rule 6). Every item blocks the merge.
 
-- [ ] [R-09] Local regression on the pull request head:
+- [x] [R-09] Local regression on the pull request head:
   - the three commands of rule 5;
   - `bash scripts/smoke-install-ts.sh`.
   - The Python install smoke runs in CI only. The gate 3 run ids of Python 3.12 and 3.14 cover it.
-- [ ] [R-09] AC-9.6: all 17 CI jobs pass on the pull request head. The PR description lists the
+- [x] [R-09] AC-9.6: all 17 CI jobs pass on the pull request head. The PR description lists the
   run id.
-- [ ] [R-05] AC-5.2: `git diff --exit-code 0efbcf9 -- ci/locks/checkov.lock` exits 0 on the head.
-- [ ] [R-04] AC-4.3: `node scripts/run-parity.mjs` prints `compared=1658` and `corpus-items=1645`.
+- [x] [R-05] AC-5.2: `git diff --exit-code 0efbcf9 -- ci/locks/checkov.lock` exits 0 on the head.
+- [x] [R-04] AC-4.3: `node scripts/run-parity.mjs` prints `compared=1658` and `corpus-items=1645`.
   After a rule 10 fix, it prints the totals that the orchestrator amended into AC-4.3.
-- [ ] [R-07] AC-7.3: TASK §4 holds the decision of Task 003-09. WI-18 holds the outcome of TASK
+- [x] [R-07] AC-7.3: TASK §4 holds the decision of Task 003-09. WI-18 holds the outcome of TASK
   §7.
-- [ ] [R-09] AC-9.7: every record edit of Task 003-11 names the CI run that proves its criteria.
+- [x] [R-09] AC-9.7: every record edit of Task 003-11 names the CI run that proves its criteria.
 
-The `v0.3.0` tag is an operator action after the merge (TASK §3).
+TASK D-22: the tag `v0.3.0` sits on the last commit of the branch; the orchestrator pushes it,
+merges the PR with a merge commit and creates the GitHub release.
 
 ## Schedule
 
@@ -396,6 +397,6 @@ covers gates 2 to 5 of every earlier task. The Release Gate records the run of t
 - **Retention (TASK D-16).** The operator deletes the (d) copies in the spike work directory
   after the decision of Task 003-09. Task 003-09 gives the command.
 - **Not planned.**
-  - the `v0.3.0` tag and any npm or PyPI publishing (TASK §3);
+  - any npm or PyPI publishing (TASK §3);
   - WI-18 step 3 (whip-insight WI-63) and the WI-18 gap 2 measurements (TASK §3);
   - the `ecdsa` half of SEC-18, an `asteval` override, a lock regeneration (TASK D-3, D-7).

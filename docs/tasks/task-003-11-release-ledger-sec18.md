@@ -204,5 +204,6 @@ None. The task edits records and documents.
 
 ## Notes
 
-`[RELEASE]`. The `v0.3.0` tag is an operator action after the merge (TASK §3). The CHANGELOG tag
-line follows in a separate documentation change, as for `0.2.0`.
+`[RELEASE]`. TASK D-22 replaces the first plan: the tag `v0.3.0` sits on the last commit of the
+branch, the CHANGELOG release line is in this PR, and the orchestrator merges the PR and creates
+the GitHub release.

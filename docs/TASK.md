@@ -206,7 +206,7 @@ the recheck now.
 - A document-level pre-check outside the L2 windowing (WI-18, "Window size").
 - The playground engines `systemone_http` and `openrouter_llm` — planned in the playground's WI-1.
 - The `decisionDetector` adapter (R-08) — a follow-up task after a go decision (D-18).
-- The `v0.3.0` git tag — an operator action after merge. No npm or PyPI publishing.
+- No npm or PyPI publishing. The `v0.3.0` tag, the merge and the GitHub release follow D-22.
 - Every ledger record not named in §7 keeps its status and text.
 
 <!-- contract:decisions -->
@@ -419,6 +419,19 @@ the recheck now.
   **Why.** D-15 judges a decision model in place of Horizon (UC-5). The operator's direction
   places it beside Horizon or in the judge slot. The spike measured the first role only after the
   runs, with an in-sample threshold (section 8.7), and did not measure the judge role.
+
+- **D-22, 2026-12-04, operator (Release Gate):** the operator created the tag `v0.3.0` before the
+  merge and asked the orchestrator to reconcile it and merge the PR ("тег я сделал, потом согласуй
+  и влей PR вместе с тегом"). The CHANGELOG release line goes into this PR, with no second PR
+  ("Отметка в CHANGELOG - сделай сразу, не надо делать второй PR"). The orchestrator also creates
+  the GitHub release ("Релиз тоже создай"). It amends §3 and the notes of PLAN and Task 003-11.
+  - The tag sits on the last commit of the branch, as `v0.2.0` sits on the "Release Gate met"
+    commit of TASK 002. The operator's tag was local on `19cdbc4`; the orchestrator moves it to
+    that commit with the same message and pushes it.
+  - The PR merges with a merge commit, as PR #1 of `0.2.0` did.
+  - The CHANGELOG line of `0.3.0` names the tag, PR #3 and the release URL. It names no commit id,
+    because the tagged commit carries the line.
+  - The GitHub release has the form of `v0.2.0`: the full-changelog link and the CHANGELOG section.
 
 <!-- contract:use-cases -->
 

@@ -5,7 +5,9 @@ breaking changes first, and each breaking change names the action a consumer tak
 
 ## 0.3.0
 
-Release line `redos-residuals-decision-spike` (TASK 003) on top of `0.2.0`.
+Release line `redos-residuals-decision-spike` (TASK 003) on top of `0.2.0`. Released on 2026-12-04:
+tag `v0.3.0`, merged into `main` by PR #3. GitHub release:
+<https://github.com/MatrixFounder/inguard/releases/tag/v0.3.0>.
 
 ### Breaking changes
 
