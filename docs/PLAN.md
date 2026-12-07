@@ -107,7 +107,7 @@
    | Chain | Tasks, in this order | Branch |
    | --- | --- | --- |
    | A | 004-02, 004-07a, 004-07b, 004-08, 004-10, 004-11a, 004-11b | `task-004-chain-a` |
-   | B | 004-03, 004-06, 004-04, 004-05, 004-09 | `task-004-chain-b` |
+   | B | 004-03, 004-04, 004-06, 004-05, 004-09 | `task-004-chain-b` |
 
    - Worktrees: `../injection-guard-chain-a` and `../injection-guard-chain-b`, beside the main
      checkout.
@@ -115,6 +115,11 @@
    - Both branches start at the head of `task-004-decision-composite-and-or` after Task 004-01.
    - Inside a chain, tasks run one at a time. A task starts on the head that the previous task of
      its chain left, and recomputes its pins from its own run.
+   - Amended on 2026-12-08: when the next task of a chain waits for a dependency that sits on the
+     other chain and is not yet approved, X starts the next task of the same chain whose
+     dependencies the chain branch holds, and records the swap in this table. Chain B runs 004-04
+     before 004-06: 004-06 needs 004-02 (in review), 004-04 needs only 004-03, and the two tasks
+     change different files (`run.py`, `_spike.py` against `analyze.py`).
    - A task starts only when its chain branch holds every dependency of the schedule block. Before
      it, X merges the task branch into the chain branch when a dependency sits on the other chain:
      004-06 needs 004-02; 004-10 needs 004-06; 004-11b needs 004-05.
@@ -388,7 +393,7 @@ R-01 to R-08; X checks R-09 and R-10 with the Release Gate.
   - Description File: [004-02](tasks/task-004-02-stub-analyze-composite.md)
   - Priority: High
   - Dependencies: Task 004-01
-- [ ] [R-05] [R-06] [R-09] **Task 004-03** — Stubs of `timing.py`, source key `f` and the spend
+- [x] [R-05] [R-06] [R-09] **Task 004-03** — Stubs of `timing.py`, source key `f` and the spend
   sum over a list (`[STUB CREATION]`)
   - Use Cases: UC-1, UC-3
   - Description File: [004-03](tasks/task-004-03-stub-timing-source-f-spend.md)
@@ -537,9 +542,9 @@ release: the version stays `0.3.0` (OQ-9).
     {"id": "004-02", "title": "Stub composite mode", "stage": "Stage 2 Stubs",
      "est": 3, "deps": ["004-01"], "status": "in-progress"},
     {"id": "004-03", "title": "Stub timing, f, spend", "stage": "Stage 2 Stubs",
-     "est": 3, "deps": ["004-01"], "status": "in-progress"},
+     "est": 3, "deps": ["004-01"], "status": "done"},
     {"id": "004-04", "title": "Spend cap 0.60, tag", "stage": "Stage 3 Logic",
-     "est": 3, "deps": ["004-03"], "status": "not-started"},
+     "est": 3, "deps": ["004-03"], "status": "in-progress"},
     {"id": "004-05", "title": "Export source f", "stage": "Stage 3 Logic",
      "est": 3, "deps": ["004-03"], "status": "not-started"},
     {"id": "004-06", "title": "Tag partition, pattern", "stage": "Stage 3 Logic",
@@ -593,9 +598,9 @@ gantt
     004-01 Criterion, fold table:done, crit, t004x01, 0, 4ms
   section Stage 2 Stubs
     004-02 Stub composite mode:active, crit, t004x02, 4, 3ms
-    004-03 Stub timing, f, spend:active, t004x03, 4, 3ms
+    004-03 Stub timing, f, spend:done, t004x03, 4, 3ms
   section Stage 3 Logic
-    004-04 Spend cap 0.60, tag:t004x04, 7, 3ms
+    004-04 Spend cap 0.60, tag:active, t004x04, 7, 3ms
     004-05 Export source f:t004x05, 7, 3ms
     004-06 Tag partition, pattern:t004x06, 7, 3ms
     004-07a Flag, fit, cross-fit:crit, t004x07a, 7, 3ms
@@ -621,7 +626,9 @@ Legend: green fill — done · amber fill — in progress · white fill — not 
 Ready to start — every dependency done:
 
 - **004-02** Stub composite mode — 3 h, critical path, in progress
-- **004-03** Stub timing, f, spend — 3 h, slack 10 h, in progress
+- **004-05** Export source f — 3 h, slack 10 h
+- **004-04** Spend cap 0.60, tag — 3 h, slack 14 h, in progress
+- **004-09** Timing script — 3 h, slack 14 h
 
 Critical path — 46 h by estimates, 1 of 14 tasks done, 42 h remaining: 004-01 → 004-02 → 004-07a → 004-07b → 004-08 → 004-10 → 004-11b → 004-12 → 004-13 → 004-14 → 004-15 → 004-16 → 004-17 → 004-18.
 

@@ -146,11 +146,11 @@ TC-STUB-01, TC-STUB-06 and TC-STUB-07 stay.
 
 ## Acceptance Criteria
 
-- [ ] AC-6.2, file part: `timing.py` is committed and enters through `script_main(main)`.
-- [ ] AC-9.2, interface part: `run.py --runs-dir` is repeatable; `COMPOSITE_TAG` exists.
-- [ ] The pin edits of PLAN rule 3 for this task land in this commit; the suite passes.
-- [ ] TC-STUB-01 to TC-STUB-07 pass.
-- [ ] Full regression passes; both `.AGENTS.md` files describe the stubs.
+- [x] AC-6.2, file part: `timing.py` is committed and enters through `script_main(main)`.
+- [x] AC-9.2, interface part: `run.py --runs-dir` is repeatable; `COMPOSITE_TAG` exists.
+- [x] The pin edits of PLAN rule 3 for this task land in this commit; the suite passes.
+- [x] TC-STUB-01 to TC-STUB-07 pass.
+- [x] Full regression passes; both `.AGENTS.md` files describe the stubs.
 
 ## Hand-back Evidence
 

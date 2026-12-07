@@ -115,7 +115,7 @@ goes through the spike-port lock of PLAN rule 4.
   - Verified:
     - AC-1.1 order: `87124c0` is an ancestor of `c2b4713`; `git log -S'"--composite"'` and
       `-S composite_main` first hit `c2b4713`.
-    - AD-18 modes bullet: parser flags and the three exit-2 rules (`analyze.py:982-989`).
+    - AD-18 modes bullet: parser flags and the three exit-2 rules (`analyze.py:982-989@c2b4713`).
     - 26 stubs equal the task list; each raises `NotImplementedError` (TC-STUB-03 parametrized
       over all 26). `MAX_VARIANTS = 10`, `FitItem`, `COUNT_NAMES` and `LINE_RE` gain `variants`.
     - TC-STUB-02: exit 3, `error=NotImplementedError`, no output written.
@@ -249,3 +249,44 @@ goes through the spike-port lock of PLAN rule 4.
     round because the docstring fix of MINOR-7 moves lines again. Carried to Task 004-04: the real
     `recorded_spend` fails closed on an empty list (a sum over nothing is 0.0); M32 is killed by
     T-12 there.
+- **Round 2** (fingerprint `951215c34995` at start and end, match; `HEAD` `83df76b`; scope
+  `git diff feac7cd 83df76b`): REJECT, `has_critical_issues: false`. No BLOCKING, no MAJOR,
+  1 MINOR (new). MINOR-1 to MINOR-10 of round 1 are fixed.
+  - Fixes: `2c211d0` (test; `test_stub_05_export_source_f_needs_playground_dir_message` strict
+    xfail, the other new assertions unmarked pins) and `83df76b` (green: the usage message names
+    `f`; the `recorded_spend` docstring; both `.AGENTS.md`; the reference repair:
+    `architecture-004-review.md:84` `run.py:191`, task file `run.py:36`,
+    `task-004-review.md:20` pinned `run.py:217@0e68687`).
+  - Red first, checked by the reviewer on an archive of `2c211d0`: 155 passed, 1 xfailed; with
+    `--runxfail` the message test fails on the old message text.
+  - MINOR-6: the test asserts `PRINT_NAMES` equals the union of the three groups, so a size sum
+    equal to `len(PRINT_NAMES)` means pairwise disjoint.
+  - `check_positional_refs.py --all docs`: 0 `REFERENT_*` errors.
+  - Suite: part 1 1290 passed, 6 skipped; spike file 156 passed.
+  - MINOR-11 (new): the message test is named `test_stub_05_…` and documented to retire with
+    TC-STUB-05 at 004-05, but PLAN rule 3 keeps TC-STUB-01 of 004-03. Deleting it at 004-05
+    would let mutant M34 (old message text) survive.
+  - Mutants (failing test ids):
+
+| Mutant | Failing tests |
+| --- | --- |
+| M8 `!= 1` to `> 1` | `test_stub_03_recorded_spend_takes_a_list` |
+| M14 `--runs-dir` not required | `test_stub_02_cli_validation_exit_2` |
+| M22 `timing` path to `timings` | `test_stub_05_layout` |
+| M26 `f` exempt from `--playground-dir` | `test_stub_02_cli_validation_exit_2`, `test_stub_05_export_source_f_needs_playground_dir_message` (now `test_stub_01_…`) |
+| M28 `composite-data` to `composite_data` | `test_stub_05_layout` |
+| M29 `timing_sha256` also in `COUNT_NAMES` | `test_stub_04_dprint` |
+| M31 timing returns 2 silently | `test_stub_02_cli_validation_exit_2` |
+| M34 message back to "sources a, b, c and e" | `test_stub_05_export_source_f_needs_playground_dir_message` (now `test_stub_01_…`) |
+| M35 `timing_sha256` also in `STATUS_NAMES` | `test_stub_04_dprint` |
+| M36 `registry.composite.yaml` to `registry-composite.yaml` | `test_stub_05_layout` |
+| M37 `http_status` also in `COUNT_NAMES` | `test_stub_04_dprint` |
+
+- **Follow-up after round 2** (the retry limit is reached; the change renames a test and edits
+  text, it changes no behaviour and weakens no test, so no further round): `d7ca2b5` renames the
+  test to `test_stub_01_export_source_f_needs_playground_dir_message`, its docstring says "Stays",
+  and `python/tests/.AGENTS.md` lists it under TC-STUB-01. The orchestrator re-ran the spike file
+  (156 passed) and found no use of the old name.
+- **Close**: chain B merged into the task branch (`2fed8c3`). Full regression on that head: TS
+  701 tests, 700 passed, 1 skipped; pytest 1291 passed, 5 skipped (no lock) and 156 passed (spike
+  file, under the lock); parity 1658 vectors compared, 0 diffs. 004-03 `done`.
