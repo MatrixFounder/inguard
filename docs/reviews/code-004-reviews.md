@@ -105,3 +105,80 @@ goes through the spike-port lock of PLAN rule 4.
 
   - Close: 004-01 `done`; the reviewer's cosmetic note (a double space in
     `python/tests/.AGENTS.md`) is folded into the close commit.
+
+## 004-03 — stubs of `timing.py`, source `f`, spend sum over a list (chain B)
+
+- **Round 1** (worktree `../injection-guard-chain-b`; fingerprint `96a0cd400c8a` at start and
+  end, match; `HEAD` `feac7cd`; scope `git diff 0e68687 feac7cd`; mutants planted in
+  `git archive` copies, not in the worktree): REJECT, `has_critical_issues: false`. No BLOCKING,
+  no MAJOR, 10 MINOR.
+  - Verified:
+    - Task "Changes Description" items; TC-STUB-01 to 07 against their tests.
+    - PLAN rules 2, 3 (pin edits), 4, 8, 12, 13, 16; AD-18 rules 6, 8, 11, 12; AD-15; AC-6.2
+      (file part), AC-9.2 (interface part), AC-9.5 (no URL check changed).
+    - `BUDGET_USD` stays 1.0 (mutant M27 is killed); `DATASETS["e"]` is unchanged.
+    - The `timing.py` stub with a non-loopback URL: `NotImplementedError`, 0 network calls,
+      no `timing/` directory (in-process probe under an egress guard).
+    - Key search over the diff: no match. No absolute home path in the diff.
+    - Spike file 155 passed; full pytest 1445 passed, 6 skipped. The 6th skip is
+      `test_tool_policy.py:678` (no `dist/` in the worktree).
+  - MINOR-1: `--source f` keeps the `--playground-dir` requirement, but no test checks it;
+    `export.py:438` names sources a, b, c and e only. M26 survives.
+  - MINOR-2: `--runs-dir required=True` is untested. M14 survives (exit 1 instead of 2).
+  - MINOR-3: TC-STUB-01 case 2 does not assert the `error=UsageError` print. M31 survives.
+  - MINOR-4: `recorded_spend([])` is untested. M8 survives (`IndexError`).
+  - MINOR-5: the values of the layout keys `timing`, `composite_data` and `registry_composite`
+    are not pinned. M22 and M28 survive.
+  - MINOR-6: no test checks that the print-name sets are disjoint. M29 survives.
+  - MINOR-7: the `recorded_spend` docstring (`run.py:59-62`) describes one directory.
+  - MINOR-8: stale entries in `eval/.AGENTS.md` (`[export.py]`, `[run.py]`, `[_spike.py]`) and
+    in `python/tests/.AGENTS.md` (004-03 appended to the Task 003 entry; `timing.py` missing;
+    retirement map imprecise).
+  - MINOR-9: the six new tests reuse the `test_stub_0N_` prefix among Task 003-02 tests, with no
+    section header or TC docstring.
+  - MINOR-10: `feac7cd` moved 3 line references: `task-004-03-…md:66` (`run.py:35` → 36),
+    `architecture-004-review.md:84` (`run.py:183` → 188), `task-004-review.md:20` (`run.py:217`,
+    ambiguous, 222 and 237).
+  - Mutants (failing test ids):
+
+| Mutant | Failing tests |
+| --- | --- |
+| M1 timing `choices` gains `d` | `test_stub_02_cli_validation_exit_2` |
+| M2 timing `choices=_spike.SOURCES` | `test_stub_02_cli_validation_exit_2` |
+| M3 timing `--sidecar-url` not required | `test_stub_02_cli_validation_exit_2` |
+| M4 timing creates `timing/` before raising | `test_stub_02_timing_valid_call_is_not_implemented` |
+| M5 timing `urlopen(sidecar_url)` before raising (loopback only) | `test_stub_02_timing_valid_call_is_not_implemented` (rc 1; tripwire on 8093 at teardown) |
+| M6 `__main__` is `sys.exit(main())` | `test_r2_every_script_enters_through_script_main`, `test_stub_02_timing_valid_call_is_not_implemented` |
+| M7 raise before `parse_args` | `test_stub_02_cli_validation_exit_2` |
+| M8 `!= 1` to `> 1` | none: survives (MINOR-4) |
+| M9 length check deleted | `test_stub_03_recorded_spend_takes_a_list`, `test_stub_04_print_budget_with_two_runs_dirs_is_not_implemented` |
+| M10 `!= 1` to `> 2` | `test_stub_03_recorded_spend_takes_a_list`, `test_stub_04_print_budget_with_two_runs_dirs_is_not_implemented` |
+| M11 only `runs_dir[0]` checked as a directory | `test_stub_02_cli_validation_exit_2` |
+| M12 `all` to `any` | `test_stub_02_cli_validation_exit_2` |
+| M13 `action="append"` dropped | 35 tests, among them `test_stub_02_cli_validation_exit_2`, `test_stub_04_print_budget_with_two_runs_dirs_is_not_implemented`, `test_stub_07_synthetic_d_print_rule`, `test_e2e_01_synthetic_d_print_rule`, `test_unit_08_*` (11), `test_unit_09_*` (4), `test_unit_10_*` (6), `test_m1`–`test_m11` cases (9) |
+| M14 `--runs-dir` not required | none: survives (MINOR-2) |
+| M15 `DATASETS["f"]` order swapped | `test_stub_06_datasets_f_and_tags` |
+| M16 `wi18-e2b-en` to `wi18-e2-en` | `test_stub_06_datasets_f_and_tags` |
+| M17 `DATASETS["e"]` gains `wi18-e1b-ru` | `test_stub_06_datasets_f_and_tags` |
+| M18 `SOURCES` without `f` | `test_stub_05_export_source_f_is_not_implemented` |
+| M19 `COMPOSITE_TAG = "wi18-spike"` | `test_stub_06_datasets_f_and_tags` |
+| M20 `timed` removed from `COUNT_NAMES` | `test_stub_07_timed_and_timing_sha256_lines` |
+| M21 `timing_sha256` removed from `SHA256_NAMES` | `test_stub_04_dprint`, `test_stub_07_timed_and_timing_sha256_lines` |
+| M22 `timing` path to `timings` | none: survives (MINOR-5) |
+| M23 `registry_composite` key dropped | `test_stub_05_layout` |
+| M24 `f` falls into the `e` path (in-process, `net_guard`) | `test_stub_05_export_source_f_is_not_implemented` |
+| M25 `f` branch sets `plans = []` | `test_stub_05_export_source_f_is_not_implemented` |
+| M26 `f` exempt from `--playground-dir` | none: survives (MINOR-1) |
+| M27 `BUDGET_USD = 0.60` | `test_m2_first_control_boundary`, `test_unit_08_first_control`, `test_unit_08_second_control_and_budget` |
+| M28 `composite-data` to `composite_data` | none: survives (MINOR-5) |
+| M29 `timing_sha256` also in `COUNT_NAMES` | none: survives (MINOR-6) |
+| M31 timing returns 2 silently on a usage error | none: survives (MINOR-3) |
+| M32 gate sums `runs_dir[:1]` | none: survives; Task 004-04 T-12 covers it |
+| M33 `--print-budget` sums `runs_dir[:1]` | `test_stub_04_print_budget_with_two_runs_dirs_is_not_implemented` |
+
+  - The reviewer's probes P1 to P6 (scratch, not committed) kill M8, M14, M22, M26, M28, M29 and
+    M31.
+  - Dispositions: MINOR-1 to MINOR-10 go to the developer (round 2). MINOR-10 is in the same
+    round because the docstring fix of MINOR-7 moves lines again. Carried to Task 004-04: the real
+    `recorded_spend` fails closed on an empty list (a sum over nothing is 0.0); M32 is killed by
+    T-12 there.
