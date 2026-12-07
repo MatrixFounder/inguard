@@ -951,7 +951,7 @@ Open-question ids below carry the prefix `T2-` to separate them from TASK 001 OQ
      169² = 28,561 pairs.
    - The fit does not call `recall_at_fpr`. That function keeps the lowest threshold among equal
      recalls whatever the false-positive count (T-11). The coordinate:
-     `eval/decision-spike/analyze.py:137` `a tie keeps the lowest threshold`.
+     `eval/decision-spike/analyze.py:140` `a tie keeps the lowest threshold`.
    - Derived cost: 1.7 × 10^8 item checks per full run; not measured. Derivation: 5 engines ×
      (5 folds × 28,561 pairs × 168 items + 44,521 pairs × 210 items). A plain search is enough.
      A faster search must return the pair of the plain search.

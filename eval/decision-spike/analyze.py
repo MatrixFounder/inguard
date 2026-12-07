@@ -809,6 +809,7 @@ def _fold_main(args: argparse.Namespace) -> int:
     printer.count("third_class", sum(1 for r in rows if r["label"] == "third"))
     return 0
 
+
 # --- Task 004-02: composite mode stubs (AD-18); Tasks 004-06 to 004-11b implement them ------------------
 
 MAX_VARIANTS = 10  # AD-18 definitions, AC-1.6: the most (engine, mode) variants one run may report
@@ -826,12 +827,12 @@ class FitItem(NamedTuple):
 
 
 def flag(h: float, s: float, t_h: float, t_d: float, mode: str) -> bool:
-    """One window is flagged by the composite rule `mode` (`and` or `or`) at (t_h, t_d). AD-18 rule 2."""
+    """One window is flagged by the composite rule `mode` (`and` or `or`) at (t_h, t_d). AD-18 rule 4."""
     raise NotImplementedError
 
 
 def item_flagged(windows: Sequence[tuple[float, float]], t_h: float, t_d: float, mode: str) -> bool:
-    """An item is flagged when one of its windows is flagged. AD-18 rule 2."""
+    """An item is flagged when one of its windows is flagged. AD-18 rule 4."""
     raise NotImplementedError
 
 
@@ -860,7 +861,7 @@ def insample_rates(items: Sequence[FitItem], final: Mapping, mode: str) -> dict:
 def origin_rates(
     e_items: Sequence[FitItem], ab_items: Sequence[FitItem], folds: Mapping[str, int], fits: Mapping, mode: str
 ) -> dict:
-    """Rates of the (e) items by the fold of their origin (a) or (b) item. AD-18 rule 4."""
+    """Rates of the (e) items by the fold of their origin (a) or (b) item. AD-18 rule 3."""
     raise NotImplementedError
 
 
@@ -899,7 +900,7 @@ def read_partitions(runs_dirs: Sequence[Path], work_dir: Path, stats: dict) -> d
 
 
 def read_timing(work_dir: Path, stats: dict) -> dict[str, float | None]:
-    """Read the per-window timing (ms). AD-18 rule 7."""
+    """Read the per-window timing (ms). AD-18 rule 8."""
     raise NotImplementedError
 
 
@@ -910,27 +911,27 @@ def latency_series(
     h_score: Mapping[str, float],
     t_h_and: float,
 ) -> dict:
-    """Latency series per window. Returns the lists `and`, `or_seq`, `or_par`. AD-18 rule 7."""
+    """Latency series per window. Returns the lists `and`, `or_seq`, `or_par`. AD-18 rule 8."""
     raise NotImplementedError
 
 
 def latency_summary(series: Sequence[float]) -> dict:
-    """Summary of one latency series. AD-18 rule 7."""
+    """Summary of one latency series. AD-18 rule 8."""
     raise NotImplementedError
 
 
 def share_and_cost(h_score: Mapping[str, float], t_h_and: float, mode: str, costs: Sequence[float]) -> dict:
-    """Share of windows reaching the engine, and the cost. AD-18 rule 7."""
+    """Share of windows reaching the engine, and the cost. AD-18 rule 8."""
     raise NotImplementedError
 
 
 def horizon_shares(scores_by_source: Mapping[str, Sequence[float]], t_h_and: float) -> dict:
-    """Horizon flag shares per source at `t_h_and`. AD-18 rule 7."""
+    """Horizon flag shares per source at `t_h_and`. AD-18 rule 8."""
     raise NotImplementedError
 
 
 def check_r06_datasets(t003_records: Sequence[Mapping], r06_records: Sequence[Mapping]) -> dict[str, bool]:
-    """Compare the datasets of the TASK 003 and R-06 records. AD-18 rule 8."""
+    """Compare the datasets of the TASK 003 and R-06 records. AD-18 rule 7."""
     raise NotImplementedError
 
 
