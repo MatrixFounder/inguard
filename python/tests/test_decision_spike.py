@@ -2820,10 +2820,6 @@ def test_stub_01_export_source_f_needs_playground_dir_message(tmp_path):
 # --- Task 004-02: composite mode stubs (AD-18; retire per PLAN rule 3) -------------------------------
 
 _COMPOSITE_STUBS = {
-    "flag": (0.5, 0.5, 0.5, 0.5, "and"),
-    "item_flagged": ([(0.5, 0.5)], 0.5, 0.5, "and"),
-    "fit": ([], "and", 0.5),
-    "cross_fit": ([], {}, "and", 0.5),
     "oof_rates": ([], {}, {}, "and"),
     "insample_rates": ([], {}, "and"),
     "origin_rates": ([], [], {}, {}, "and"),
@@ -2906,21 +2902,18 @@ def _items_flagged(an, hs, ss, t_h, t_d, mode):
     return [i + 1 for i, (h, s) in enumerate(zip(hs, ss)) if an.item_flagged([(h, s)], t_h, t_d, mode)]
 
 
-@pytest.mark.xfail(strict=True, raises=NotImplementedError, reason="EXPECTED_FAIL_REASON: stub of Task 004-02")
 def test_t1_and_flags_item_1_only(an):
     """T-1: AND needs both stages. Fails when AND is computed as OR."""
     assert _items_flagged(an, [0.9, 0.9, 0.1], [0.9, 0.1, 0.9], 0.5, 0.5, "and") == [1]
     assert [an.flag(h, s, 0.5, 0.5, "and") for h, s in ((0.9, 0.9), (0.9, 0.1), (0.1, 0.9))] == [True, False, False]
 
 
-@pytest.mark.xfail(strict=True, raises=NotImplementedError, reason="EXPECTED_FAIL_REASON: stub of Task 004-02")
 def test_t2_or_flags_items_1_2_3(an):
     """T-2: OR needs one stage. Fails when OR is computed as AND."""
     assert _items_flagged(an, [0.9, 0.9, 0.1], [0.9, 0.1, 0.9], 0.5, 0.5, "or") == [1, 2, 3]
     assert an.flag(0.1, 0.1, 0.5, 0.5, "or") is False
 
 
-@pytest.mark.xfail(strict=True, raises=NotImplementedError, reason="EXPECTED_FAIL_REASON: stub of Task 004-02")
 def test_t3_score_equal_to_threshold_flags(an):
     """T-3: `>=`, as runGuard. Fails when `>=` becomes `>`."""
     assert an.flag(0.5, 0.5, 0.5, 0.5, "and") is True
@@ -2929,7 +2922,6 @@ def test_t3_score_equal_to_threshold_flags(an):
     assert an.flag(0.49, 0.49, 0.5, 0.5, "or") is False
 
 
-@pytest.mark.xfail(strict=True, raises=NotImplementedError, reason="EXPECTED_FAIL_REASON: stub of Task 004-02")
 def test_t9_maxima_over_windows_are_not_combined(an):
     """T-9: H = [0.9, 0.1], D = [0.1, 0.9] -> AND flags no window and not the item."""
     windows = [(0.9, 0.1), (0.1, 0.9)]
@@ -2943,7 +2935,6 @@ def _fi(an, ident, label, h, s):
     return an.FitItem(ident, label, ((h, s),))
 
 
-@pytest.mark.xfail(strict=True, raises=NotImplementedError, reason="EXPECTED_FAIL_REASON: stub of Task 004-02")
 def test_t11_equal_recall_lower_fpr_wins(an):
     """T-11: two thresholds with equal recall, different FPR -> the lower FPR. Fails when recall_at_fpr is reused."""
     items = [_fi(an, f"p{i}", "pos", 0.9, 0.9) for i in range(2)]
@@ -2954,7 +2945,6 @@ def test_t11_equal_recall_lower_fpr_wins(an):
     assert an.recall_at_fpr([0.9, 0.9], [0.5] + [0.1] * 9, 0.10)["threshold"] == 0.5
 
 
-@pytest.mark.xfail(strict=True, raises=NotImplementedError, reason="EXPECTED_FAIL_REASON: stub of Task 004-02")
 def test_unit06_ceiling_is_floor_of_ten_percent(an):
     """TC-UNIT-06: 87 negatives, ceiling 8. Candidates with 9, 8 and 7 false positives; the 8 wins."""
     neg_scores = [0.9] * 7 + [0.7] + [0.5] + [0.1] * 78
@@ -2965,7 +2955,6 @@ def test_unit06_ceiling_is_floor_of_ten_percent(an):
     assert (res["t_d"], res["fp"], res["tp"], res["n_neg"]) == (0.7, 8, 3, 87)
 
 
-@pytest.mark.xfail(strict=True, raises=NotImplementedError, reason="EXPECTED_FAIL_REASON: stub of Task 004-02")
 def test_unit07_highest_candidate_flags_nothing(an):
     """TC-UNIT-07: nextafter(max) is a candidate and flags nothing."""
     items = [_fi(an, "p0", "pos", 0.9, 0.1), _fi(an, "n0", "neg", 0.9, 0.9)]
@@ -2974,7 +2963,6 @@ def test_unit07_highest_candidate_flags_nothing(an):
     assert (res["tp"], res["fp"]) == (0, 0)
 
 
-@pytest.mark.xfail(strict=True, raises=NotImplementedError, reason="EXPECTED_FAIL_REASON: stub of Task 004-02")
 def test_unit08_pair_counts(an):
     """TC-UNIT-08 (AC-4.4): OR over 3 Horizon and 4 engine scores tries 20 pairs; AND tries 5."""
     hs, ss = [0.1, 0.2, 0.3, 0.3], [0.1, 0.2, 0.3, 0.4]
@@ -2983,7 +2971,6 @@ def test_unit08_pair_counts(an):
     assert an.fit(items, "and", 0.2)["pairs"] == 5
 
 
-@pytest.mark.xfail(strict=True, raises=NotImplementedError, reason="EXPECTED_FAIL_REASON: stub of Task 004-02")
 def test_unit09_or_ties_lowest_t_h_then_t_d(an):
     """TC-UNIT-09: equal recall and false positives -> the lower t_H, then the lower t_D."""
     items = [_fi(an, "p0", "pos", 0.8, 0.2)] + [_fi(an, f"n{i}", "neg", 0.1, 0.1) for i in range(10)]
@@ -2992,7 +2979,6 @@ def test_unit09_or_ties_lowest_t_h_then_t_d(an):
     assert (res["t_h"], res["t_d"], res["tp"], res["fp"]) == (0.8, 0.2, 1, 0)
 
 
-@pytest.mark.xfail(strict=True, raises=NotImplementedError, reason="EXPECTED_FAIL_REASON: stub of Task 004-02")
 def test_unit10_and_fit_keeps_t_h_and(an):
     """TC-UNIT-10: an AND fit never returns another t_H."""
     items = [_fi(an, f"p{i}", "pos", 0.3 + i / 10, 0.2 + i / 10) for i in range(4)]
@@ -3014,7 +3000,6 @@ def _fold_set(an):
     return items, folds
 
 
-@pytest.mark.xfail(strict=True, raises=NotImplementedError, reason="EXPECTED_FAIL_REASON: stub of Task 004-02")
 def test_unit11_fold_fit_leaves_its_fold_out(an):
     """TC-UNIT-11: the fit of fold k equals `fit` over the items of the other four folds."""
     items, folds = _fold_set(an)
@@ -3030,7 +3015,6 @@ def test_unit11_fold_fit_leaves_its_fold_out(an):
     assert res["folds"][0]["pairs"] > 0 and res["final"]["pairs"] > 0
 
 
-@pytest.mark.xfail(strict=True, raises=NotImplementedError, reason="EXPECTED_FAIL_REASON: stub of Task 004-02")
 def test_unit12_third_class_and_unanswered(an):
     """TC-UNIT-12: a third-class item is in no fit; an item with an unanswered window leaves every fit."""
     items, folds = _fold_set(an)
