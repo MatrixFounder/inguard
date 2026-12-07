@@ -63,7 +63,7 @@ PLAN rule 8 applies in full:
 
 - `DATASETS["f"] = ("wi18-e1b-ru", "wi18-e1b-en", "wi18-e2b-ru", "wi18-e2b-en")`.
   `DATASETS["e"]` stays as it is:
-  `eval/decision-spike/run.py:36` `"e": ("wi18-e1-ru", "wi18-e1-en"`.
+  `eval/decision-spike/run.py:38` `"e": ("wi18-e1-ru", "wi18-e1-en"`.
 - `--runs-dir`: `required=True`, `action="append"`, `type=Path`. `main` checks each value is a
   directory (exit 2 otherwise).
 - `recorded_spend(runs_dirs: Sequence[Path]) -> float`. One directory: the sum of today. Two or

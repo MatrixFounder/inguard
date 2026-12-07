@@ -2918,7 +2918,6 @@ _needs_user = pytest.mark.skipif(os.geteuid() == 0, reason="root reads a mode-00
 
 @_needs_user
 @pytest.mark.parametrize("which", ["date_dir", "runs_dir"])
-@pytest.mark.xfail(strict=True, reason="EXPECTED_FAIL_REASON: glob swallows PermissionError, the listing adds 0")
 def test_r1_minor1_unlistable_directory_is_a_stop(rn, tmp_path, which):
     r1, r2 = _two_runs(tmp_path, [([CT], 0.30)], [([CT], 0.25)])
     target = r2 / "2026-12-03" if which == "date_dir" else r2
