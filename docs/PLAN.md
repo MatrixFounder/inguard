@@ -99,9 +99,43 @@
    - The other stub tests stay as they are: TC-STUB-01, 04, 05 and 06 of Task 004-02, and
      TC-STUB-01, 06 and 07 of Task 004-03.
 
-4. **Merge order on shared files.** Tasks run one at a time, in sequence order, on the branch in
-   the main checkout (Local Rule 1). No worktree and no parallel chain. A task starts on the head
-   that the previous task left, and recomputes its pins from its own run.
+4. **Chains and merge order on shared files.** Amended on 2026-12-07 at the operator's request
+   ("если есть возможность параллельно запускать несколько разработчиков по параллельным задачам,
+   то сделай"). Task 004-01 runs alone in the main checkout. After it is `done`, two chains run at
+   the same time, each in a worktree of its own on a branch of its own (Local Rule 1):
+
+   | Chain | Tasks, in this order | Branch |
+   | --- | --- | --- |
+   | A | 004-02, 004-07a, 004-07b, 004-08, 004-10, 004-11a, 004-11b | `task-004-chain-a` |
+   | B | 004-03, 004-06, 004-04, 004-05, 004-09 | `task-004-chain-b` |
+
+   - Worktrees: `../injection-guard-chain-a` and `../injection-guard-chain-b`, beside the main
+     checkout.
+
+   - Both branches start at the head of `task-004-decision-composite-and-or` after Task 004-01.
+   - Inside a chain, tasks run one at a time. A task starts on the head that the previous task of
+     its chain left, and recomputes its pins from its own run.
+   - A task starts only when its chain branch holds every dependency of the schedule block. Before
+     it, X merges the task branch into the chain branch when a dependency sits on the other chain:
+     004-06 needs 004-02; 004-10 needs 004-06; 004-11b needs 004-05.
+   - X merges a chain branch into the task branch in the main checkout after each approved task of
+     that chain: `git merge --no-ff`. No rebase, amend or squash (rule 6). X resolves a conflict in
+     the merge commit by keeping the additions of both sides, then runs rule 5 on the merged head.
+   - No developer works in the main checkout while the chains run. X makes the merges, the status
+     commits of rule 14 and the regression of rule 5 there.
+   - Task 004-12 and every later task run in the main checkout, after both chains are merged. X
+     then removes both worktrees and deletes both chain branches.
+   - Port lock (Local Rule 8): every run that loads `python/tests/test_decision_spike.py` (the
+     full pytest, that file alone, a mutant run) runs under the wrapper `spike-lock.sh` of X's
+     session scratchpad. It serialises the binds of 8790, 8792 and 8093 across the chains and
+     their reviews, and stops when another process listens on one of them.
+   - In a worktree, D and the reviewer run `$INGUARD_DIR/.venv/bin/python` and the Python suite.
+     The worktree has no `node_modules`; TS and parity run on the merged head in the main
+     checkout. TASK 004 changes no file under `ts/` or `corpus/`.
+   - Every commit of a chain branch passes the Python suite in its worktree. Each merge commit
+     passes rule 5.
+
+   Shared files, by task:
    - `eval/decision-spike/analyze.py`: Tasks 004-01, 004-02, 004-06, 004-07a, 004-07b, 004-08,
      004-10, 004-11a, 004-11b.
    - `eval/decision-spike/_spike.py`: Tasks 004-02, 004-03, 004-04. `run.py`: Tasks 004-03, 004-04.
@@ -112,7 +146,8 @@
    - `docs/research/wi-18-composite-and-or.md` and `.json`: Tasks 004-13, 004-16, 004-17.
    - `docs/TASK.md` §4: Task 004-17. `docs/PLAN.md` schedule block: every task (rule 14).
 
-   The chart shows the dependencies. The execution order is the sequence order.
+   The chart shows the dependencies. Inside each chain, the execution order is the chain order of
+   the table above.
 5. **Local regression (Local Rule 8, TASK AC-9.4).** Every task ends with these steps:
    - the ports 8790, 8792 and 8093 are free: `lsof -nP -iTCP:<port> -sTCP:LISTEN` prints no
      listener line for each. A warning of `lsof` on stderr, as about an unreadable mount, is no
