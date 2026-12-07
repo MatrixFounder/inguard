@@ -2779,6 +2779,7 @@ def test_composite_stub_01_exit_2_matrix(tmp_path):
         ["--composite", "--work-dir", w, "--runs-dir", r, "--out", o],
         ["--composite", "--folds", f, "--work-dir", w, "--out", o],
         ["--composite", "--folds", f, "--work-dir", w, "--runs-dir", r],
+        ["--composite", "--folds", g, "--folds-out", f, "--work-dir", w, "--runs-dir", r, "--out", o],
     ]
     for args in cases:
         res = _run("analyze", args, tmp_path)
