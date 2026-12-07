@@ -18,7 +18,7 @@ import subprocess
 import sys
 import threading
 import urllib.request
-from contextlib import contextmanager, redirect_stdout
+from contextlib import redirect_stdout
 from pathlib import Path
 
 import pytest
@@ -1491,7 +1491,7 @@ class _Fake:
         return [p for m, p, _r in self.calls if method in (None, m)]
 
 
-@contextmanager
+@contextlib.contextmanager
 def _serve(handler, port=0):
     fake = _Fake(handler, port)
     try:
@@ -1500,7 +1500,7 @@ def _serve(handler, port=0):
         fake.close()
 
 
-@contextmanager
+@contextlib.contextmanager
 def _serve_fixed(handler, port):
     """A fake on a fixed port of the harness (the subprocess steps cannot be pointed elsewhere). The tripwire
     gives the port up for the duration; a port that is not free is a failed test, never a real service."""
@@ -2904,7 +2904,7 @@ def test_recorded_spend_dir_named_twice_is_summed_twice(rn, tmp_path):
 # --- Task 004-04, code review round 1 ------------------------------------------------------------
 
 
-@contextmanager
+@contextlib.contextmanager
 def _mode_000(path):
     path.chmod(0)
     try:
@@ -2931,7 +2931,8 @@ def test_r1_minor1_unlistable_directory_is_a_stop(rn, tmp_path, which):
 
 
 def test_r1_minor1_file_set_equals_glob(rn, tmp_path):
-    """Pin: the listing selects what `glob("*/*.json")` selected (dot entries, a directory named x.json)."""
+    """Pin: the listing selects what `glob("*/*.json")` selected (dot entries, a symlinked date
+    directory, a directory named x.json)."""
     runs = _runs(tmp_path, [([CT], 0.10)])
     (runs / ".hidden").mkdir()
     (runs / ".hidden" / "h.json").write_text(json.dumps({"tags": [CT], "cost_usd": 0.20}), encoding="utf-8")
@@ -2942,6 +2943,12 @@ def test_r1_minor1_file_set_equals_glob(rn, tmp_path):
     (runs / "2026-12-04" / "deep").mkdir()
     (runs / "2026-12-04" / "deep" / "x.json").write_text(json.dumps({"tags": [CT], "cost_usd": 9.0}), encoding="utf-8")
     assert rn.recorded_spend([runs]) == pytest.approx(0.35)
+    day = tmp_path / "elsewhere-day"
+    day.mkdir()
+    (day / "l.json").write_text(json.dumps({"tags": [CT], "cost_usd": 0.15}), encoding="utf-8")
+    (runs / "link-day").symlink_to(day, target_is_directory=True)  # glob follows a symlinked date directory
+    assert "l.json" in [p.name for p in runs.glob("*/*.json")]
+    assert rn.recorded_spend([runs]) == pytest.approx(0.50)
     (runs / "2026-12-04" / "dir.json").mkdir()  # a directory that glob selects: unreadable as a file, so a stop
     assert [p.name for p in runs.glob("*/*.json")].count("dir.json") == 1
     with pytest.raises(rn.SpendUnknown):

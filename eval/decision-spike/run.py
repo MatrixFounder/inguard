@@ -83,8 +83,8 @@ def recorded_spend(runs_dirs: Sequence[Path]) -> float:
     twice is summed twice (the sum stops earlier). An empty list raises `SpendUnknown`: a sum over
     nothing is 0.0 and would let a run through.
 
-    Fails closed: a directory that cannot be listed, an unreadable file or a tagged record without a usable `cost_usd` raises, because the
-    spend is then unknown."""
+    Fails closed: a directory that cannot be listed, an unreadable file or a tagged record without
+    a usable `cost_usd` raises, because the spend is then unknown."""
     if not runs_dirs:
         raise SpendUnknown("no runs directory to sum")
     total = 0.0
