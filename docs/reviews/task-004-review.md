@@ -17,7 +17,7 @@
   TASK §4: D-9 to D-12 by the analyst, D-13 to D-15 by the orchestrator.
 - **Round 2:** 2026-12-07, fingerprint quoted `bd0deeab7e84`, re-computed by the orchestrator on
   return: `bd0deeab7e84` (match). Verdict APPROVED WITH COMMENTS, `has_critical_issues: false`.
-- **Orchestrator spot checks of round 2:** MAJOR-9 (`run.py:217` `--runs-dir` takes one value;
+- **Orchestrator spot checks of round 2:** MAJOR-9 (`run.py:217@0e68687` `--runs-dir` takes one value;
   `analyze.py:28` is `action="append"`) and MAJOR-11 (`export.py:386-390` exports the (e)
   datasets from `questions.json` `suffixes`) reproduce.
 - **Disposition of round 2:** MAJOR-8 to MAJOR-12 and MINOR 20 to 29 → one analyst edit pass in

@@ -58,6 +58,9 @@ class SpendUnknown(Exception):
 def recorded_spend(runs_dirs: Sequence[Path]) -> float:
     """The sum of `cost_usd` over the run records under `runs_dir/*/*.json` tagged `wi18-spike`.
 
+    `runs_dirs` is a list of directories. Until Task 004-04 a length other than 1 (also an empty
+    list) raises `NotImplementedError`.
+
     Fails closed: an unreadable file or a tagged record without a usable `cost_usd` raises, because the
     spend is then unknown."""
     if len(runs_dirs) != 1:

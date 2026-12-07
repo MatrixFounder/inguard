@@ -435,7 +435,7 @@ def main(argv: list[str] | None = None) -> int:
         if not _spike.is_loopback_http_url(args.sidecar_url):
             p.error("--sidecar-url is a loopback http URL")
         if args.source != "d" and args.playground_dir is None:
-            p.error("--playground-dir is required for sources a, b, c and e")
+            p.error("--playground-dir is required for every source but d (a, b, c, e and f)")
     try:
         if args.command == "registry":
             return registry(args.playground_dir, args.work_dir)

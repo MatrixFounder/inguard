@@ -81,7 +81,7 @@
   `e1b` lands in `windows/e/`.
 - `run.py` spend sum: one `--runs-dir` (`run.py:217`), `recorded_spend` one path (`run.py:56-78`),
   `--print-budget` at line 248, and the gate:
-  `eval/decision-spike/run.py:183` `spend = recorded_spend(args.runs_dir) + args.unrecorded_usd`.
+  `eval/decision-spike/run.py:191` `spend = recorded_spend(args.runs_dir) + args.unrecorded_usd`.
 - Record partition: `_read_runs` filters on `SPIKE_TAG` (`analyze.py:382`); `_collect` keeps the
   latest record per (dataset, engine) by (`created_at`, `id`) (`analyze.py:455-482`).
 - Tie rule: `recall_at_fpr` keeps the lowest threshold among equal recalls whatever the

@@ -2809,7 +2809,6 @@ def test_stub_07_timed_and_timing_sha256_lines(spike):
     assert all(LINE_RE.match(line) for line in out)
 
 
-@pytest.mark.xfail(strict=True, reason="EXPECTED_FAIL_REASON: the export.py message names sources a, b, c and e only")
 def test_stub_05_export_source_f_needs_playground_dir_message(tmp_path):
     """TC-STUB-01 of Task 004-03: the usage message names f. Retires with the stub tests of 004-05."""
     r = _run("export", ["data", "--source", "f", "--work-dir", tmp_path, "--sidecar-url", "http://127.0.0.1:8093"], tmp_path)
