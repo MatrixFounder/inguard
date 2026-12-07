@@ -18,7 +18,7 @@ import subprocess
 import sys
 import threading
 import urllib.request
-from contextlib import redirect_stdout
+from contextlib import contextmanager, redirect_stdout
 from pathlib import Path
 
 import pytest
@@ -1491,7 +1491,7 @@ class _Fake:
         return [p for m, p, _r in self.calls if method in (None, m)]
 
 
-@contextlib.contextmanager
+@contextmanager
 def _serve(handler, port=0):
     fake = _Fake(handler, port)
     try:
@@ -1500,7 +1500,7 @@ def _serve(handler, port=0):
         fake.close()
 
 
-@contextlib.contextmanager
+@contextmanager
 def _serve_fixed(handler, port):
     """A fake on a fixed port of the harness (the subprocess steps cannot be pointed elsewhere). The tripwire
     gives the port up for the duration; a port that is not free is a failed test, never a real service."""
@@ -2899,3 +2899,59 @@ def test_recorded_spend_dir_named_twice_is_summed_twice(rn, tmp_path):
     assert rn.recorded_spend([runs, runs]) == pytest.approx(0.60)
     other = _runs(tmp_path / "o", [([CT], 0.10), (["wi18-spike"], 9.0)])
     assert rn.recorded_spend([runs, other]) == pytest.approx(0.40)
+
+
+# --- Task 004-04, code review round 1 ------------------------------------------------------------
+
+
+@contextmanager
+def _mode_000(path):
+    path.chmod(0)
+    try:
+        yield
+    finally:
+        path.chmod(0o755)
+
+
+_needs_user = pytest.mark.skipif(os.geteuid() == 0, reason="root reads a mode-000 directory")
+
+
+@_needs_user
+@pytest.mark.parametrize("which", ["date_dir", "runs_dir"])
+@pytest.mark.xfail(strict=True, reason="EXPECTED_FAIL_REASON: glob swallows PermissionError, the listing adds 0")
+def test_r1_minor1_unlistable_directory_is_a_stop(rn, tmp_path, which):
+    r1, r2 = _two_runs(tmp_path, [([CT], 0.30)], [([CT], 0.25)])
+    target = r2 / "2026-12-03" if which == "date_dir" else r2
+    with _mode_000(target):
+        with pytest.raises(rn.SpendUnknown):
+            rn.recorded_spend([r1, r2])
+        assert rn.main(["--print-budget", "--runs-dir", str(r1), "--runs-dir", str(r2)]) == 1
+        with _serve(_Playground(est=_est(0.01)).handler) as pg:
+            assert rn.main(_argv2(r1, r2, pg.url)) == 1
+            assert _runs_started(pg) == []
+
+
+def test_r1_minor1_file_set_equals_glob(rn, tmp_path):
+    """Pin: the listing selects what `glob("*/*.json")` selected (dot entries, a directory named x.json)."""
+    runs = _runs(tmp_path, [([CT], 0.10)])
+    (runs / ".hidden").mkdir()
+    (runs / ".hidden" / "h.json").write_text(json.dumps({"tags": [CT], "cost_usd": 0.20}), encoding="utf-8")
+    (runs / "2026-12-03" / ".dot.json").write_text(json.dumps({"tags": [CT], "cost_usd": 0.05}), encoding="utf-8")
+    (runs / "2026-12-03" / "note.txt").write_text(json.dumps({"tags": [CT], "cost_usd": 9.0}), encoding="utf-8")
+    (runs / "top.json").write_text(json.dumps({"tags": [CT], "cost_usd": 9.0}), encoding="utf-8")
+    (runs / "2026-12-04").mkdir()
+    (runs / "2026-12-04" / "deep").mkdir()
+    (runs / "2026-12-04" / "deep" / "x.json").write_text(json.dumps({"tags": [CT], "cost_usd": 9.0}), encoding="utf-8")
+    assert rn.recorded_spend([runs]) == pytest.approx(0.35)
+    (runs / "2026-12-04" / "dir.json").mkdir()  # a directory that glob selects: unreadable as a file, so a stop
+    assert [p.name for p in runs.glob("*/*.json")].count("dir.json") == 1
+    with pytest.raises(rn.SpendUnknown):
+        rn.recorded_spend([runs])
+
+
+def test_r1_minor2_stop_line_names_the_limit(rn, tmp_path, capfd):
+    r1, r2 = _two_runs(tmp_path, [([CT], 0.30)], [([CT], 0.25)])
+    with _serve(_Playground(est=_est(0.10)).handler) as pg:
+        assert rn.main(_argv2(r1, r2, pg.url)) == 1
+    out = capfd.readouterr().out
+    assert re.search(r"^stop: spend 0\.550000 \+ estimate 0\.100000 is not below 0\.6$", out, re.M)
