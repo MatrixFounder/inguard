@@ -3255,3 +3255,205 @@ def test_mode_other_than_and_or_is_a_value_error(an):
 def test_fit_fpr_ceiling_constant(an):
     """TASK D-16: the ceiling is 0.10 (at 84 negatives 0.095 would allow 7 false positives, not 8)."""
     assert an.FIT_FPR_CEILING == 0.10
+
+
+# --- Task 004-06: run-record partition by tag, dataset pattern by mode --------------------------
+
+SP, CP = "wi18-spike", "wi18-composite"
+_CLEF = ("or-clef", "openrouter_decisions", "model-c-2026")
+
+
+def _clef_record(dataset, rid, p, *, tags, created="2026-12-03T10:00:00Z"):
+    item = dataset[len("wi18-"):] + "-1-w0"
+    return _record(dataset, [_CLEF], {"or-clef": {item: p}}, sha=_sha(dataset), total=1, rid=rid,
+                   tags=tags, created=created)
+
+
+def _p_of(rec):
+    return rec["items"][0]["results"]["or-clef"]["answers"]["injection"]["probabilities"]["true"]
+
+
+def _lines(text):
+    return dict(line.split("=", 1) for line in text.splitlines())
+
+
+@pytest.mark.xfail(strict=True, reason="EXPECTED_FAIL_REASON: _COMPOSITE_DATASET_RE and the pattern parameter of _split_dataset do not exist")
+def test_at2_patterns_by_mode(an):
+    """AT-2: fails when one pattern serves both modes."""
+    for name in ("wi18-e1b-ru", "wi18-e2b-en"):
+        assert an._COMPOSITE_DATASET_RE.fullmatch(name)
+        assert an._DATASET_RE.fullmatch(name) is None
+        assert an._split_dataset(name) is None
+        assert an._split_dataset(name, an._COMPOSITE_DATASET_RE) == (name.split("-")[1], name.split("-")[2])
+    for name in ("wi18-a-ru", "wi18-b-en", "wi18-c-test", "wi18-d-ru", "wi18-e1-ru", "wi18-e2-en"):
+        assert an._DATASET_RE.fullmatch(name)
+        assert an._COMPOSITE_DATASET_RE.fullmatch(name)
+    for name in ("wi18-e1c-ru", "wi18-e3b-ru", "wi18-f-ru", "wi18-e1b-", "wi18-e1b-RU", "wi18-e1bb-ru",
+                 "xwi18-e1b-ru", "wi18-e1b-ru\n", "wi18-e1b-ru-x", None, 5):
+        assert an._split_dataset(name, an._COMPOSITE_DATASET_RE) is None
+
+
+def test_at8_task003_mode_ignores_composite_files(an, tmp_path, capfd):
+    """AT-8 (pin test): the TASK 003 mode is unchanged by e1b and e2b score and label files."""
+    work, runs, _ = _spike(tmp_path)
+    args = ["--work-dir", str(work), "--runs-dir", str(runs)]
+    assert an.main([*args, "--out", str(tmp_path / "o1.json")]) == 0
+    printed1 = capfd.readouterr().out
+    for src in ("e1b", "e2b"):
+        (work / "labels" / f"wi18-{src}-ru.jsonl").write_text(
+            json.dumps({"id": f"{src}-ru-0", "label": "pos", "lang": "ru", "origin": "a-ru-0"}) + "\n",
+            encoding="utf-8")
+        (work / "scores" / f"horizon-wi18-{src}-ru.jsonl").write_text(
+            json.dumps({"id": f"{src}-ru-0", "window": 0, "score": 0.9}) + "\n", encoding="utf-8")
+    assert an.main([*args, "--out", str(tmp_path / "o2.json")]) == 0
+    printed2 = capfd.readouterr().out
+    assert printed1 == printed2 and "files=" in printed1
+    d1, d2 = (json.loads((tmp_path / n).read_text(encoding="utf-8")) for n in ("o1.json", "o2.json"))
+    for key in ("metrics", "thresholds", "d15"):
+        assert d1[key] == d2[key] and d1[key]
+
+
+@pytest.mark.xfail(strict=True, reason="EXPECTED_FAIL_REASON: the base _read_runs keeps a record with both tags; read_partitions is a stub")
+def test_at3_tag_filter_and_both_tags(an, tmp_path, capfd):
+    """AT-3: fails when the tag filter is dropped or a record with both tags is kept."""
+    work, runs, _ = _spike(tmp_path)
+    args = ["--work-dir", str(work), "--runs-dir", str(runs)]
+    assert an.main([*args, "--out", str(tmp_path / "o1.json")]) == 0
+    base = _lines(capfd.readouterr().out)
+    _write_record(runs, _record("wi18-a-ru", [("or-test-1", "openrouter_decisions", "model-a-2026")],
+                                {"or-test-1": {"a-ru-0-w0": 0.01}}, sha=_sha("wi18-a-ru"), total=20,
+                                rid="C1", tags=[CP], created="2026-12-04T10:00:00Z"))
+    _write_record(runs, _record("wi18-a-en", [("or-test-1", "openrouter_decisions", "model-a-2026")],
+                                {"or-test-1": {"a-en-0-w0": 0.01}}, sha=_sha("wi18-a-en"), total=20,
+                                rid="B1", tags=[SP, CP], created="2026-12-04T10:00:00Z"))
+    assert an.main([*args, "--out", str(tmp_path / "o2.json")]) == 0
+    now = _lines(capfd.readouterr().out)
+    assert now.pop("skipped") == str(int(base.pop("skipped")) + 1)  # the record with both tags
+    assert now == base
+    d1, d2 = (json.loads((tmp_path / n).read_text(encoding="utf-8")) for n in ("o1.json", "o2.json"))
+    for key in ("metrics", "thresholds", "d15"):
+        assert d1[key] == d2[key]
+    stats = {}
+    parts = an.read_partitions([runs], work, stats)
+    assert set(parts) == {SP, CP}
+    ids = {tag: {r["id"] for r in parts[tag]["records"]} for tag in parts}
+    assert "C1" not in ids[SP] and "B1" not in ids[SP] and "B1" not in ids[CP]
+    assert ids[CP] == {"C1"}
+    assert (parts[SP]["skipped"], parts[CP]["skipped"], stats["skipped"]) == (1, 1, 2)
+
+
+@pytest.mark.xfail(strict=True, reason="EXPECTED_FAIL_REASON: NotImplementedError (stub read_partitions)")
+def test_unit02_latest_record_stays_in_its_partition(an, tmp_path):
+    """TC-UNIT-02 (AC-6.8): fails when the partitions merge."""
+    runs = tmp_path / "runs"
+    for rid, p, tags, created in (("C1", 0.9, [CP], "2026-12-03T10:00:00Z"),
+                                  ("C2", 0.2, [CP], "2026-12-03T11:00:00Z"),
+                                  ("S1", 0.5, [SP], "2026-12-03T12:00:00Z")):
+        _write_record(runs, _clef_record("wi18-a-ru", rid, p, tags=tags, created=created))
+    parts = an.read_partitions([runs], tmp_path / "work", {})
+    key = ("wi18-a-ru", "or-clef")
+    assert parts[CP]["latest"][key]["id"] == "C2" and _p_of(parts[CP]["latest"][key]) == 0.2
+    assert parts[SP]["latest"][key]["id"] == "S1"
+    assert {r["id"] for r in parts[CP]["records"]} == {"C1", "C2"}
+    assert {r["id"] for r in parts[SP]["records"]} == {"S1"}
+
+
+@pytest.mark.xfail(strict=True, reason="EXPECTED_FAIL_REASON: NotImplementedError (stub read_partitions)")
+def test_unit02_equal_created_at_orders_by_id(an, tmp_path):
+    runs = tmp_path / "runs"
+    for rid in ("R2", "R1", "R3"):
+        _write_record(runs, _clef_record("wi18-a-ru", rid, 0.5, tags=[CP]))
+    parts = an.read_partitions([runs], tmp_path / "work", {})
+    assert parts[CP]["latest"][("wi18-a-ru", "or-clef")]["id"] == "R3"
+
+
+@pytest.mark.xfail(strict=True, reason="EXPECTED_FAIL_REASON: NotImplementedError (stub read_partitions)")
+def test_unit03_composite_datasets_only(an, tmp_path):
+    """TC-UNIT-03: fails when the composite dataset filter is dropped."""
+    runs = tmp_path / "runs"
+    for ds, rid in (("wi18-c-test", "X1"), ("wi18-e1-ru", "X2"), ("wi18-d-ru", "X3"), ("wi18-a-ru", "K1"),
+                    ("wi18-b-en", "K2"), ("wi18-e1b-ru", "K3"), ("wi18-e2b-en", "K4")):
+        _write_record(runs, _clef_record(ds, rid, 0.5, tags=[CP]))
+    stats = {}
+    parts = an.read_partitions([runs], tmp_path / "work", stats)
+    assert {r["id"] for r in parts[CP]["records"]} == {"K1", "K2", "K3", "K4"}
+    assert {k[0] for k in parts[CP]["latest"]} == {"wi18-a-ru", "wi18-b-en", "wi18-e1b-ru", "wi18-e2b-en"}
+    assert parts[CP]["skipped"] == 3 and parts[SP]["records"] == [] and parts[SP]["skipped"] == 0
+    assert stats["skipped"] == 3
+
+
+@pytest.mark.xfail(strict=True, reason="EXPECTED_FAIL_REASON: NotImplementedError (stub read_partitions)")
+def test_unit03_spike_partition_rejects_composite_only_datasets(an, tmp_path):
+    runs = tmp_path / "runs"
+    for ds, rid in (("wi18-e1b-ru", "X1"), ("wi18-e2b-ru", "X2"), ("wi18-c-test", "K1")):
+        _write_record(runs, _clef_record(ds, rid, 0.5, tags=[SP]))
+    parts = an.read_partitions([runs], tmp_path / "work", {})
+    assert [r["id"] for r in parts[SP]["records"]] == ["K1"] and parts[SP]["skipped"] == 2
+
+
+@pytest.mark.xfail(strict=True, reason="EXPECTED_FAIL_REASON: the base _read_runs keeps a record with both tags and takes no tag")
+def test_unit04_loader_drops_a_record_with_both_tags(an, tmp_path):
+    """TC-UNIT-04: fails when a record with both tags is kept."""
+    runs = tmp_path / "runs"
+    _write_record(runs, _clef_record("wi18-a-ru", "S1", 0.5, tags=[SP]))
+    _write_record(runs, _clef_record("wi18-a-ru", "C1", 0.5, tags=[CP]))
+    _write_record(runs, _clef_record("wi18-a-ru", "B1", 0.5, tags=[SP, CP]))
+    assert [r["id"] for r in an.load_runs([runs])] == ["S1"]
+    recs, skipped = an._read_runs([runs])
+    assert [r["id"] for r in recs] == ["S1"] and skipped == 1
+    recs, skipped = an._read_runs([runs], CP)
+    assert [r["id"] for r in recs] == ["C1"] and skipped == 1
+
+
+@pytest.mark.xfail(strict=True, reason="EXPECTED_FAIL_REASON: the base _read_runs takes no tag parameter")
+def test_read_runs_unreadable_and_unknown_tag_fail_closed(an, tmp_path):
+    runs = tmp_path / "runs"
+    _write_record(runs, _clef_record("wi18-a-ru", "S1", 0.5, tags=[SP]))
+    (runs / "2026-12-03" / "broken.json").write_text("{not json", encoding="utf-8")
+    (runs / "2026-12-03" / "foreign.json").write_text(json.dumps({"tags": ["other"]}), encoding="utf-8")
+    for tag in (SP, CP):
+        assert an._read_runs([runs], tag)[1] == 1  # the unreadable file counts in each pass
+    for bad in ("other", "", None, SP.upper()):
+        with pytest.raises(ValueError):
+            an._read_runs([runs], bad)
+    stats = {}
+    parts = an.read_partitions([runs], tmp_path / "work", stats)
+    assert parts[SP]["skipped"] == parts[CP]["skipped"] == 1 and stats["skipped"] == 2
+
+
+@pytest.mark.xfail(strict=True, reason="EXPECTED_FAIL_REASON: NotImplementedError (stub read_partitions)")
+def test_partition_malformed_record_is_skipped_and_counted(an, tmp_path):
+    runs = tmp_path / "runs"
+    for rid, ds in (("M1", None), ("M2", {"name": 5}), ("M3", "wi18-a-ru")):
+        rec = _clef_record("wi18-a-ru", rid, 0.5, tags=[CP])
+        rec["dataset"] = ds
+        _write_record(runs, rec)
+    _write_record(runs, _clef_record("wi18-a-ru", "K1", 0.5, tags=[CP]))
+    parts = an.read_partitions([runs], tmp_path / "work", {})
+    assert [r["id"] for r in parts[CP]["records"]] == ["K1"] and parts[CP]["skipped"] == 3
+
+
+@pytest.mark.xfail(strict=True, reason="EXPECTED_FAIL_REASON: NotImplementedError (stub read_partitions)")
+def test_partition_scores_and_labels_by_pattern(an, tmp_path):
+    work = tmp_path / "work"
+    (work / "scores").mkdir(parents=True)
+    (work / "labels").mkdir()
+    for name in ("a-ru", "c-train", "e1-ru", "e1b-ru", "e2b-en"):
+        (work / "scores" / f"horizon-wi18-{name}.jsonl").write_text(
+            json.dumps({"id": f"{name}-1", "window": 0, "score": 0.4}) + "\n", encoding="utf-8")
+        (work / "labels" / f"wi18-{name}.jsonl").write_text(
+            json.dumps({"id": f"{name}-1", "label": "pos", "lang": "ru"}) + "\n", encoding="utf-8")
+    parts = an.read_partitions([tmp_path / "runs"], work, {})
+    assert set(parts[SP]["scores"]) == {"wi18-a-ru", "wi18-c-train", "wi18-e1-ru"}
+    assert set(parts[SP]["labels"]) == {"wi18-a-ru", "wi18-c-train", "wi18-e1-ru"}
+    assert set(parts[CP]["scores"]) == {"wi18-a-ru", "wi18-e1b-ru", "wi18-e2b-en"}
+    assert set(parts[CP]["labels"]) == {"wi18-a-ru", "wi18-e1b-ru", "wi18-e2b-en"}
+
+
+@pytest.mark.xfail(strict=True, reason="EXPECTED_FAIL_REASON: NotImplementedError (stub read_partitions)")
+def test_partition_empty_runs_dir_gives_empty_partitions(an, tmp_path):
+    stats = {}
+    parts = an.read_partitions([tmp_path / "none"], tmp_path / "work", stats)
+    assert set(parts) == {SP, CP}
+    assert all(p["records"] == [] and p["latest"] == {} and p["scores"] == {} for p in parts.values())
+    assert stats.get("skipped", 0) == 0
