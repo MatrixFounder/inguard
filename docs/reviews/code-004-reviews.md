@@ -393,3 +393,88 @@ goes through the spike-port lock of PLAN rule 4.
     tested range (Sterbenz).
   - Dispositions: MINOR-1 to MINOR-4 go to the developer (round 2). MINOR-1 is a fail-open on
     the spend cap; it is fixed in this wave (close-new-issues policy), not deferred.
+
+## 004-07a — composite flag, fit rule, cross-fitting (chain A)
+
+- **Round 1** (worktree `../injection-guard-chain-a`; fingerprint `eb6bc18c4e81` at start and
+  end, match; `HEAD` `555349e`; scope `git diff 5e62a63 555349e`, `51aea57` red and `555349e`
+  green; mutants in `git archive` copies): REJECT, `has_critical_issues: false`. No BLOCKING,
+  3 MAJOR, 5 MINOR. The code matches AD-18 rules 2 to 4; the findings are tests and docs.
+  - Verified:
+    - Red first on an archive of `51aea57`: 186 passed, 12 xfailed (`raises=NotImplementedError`),
+      no XPASS; the red commit touches only the test file.
+    - AD-18 rule 2 word for word: per-stage candidates are the sorted distinct window scores of
+      the answered fit items plus `nextafter(max)`; AND fixes `t_H = t_h_and`, OR searches the
+      product; filter `fp <= floor(0.10 · n_neg + 1e-9)`; key `(-tp, fp, t_h, t_d)`; `pairs`
+      `(nH+1)(nD+1)` for OR, `nD+1` for AND; `fit` never calls `recall_at_fpr`.
+    - AD-18 rule 4: one flag per window, an item flags when any window flags, `>=` at all four
+      comparisons.
+    - Determinism over 5 shuffles; boundaries (0, `nextafter(1.0)`); zero negatives; zero
+      positives; all unanswered.
+    - Cost: OR cross-fit 3.8 s per engine on 210 synthetic items; AND under 0.1 s.
+    - Suite: part 1 1290 passed, 6 skipped; spike file 194 passed. References: 0 errors.
+  - MAJOR-1: TC-UNIT-09 cannot tell `t_H`-then-`t_D` from the reverse tie order (AC-1.5); E1
+    survives.
+  - MAJOR-2: no test sees a non-joint OR search (AC-4.1); E6 survives; `pairs` is computed from
+    the candidate counts, not counted.
+  - MAJOR-3: TC-UNIT-12 cannot see a third-class item or an item outside the fold table (AC-2.4);
+    E4, E4b, E8, E8c, E9 survive.
+  - MINOR-1: an item with no window counts as unanswered, untested (E7).
+  - MINOR-2: the fit with no answered item is untested (E11, E11b) and its return is not
+    documented.
+  - MINOR-3: the `ValueError` on an unknown mode is untested (E10, E10b).
+  - MINOR-4: `FIT_FPR_CEILING` has no assertion of its own (E12, 0.095).
+  - MINOR-5: `eval/.AGENTS.md` lines 37–38: stub ownership and the `cross_fit` rule citation.
+  - Mutants (failing test ids; the 12 tests of Task 004-07a, one lock call each):
+
+| Mutant | Failing tests |
+| --- | --- |
+| M1 AND computed as OR | `test_t1_and_flags_item_1_only`, `test_t9_maxima_over_windows_are_not_combined`, `test_t11_equal_recall_lower_fpr_wins`, `test_unit06_ceiling_is_floor_of_ten_percent`, `test_unit07_highest_candidate_flags_nothing`, `test_unit08_pair_counts`, `test_unit10_and_fit_keeps_t_h_and`, `test_unit12_third_class_and_unanswered` |
+| M2 OR computed as AND | `test_t2_or_flags_items_1_2_3`, `test_t3_score_equal_to_threshold_flags`, `test_t9_maxima_over_windows_are_not_combined`, `test_unit09_or_ties_lowest_t_h_then_t_d` |
+| M3 all four `>=` to `>` | `test_t3_score_equal_to_threshold_flags`, `test_t11_equal_recall_lower_fpr_wins`, `test_unit06_ceiling_is_floor_of_ten_percent`, `test_unit07_highest_candidate_flags_nothing`, `test_unit09_or_ties_lowest_t_h_then_t_d` |
+| M3a AND `h >` | `test_t3_score_equal_to_threshold_flags` |
+| M3b AND `s >` | `test_t3_score_equal_to_threshold_flags`, `test_t11_equal_recall_lower_fpr_wins`, `test_unit06_ceiling_is_floor_of_ten_percent`, `test_unit07_highest_candidate_flags_nothing` |
+| M3c OR `h >` | `test_t3_score_equal_to_threshold_flags`, `test_unit09_or_ties_lowest_t_h_then_t_d` |
+| M3d OR `s >` | `test_t3_score_equal_to_threshold_flags`, `test_unit09_or_ties_lowest_t_h_then_t_d` |
+| M4 maxima combined before AND | `test_t9_maxima_over_windows_are_not_combined` |
+| M5 `recall_at_fpr` tie rule | `test_t11_equal_recall_lower_fpr_wins` |
+| M5b `recall_at_fpr` on stage-2 scores | `test_t11_equal_recall_lower_fpr_wins` |
+| M6 `floor` to `round` | `test_unit06_ceiling_is_floor_of_ten_percent` |
+| M7 `<=` to `<` in the ceiling test | `test_unit06_ceiling_is_floor_of_ten_percent`, `test_unit07_highest_candidate_flags_nothing`, `test_unit08_pair_counts` |
+| M8 `nextafter` candidate dropped | `test_unit07_highest_candidate_flags_nothing`, `test_unit08_pair_counts` |
+| M9 item joins its own fold fit | `test_unit11_fold_fit_leaves_its_fold_out`, `test_unit12_third_class_and_unanswered` |
+| M9b fold k+1 left out instead of k | `test_unit11_fold_fit_leaves_its_fold_out` |
+| M10 unanswered window dropped, item kept | `test_unit12_third_class_and_unanswered` |
+| M10b unanswered score read as -1 | `test_unit12_third_class_and_unanswered` |
+| E1 tie order `t_D` before `t_H` | none: survives (MAJOR-1) |
+| E1b highest thresholds win ties | `test_unit09_or_ties_lowest_t_h_then_t_d` |
+| E2 FP count before recall | `test_unit06_ceiling_is_floor_of_ten_percent` |
+| E3 ceiling over all items | `test_unit06_ceiling_is_floor_of_ten_percent` |
+| E4 final fit without the fold-table filter | none: survives (MAJOR-3) |
+| E4b table without the fold-membership check | none: survives (MAJOR-3) |
+| E5 OR `t_H` candidates from the engine scores | `test_unit08_pair_counts`, `test_unit09_or_ties_lowest_t_h_then_t_d` |
+| E6 OR fitted in sequence | none: survives (MAJOR-2) |
+| E7 item with no window answered | none: survives (MINOR-1) |
+| E8 label filter of `fit` dropped | none: survives (MAJOR-3) |
+| E8c third class in every fit and fold | none: survives (MAJOR-3) |
+| E9 `cross_fit` `unanswered` over all items | none: survives (MAJOR-3) |
+| E10 `flag` returns False on an unknown mode | none: survives (MINOR-3) |
+| E10b mode check of `fit` dropped | none: survives (MINOR-3) |
+| E11 early return with no answered item removed | none: survives (MINOR-2) |
+| E11b `pairs` 1 with no answered item | none: survives (MINOR-2) |
+| E12 `FIT_FPR_CEILING` 0.095 | none: survives (MINOR-4) |
+| E12b `FIT_FPR_CEILING` 0.104 | `test_unit06_ceiling_is_floor_of_ten_percent` |
+| E12c `FIT_FPR_CEILING` 0.11 | `test_unit06_ceiling_is_floor_of_ten_percent` |
+| E13 `+ 1e-9` dropped | none: equivalent for n ≤ 200,000 (AD-18 prescribes the term) |
+| E14 AND also searches `t_H` | `test_unit10_and_fit_keeps_t_h_and` |
+| E15 AND `pairs` counts the `t_H` stage | `test_unit08_pair_counts` |
+| E16 item kept when any window is answered | `test_unit12_third_class_and_unanswered` |
+| E17 `<` to `<=` in the choice | none: equivalent (the key is unique per pair) |
+| E18 item flagged only when every window flags | `test_t9_maxima_over_windows_are_not_combined` |
+| E19 missing Horizon score accepted | `test_unit12_third_class_and_unanswered` |
+| E20 `unanswered` counted over all items | `test_unit12_third_class_and_unanswered` |
+
+  - Lock note: the red run waited 707 s. The chain B reviewer's mutant loop re-took the lock in
+    the second it released it, and the 5 s poll of the waiter lost every race. `spike-lock.sh`
+    now hands the lock out in ticket order (FIFO).
+  - Dispositions: MAJOR-1 to MAJOR-3 and MINOR-1 to MINOR-5 go to the developer (round 2).
