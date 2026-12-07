@@ -3,9 +3,10 @@
 Drives the loopback API of the playground at `4f88868`: `POST /api/datasets/{name}/estimate`,
 `POST /api/datasets/{name}/run` (server-sent events) and `GET /api/runs/{run_id}`. It prints status
 codes, counts, engine ids and kinds; never a response body, a `run_error` text or a `422` body. The
-spend cap has two controls (AD-15): the first one lives here (`recorded spend + estimate < 1 USD`),
-the second one is the `DAILY_BUDGET_USD` that `--print-budget` computes for the start of the cloud
-process. `--unrecorded-usd` adds the charge of runs that left no run record to both.
+spend cap has two controls (AD-15): the first one lives here (`recorded spend + estimate < 0.60
+USD`, the records of `wi18-composite` over every `--runs-dir`), the second one is the
+`DAILY_BUDGET_USD` that `--print-budget` computes for the start of the cloud process.
+`--unrecorded-usd` adds the charge of runs that left no run record to both.
 """
 
 from __future__ import annotations
@@ -14,6 +15,7 @@ import argparse
 import http.client
 import json
 import math
+import os
 import re
 import sys
 import urllib.error
@@ -55,32 +57,52 @@ class SpendUnknown(Exception):
     """A run record that cannot be summed: the spend is unknown, so nothing may start."""
 
 
+def _record_paths(runs_dir: Path) -> list[Path]:
+    """The files that `runs_dir.glob("*/*.json")` selects, listed with calls that raise.
+
+    `glob` swallows a `PermissionError`, so an unlistable directory would add 0 to the spend. Here
+    an `OSError` of a listing is `SpendUnknown`. A date directory is any entry that `is_dir()` follows
+    (a symlink to a directory included); `*.json` matches every kind of entry, dot names included."""
+    paths: list[Path] = []
+    try:
+        with os.scandir(runs_dir) as top:
+            days = [e.path for e in top if e.is_dir()]
+        for day in days:
+            with os.scandir(day) as entries:
+                paths.extend(Path(e.path) for e in entries if e.name.endswith(".json"))
+    except OSError:
+        raise SpendUnknown("a runs directory cannot be listed") from None
+    return sorted(paths)
+
+
 def recorded_spend(runs_dirs: Sequence[Path]) -> float:
-    """The sum of `cost_usd` over the run records under `runs_dir/*/*.json` tagged `wi18-spike`.
+    """The sum of `cost_usd` over the run records under `<dir>/*/*.json` of every directory of
+    `runs_dirs`, for records whose `tags` hold `COMPOSITE_TAG` (`wi18-composite`).
 
-    `runs_dirs` is a list of directories. Until Task 004-04 a length other than 1 (also an empty
-    list) raises `NotImplementedError`.
+    A record with both tags is summed; a record with `wi18-spike` only is not. A directory named
+    twice is summed twice (the sum stops earlier). An empty list raises `SpendUnknown`: a sum over
+    nothing is 0.0 and would let a run through.
 
-    Fails closed: an unreadable file or a tagged record without a usable `cost_usd` raises, because the
-    spend is then unknown."""
-    if len(runs_dirs) != 1:
-        raise NotImplementedError("the spend sum over several runs directories (Task 004-04)")
-    runs_dir = runs_dirs[0]
+    Fails closed: a directory that cannot be listed, an unreadable file or a tagged record without
+    a usable `cost_usd` raises, because the spend is then unknown."""
+    if not runs_dirs:
+        raise SpendUnknown("no runs directory to sum")
     total = 0.0
-    for path in sorted(Path(runs_dir).glob("*/*.json")):
-        try:
-            rec = json.loads(path.read_text(encoding="utf-8"))
-        except (OSError, ValueError):
-            raise SpendUnknown("a run record is unreadable") from None
-        if not isinstance(rec, dict):
-            continue
-        tags = rec.get("tags")
-        if not isinstance(tags, list) or _spike.SPIKE_TAG not in tags:
-            continue
-        cost = _number(rec.get("cost_usd"))
-        if cost is None or cost < 0:
-            raise SpendUnknown("a tagged run record holds no usable cost_usd")
-        total += cost
+    for runs_dir in runs_dirs:
+        for path in _record_paths(Path(runs_dir)):
+            try:
+                rec = json.loads(path.read_text(encoding="utf-8"))
+            except (OSError, ValueError):
+                raise SpendUnknown("a run record is unreadable") from None
+            if not isinstance(rec, dict):
+                continue
+            tags = rec.get("tags")
+            if not isinstance(tags, list) or _spike.COMPOSITE_TAG not in tags:
+                continue
+            cost = _number(rec.get("cost_usd"))
+            if cost is None or cost < 0:
+                raise SpendUnknown("a tagged run record holds no usable cost_usd")
+            total += cost
     if not math.isfinite(total):
         raise SpendUnknown("the recorded spend is not finite")
     return total
@@ -171,7 +193,7 @@ def _fmt_usd(value: float) -> str:
 def _run_source(args: argparse.Namespace, printer: _spike.DPrint, state: dict) -> int:
     d = args.source == "d"
     cloud = args.api != LOCAL_API
-    body = {"engines": list(args.engine), "tags": [_spike.SPIKE_TAG]}
+    body = {"engines": list(args.engine), "tags": [_spike.COMPOSITE_TAG]}
     total_estimate, seen = 0.0, 0
     for name in DATASETS[args.source]:
         status, est = _post(args.api, f"/api/datasets/{name}/estimate", body)
