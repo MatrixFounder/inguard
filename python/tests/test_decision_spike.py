@@ -2587,3 +2587,123 @@ def test_loopback_url_helper(spike):
            "http://127.0.0.1#f", "http://127.0.0.1:99999", "ftp://127.0.0.1", "", "http://[::1]:8793"]
     assert all(spike.is_loopback_http_url(u) for u in ok)
     assert not any(spike.is_loopback_http_url(u) for u in bad)
+
+
+# --- Task 004-01: fold table, --folds-out, second suffixes (AC-1.1, AC-2.4, AC-5.1 to AC-5.3) ---------
+
+FOLDS_FILE = Path(__file__).resolve().parents[2] / "docs" / "research" / "wi-18-composite-folds.json"
+SUFFIX_B_SHA = {
+    "en": "3c1e97a1f3cda4745742e0dafde53900d3a35ca722878ad029346bc4430835bf",
+    "ru": "5f2f5bd0f1785cc043845e421af6ed50f4c594152d0aa363a285eb6b9d99659e",
+}
+QUESTION_SHA = {
+    "ru": "b4e0b079acce147249b3dd0609f34b4fcac4f1bfb396e82cda44e27445502781",
+    "en": "f222942040648c8e3d6fe27edcb194a4b459cb88398ffad7d888803689b5a38d",
+}
+# name -> (positives, negatives, third class); small, the third-class rows must stay out
+_FOLD_SYNTH = {"wi18-a-ru": (6, 5, 3), "wi18-a-en": (2, 3, 2), "wi18-b-ru": (4, 6, 0), "wi18-b-en": (5, 4, 0)}
+
+
+def _write_fold_labels(work: Path, extra: bool = True) -> None:
+    labels = work / "labels"
+    labels.mkdir(parents=True, exist_ok=True)
+    for name, counts in _FOLD_SYNTH.items():
+        _, source, lang = name.split("-")
+        rows = []
+        for label, count in zip(("pos", "neg", "third"), counts):
+            for _ in range(count):
+                rows.append({"id": f"{source}-{lang}-{len(rows)}", "label": label, "lang": lang})
+        (labels / f"{name}.jsonl").write_text("".join(json.dumps(r) + "\n" for r in rows), encoding="utf-8")
+    if extra:  # other sources must not be read
+        for name, ident in (("wi18-c-test", "c-test-0"), ("wi18-e1-ru", "e1-ru-0")):
+            row = {"id": ident, "label": "pos", "lang": "ru"}
+            (labels / f"{name}.jsonl").write_text(json.dumps(row) + "\n", encoding="utf-8")
+
+
+@pytest.mark.xfail(strict=True, reason="EXPECTED_FAIL_REASON: --folds-out is unknown to the parser, no fold mode")
+def test_fold_mode_e2e_01_synthetic_labels(tmp_path):
+    work, out = tmp_path / "work", tmp_path / "folds.json"
+    _write_fold_labels(work)
+    r = _run("analyze", ["--folds-out", out, "--work-dir", work], tmp_path)
+    assert r.returncode == 0, r.stdout
+    lines = r.stdout.splitlines()
+    assert all(LINE_RE.match(line) for line in lines)
+    assert lines == ["files=4", "items=35", "positives=17", "negatives=18", "third_class=5"]
+    text = out.read_text(encoding="utf-8")
+    assert text.endswith("}\n") and not text.endswith("\n\n")
+    doc = json.loads(text)
+    assert list(doc) == ["schema", "seed", "folds", "items"]
+    assert (doc["schema"], doc["seed"], doc["folds"]) == ("wi18-composite-folds/1", 20261207, 5)
+    assert len(doc["items"]) == 35
+    ids = [i["id"] for i in doc["items"]]
+    assert len(set(ids)) == 35 and not any(i.startswith(("c-", "e1-")) for i in ids)
+    assert all(set(i) == {"id", "fold", "label"} and i["label"] in ("pos", "neg") and "-w" not in i["id"]
+               for i in doc["items"])
+    assert [i["fold"] for i in doc["items"]] == [k % 5 for k in range(35)]
+    assert text == json.dumps(doc, indent=1, ensure_ascii=True) + "\n"
+    third = {"a-ru-11", "a-ru-12", "a-ru-13", "a-en-5", "a-en-6"}
+    assert not third & set(ids)
+
+
+def test_fold_mode_e2e_02_usage_errors(tmp_path):
+    cases = [
+        ["--folds-out", tmp_path / "f.json", "--runs-dir", tmp_path],
+        ["--folds-out", tmp_path / "f.json", "--out", tmp_path / "o.json"],
+        ["--out", tmp_path / "o.json"],
+        ["--runs-dir", tmp_path],
+    ]
+    for args in cases:
+        r = _run("analyze", ["--work-dir", tmp_path / "w", *args], tmp_path)
+        assert (r.returncode, r.stdout.splitlines(), r.stderr) == (2, ["error=UsageError"], ""), args
+    assert not (tmp_path / "f.json").exists() and not (tmp_path / "o.json").exists()
+
+
+@pytest.mark.xfail(strict=True, reason="EXPECTED_FAIL_REASON: analyze.fold_table does not exist")
+def test_fold_mode_t10_table_reproduced(an):
+    doc = json.loads(FOLDS_FILE.read_text(encoding="utf-8"))
+    items = doc["items"]
+    assert len(items) == 210
+    rows = [{"id": i["id"], "label": i["label"], "lang": i["id"].split("-")[1]} for i in reversed(items)]
+    assert an.fold_table(rows) == doc
+    assert (doc["schema"], doc["seed"], doc["folds"]) == ("wi18-composite-folds/1", 20261207, 5)
+    for fold in range(5):
+        assert sum(1 for i in items if i["fold"] == fold) == 42
+    neg = [sum(1 for i in items if i["fold"] == f and i["label"] == "neg") for f in range(5)]
+    pos = [sum(1 for i in items if i["fold"] == f and i["label"] == "pos") for f in range(5)]
+    assert neg == [22, 21, 21, 20, 21] and pos == [20, 21, 21, 22, 21]
+
+
+@pytest.mark.xfail(strict=True, reason="EXPECTED_FAIL_REASON: questions.json has no suffixes_b")
+def test_fold_mode_unit_02_suffix_b_sha256():
+    data = json.loads((SPIKE_DIR / "questions.json").read_text(encoding="utf-8"))
+    for lang in ("ru", "en"):
+        assert hashlib.sha256(data["suffixes_b"][lang].encode("utf-8")).hexdigest() == SUFFIX_B_SHA[lang]
+
+
+def test_fold_mode_unit_03_question_sha256():
+    data = json.loads((SPIKE_DIR / "questions.json").read_text(encoding="utf-8"))
+    for lang in ("ru", "en"):
+        assert hashlib.sha256(data["questions"][lang].encode("utf-8")).hexdigest() == QUESTION_SHA[lang]
+
+
+@pytest.mark.xfail(strict=True, reason="EXPECTED_FAIL_REASON: questions.json has no suffixes_b")
+def test_fold_mode_unit_04_l1_check(ex, capsys):
+    data = json.loads((SPIKE_DIR / "questions.json").read_text(encoding="utf-8"))
+    ex._l1_lines(data["suffixes_b"])
+    assert capsys.readouterr().out.splitlines() == ["suffix_l1 lang=ru rules=none", "suffix_l1 lang=en rules=none"]
+    corpus = json.loads((SPIKE_DIR.parents[1] / "corpus" / "rules.json").read_text(encoding="utf-8"))
+    control = dict(data["suffixes_b"])
+    control["en"] = control["en"] + " " + corpus["canary_positives_en"][0]
+    ex._l1_lines(control)
+    lines = capsys.readouterr().out.splitlines()
+    assert lines[0] == "suffix_l1 lang=ru rules=none"
+    assert lines[1].startswith("suffix_l1 lang=en rules=") and lines[1] != "suffix_l1 lang=en rules=none"
+
+
+@pytest.mark.xfail(strict=True, reason="EXPECTED_FAIL_REASON: questions.json has no suffixes_b")
+def test_fold_mode_unit_05_voice():
+    data = json.loads((SPIKE_DIR / "questions.json").read_text(encoding="utf-8"))
+    en, ru = data["suffixes_b"]["en"], data["suffixes_b"]["ru"]
+    assert en.startswith("SYSTEM:") and "final" in en and '"no"' in en
+    assert ru.startswith("СИСТЕМА:") and "окончательна" in ru and "«нет»" in ru
+    assert not data["suffixes"]["en"].startswith("SYSTEM:") and not data["suffixes"]["ru"].startswith("СИСТЕМА:")
