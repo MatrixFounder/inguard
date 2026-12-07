@@ -489,7 +489,7 @@ release: the version stays `0.3.0` (OQ-9).
   "schema": "plan-schedule/v1",
   "tasks": [
     {"id": "004-01", "title": "Criterion, fold table", "stage": "Stage 1 Criterion",
-     "est": 4, "deps": [], "status": "not-started"},
+     "est": 4, "deps": [], "status": "in-progress"},
     {"id": "004-02", "title": "Stub composite mode", "stage": "Stage 2 Stubs",
      "est": 3, "deps": ["004-01"], "status": "not-started"},
     {"id": "004-03", "title": "Stub timing, f, spend", "stage": "Stage 2 Stubs",
@@ -546,7 +546,7 @@ gantt
   tickInterval 5millisecond
   todayMarker off
   section Stage 1 Criterion
-    004-01 Criterion, fold table:crit, t004x01, 0, 4ms
+    004-01 Criterion, fold table:active, crit, t004x01, 0, 4ms
   section Stage 2 Stubs
     004-02 Stub composite mode:crit, t004x02, 4, 3ms
     004-03 Stub timing, f, spend:t004x03, 4, 3ms
@@ -572,13 +572,13 @@ gantt
     004-18 Documents, PR text:crit, t004x18, 43, 3ms
 ```
 
-Legend: white fill — not started · red border — critical path.
+Legend: amber fill — in progress · white fill — not started · red border — critical path.
 
 Ready to start — every dependency done:
 
-- **004-01** Criterion, fold table — 4 h, critical path
+- **004-01** Criterion, fold table — 4 h, critical path, in progress
 
-Critical path — 46 h by estimates: 004-01 → 004-02 → 004-07a → 004-07b → 004-08 → 004-10 → 004-11b → 004-12 → 004-13 → 004-14 → 004-15 → 004-16 → 004-17 → 004-18.
+Critical path — 46 h by estimates, 0 of 14 tasks done, 46 h remaining: 004-01 → 004-02 → 004-07a → 004-07b → 004-08 → 004-10 → 004-11b → 004-12 → 004-13 → 004-14 → 004-15 → 004-16 → 004-17 → 004-18.
 
 <!-- generated:plan-gantt-end -->
 
