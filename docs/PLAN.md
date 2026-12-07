@@ -129,6 +129,11 @@
      full pytest, that file alone, a mutant run) runs under the wrapper `spike-lock.sh` of X's
      session scratchpad. It serialises the binds of 8790, 8792 and 8093 across the chains and
      their reviews, and stops when another process listens on one of them.
+     - One lock call wraps one pytest invocation. A mutant batch takes the lock once per
+       mutant, never once for the batch.
+     - No other test file binds those ports. The full Python suite runs through `py-suite.sh`
+       of the same scratchpad: every other test file without the lock, the spike file under it.
+     - The wrapper appends each wait and hold time to `spike-lock.log` of the same scratchpad.
    - In a worktree, D and the reviewer run `$INGUARD_DIR/.venv/bin/python` and the Python suite,
      with `PYTHONPATH` set to the absolute `python/` directory of the worktree. The editable
      install of `inguard` points at the main checkout; without the variable,
