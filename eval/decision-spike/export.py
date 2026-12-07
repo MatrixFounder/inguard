@@ -383,11 +383,13 @@ def data(args: argparse.Namespace) -> int:
         printer.count("txt_files", txt_files)
         for lang, part_items in _by_lang(items).items():
             plans.append(("d", lang, part_items, lang))
-    else:
+    elif source == "e":
         a, b = _read_corpus()
         suffixes = json.loads(QUESTIONS_FILE.read_text(encoding="utf-8"))["suffixes"]
         _l1_lines(suffixes)
         plans = _e_plans(a, b, suffixes)
+    else:
+        raise NotImplementedError("source f export (Task 004-05)")
     plans = [p for p in plans if p[2]]
 
     async def cut_all() -> list[list[list[str]]]:
@@ -433,7 +435,7 @@ def main(argv: list[str] | None = None) -> int:
         if not _spike.is_loopback_http_url(args.sidecar_url):
             p.error("--sidecar-url is a loopback http URL")
         if args.source != "d" and args.playground_dir is None:
-            p.error("--playground-dir is required for sources a, b, c and e")
+            p.error("--playground-dir is required for every source but d (a, b, c, e and f)")
     try:
         if args.command == "registry":
             return registry(args.playground_dir, args.work_dir)

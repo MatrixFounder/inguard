@@ -24,12 +24,12 @@ from pathlib import Path
 import pytest
 
 SPIKE_DIR = Path(__file__).resolve().parents[2] / "eval" / "decision-spike"
-SCRIPTS = ("export", "horizon", "run", "analyze")
+SCRIPTS = ("export", "horizon", "run", "analyze", "timing")
 MARKER = "ZQX-D-MARKER"
 LINE_RE = re.compile(
     r"^(?:"
-    r"(?:txt_files|items|windows|files|rows|positives|negatives|third_class|records|scored|skipped|runs|calls)=[0-9]+"
-    r"|(?:dataset_sha256|scores_sha256)=(?:[0-9a-f]{64}|invalid)"
+    r"(?:txt_files|items|windows|files|rows|positives|negatives|third_class|records|scored|skipped|runs|calls|timed)=[0-9]+"
+    r"|(?:dataset_sha256|scores_sha256|timing_sha256)=(?:[0-9a-f]{64}|invalid)"
     r"|(?:http_status|run_status|sidecar_status|playground_status)=[1-5][0-9]{2}"
     r"|engine=(?:invalid|[a-z0-9][a-z0-9._-]{0,63}:[a-z0-9][a-z0-9._-]{0,63})"
     r"|error=[A-Za-z_][A-Za-z0-9_]*"
@@ -185,10 +185,18 @@ def test_stub_02_cli_validation_exit_2(tmp_path):
         ("run", ["--print-budget", "--runs-dir", tmp_path, "--unrecorded-usd", "nan"]),
         ("run", ["--print-budget", "--runs-dir", tmp_path, "--unrecorded-usd", "inf"]),
         ("run", ["--print-budget", "--runs-dir", tmp_path, "--unrecorded-usd", "-1"]),
+        ("timing", ["--source", "z", "--work-dir", tmp_path, "--sidecar-url", "http://127.0.0.1:8093"]),
+        ("timing", ["--source", "d", "--work-dir", tmp_path, "--sidecar-url", "http://127.0.0.1:8093"]),
+        ("export", ["data", "--source", "f", "--work-dir", tmp_path, "--sidecar-url", "http://127.0.0.1:8093"]),
+        ("run", ["--print-budget"]),
+        ("timing", ["--source", "a", "--work-dir", tmp_path]),
+        ("run", ["--print-budget", "--runs-dir", tmp_path, "--runs-dir", tmp_path / "missing"]),
     ]
     for script, args in cases:
         r = _run(script, args, tmp_path)
         assert r.returncode == 2, (script, args, r.returncode, r.stderr[-300:])
+    r = _run("timing", ["--source", "d", "--work-dir", tmp_path, "--sidecar-url", "http://127.0.0.1:8093"], tmp_path)
+    assert (r.returncode, r.stdout, r.stderr) == (2, "error=UsageError\n", "")
 
 
 def test_stub_04_dprint(spike):
@@ -230,7 +238,9 @@ def test_stub_04_dprint(spike):
         with pytest.raises(ValueError):
             call()
     assert spike.PRINT_NAMES == spike.COUNT_NAMES | spike.SHA256_NAMES | spike.STATUS_NAMES
-    assert spike.SHA256_NAMES == {"dataset_sha256", "scores_sha256"}
+    assert spike.SHA256_NAMES == {"dataset_sha256", "scores_sha256", "timing_sha256"}
+    groups = (spike.COUNT_NAMES, spike.SHA256_NAMES, spike.STATUS_NAMES)
+    assert sum(len(g) for g in groups) == len(spike.PRINT_NAMES)  # pairwise disjoint
 
 
 def test_stub_04_dprint_trailing_newline_and_class_name(spike):
@@ -284,7 +294,12 @@ def test_stub_05_item_id_round_trip(spike, args):
 
 def test_stub_05_layout(spike, tmp_path):
     lay = spike.layout(tmp_path / "w")
-    assert set(lay) == {"windows", "labels", "local_data", "scores", "horizon", "registry"}
+    assert set(lay) == {"windows", "labels", "local_data", "scores", "horizon", "registry", "timing", "composite_data",
+                       "registry_composite"}
+    w = tmp_path / "w"
+    assert lay["timing"] == w / "timing"
+    assert lay["composite_data"] == w / "composite-data"
+    assert lay["registry_composite"] == w / "registry.composite.yaml"
     assert all(str(p).startswith(str(tmp_path / "w")) for p in lay.values())
     assert not (tmp_path / "w").exists()
     assert str(spike.default_work_dir()).startswith(str(tmp_path / "home"))
@@ -2434,13 +2449,13 @@ def test_m3_unreadable_record_is_a_stop(rn, tmp_path):
         assert rn.main(_run_argv(runs, pg.url)) == 1
         assert _runs_started(pg) == []
     with pytest.raises(rn.SpendUnknown):
-        rn.recorded_spend(runs)
+        rn.recorded_spend([runs])
 
 
 def test_m3_negative_cost_is_a_stop(rn, tmp_path):
     runs = _runs(tmp_path, [(["wi18-spike"], 0.4), (["wi18-spike"], -0.3)])
     with pytest.raises(rn.SpendUnknown):
-        rn.recorded_spend(runs)
+        rn.recorded_spend([runs])
     assert rn.main(["--print-budget", "--runs-dir", str(runs)]) == 1
 
 
@@ -2730,3 +2745,72 @@ def test_fold_mode_unit_05_voice():
     assert en.startswith("SYSTEM:") and "final" in en and '"no"' in en
     assert ru.startswith("СИСТЕМА:") and "окончательна" in ru and "«нет»" in ru
     assert not data["suffixes"]["en"].startswith("SYSTEM:") and not data["suffixes"]["ru"].startswith("СИСТЕМА:")
+
+
+# --- Task 004-03: stubs of timing.py, source f, spend over a list (retire per PLAN rule 3) ---
+
+
+def test_stub_02_timing_valid_call_is_not_implemented(tmp_path):
+    """TC-STUB-02 of Task 004-03: a valid timing.py call is a stub. Retires at Task 004-09."""
+    r = _run("timing", ["--source", "a", "--work-dir", tmp_path / "w", "--sidecar-url", "http://127.0.0.1:8093"], tmp_path)
+    assert (r.returncode, r.stdout) == (3, "error=NotImplementedError\n")
+    assert not (tmp_path / "w" / "timing").exists()
+
+
+def test_stub_03_recorded_spend_takes_a_list(rn, tmp_path):
+    """TC-STUB-03 of Task 004-03: the spend sum takes a list. Retires at Task 004-04."""
+    d1, d2 = tmp_path / "d1", tmp_path / "d2"
+    d1.mkdir()
+    d2.mkdir()
+    (d1 / "2026-12-03").mkdir()
+    (d1 / "2026-12-03" / "r0.json").write_text(json.dumps({"id": "r0", "tags": ["wi18-spike"], "cost_usd": 0.25}),
+                                               encoding="utf-8")
+    assert rn.recorded_spend([d1]) == 0.25
+    with pytest.raises(NotImplementedError):
+        rn.recorded_spend([d1, d2])
+    with pytest.raises(NotImplementedError):
+        rn.recorded_spend([])
+
+
+def test_stub_04_print_budget_with_two_runs_dirs_is_not_implemented(rn, tmp_path):
+    """TC-STUB-04 of Task 004-03: two --runs-dir values are a stub. Retires at Task 004-04."""
+    r1, r2 = tmp_path / "r1", tmp_path / "r2"
+    r1.mkdir()
+    r2.mkdir()
+    assert rn._spike.guarded_main(rn.main, ["--print-budget", "--runs-dir", str(r1), "--runs-dir", str(r2)]) == 3
+
+
+def test_stub_05_export_source_f_is_not_implemented(ex, tmp_path, net_guard):
+    """TC-STUB-05 of Task 004-03: export of source f is a stub. Retires at Task 004-05."""
+    argv = ["data", "--source", "f", "--work-dir", str(tmp_path / "w"), "--sidecar-url", "http://127.0.0.1:8093",
+            "--playground-dir", str(tmp_path / "pg")]
+    with pytest.raises(NotImplementedError):
+        ex.main(argv)
+    assert net_guard == []
+
+
+def test_stub_06_datasets_f_and_tags(rn, spike):
+    """TC-STUB-06 of Task 004-03: dataset names of f and the tag constants. Stays."""
+    assert rn.DATASETS["f"] == ("wi18-e1b-ru", "wi18-e1b-en", "wi18-e2b-ru", "wi18-e2b-en")
+    assert rn.DATASETS["e"] == ("wi18-e1-ru", "wi18-e1-en", "wi18-e2-ru", "wi18-e2-en")
+    assert spike.COMPOSITE_TAG == "wi18-composite"
+    assert spike.SPIKE_TAG == "wi18-spike"
+
+
+def test_stub_07_timed_and_timing_sha256_lines(spike):
+    """TC-STUB-07 of Task 004-03: the new print names match LINE_RE. Stays."""
+    buf = io.StringIO()
+    with redirect_stdout(buf):
+        spike.DPrint().count("timed", 223)
+        spike.DPrint().sha256("timing_sha256", "0" * 64)
+        spike.DPrint().sha256("timing_sha256", "Z")
+    out = buf.getvalue().splitlines()
+    assert out == ["timed=223", "timing_sha256=" + "0" * 64, "timing_sha256=invalid"]
+    assert all(LINE_RE.match(line) for line in out)
+
+
+def test_stub_01_export_source_f_needs_playground_dir_message(tmp_path):
+    """TC-STUB-01 of Task 004-03: the usage message names f. Stays."""
+    r = _run("export", ["data", "--source", "f", "--work-dir", tmp_path, "--sidecar-url", "http://127.0.0.1:8093"], tmp_path)
+    assert r.returncode == 2
+    assert "every source but d" in r.stderr
