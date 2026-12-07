@@ -2056,32 +2056,32 @@ def _run_argv(runs, api, *extra, source="c", engine="or-d1.1"):
 
 def test_unit_08_first_control(rn, tmp_path, capfd):
     with _serve(_Playground(est=lambda n: (200, {"total_usd": 0.06, "per_engine": {}, "calls": 1, "items": 1})).handler) as pg:
-        runs = _runs(tmp_path, [(["wi18-spike"], 0.95), (["other"], 5.0)])
+        runs = _runs(tmp_path, [(["wi18-composite"], 0.55), (["other"], 5.0)])
         assert rn.main(_run_argv(runs, pg.url)) == 1
         assert pg.paths("POST") == ["/api/datasets/wi18-c-train/estimate"]
         assert not [p for p in pg.paths() if p.endswith("/run")]
     with _serve(_Playground(est=lambda n: (200, {"total_usd": 0.05, "per_engine": {}, "calls": 1, "items": 1})).handler) as pg:
-        runs = _runs(tmp_path / "b", [(["wi18-spike"], 0.90), (["other"], 5.0), ([], 5.0)])
+        runs = _runs(tmp_path / "b", [(["wi18-composite"], 0.50), (["other"], 5.0), ([], 5.0)])
         assert rn.main(_run_argv(runs, pg.url)) == 0
         assert [p for p in pg.paths("POST") if p.endswith("/run")] == ["/api/datasets/wi18-c-train/run",
                                                                        "/api/datasets/wi18-c-test/run"]
         body = json.loads([r for m, p, r in pg.calls if p.endswith("/wi18-c-train/estimate")][0])
-        assert body == {"engines": ["or-d1.1"], "tags": ["wi18-spike"]}
+        assert body == {"engines": ["or-d1.1"], "tags": ["wi18-composite"]}
         assert json.loads([r for m, p, r in pg.calls if p.endswith("/wi18-c-train/run")][0]) == body
     out = capfd.readouterr().out
     assert "engine=or-d1.1:openrouter_decisions" in out and "runs=2" in out
 
 
 def test_unit_08_second_control_and_budget(rn, tmp_path, capfd):
-    runs = _runs(tmp_path, [(["wi18-spike"], 0.25), (["other"], 9.0)])
+    runs = _runs(tmp_path, [(["wi18-composite"], 0.25), (["other"], 9.0)])
     assert rn.main(["--print-budget", "--runs-dir", str(runs)]) == 0
-    assert capfd.readouterr().out.strip() == "0.65"
+    assert capfd.readouterr().out.strip() == "0.25"
     assert rn.main(["--print-budget", "--runs-dir", str(runs), "--unrecorded-usd", "0.10"]) == 0
-    assert capfd.readouterr().out.strip() == "0.55"
-    runs = _runs(tmp_path / "b", [(["wi18-spike"], 0.95)])
+    assert capfd.readouterr().out.strip() == "0.15"
+    runs = _runs(tmp_path / "b", [(["wi18-composite"], 0.55)])
     assert rn.main(["--print-budget", "--runs-dir", str(runs)]) == 1
     capfd.readouterr()
-    runs = _runs(tmp_path / "c", [(["wi18-spike"], 0.85)])
+    runs = _runs(tmp_path / "c", [(["wi18-composite"], 0.45)])
     with _serve(_Playground(est=lambda n: (200, {"total_usd": 0.06, "per_engine": {}, "calls": 1, "items": 1})).handler) as pg:
         assert rn.main(_run_argv(runs, pg.url, "--unrecorded-usd", "0.10")) == 1
         assert not [p for p in pg.paths() if p.endswith("/run")]
@@ -2089,7 +2089,7 @@ def test_unit_08_second_control_and_budget(rn, tmp_path, capfd):
 
 
 def test_unit_08_estimate_only(rn, tmp_path, capfd):
-    runs = _runs(tmp_path, [(["wi18-spike"], 0.99)])  # the cap does not stop an estimate
+    runs = _runs(tmp_path, [(["wi18-composite"], 0.59)])  # the cap does not stop an estimate
     with _serve(_Playground(est=lambda n: (200, {"total_usd": 0.03, "per_engine": {}, "calls": 1, "items": 1})).handler) as pg:
         assert rn.main(_run_argv(runs, pg.url, "--estimate-only")) == 0
         assert not [p for p in pg.paths() if p.endswith("/run")] and len(pg.paths()) == 2
@@ -2143,8 +2143,8 @@ def test_unit_08_runs_dir_not_a_directory(rn, tmp_path, net_guard, stub_opener):
 
 
 def test_unit_08_unusable_tagged_record_stops(rn, tmp_path):
-    runs = _runs(tmp_path, [(["wi18-spike"], 0.1)])
-    (runs / "2026-12-03" / "bad.json").write_text(json.dumps({"tags": ["wi18-spike"], "cost_usd": "x"}))
+    runs = _runs(tmp_path, [(["wi18-composite"], 0.1)])
+    (runs / "2026-12-03" / "bad.json").write_text(json.dumps({"tags": ["wi18-composite"], "cost_usd": "x"}))
     assert rn.main(["--print-budget", "--runs-dir", str(runs)]) == 1  # fail closed: the spend is unknown
 
 
@@ -2212,7 +2212,7 @@ def test_unit_10_d_run_local_record_and_missing_dataset(rn, tmp_path, capfd, mon
 
     with _serve(_Playground(est=est, record=record).handler) as pg:
         monkeypatch.setattr(rn, "LOCAL_API", pg.url)
-        argv = _run_argv(_runs(tmp_path, [(["wi18-spike"], 0.99)]), pg.url, source="d", engine="mlx-d1-2b")
+        argv = _run_argv(_runs(tmp_path, [(["wi18-composite"], 0.99)]), pg.url, source="d", engine="mlx-d1-2b")
         assert rn._spike.guarded_main(rn.main, argv) == 0  # a local run is not under the cloud cap; a 404 is skipped
         assert [p for p in pg.paths("POST") if p.endswith("/run")] == ["/api/datasets/wi18-d-ru/run"]
     cap = capfd.readouterr()
@@ -2424,25 +2424,25 @@ def _runs_started(pg):
 
 
 def test_m1_negative_estimate_stops(rn, tmp_path, capfd):
-    runs = _runs(tmp_path, [(["wi18-spike"], 1.2)])
+    runs = _runs(tmp_path, [(["wi18-composite"], 0.7)])
     with _serve(_Playground(est=_est(-0.5)).handler) as pg:
-        assert rn.main(_run_argv(runs, pg.url)) == 1  # 1.2 - 0.5 would pass the cap: a negative estimate is a stop
+        assert rn.main(_run_argv(runs, pg.url)) == 1  # 0.7 - 0.5 would pass the cap: a negative estimate is a stop
         assert _runs_started(pg) == []
         assert rn.main(_run_argv(runs, pg.url, "--estimate-only")) == 1
     assert "stop:" in capfd.readouterr().out
 
 
 def test_m2_first_control_boundary(rn, tmp_path):
-    runs = _runs(tmp_path, [(["wi18-spike"], 0.5)])
-    with _serve(_Playground(est=_est(0.5)).handler) as pg:
-        assert rn.main(_run_argv(runs, pg.url)) == 1  # 0.5 + 0.5 is not below 1.0
+    runs = _runs(tmp_path, [(["wi18-composite"], 0.3)])
+    with _serve(_Playground(est=_est(0.3)).handler) as pg:
+        assert rn.main(_run_argv(runs, pg.url)) == 1  # 0.3 + 0.3 is not below 0.60
         assert _runs_started(pg) == []
-    with _serve(_Playground(est=_est(0.49)).handler) as pg:
+    with _serve(_Playground(est=_est(0.29)).handler) as pg:
         assert rn.main(_run_argv(runs, pg.url)) == 0
 
 
 def test_m3_unreadable_record_is_a_stop(rn, tmp_path):
-    runs = _runs(tmp_path, [(["wi18-spike"], 0.1)])
+    runs = _runs(tmp_path, [(["wi18-composite"], 0.1)])
     (runs / "2026-12-03" / "broken.json").write_text("{not json", encoding="utf-8")
     assert rn.main(["--print-budget", "--runs-dir", str(runs)]) == 1
     with _serve(_Playground(est=_est(0.01)).handler) as pg:
@@ -2453,14 +2453,14 @@ def test_m3_unreadable_record_is_a_stop(rn, tmp_path):
 
 
 def test_m3_negative_cost_is_a_stop(rn, tmp_path):
-    runs = _runs(tmp_path, [(["wi18-spike"], 0.4), (["wi18-spike"], -0.3)])
+    runs = _runs(tmp_path, [(["wi18-composite"], 0.4), (["wi18-composite"], -0.3)])
     with pytest.raises(rn.SpendUnknown):
         rn.recorded_spend([runs])
     assert rn.main(["--print-budget", "--runs-dir", str(runs)]) == 1
 
 
 def test_m3_local_run_is_not_under_the_cloud_cap(rn, tmp_path, monkeypatch):
-    runs = _runs(tmp_path, [(["wi18-spike"], 1.5)])  # the cap is spent
+    runs = _runs(tmp_path, [(["wi18-composite"], 1.5)])  # the cap is spent
 
     def record(rid):
         return 200, _pg_record(rid, (("mlx-d1-2b", "mlx_local", True),))
@@ -2747,7 +2747,7 @@ def test_fold_mode_unit_05_voice():
     assert not data["suffixes"]["en"].startswith("SYSTEM:") and not data["suffixes"]["ru"].startswith("СИСТЕМА:")
 
 
-# --- Task 004-03: stubs of timing.py, source f, spend over a list (retire per PLAN rule 3) ---
+# --- Task 004-03: stubs of timing.py and source f (retire per PLAN rule 3) ---
 
 
 def test_stub_02_timing_valid_call_is_not_implemented(tmp_path):
@@ -2757,27 +2757,27 @@ def test_stub_02_timing_valid_call_is_not_implemented(tmp_path):
     assert not (tmp_path / "w" / "timing").exists()
 
 
-def test_stub_03_recorded_spend_takes_a_list(rn, tmp_path):
-    """TC-STUB-03 of Task 004-03: the spend sum takes a list. Retires at Task 004-04."""
+def test_recorded_spend_takes_a_list(rn, tmp_path):
+    """Kept from TC-STUB-03 of Task 004-03 (retired at Task 004-04): the sum takes a list."""
     d1, d2 = tmp_path / "d1", tmp_path / "d2"
     d1.mkdir()
     d2.mkdir()
     (d1 / "2026-12-03").mkdir()
-    (d1 / "2026-12-03" / "r0.json").write_text(json.dumps({"id": "r0", "tags": ["wi18-spike"], "cost_usd": 0.25}),
+    (d1 / "2026-12-03" / "r0.json").write_text(json.dumps({"id": "r0", "tags": ["wi18-composite"], "cost_usd": 0.25}),
                                                encoding="utf-8")
     assert rn.recorded_spend([d1]) == 0.25
-    with pytest.raises(NotImplementedError):
-        rn.recorded_spend([d1, d2])
-    with pytest.raises(NotImplementedError):
+    assert rn.recorded_spend([d1, d2]) == 0.25  # an empty directory adds nothing
+    with pytest.raises(rn.SpendUnknown):
         rn.recorded_spend([])
 
 
-def test_stub_04_print_budget_with_two_runs_dirs_is_not_implemented(rn, tmp_path):
-    """TC-STUB-04 of Task 004-03: two --runs-dir values are a stub. Retires at Task 004-04."""
+def test_print_budget_with_two_empty_runs_dirs(rn, tmp_path, capfd):
+    """Kept from TC-STUB-04 of Task 004-03 (retired at Task 004-04): two --runs-dir values are valid."""
     r1, r2 = tmp_path / "r1", tmp_path / "r2"
     r1.mkdir()
     r2.mkdir()
-    assert rn._spike.guarded_main(rn.main, ["--print-budget", "--runs-dir", str(r1), "--runs-dir", str(r2)]) == 3
+    assert rn._spike.guarded_main(rn.main, ["--print-budget", "--runs-dir", str(r1), "--runs-dir", str(r2)]) == 0
+    assert capfd.readouterr().out.strip() == "0.50"
 
 
 def test_stub_05_export_source_f_is_not_implemented(ex, tmp_path, net_guard):
@@ -2829,7 +2829,6 @@ def _argv2(r1, r2, api, *extra):
     return ["--source", "c", "--engine", "or-d1.1", "--api", api, "--runs-dir", str(r1), "--runs-dir", str(r2), *extra]
 
 
-@pytest.mark.xfail(strict=True, reason="EXPECTED_FAIL_REASON: two runs directories: NotImplementedError of the stub")
 def test_t12_gate_sums_every_runs_dir(rn, tmp_path):
     """T-12: 0.30 + 0.25 in two directories, estimate 0.10, limit 0.60: the gate stops."""
     r1, r2 = _two_runs(tmp_path, [([CT], 0.30)], [([CT], 0.25)])
@@ -2839,21 +2838,18 @@ def test_t12_gate_sums_every_runs_dir(rn, tmp_path):
         assert pg.paths("POST") == ["/api/datasets/wi18-c-train/estimate"]
 
 
-@pytest.mark.xfail(strict=True, reason="EXPECTED_FAIL_REASON: two runs directories: NotImplementedError of the stub")
 def test_tc_e2e_02_print_budget_sums_two_dirs(rn, tmp_path, capfd):
     r1, r2 = _two_runs(tmp_path, [([CT], 0.10)], [([CT], 0.05)])
     assert rn.main(["--print-budget", "--runs-dir", str(r1), "--runs-dir", str(r2)]) == 0
     assert capfd.readouterr().out.strip() == "0.35"
 
 
-@pytest.mark.xfail(strict=True, reason="EXPECTED_FAIL_REASON: limit 1.0 and tag wi18-spike: prints 0.60, not 0.50")
 def test_tc_unit_01_task003_tag_does_not_count(rn, tmp_path, capfd):
     runs = _runs(tmp_path, [(["wi18-spike"], 0.297572)])
     assert rn.main(["--print-budget", "--runs-dir", str(runs)]) == 0
     assert capfd.readouterr().out.strip() == "0.50"
 
 
-@pytest.mark.xfail(strict=True, reason="EXPECTED_FAIL_REASON: the body still carries wi18-spike")
 def test_tc_unit_02_body_tag_is_composite(rn, tmp_path):
     with _serve(_Playground(est=_est(0.01)).handler) as pg:
         assert rn.main(_run_argv(_runs(tmp_path, []), pg.url)) == 0
@@ -2862,14 +2858,12 @@ def test_tc_unit_02_body_tag_is_composite(rn, tmp_path):
             assert body == {"engines": ["or-d1.1"], "tags": ["wi18-composite"]}
 
 
-@pytest.mark.xfail(strict=True, reason="EXPECTED_FAIL_REASON: BUDGET_USD is still 1.0")
 def test_tc_unit_03_limit_is_060(rn, spike, tmp_path, capfd):
     assert spike.BUDGET_USD == 0.60 and spike.BUDGET_MARGIN_USD == 0.10
     assert rn.main(["--print-budget", "--runs-dir", str(_runs(tmp_path, []))]) == 0
     assert capfd.readouterr().out.strip() == "0.50"
 
 
-@pytest.mark.xfail(strict=True, reason="EXPECTED_FAIL_REASON: the gate still sums wi18-spike under 1.0: no stop at 0.60")
 def test_tc_unit_04_gate_boundary(rn, tmp_path):
     runs = _runs(tmp_path, [([CT], 0.50)])
     with _serve(_Playground(est=_est(0.10)).handler) as pg:  # 0.50 + 0.10 equals 0.60: stop
@@ -2880,7 +2874,6 @@ def test_tc_unit_04_gate_boundary(rn, tmp_path):
         assert len(_runs_started(pg)) == 2
 
 
-@pytest.mark.xfail(strict=True, reason="EXPECTED_FAIL_REASON: two runs directories: NotImplementedError of the stub")
 def test_tc_unit_05_unreadable_file_in_second_dir_stops(rn, tmp_path):
     r1, r2 = _two_runs(tmp_path, [([CT], 0.05)], [([CT], 0.05)])
     (r2 / "2026-12-03" / "broken.json").write_text("{not json", encoding="utf-8")
@@ -2890,20 +2883,17 @@ def test_tc_unit_05_unreadable_file_in_second_dir_stops(rn, tmp_path):
     assert rn.main(["--print-budget", "--runs-dir", str(r1), "--runs-dir", str(r2)]) == 1
 
 
-@pytest.mark.xfail(strict=True, reason="EXPECTED_FAIL_REASON: limit 1.0: prints 0.70, not 0.30")
 def test_tc_unit_06_both_tags_are_summed(rn, tmp_path, capfd):
     runs = _runs(tmp_path, [(["wi18-spike", CT], 0.20)])
     assert rn.main(["--print-budget", "--runs-dir", str(runs)]) == 0
     assert capfd.readouterr().out.strip() == "0.30"
 
 
-@pytest.mark.xfail(strict=True, reason="EXPECTED_FAIL_REASON: empty list raises NotImplementedError, not SpendUnknown")
 def test_tc_unit_07_recorded_spend_empty_list_fails_closed(rn):
     with pytest.raises(rn.SpendUnknown):
         rn.recorded_spend([])
 
 
-@pytest.mark.xfail(strict=True, reason="EXPECTED_FAIL_REASON: two runs directories: NotImplementedError of the stub")
 def test_recorded_spend_dir_named_twice_is_summed_twice(rn, tmp_path):
     runs = _runs(tmp_path, [([CT], 0.30)])
     assert rn.recorded_spend([runs, runs]) == pytest.approx(0.60)

@@ -38,7 +38,7 @@ C_REPO = "deepset/prompt-injections"
 C_REVISION = "4f61ecb038e9c3fb77e21034b22511b523772cdd"
 C_ROWS = {"train": 546, "test": 116}
 
-BUDGET_USD = 1.0
+BUDGET_USD = 0.60
 BUDGET_MARGIN_USD = 0.10
 FPR_CEILING = 0.05
 MAX_TOKENS = 1024
