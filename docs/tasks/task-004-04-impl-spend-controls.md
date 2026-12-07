@@ -147,14 +147,14 @@ No mutant of this task touches a loopback or URL check, so AC-9.5 does not apply
 
 ## Acceptance Criteria
 
-- [ ] AC-9.2: `BUDGET_USD` is 0.60; the gate and `--print-budget` sum `wi18-composite` over every
+- [x] AC-9.2: `BUDGET_USD` is 0.60; the gate and `--print-budget` sum `wi18-composite` over every
   `--runs-dir`; the TASK 003 spend does not count; the first start value is 0.50.
-- [ ] AC-2.7: T-12 passes and fails under its mutant.
-- [ ] AC-9.2: the tests that pinned 1.0 or the old tag changed in the green commit.
-- [ ] AC-10.1: the `eval/.AGENTS.md` lines that stated 1.0 and `wi18-spike` for `run.py` state
+- [x] AC-2.7: T-12 passes and fails under its mutant.
+- [x] AC-9.2: the tests that pinned 1.0 or the old tag changed in the green commit.
+- [x] AC-10.1: the `eval/.AGENTS.md` lines that stated 1.0 and `wi18-spike` for `run.py` state
   0.60 and `wi18-composite`.
-- [ ] Each mutant fails at least one test; the review lists the test ids.
-- [ ] Full regression passes.
+- [x] Each mutant fails at least one test; the review lists the test ids.
+- [x] Full regression passes.
 
 ## Hand-back Evidence
 

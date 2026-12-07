@@ -402,7 +402,7 @@ R-01 to R-08; X checks R-09 and R-10 with the Release Gate.
 
 ### Stage 3: Logic
 
-- [ ] [R-09] **Task 004-04** — Spend controls: limit 0.60, tag `wi18-composite`, sum over every
+- [x] [R-09] **Task 004-04** — Spend controls: limit 0.60, tag `wi18-composite`, sum over every
   runs directory (`[LOGIC IMPLEMENTATION]`, `tdd-strict`)
   - Use Cases: UC-1, UC-3
   - Description File: [004-04](tasks/task-004-04-impl-spend-controls.md)
@@ -420,7 +420,7 @@ R-01 to R-08; X checks R-09 and R-10 with the Release Gate.
   - Description File: [004-06](tasks/task-004-06-impl-record-partition.md)
   - Priority: High
   - Dependencies: Task 004-02
-- [ ] [R-02] [R-03] [R-04] **Task 004-07a** — Composite flag, fit rule, cross-fitting
+- [x] [R-02] [R-03] [R-04] **Task 004-07a** — Composite flag, fit rule, cross-fitting
   (`[LOGIC IMPLEMENTATION]`)
   - Use Cases: UC-2
   - Description File: [004-07a](tasks/task-004-07a-impl-flag-fit-cross-fit.md)
@@ -544,15 +544,15 @@ release: the version stays `0.3.0` (OQ-9).
     {"id": "004-03", "title": "Stub timing, f, spend", "stage": "Stage 2 Stubs",
      "est": 3, "deps": ["004-01"], "status": "done"},
     {"id": "004-04", "title": "Spend cap 0.60, tag", "stage": "Stage 3 Logic",
-     "est": 3, "deps": ["004-03"], "status": "in-progress"},
+     "est": 3, "deps": ["004-03"], "status": "done"},
     {"id": "004-05", "title": "Export source f", "stage": "Stage 3 Logic",
      "est": 3, "deps": ["004-03"], "status": "not-started"},
     {"id": "004-06", "title": "Tag partition, pattern", "stage": "Stage 3 Logic",
-     "est": 3, "deps": ["004-02"], "status": "not-started"},
-    {"id": "004-07a", "title": "Flag, fit, cross-fit", "stage": "Stage 3 Logic",
      "est": 3, "deps": ["004-02"], "status": "in-progress"},
+    {"id": "004-07a", "title": "Flag, fit, cross-fit", "stage": "Stage 3 Logic",
+     "est": 3, "deps": ["004-02"], "status": "done"},
     {"id": "004-07b", "title": "OOF, origin, stage rates", "stage": "Stage 3 Logic",
-     "est": 3, "deps": ["004-07a"], "status": "not-started"},
+     "est": 3, "deps": ["004-07a"], "status": "in-progress"},
     {"id": "004-08", "title": "Variants, bars, verdict", "stage": "Stage 3 Logic",
      "est": 3, "deps": ["004-07b"], "status": "not-started"},
     {"id": "004-09", "title": "Timing script", "stage": "Stage 3 Logic",
@@ -600,12 +600,12 @@ gantt
     004-02 Stub composite mode:done, crit, t004x02, 4, 3ms
     004-03 Stub timing, f, spend:done, t004x03, 4, 3ms
   section Stage 3 Logic
-    004-04 Spend cap 0.60, tag:active, t004x04, 7, 3ms
+    004-04 Spend cap 0.60, tag:done, t004x04, 7, 3ms
     004-05 Export source f:t004x05, 7, 3ms
-    004-06 Tag partition, pattern:t004x06, 7, 3ms
-    004-07a Flag, fit, cross-fit:active, crit, t004x07a, 7, 3ms
+    004-06 Tag partition, pattern:active, t004x06, 7, 3ms
+    004-07a Flag, fit, cross-fit:done, crit, t004x07a, 7, 3ms
     004-09 Timing script:t004x09, 7, 3ms
-    004-07b OOF, origin, stage rates:crit, t004x07b, 10, 3ms
+    004-07b OOF, origin, stage rates:active, crit, t004x07b, 10, 3ms
     004-11a Fold check, anchors:t004x11a, 10, 2ms
     004-08 Variants, bars, verdict:crit, t004x08, 13, 3ms
     004-10 Latency, cost, drift:crit, t004x10, 16, 4ms
@@ -625,13 +625,12 @@ Legend: green fill — done · amber fill — in progress · white fill — not 
 
 Ready to start — every dependency done:
 
-- **004-07a** Flag, fit, cross-fit — 3 h, critical path, in progress
-- **004-06** Tag partition, pattern — 3 h, slack 6 h
+- **004-07b** OOF, origin, stage rates — 3 h, critical path, in progress
+- **004-06** Tag partition, pattern — 3 h, slack 6 h, in progress
 - **004-05** Export source f — 3 h, slack 10 h
-- **004-04** Spend cap 0.60, tag — 3 h, slack 14 h, in progress
 - **004-09** Timing script — 3 h, slack 14 h
 
-Critical path — 46 h by estimates, 2 of 14 tasks done, 39 h remaining: 004-01 → 004-02 → 004-07a → 004-07b → 004-08 → 004-10 → 004-11b → 004-12 → 004-13 → 004-14 → 004-15 → 004-16 → 004-17 → 004-18.
+Critical path — 46 h by estimates, 3 of 14 tasks done, 36 h remaining: 004-01 → 004-02 → 004-07a → 004-07b → 004-08 → 004-10 → 004-11b → 004-12 → 004-13 → 004-14 → 004-15 → 004-16 → 004-17 → 004-18.
 
 <!-- generated:plan-gantt-end -->
 

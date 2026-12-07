@@ -137,14 +137,14 @@ The review runs each and records the ids of the failing tests:
 
 ## Acceptance Criteria
 
-- [ ] AC-2.2, AC-2.3: one flag function; per-window flag; an item flags when any window flags.
-- [ ] AC-1.5, AC-3.1, AC-4.1: the fit follows the candidates and choice order of AD-18 rule 2;
+- [x] AC-2.2, AC-2.3: one flag function; per-window flag; an item flags when any window flags.
+- [x] AC-1.5, AC-3.1, AC-4.1: the fit follows the candidates and choice order of AD-18 rule 2;
   AND fixes `t_H`, OR fits both.
-- [ ] AC-2.4: each fold fit leaves its own fold out.
-- [ ] AC-4.4: the pair count is in each fit result.
-- [ ] AC-2.7: T-1, T-2, T-3, T-9 and T-11 pass and fail under their mutants.
-- [ ] Each mutant fails at least one test; the review lists the test ids.
-- [ ] Full regression passes; both `.AGENTS.md` files describe the fit.
+- [x] AC-2.4: each fold fit leaves its own fold out.
+- [x] AC-4.4: the pair count is in each fit result.
+- [x] AC-2.7: T-1, T-2, T-3, T-9 and T-11 pass and fail under their mutants.
+- [x] Each mutant fails at least one test; the review lists the test ids.
+- [x] Full regression passes; both `.AGENTS.md` files describe the fit.
 
 ## Hand-back Evidence
 

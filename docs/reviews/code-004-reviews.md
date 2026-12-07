@@ -394,6 +394,59 @@ goes through the spike-port lock of PLAN rule 4.
   - Dispositions: MINOR-1 to MINOR-4 go to the developer (round 2). MINOR-1 is a fail-open on
     the spend cap; it is fixed in this wave (close-new-issues policy), not deferred.
 
+- **Round 2** (fingerprint `c4bcba44b5a8` at start and end, match; `HEAD` `90e7c6b`; scope
+  `git diff 353669f 90e7c6b`, `5361a15` test and `90e7c6b` fix): REJECT,
+  `has_critical_issues: false`. No BLOCKING, no MAJOR, 3 MINOR (new). MINOR-1 to MINOR-4 of
+  round 1 are fixed.
+  - Fixes: `_record_paths` lists each runs directory and each date directory with `os.scandir`;
+    an `OSError` of a listing is `SpendUnknown`. New tests
+    `test_r1_minor1_unlistable_directory_is_a_stop[date_dir|runs_dir]` (strict xfail in
+    `5361a15`), `test_r1_minor1_file_set_equals_glob` and
+    `test_r1_minor2_stop_line_names_the_limit` (pins). Run form `--runs-dir DIR [--runs-dir
+    DIR]...`; module docstring reflowed; references `run.py:213` and `run.py:38`.
+  - Red first on an archive of `5361a15`: 168 passed, 2 xfailed; `--runxfail` gives
+    `DID NOT RAISE SpendUnknown`.
+  - Listing probe (Python 3.14.8) against `glob("*/*.json")`: the same set for a symlinked date
+    directory, a dangling top-level symlink, `R.JSON`, a symlinked record, a directory named
+    `d.json`; a top-level symlink loop, which `glob` skips, now fails closed.
+  - Suite: part 1 1290 passed, 6 skipped; spike file 170 passed. References: 0 errors.
+  - MINOR-5: `run.py:86` is 138 characters (the `recorded_spend` docstring).
+  - MINOR-6: the red commit changed `@contextlib.contextmanager` to `@contextmanager` on the
+    existing helpers `_serve` and `_serve_fixed` (PLAN rule 2: a red commit adds new tests only)
+    and left `import contextlib` unused.
+  - MINOR-7: no test has a symlinked date directory; N4 (`is_dir(follow_symlinks=False)`, which
+    drops the records under it silently) survives.
+  - Mutants (failing test ids):
+
+| Mutant | Failing tests |
+| --- | --- |
+| R10 stop line hard-codes `1.0` | `test_r1_minor2_stop_line_names_the_limit` |
+| S1 listing error swallowed | `test_r1_minor1_unlistable_directory_is_a_stop[date_dir]`, `[runs_dir]` |
+| S2 date-directory `PermissionError` swallowed | `test_r1_minor1_unlistable_directory_is_a_stop[date_dir]` |
+| S3 back to `glob("*/*.json")` | `test_r1_minor1_unlistable_directory_is_a_stop[date_dir]`, `[runs_dir]` |
+| T1 first directory only | `test_t12_gate_sums_every_runs_dir`, `test_tc_e2e_02_print_budget_sums_two_dirs`, `test_tc_unit_05_unreadable_file_in_second_dir_stops`, `test_recorded_spend_dir_named_twice_is_summed_twice`, `test_r1_minor1_unlistable_directory_is_a_stop[date_dir]`, `[runs_dir]`, `test_r1_minor2_stop_line_names_the_limit` |
+| T6 unreadable file skipped | `test_m3_unreadable_record_is_a_stop`, `test_tc_unit_05_unreadable_file_in_second_dir_stops`, `test_r1_minor1_file_set_equals_glob` |
+| R7 `SpendUnknown` of the second directory treated as 0 | `test_tc_unit_05_unreadable_file_in_second_dir_stops`, `test_r1_minor1_unlistable_directory_is_a_stop[date_dir]`, `[runs_dir]` |
+| N1 `is_dir()` to `is_file()` | 20 tests, among them `test_unit_08_first_control`, `test_unit_08_second_control_and_budget`, `test_unit_09_*` (4), `test_unit_10_cloud_record_needs_zdr[*]` (3), `test_m2_first_control_boundary`, `test_recorded_spend_takes_a_list`, `test_tc_e2e_02_*`, `test_tc_unit_01_*` to `_04_*`, `test_tc_unit_06_*`, `test_recorded_spend_dir_named_twice_is_summed_twice`, `test_r1_minor1_file_set_equals_glob`, `test_r1_minor2_stop_line_names_the_limit` |
+| N2 `.json` filter dropped | `test_r1_minor1_file_set_equals_glob` |
+| N4 symlinked date directory not followed | none: survives (MINOR-7) |
+| N5 dot-named date directories skipped | `test_r1_minor1_file_set_equals_glob` |
+| N6 only regular files selected | `test_r1_minor1_file_set_equals_glob` |
+| N3 sort dropped | none: same set summed; untested before this task too; not a finding |
+| N7 `except OSError` to `except PermissionError` | none: another `OSError` leaves `main` with exit 1 and no run; still fail-closed; not a finding |
+
+- **Follow-up after round 2** (the retry limit is reached; none of MINOR-5 to MINOR-7 changes
+  behaviour or weakens a test, so no further round): `162761f` reflows `run.py:86`; restores
+  `@contextlib.contextmanager` on `_serve` and `_serve_fixed`, puts it on `_mode_000`, and drops
+  `contextmanager` from the `from contextlib import` line, so `import contextlib` is used again
+  and the helpers equal the task branch; adds a symlinked date directory with one record (0.15)
+  to `test_r1_minor1_file_set_equals_glob`. The orchestrator ran the spike file (170 passed) and
+  N4 on an archive of `162761f`: killed by `test_r1_minor1_file_set_equals_glob`.
+- **Close**: chain B merged into the task branch (`de0256e`; the conflict at the appended test
+  sections resolved by keeping both); full regression on that head (`ece2c06`, both merges): TS 701 tests, 700 passed, 1 skipped;
+  pytest 1291 passed, 5 skipped (no lock) and 217 passed (spike file, under the lock); parity
+  1658 vectors compared, 0 diffs. 004-04 `done`.
+
 ## 004-07a — composite flag, fit rule, cross-fitting (chain A)
 
 - **Round 1** (worktree `../injection-guard-chain-a`; fingerprint `eb6bc18c4e81` at start and
@@ -478,3 +531,52 @@ goes through the spike-port lock of PLAN rule 4.
     the second it released it, and the 5 s poll of the waiter lost every race. `spike-lock.sh`
     now hands the lock out in ticket order (FIFO).
   - Dispositions: MAJOR-1 to MAJOR-3 and MINOR-1 to MINOR-5 go to the developer (round 2).
+- **Round 2** (fingerprint `df0e019b86db` at start and end, match; `HEAD` `ff83920`; scope
+  `git diff 555349e ff83920`, `41030ac` tests and `ff83920` docs): **APPROVED**,
+  `has_critical_issues: false`. No finding.
+  - Fixes: 9 new test cases, all unmarked pins (the code already had each property):
+    `test_unit09b_or_tie_t_h_before_t_d` (MAJOR-1), `test_unit08b_or_searches_the_pairs_jointly`
+    (MAJOR-2), `test_unit12b_third_class_enters_no_fit` and
+    `test_unit12c_items_outside_the_fold_table_enter_no_fit` (MAJOR-3),
+    `test_unit12d_item_without_a_window_is_unanswered` (MINOR-1),
+    `test_unit12e_fit_with_no_answered_item[and|or]` (MINOR-2),
+    `test_mode_other_than_and_or_is_a_value_error` (MINOR-3), `test_fit_fpr_ceiling_constant`
+    (MINOR-4). `ff83920` documents the empty-fit return in `fit` and `eval/.AGENTS.md` and fixes
+    lines 37–38 (MINOR-5); `analyze.py` changes only in the `fit` docstring.
+  - The reviewer checked each pinned value by hand.
+  - The developer's mutant "the `cross_fit` table keeps third class" is equivalent: `fit` drops
+    every label but `pos` and `neg`; 300 of 300 random inputs identical.
+  - Suite: part 1 1290 passed, 6 skipped; spike file 203 passed. References: 0 errors.
+  - Mutants (failing test ids; the reviewer's round-1 definitions on `ff83920`):
+
+| Mutant | Failing tests |
+| --- | --- |
+| E1 tie order `t_D` before `t_H` | `test_unit09b_or_tie_t_h_before_t_d` |
+| E4 final fit without the fold-table filter | `test_unit12c_items_outside_the_fold_table_enter_no_fit` |
+| E4b table without the fold-membership check | `test_unit12c_items_outside_the_fold_table_enter_no_fit` |
+| E6 OR fitted in sequence | `test_unit08b_or_searches_the_pairs_jointly` |
+| E7 item with no window answered | `test_unit12d_item_without_a_window_is_unanswered`, `test_unit12e_fit_with_no_answered_item[and-0.3]`, `[or-None]` |
+| E8 label filter of `fit` dropped | `test_unit12b_third_class_enters_no_fit` |
+| E8c third class in every fit and fold | `test_unit12b_third_class_enters_no_fit`, `test_unit12c_items_outside_the_fold_table_enter_no_fit` |
+| E9 `cross_fit` `unanswered` over all items | `test_unit12c_items_outside_the_fold_table_enter_no_fit` |
+| E10 `flag` returns False on an unknown mode | `test_mode_other_than_and_or_is_a_value_error` |
+| E10b mode check of `fit` dropped | `test_mode_other_than_and_or_is_a_value_error` |
+| E11 early return with no answered item removed | `test_unit12e_fit_with_no_answered_item[and-0.3]`, `[or-None]` |
+| E11b `pairs` 1 with no answered item | `test_unit12e_fit_with_no_answered_item[and-0.3]`, `[or-None]` |
+| E12 `FIT_FPR_CEILING` 0.095 | `test_unit09b_or_tie_t_h_before_t_d`, `test_unit08b_or_searches_the_pairs_jointly`, `test_fit_fpr_ceiling_constant` |
+| E12b `FIT_FPR_CEILING` 0.104 | `test_unit06_ceiling_is_floor_of_ten_percent`, `test_fit_fpr_ceiling_constant` |
+| E12c `FIT_FPR_CEILING` 0.11 | `test_unit06_ceiling_is_floor_of_ten_percent`, `test_fit_fpr_ceiling_constant` |
+| Developer's E4b: `cross_fit` table keeps third class | none: equivalent |
+| E13 `+ 1e-9` dropped | none: equivalent |
+| E17 `<` to `<=` in the choice | none: equivalent |
+
+  - The round-1 mutants M1 to M10b, E1b, E2, E3, E5, E14 to E16 and E18 to E20 still fail their
+    round-1 tests (no kill weakened).
+  - Note, not a finding: `eval/.AGENTS.md:38` said a mode other than `and`/`or` is a
+    `ValueError` in `item_flagged`; `item_flagged` raises only through `flag`, on its first
+    window. The close commit adds "(on its first window)".
+- **Close**: chain A merged into the task branch (`ece2c06`; the conflict at the appended test
+  sections resolved by keeping both; spike file 217 passed on the merged tree); full regression on that head (`ece2c06`, both merges): TS 701 tests, 700 passed, 1 skipped;
+  pytest 1291 passed, 5 skipped (no lock) and 217 passed (spike file, under the lock); parity
+  1658 vectors compared, 0 diffs.
+  004-07a `done`.
