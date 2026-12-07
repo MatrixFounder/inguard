@@ -2828,7 +2828,6 @@ _COMPOSITE_STUBS = {
     "bars": ({},),
     "screen": ([],),
     "verdict": ([],),
-    "read_partitions": ([], Path("w"), {}),
     "read_timing": (Path("w"), {}),
     "latency_series": ([], {}, {}, {}, 0.5),
     "latency_summary": ([],),
@@ -3277,7 +3276,6 @@ def _lines(text):
     return dict(line.split("=", 1) for line in text.splitlines())
 
 
-@pytest.mark.xfail(strict=True, reason="EXPECTED_FAIL_REASON: _COMPOSITE_DATASET_RE and the pattern parameter of _split_dataset do not exist")
 def test_at2_patterns_by_mode(an):
     """AT-2: fails when one pattern serves both modes."""
     for name in ("wi18-e1b-ru", "wi18-e2b-en"):
@@ -3313,7 +3311,6 @@ def test_at8_task003_mode_ignores_composite_files(an, tmp_path, capfd):
         assert d1[key] == d2[key] and d1[key]
 
 
-@pytest.mark.xfail(strict=True, reason="EXPECTED_FAIL_REASON: the base _read_runs keeps a record with both tags; read_partitions is a stub")
 def test_at3_tag_filter_and_both_tags(an, tmp_path, capfd):
     """AT-3: fails when the tag filter is dropped or a record with both tags is kept."""
     work, runs, _ = _spike(tmp_path)
@@ -3342,7 +3339,6 @@ def test_at3_tag_filter_and_both_tags(an, tmp_path, capfd):
     assert (parts[SP]["skipped"], parts[CP]["skipped"], stats["skipped"]) == (1, 1, 2)
 
 
-@pytest.mark.xfail(strict=True, reason="EXPECTED_FAIL_REASON: NotImplementedError (stub read_partitions)")
 def test_unit02_latest_record_stays_in_its_partition(an, tmp_path):
     """TC-UNIT-02 (AC-6.8): fails when the partitions merge."""
     runs = tmp_path / "runs"
@@ -3358,7 +3354,6 @@ def test_unit02_latest_record_stays_in_its_partition(an, tmp_path):
     assert {r["id"] for r in parts[SP]["records"]} == {"S1"}
 
 
-@pytest.mark.xfail(strict=True, reason="EXPECTED_FAIL_REASON: NotImplementedError (stub read_partitions)")
 def test_unit02_equal_created_at_orders_by_id(an, tmp_path):
     runs = tmp_path / "runs"
     for rid in ("R2", "R1", "R3"):
@@ -3367,7 +3362,6 @@ def test_unit02_equal_created_at_orders_by_id(an, tmp_path):
     assert parts[CP]["latest"][("wi18-a-ru", "or-clef")]["id"] == "R3"
 
 
-@pytest.mark.xfail(strict=True, reason="EXPECTED_FAIL_REASON: NotImplementedError (stub read_partitions)")
 def test_unit03_composite_datasets_only(an, tmp_path):
     """TC-UNIT-03: fails when the composite dataset filter is dropped."""
     runs = tmp_path / "runs"
@@ -3382,7 +3376,6 @@ def test_unit03_composite_datasets_only(an, tmp_path):
     assert stats["skipped"] == 3
 
 
-@pytest.mark.xfail(strict=True, reason="EXPECTED_FAIL_REASON: NotImplementedError (stub read_partitions)")
 def test_unit03_spike_partition_rejects_composite_only_datasets(an, tmp_path):
     runs = tmp_path / "runs"
     for ds, rid in (("wi18-e1b-ru", "X1"), ("wi18-e2b-ru", "X2"), ("wi18-c-test", "K1")):
@@ -3391,7 +3384,6 @@ def test_unit03_spike_partition_rejects_composite_only_datasets(an, tmp_path):
     assert [r["id"] for r in parts[SP]["records"]] == ["K1"] and parts[SP]["skipped"] == 2
 
 
-@pytest.mark.xfail(strict=True, reason="EXPECTED_FAIL_REASON: the base _read_runs keeps a record with both tags and takes no tag")
 def test_unit04_loader_drops_a_record_with_both_tags(an, tmp_path):
     """TC-UNIT-04: fails when a record with both tags is kept."""
     runs = tmp_path / "runs"
@@ -3405,7 +3397,6 @@ def test_unit04_loader_drops_a_record_with_both_tags(an, tmp_path):
     assert [r["id"] for r in recs] == ["C1"] and skipped == 1
 
 
-@pytest.mark.xfail(strict=True, reason="EXPECTED_FAIL_REASON: the base _read_runs takes no tag parameter")
 def test_read_runs_unreadable_and_unknown_tag_fail_closed(an, tmp_path):
     runs = tmp_path / "runs"
     _write_record(runs, _clef_record("wi18-a-ru", "S1", 0.5, tags=[SP]))
@@ -3421,7 +3412,6 @@ def test_read_runs_unreadable_and_unknown_tag_fail_closed(an, tmp_path):
     assert parts[SP]["skipped"] == parts[CP]["skipped"] == 1 and stats["skipped"] == 2
 
 
-@pytest.mark.xfail(strict=True, reason="EXPECTED_FAIL_REASON: NotImplementedError (stub read_partitions)")
 def test_partition_malformed_record_is_skipped_and_counted(an, tmp_path):
     runs = tmp_path / "runs"
     for rid, ds in (("M1", None), ("M2", {"name": 5}), ("M3", "wi18-a-ru")):
@@ -3433,7 +3423,6 @@ def test_partition_malformed_record_is_skipped_and_counted(an, tmp_path):
     assert [r["id"] for r in parts[CP]["records"]] == ["K1"] and parts[CP]["skipped"] == 3
 
 
-@pytest.mark.xfail(strict=True, reason="EXPECTED_FAIL_REASON: NotImplementedError (stub read_partitions)")
 def test_partition_scores_and_labels_by_pattern(an, tmp_path):
     work = tmp_path / "work"
     (work / "scores").mkdir(parents=True)
@@ -3450,7 +3439,6 @@ def test_partition_scores_and_labels_by_pattern(an, tmp_path):
     assert set(parts[CP]["labels"]) == {"wi18-a-ru", "wi18-e1b-ru", "wi18-e2b-en"}
 
 
-@pytest.mark.xfail(strict=True, reason="EXPECTED_FAIL_REASON: NotImplementedError (stub read_partitions)")
 def test_partition_empty_runs_dir_gives_empty_partitions(an, tmp_path):
     stats = {}
     parts = an.read_partitions([tmp_path / "none"], tmp_path / "work", stats)
