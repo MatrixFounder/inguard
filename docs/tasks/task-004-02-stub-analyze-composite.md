@@ -157,7 +157,9 @@ TC-STUB-04, TC-STUB-05 and TC-STUB-06 stay.
    - `--folds-out F --folds G --work-dir W`;
    - `--composite --work-dir W --runs-dir R --out O` (no `--folds`);
    - `--composite --folds F --work-dir W --out O` (no `--runs-dir`);
-   - `--composite --folds F --work-dir W --runs-dir R` (no `--out`).
+   - `--composite --folds F --work-dir W --runs-dir R` (no `--out`);
+   - `--composite --folds G --folds-out F --work-dir W --runs-dir R --out O` (a complete call
+     plus `--folds-out`; added by code review round 1, MAJOR-1: only rule 2 rejects it).
    - Fails when one rule is dropped.
 2. **TC-STUB-02 (valid call):** `--composite --folds F --work-dir W --runs-dir R --out O` on
    empty `tmp_path` directories → exit 3, the one line `error=NotImplementedError`, no `O`
@@ -182,13 +184,13 @@ TC-STUB-04, TC-STUB-05 and TC-STUB-06 stay.
 
 ## Acceptance Criteria
 
-- [ ] The AD-18 exit-2 rules hold: TC-STUB-01 passes.
-- [ ] A valid composite call exits 3 with `error=NotImplementedError` (TC-STUB-02).
-- [ ] AC-2.5, stub part: `analyze.py` keeps `script_main(main, always_d=True)` and the standard
+- [x] The AD-18 exit-2 rules hold: TC-STUB-01 passes.
+- [x] A valid composite call exits 3 with `error=NotImplementedError` (TC-STUB-02).
+- [x] AC-2.5, stub part: `analyze.py` keeps `script_main(main, always_d=True)` and the standard
   library only.
-- [ ] AC-1.6, contract part: the docstring of `variants` states its stop above `MAX_VARIANTS`.
-- [ ] AC-1.1 order: this task's first commit is a descendant of the AC-1.1 commit.
-- [ ] Full regression passes; both `.AGENTS.md` files describe the stubs.
+- [x] AC-1.6, contract part: the docstring of `variants` states its stop above `MAX_VARIANTS`.
+- [x] AC-1.1 order: this task's first commit is a descendant of the AC-1.1 commit.
+- [x] Full regression passes; both `.AGENTS.md` files describe the stubs.
 
 ## Hand-back Evidence
 

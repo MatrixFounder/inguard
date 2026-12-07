@@ -173,6 +173,47 @@ goes through the spike-port lock of PLAN rule 4.
     orchestrator adds the seventh case to the TC-STUB-01 list of the 004-02 task file in the
     close commit.
 
+- **Round 2** (fingerprint `be9d775a7aa8` at start and end, match; `HEAD` `f2103af`; scope
+  `git diff c2b4713 f2103af`): **APPROVED**, `has_critical_issues: false`. No finding.
+  - Fixes: `88b2e39` (test: the seventh case of `test_composite_stub_01_exit_2_matrix`,
+    `--composite --folds G --folds-out F --work-dir W --runs-dir R --out O`, an unmarked pin) and
+    `f2103af` (the 9 rule citations; `eval/.AGENTS.md` `variants` wording; the blank line; the
+    reference repair `analyze.py:137` → 140 twice, `analyze.py:283` → 286).
+  - All 26 stub citations checked against AD-18. `FitItem` cites rules 1 to 4, `MAX_VARIANTS`
+    the definitions.
+  - M2a and M2b are equivalent. The reviewer probed all 32 subsets of `--composite`, `--folds`,
+    `--folds-out`, `--runs-dir`, `--out` with the directories missing and present: 64 argument
+    sets, through the script entry and in process. Each clause of rule 2 is redundant alone
+    (rule 3, rule 1); M2, which drops both, is killed by case 7.
+  - `check_positional_refs.py --all docs`: 0 errors.
+  - Suite: part 1 1290 passed, 6 skipped; spike file 179 passed.
+  - Mutants (failing test ids):
+
+| Mutant | Failing tests |
+| --- | --- |
+| M1 rule 1 dropped | `test_composite_stub_01_exit_2_matrix` (case 1) |
+| M2 rule 2 dropped | `test_composite_stub_01_exit_2_matrix` (case 7) |
+| M2a rule 2 without its `--composite` clause | none: equivalent (64-set probe) |
+| M2b rule 2 without its `--folds` clause | none: equivalent |
+| M3 rule 3 dropped | `test_composite_stub_01_exit_2_matrix` (case 4) |
+| M3a missing `--folds` accepted | `test_composite_stub_01_exit_2_matrix` (case 4) |
+| M3b missing `--runs-dir` accepted | `test_composite_stub_01_exit_2_matrix` (case 5) |
+| M3c missing `--out` accepted | `test_composite_stub_01_exit_2_matrix` (case 6) |
+| M5 composite block above rule 2 | `test_composite_stub_01_exit_2_matrix` (case 7) |
+| M12 `--composite` never true | `test_composite_stub_01_exit_2_matrix`, `test_composite_stub_02_valid_call_exits_3` |
+
+  - Environment note: the first M2b run failed at the teardown of `test_unit_05_source_c_valid`
+    (tripwire hits on 8790, 8792, 8093 at 00:25–00:26 while the reviewer held the lock). The
+    cause was the orchestrator's port probe by loopback connect, run outside the lock before the
+    regression of the chain B merge. The re-run passed (179). Port checks run only inside
+    `spike-lock.sh` from now on.
+- **Close**: chain A merged into the task branch (`96f8b4d`); conflicts in `_spike.py`
+  (`COUNT_NAMES`) and `test_decision_spike.py` (`LINE_RE`, the appended sections) resolved by
+  keeping both sides; full regression on that head: TS 701 tests, 700 passed, 1 skipped; pytest 1291 passed,
+  5 skipped (no lock) and 186 passed (spike file, under the lock); parity 1658 vectors
+  compared, 0 diffs. The seventh case is added to
+  the TC-STUB-01 list of the task file. 004-02 `done`.
+
 ## 004-03 — stubs of `timing.py`, source `f`, spend sum over a list (chain B)
 
 - **Round 1** (worktree `../injection-guard-chain-b`; fingerprint `96a0cd400c8a` at start and

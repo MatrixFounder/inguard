@@ -387,7 +387,7 @@ R-01 to R-08; X checks R-09 and R-10 with the Release Gate.
 
 ### Stage 2: Stubs
 
-- [ ] [R-02] **Task 004-02** — Composite mode stubs: `--composite`, `--folds`, exit-2 rules,
+- [x] [R-02] **Task 004-02** — Composite mode stubs: `--composite`, `--folds`, exit-2 rules,
   `MAX_VARIANTS`, full function signatures (`[STUB CREATION]`)
   - Use Cases: UC-2
   - Description File: [004-02](tasks/task-004-02-stub-analyze-composite.md)
@@ -540,7 +540,7 @@ release: the version stays `0.3.0` (OQ-9).
     {"id": "004-01", "title": "Criterion, fold table", "stage": "Stage 1 Criterion",
      "est": 4, "deps": [], "status": "done"},
     {"id": "004-02", "title": "Stub composite mode", "stage": "Stage 2 Stubs",
-     "est": 3, "deps": ["004-01"], "status": "in-progress"},
+     "est": 3, "deps": ["004-01"], "status": "done"},
     {"id": "004-03", "title": "Stub timing, f, spend", "stage": "Stage 2 Stubs",
      "est": 3, "deps": ["004-01"], "status": "done"},
     {"id": "004-04", "title": "Spend cap 0.60, tag", "stage": "Stage 3 Logic",
@@ -550,7 +550,7 @@ release: the version stays `0.3.0` (OQ-9).
     {"id": "004-06", "title": "Tag partition, pattern", "stage": "Stage 3 Logic",
      "est": 3, "deps": ["004-02"], "status": "not-started"},
     {"id": "004-07a", "title": "Flag, fit, cross-fit", "stage": "Stage 3 Logic",
-     "est": 3, "deps": ["004-02"], "status": "not-started"},
+     "est": 3, "deps": ["004-02"], "status": "in-progress"},
     {"id": "004-07b", "title": "OOF, origin, stage rates", "stage": "Stage 3 Logic",
      "est": 3, "deps": ["004-07a"], "status": "not-started"},
     {"id": "004-08", "title": "Variants, bars, verdict", "stage": "Stage 3 Logic",
@@ -597,13 +597,13 @@ gantt
   section Stage 1 Criterion
     004-01 Criterion, fold table:done, crit, t004x01, 0, 4ms
   section Stage 2 Stubs
-    004-02 Stub composite mode:active, crit, t004x02, 4, 3ms
+    004-02 Stub composite mode:done, crit, t004x02, 4, 3ms
     004-03 Stub timing, f, spend:done, t004x03, 4, 3ms
   section Stage 3 Logic
     004-04 Spend cap 0.60, tag:active, t004x04, 7, 3ms
     004-05 Export source f:t004x05, 7, 3ms
     004-06 Tag partition, pattern:t004x06, 7, 3ms
-    004-07a Flag, fit, cross-fit:crit, t004x07a, 7, 3ms
+    004-07a Flag, fit, cross-fit:active, crit, t004x07a, 7, 3ms
     004-09 Timing script:t004x09, 7, 3ms
     004-07b OOF, origin, stage rates:crit, t004x07b, 10, 3ms
     004-11a Fold check, anchors:t004x11a, 10, 2ms
@@ -625,12 +625,13 @@ Legend: green fill — done · amber fill — in progress · white fill — not 
 
 Ready to start — every dependency done:
 
-- **004-02** Stub composite mode — 3 h, critical path, in progress
+- **004-07a** Flag, fit, cross-fit — 3 h, critical path, in progress
+- **004-06** Tag partition, pattern — 3 h, slack 6 h
 - **004-05** Export source f — 3 h, slack 10 h
 - **004-04** Spend cap 0.60, tag — 3 h, slack 14 h, in progress
 - **004-09** Timing script — 3 h, slack 14 h
 
-Critical path — 46 h by estimates, 1 of 14 tasks done, 42 h remaining: 004-01 → 004-02 → 004-07a → 004-07b → 004-08 → 004-10 → 004-11b → 004-12 → 004-13 → 004-14 → 004-15 → 004-16 → 004-17 → 004-18.
+Critical path — 46 h by estimates, 2 of 14 tasks done, 39 h remaining: 004-01 → 004-02 → 004-07a → 004-07b → 004-08 → 004-10 → 004-11b → 004-12 → 004-13 → 004-14 → 004-15 → 004-16 → 004-17 → 004-18.
 
 <!-- generated:plan-gantt-end -->
 
