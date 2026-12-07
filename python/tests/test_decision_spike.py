@@ -3445,3 +3445,30 @@ def test_partition_empty_runs_dir_gives_empty_partitions(an, tmp_path):
     assert set(parts) == {SP, CP}
     assert all(p["records"] == [] and p["latest"] == {} and p["scores"] == {} for p in parts.values())
     assert stats.get("skipped", 0) == 0
+
+
+def test_read_runs_record_without_a_tag_list_is_in_no_partition(an, tmp_path):
+    """A record with no `tags`, a string `tags` or a null `tags` is foreign: no partition keeps it."""
+    runs = tmp_path / "runs"
+    for rid, tags in (("N1", None), ("N2", SP), ("N3", CP), ("N4", {SP: 1}), ("N5", [])):
+        rec = _clef_record("wi18-a-ru", rid, 0.5, tags=[SP])
+        if tags is None:
+            del rec["tags"]
+        else:
+            rec["tags"] = tags
+        _write_record(runs, rec)
+    for tag in (SP, CP):
+        assert an._read_runs([runs], tag) == ([], 0)
+    parts = an.read_partitions([runs], tmp_path / "work", {})
+    assert parts[SP]["records"] == [] and parts[CP]["records"] == []
+
+
+def test_collect_takes_the_pattern_as_a_parameter(an):
+    rec = _clef_record("wi18-e1b-ru", "C1", 0.5, tags=[CP])
+    stats = {}
+    _snaps, _eng, meta, n = an._collect([rec], stats)
+    assert (meta, n, stats["skipped"]) == ({}, 0, 1)
+    stats = {}
+    snaps, _eng, meta, n = an._collect([rec], stats, an._COMPOSITE_DATASET_RE)
+    assert list(meta) == ["wi18-e1b-ru"] and n == 1 and stats.get("skipped", 0) == 0
+    assert list(snaps) == [("or-clef", "model-c-2026")]
