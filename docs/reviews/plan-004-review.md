@@ -244,9 +244,9 @@ APPROVED WITH COMMENTS. `{"review_file": "docs/reviews/plan-004-review.md",
 
 - The planner fixed MINOR-1 to MINOR-6: PLAN rule 3 stub-test retirement (`PLAN.md:86-102`) and
   the green-commit lines of each task; the four record values over every `wi18-composite` record
-  (`PLAN.md:282-286`, `task-004-11b`); the `env.sh` rebuild rule (`PLAN.md:223-232`) and the
+  (`PLAN.md:448-452`, `task-004-11b`); the `env.sh` rebuild rule (`PLAN.md:223-232`) and the
   unset-or-empty check of `task-004-14` step 1 and `task-004-15` step 1; the AC-8.1 base
-  (`PLAN.md:299-301`, `task-004-13` step 7, `task-004-18` D-4); AT-1 of `task-004-05`; the `ls`
+  (`PLAN.md:463-465`, `task-004-13` step 7, `task-004-18` D-4); AT-1 of `task-004-05`; the `ls`
   expectation of `task-004-12` and `task-004-15` step 3. The orchestrator read the changed lines.
 - Checks on the final tree: register scan `0 warn / 45 info — advisory, exit 0`, 9 detectors
   `live`; resolver `OK: 15 of 15 reference(s) in 21 document(s) resolve against the working

@@ -80,7 +80,8 @@
 - Source key `f`: `_emit_dataset` writes to `lay["windows"] / source_key[0]` (`export.py:345`), so
   `e1b` lands in `windows/e/`.
 - `run.py` spend sum: one `--runs-dir` (`run.py:217`), `recorded_spend` one path (`run.py:56-78`),
-  gate `run.py:183-184`, `--print-budget` `:248`.
+  `--print-budget` at line 248, and the gate:
+  `eval/decision-spike/run.py:183` `spend = recorded_spend(args.runs_dir) + args.unrecorded_usd`.
 - Record partition: `_read_runs` filters on `SPIKE_TAG` (`analyze.py:382`); `_collect` keeps the
   latest record per (dataset, engine) by (`created_at`, `id`) (`analyze.py:455-482`).
 - Tie rule: `recall_at_fpr` keeps the lowest threshold among equal recalls whatever the
@@ -191,7 +192,7 @@ None.
     the edit corrects a stale row (TASK 003 D-20 Clef engines). Keep it with the reason recorded, or
     revert.
 16. **Optional: the rule 2 referent is not machine-readable**: write
-    `` `eval/decision-spike/analyze.py:105` `a tie keeps the lowest threshold` `` so the resolver
+    `` `eval/decision-spike/analyze.py:137` `a tie keeps the lowest threshold` `` so the resolver
     checks it.
 
 ### Final Recommendation

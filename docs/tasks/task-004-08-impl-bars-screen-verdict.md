@@ -58,7 +58,7 @@ PLAN rule 8 applies in full:
 - Rate bars reuse `_rate_bar` and `_vs_horizon`. `near` is a miss smaller than the half-width
   of the Wilson interval of the rate judged. K4, K5a and K5b carry no interval and no near miss.
 - The (d) bar of a cloud engine is absent, not unmeasured, as
-  `eval/decision-spike/analyze.py:251` `if g.get("fpr_d_window") is not None` does. An unmeasured
+  `eval/decision-spike/analyze.py:283` `if g.get("fpr_d_window") is not None` does. An unmeasured
   bar is no pass.
 - `screen(variants)`: an engine passes when one of its variants meets every K1 and K2 sub-bar
   that exists for it, or misses one sub-bar only, by less than its half-width (AC-1.8).
