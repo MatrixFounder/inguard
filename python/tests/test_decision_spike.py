@@ -2666,7 +2666,6 @@ def test_fold_mode_e2e_03_missing_label_file(tmp_path):
     assert not out.exists()
 
 
-@pytest.mark.xfail(strict=True, reason="EXPECTED_FAIL_REASON: a row label outside pos/neg/third is dropped, not rejected")
 def test_fold_mode_e2e_04_unknown_label(tmp_path):
     work, out = tmp_path / "work", tmp_path / "folds.json"
     _write_fold_labels(work, extra=False)

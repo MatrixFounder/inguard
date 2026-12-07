@@ -781,12 +781,16 @@ def _fold_main(args: argparse.Namespace) -> int:
     """Fold-table mode: read `wi18-a-*` and `wi18-b-*` label files, write `--folds-out`, print counts."""
     labels = _spike.layout(args.work_dir)["labels"]
     rows: list[dict] = []
+    opened = 0
     for source in FOLD_SOURCES:
         for lang in FOLD_LANGS:
             with open(labels / f"wi18-{source}-{lang}.jsonl", encoding="utf-8") as fh:  # OSError: exit 1, no write
+                opened += 1
                 for line in fh:
                     if line.strip():
                         row = json.loads(line)
+                        if row["label"] not in LABELS:
+                            raise ValueError("a row label is not pos, neg or third")  # exit 1, no write
                         rows.append({"id": row["id"], "label": row["label"], "lang": row["lang"]})
     doc = fold_table(rows)
     text = json.dumps(doc, indent=1, ensure_ascii=True) + "\n"
@@ -795,11 +799,11 @@ def _fold_main(args: argparse.Namespace) -> int:
         fh.write(text)
     items = doc["items"]
     printer = _spike.DPrint()
-    printer.count("files", len(FOLD_SOURCES) * len(FOLD_LANGS))
+    printer.count("files", opened)
     printer.count("items", len(items))
     printer.count("positives", sum(1 for i in items if i["label"] == "pos"))
     printer.count("negatives", sum(1 for i in items if i["label"] == "neg"))
-    printer.count("third_class", len(rows) - len(items))
+    printer.count("third_class", sum(1 for r in rows if r["label"] == "third"))
     return 0
 
 
