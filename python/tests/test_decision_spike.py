@@ -28,7 +28,7 @@ SCRIPTS = ("export", "horizon", "run", "analyze", "timing")
 MARKER = "ZQX-D-MARKER"
 LINE_RE = re.compile(
     r"^(?:"
-    r"(?:txt_files|items|windows|files|rows|positives|negatives|third_class|records|scored|skipped|runs|calls|timed)=[0-9]+"
+    r"(?:txt_files|items|windows|files|rows|positives|negatives|third_class|records|scored|skipped|runs|calls|timed|variants)=[0-9]+"
     r"|(?:dataset_sha256|scores_sha256|timing_sha256)=(?:[0-9a-f]{64}|invalid)"
     r"|(?:http_status|run_status|sidecar_status|playground_status)=[1-5][0-9]{2}"
     r"|engine=(?:invalid|[a-z0-9][a-z0-9._-]{0,63}:[a-z0-9][a-z0-9._-]{0,63})"
@@ -2814,3 +2814,85 @@ def test_stub_01_export_source_f_needs_playground_dir_message(tmp_path):
     r = _run("export", ["data", "--source", "f", "--work-dir", tmp_path, "--sidecar-url", "http://127.0.0.1:8093"], tmp_path)
     assert r.returncode == 2
     assert "every source but d" in r.stderr
+
+
+# --- Task 004-02: composite mode stubs (AD-18; retire per PLAN rule 3) -------------------------------
+
+_COMPOSITE_STUBS = {
+    "flag": (0.5, 0.5, 0.5, 0.5, "and"),
+    "item_flagged": ([(0.5, 0.5)], 0.5, 0.5, "and"),
+    "fit": ([], "and", 0.5),
+    "cross_fit": ([], {}, "and", 0.5),
+    "oof_rates": ([], {}, {}, "and"),
+    "insample_rates": ([], {}, "and"),
+    "origin_rates": ([], [], {}, {}, "and"),
+    "stage_shares": ([], {}, {}),
+    "variants": (["e1"],),
+    "bars": ({},),
+    "screen": ([],),
+    "verdict": ([],),
+    "read_partitions": ([], Path("w"), {}),
+    "read_timing": (Path("w"), {}),
+    "latency_series": ([], {}, {}, {}, 0.5),
+    "latency_summary": ([],),
+    "share_and_cost": ({}, 0.5, "and", []),
+    "horizon_shares": ({}, 0.5),
+    "check_r06_datasets": ([], []),
+    "snapshot_names": ([],),
+    "is_dated": ("x",),
+    "drift": ({}, {}, 0.5),
+    "check_folds": (Path("f"), {}),
+    "check_anchors": ({}, 0.5),
+    "build_composite": ({}, {}, 0.5, [], {}),
+    "composite_main": (None,),
+}
+
+
+@pytest.mark.parametrize("name", sorted(_COMPOSITE_STUBS))
+def test_composite_stub_03_raises_not_implemented(an, name):
+    with pytest.raises(NotImplementedError):
+        getattr(an, name)(*_COMPOSITE_STUBS[name])
+
+
+def test_composite_stub_01_exit_2_matrix(tmp_path):
+    w, r, o, f, g = (tmp_path / n for n in ("w", "r", "o.json", "f.json", "g.json"))
+    cases = [
+        ["--folds", f, "--work-dir", w, "--runs-dir", r, "--out", o],
+        ["--composite", "--folds-out", f, "--work-dir", w],
+        ["--folds-out", f, "--folds", g, "--work-dir", w],
+        ["--composite", "--work-dir", w, "--runs-dir", r, "--out", o],
+        ["--composite", "--folds", f, "--work-dir", w, "--out", o],
+        ["--composite", "--folds", f, "--work-dir", w, "--runs-dir", r],
+        ["--composite", "--folds", g, "--folds-out", f, "--work-dir", w, "--runs-dir", r, "--out", o],
+    ]
+    for args in cases:
+        res = _run("analyze", args, tmp_path)
+        assert (res.returncode, res.stdout.splitlines(), res.stderr) == (2, ["error=UsageError"], ""), args
+    assert not o.exists() and not f.exists()
+
+
+def test_composite_stub_02_valid_call_exits_3(tmp_path):
+    w, r, f = tmp_path / "w", tmp_path / "r", tmp_path / "f.json"
+    w.mkdir()
+    r.mkdir()
+    f.mkdir()
+    o = tmp_path / "o.json"
+    res = _run("analyze", ["--composite", "--folds", f, "--work-dir", w, "--runs-dir", r, "--out", o], tmp_path)
+    assert (res.returncode, res.stdout.splitlines(), res.stderr) == (3, ["error=NotImplementedError"], "")
+    assert not o.exists()
+
+
+def test_composite_stub_05_variants_count_name(spike):
+    assert "variants" in spike.COUNT_NAMES
+    buf = io.StringIO()
+    with redirect_stdout(buf):
+        spike.DPrint().count("variants", 10)
+    assert buf.getvalue().splitlines() == ["variants=10"]
+    assert LINE_RE.match("variants=10")
+    assert not LINE_RE.match("variants=x")
+
+
+def test_composite_stub_06_constants_and_fititem(an):
+    assert an.MAX_VARIANTS == 10
+    assert an.FitItem._fields == ("id", "label", "windows", "origin")
+    assert an.FitItem("a-ru-1", "pos", ()).origin is None

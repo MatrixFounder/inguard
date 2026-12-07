@@ -4,7 +4,8 @@ AD-15, AC-6.9, AC-6.10, AC-6.13. Every run is a (d) run: `script_main(main, alwa
 
 Two modes (AD-18, Task 004-01). TASK 003 mode: `--runs-dir` (repeatable) and `--out` write the spike
 JSON. Fold-table mode: `--folds-out FILE` writes the five-fold table of `fold_table` from the label
-files of (a) and (b); `--runs-dir` or `--out` beside it exits 2. Both modes print counts only.
+files of (a) and (b); `--runs-dir` or `--out` beside it exits 2. Composite mode (`--composite --folds FILE
+--runs-dir R --out FILE`, Task 004-02): stubs, exit 3 until Tasks 004-06 to 004-11b. All modes print counts only.
 """
 
 from __future__ import annotations
@@ -33,6 +34,8 @@ def _parser() -> argparse.ArgumentParser:
     p.add_argument("--runs-dir", action="append", type=Path)
     p.add_argument("--out", type=Path)
     p.add_argument("--folds-out", type=Path)
+    p.add_argument("--folds", type=Path)
+    p.add_argument("--composite", action="store_true")
     return p
 
 
@@ -807,13 +810,184 @@ def _fold_main(args: argparse.Namespace) -> int:
     return 0
 
 
+# --- Task 004-02: composite mode stubs (AD-18); Tasks 004-06 to 004-11b implement them ------------------
+
+MAX_VARIANTS = 10  # AD-18 definitions, AC-1.6: the most (engine, mode) variants one run may report
+
+
+class FitItem(NamedTuple):
+    """One item of the fit (AD-18 rules 1 to 4). `windows` holds (Horizon score, engine score) per window,
+    `None` when absent. `origin` is the (a) or (b) item of an (e) item. The language is the id part
+    (`a-ru-3` is `ru`)."""
+
+    id: str
+    label: str
+    windows: tuple[tuple[float | None, float | None], ...]
+    origin: str | None = None
+
+
+def flag(h: float, s: float, t_h: float, t_d: float, mode: str) -> bool:
+    """One window is flagged by the composite rule `mode` (`and` or `or`) at (t_h, t_d). AD-18 rule 4."""
+    raise NotImplementedError
+
+
+def item_flagged(windows: Sequence[tuple[float, float]], t_h: float, t_d: float, mode: str) -> bool:
+    """An item is flagged when one of its windows is flagged. AD-18 rule 4."""
+    raise NotImplementedError
+
+
+def fit(items: Sequence[FitItem], mode: str, t_h_and: float) -> dict:
+    """Fit the thresholds on `items`. Returns `t_h`, `t_d`, `tp`, `fp`, `n_pos`, `n_neg`, `pairs`,
+    `unanswered`. AD-18 rules 2 to 4."""
+    raise NotImplementedError
+
+
+def cross_fit(items: Sequence[FitItem], folds: Mapping[str, int], mode: str, t_h_and: float) -> dict:
+    """Five-fold cross-fit. Returns `folds` (the five fits by fold number), `final`, `unanswered`.
+    AD-18 rule 3."""
+    raise NotImplementedError
+
+
+def oof_rates(items: Sequence[FitItem], folds: Mapping[str, int], fits: Mapping, mode: str) -> dict:
+    """Out-of-fold rates of the fold fits. AD-18 rule 3."""
+    raise NotImplementedError
+
+
+def insample_rates(items: Sequence[FitItem], final: Mapping, mode: str) -> dict:
+    """In-sample rates of the final fit. AD-18 rule 3."""
+    raise NotImplementedError
+
+
+def origin_rates(
+    e_items: Sequence[FitItem], ab_items: Sequence[FitItem], folds: Mapping[str, int], fits: Mapping, mode: str
+) -> dict:
+    """Rates of the (e) items by the fold of their origin (a) or (b) item. AD-18 rule 3."""
+    raise NotImplementedError
+
+
+def stage_shares(items: Sequence[FitItem], folds: Mapping[str, int], fits: Mapping) -> dict:
+    """Shares of the stages (Horizon, engine) in the flags. AD-18 rule 4."""
+    raise NotImplementedError
+
+
+def variants(engine_ids: Sequence[str]) -> list[tuple[str, str]]:
+    """The pairs `(engine, mode)`, AND before OR per engine, in the order of `engine_ids`. AD-18 definitions.
+
+    Stop: when the count exceeds `MAX_VARIANTS`, it raises `ValueError` and returns nothing (AC-1.6).
+    Task 004-11b maps the stop to exit 1.
+    """
+    raise NotImplementedError
+
+
+def bars(variant: Mapping) -> dict:
+    """The bars of one variant. AD-18 rule 10."""
+    raise NotImplementedError
+
+
+def screen(variants: Sequence[Mapping]) -> dict:
+    """The screen over the variants. AD-18 rule 10."""
+    raise NotImplementedError
+
+
+def verdict(variants: Sequence[Mapping]) -> dict:
+    """The verdict over the variants. AD-18 rule 10."""
+    raise NotImplementedError
+
+
+def read_partitions(runs_dirs: Sequence[Path], work_dir: Path, stats: dict) -> dict:
+    """Read the run records into partitions. AD-18 rule 5."""
+    raise NotImplementedError
+
+
+def read_timing(work_dir: Path, stats: dict) -> dict[str, float | None]:
+    """Read the per-window timing (ms). AD-18 rule 8."""
+    raise NotImplementedError
+
+
+def latency_series(
+    window_ids: Sequence[str],
+    h_ms: Mapping[str, float | None],
+    d_ms: Mapping[str, float | None],
+    h_score: Mapping[str, float],
+    t_h_and: float,
+) -> dict:
+    """Latency series per window. Returns the lists `and`, `or_seq`, `or_par`. AD-18 rule 8."""
+    raise NotImplementedError
+
+
+def latency_summary(series: Sequence[float]) -> dict:
+    """Summary of one latency series. AD-18 rule 8."""
+    raise NotImplementedError
+
+
+def share_and_cost(h_score: Mapping[str, float], t_h_and: float, mode: str, costs: Sequence[float]) -> dict:
+    """Share of windows reaching the engine, and the cost. AD-18 rule 8."""
+    raise NotImplementedError
+
+
+def horizon_shares(scores_by_source: Mapping[str, Sequence[float]], t_h_and: float) -> dict:
+    """Horizon flag shares per source at `t_h_and`. AD-18 rule 8."""
+    raise NotImplementedError
+
+
+def check_r06_datasets(t003_records: Sequence[Mapping], r06_records: Sequence[Mapping]) -> dict[str, bool]:
+    """Compare the datasets of the TASK 003 and R-06 records. AD-18 rule 7."""
+    raise NotImplementedError
+
+
+def snapshot_names(records: Sequence[Mapping]) -> dict[str, list[str]]:
+    """Snapshot names of the records by engine. AD-18 rule 9."""
+    raise NotImplementedError
+
+
+def is_dated(name: str) -> bool:
+    """Whether a snapshot name carries a date. AD-18 rule 9."""
+    raise NotImplementedError
+
+
+def drift(t003: Mapping[str, float | None], r06: Mapping[str, float | None], t_d: float) -> dict:
+    """Drift between the TASK 003 and R-06 scores. AD-18 rule 9."""
+    raise NotImplementedError
+
+
+def check_folds(folds_path: Path, labels: Mapping) -> dict[str, int] | None:
+    """The id-to-fold map of the fold file, or `None` on a difference from `labels`. AD-18 rule 1."""
+    raise NotImplementedError
+
+
+def check_anchors(parts: Mapping, t_h_and: float) -> list[dict]:
+    """Anchor checks of the partitions against the TASK 003 numbers. AD-18 rule 12."""
+    raise NotImplementedError
+
+
+def build_composite(
+    parts: Mapping, folds: Mapping[str, int], t_h_and: float, anchors: Sequence[Mapping], stats: dict
+) -> dict:
+    """The composite report document. AD-18 rule 12."""
+    raise NotImplementedError
+
+
+def composite_main(args: argparse.Namespace) -> int:
+    """Composite mode of `main`: `--composite --folds FILE --runs-dir R --out FILE`. AD-18 rule 12."""
+    raise NotImplementedError
+
+
 def main(argv: list[str] | None = None) -> int:
     """TASK 003 mode: write the spike JSON to `--out`. Fold-table mode: write `--folds-out`.
+    Composite mode (`--composite`): `composite_main`.
 
     Prints counts only (the (d) print rule). A wrong flag mix exits 2 through `p.error`.
     """
     p = _parser()
     args = p.parse_args(sys.argv[1:] if argv is None else argv)
+    if args.folds is not None and not args.composite:
+        p.error("--folds needs --composite")
+    if args.folds_out is not None and (args.composite or args.folds is not None):
+        p.error("--folds-out takes no --composite and no --folds")
+    if args.composite:
+        if args.folds is None or not args.runs_dir or args.out is None:
+            p.error("--composite needs --folds, --runs-dir and --out")
+        return composite_main(args)
     if args.folds_out is not None:
         if args.runs_dir is not None or args.out is not None:
             p.error("--folds-out takes no --runs-dir and no --out")
