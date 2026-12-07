@@ -1,6 +1,10 @@
 """Spike analysis: metrics, thresholds and the D-15 criterion (Task 003-06). Standard library only.
 
 AD-15, AC-6.9, AC-6.10, AC-6.13. Every run is a (d) run: `script_main(main, always_d=True)`.
+
+Two modes (AD-18, Task 004-01). TASK 003 mode: `--runs-dir` (repeatable) and `--out` write the spike
+JSON. Fold-table mode: `--folds-out FILE` writes the five-fold table of `fold_table` from the label
+files of (a) and (b); `--runs-dir` or `--out` beside it exits 2. Both modes print counts only.
 """
 
 from __future__ import annotations
@@ -9,11 +13,12 @@ import argparse
 import bisect
 import json
 import math
+import random
 import re
 import statistics
 import subprocess
 import sys
-from collections.abc import Mapping, Sequence
+from collections.abc import Iterable, Mapping, Sequence
 from pathlib import Path
 from typing import NamedTuple
 
@@ -25,12 +30,39 @@ import _spike  # noqa: E402
 def _parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(prog="analyze.py", allow_abbrev=False)
     p.add_argument("--work-dir", type=Path, default=_spike.default_work_dir())
-    p.add_argument("--runs-dir", required=True, action="append", type=Path)
-    p.add_argument("--out", required=True, type=Path)
+    p.add_argument("--runs-dir", action="append", type=Path)
+    p.add_argument("--out", type=Path)
+    p.add_argument("--folds-out", type=Path)
     return p
 
 
 _EPS = 1e-9
+
+FOLD_SEED = 20261207
+FOLD_COUNT = 5
+FOLD_SCHEMA = "wi18-composite-folds/1"
+FOLD_SOURCES = ("a", "b")
+FOLD_LANGS = ("ru", "en")
+
+
+def fold_table(rows: Iterable[Mapping]) -> dict:
+    """The five-fold table of AD-18 rule 1 from label rows `{id, label, lang}` of (a) and (b).
+
+    Third-class rows are left out. Strata: RU negative, RU positive, EN negative, EN positive. Inside a
+    stratum ids sort by source, part, counter (a number); one `Random(FOLD_SEED)` shuffles each stratum in
+    turn; a running position k over all strata gives fold = k mod FOLD_COUNT.
+    """
+    kept = [r for r in rows if r["label"] in ("pos", "neg")]
+    rng = random.Random(FOLD_SEED)
+    items: list[dict] = []
+    for lang in ("ru", "en"):
+        for label in ("neg", "pos"):
+            stratum = [r["id"] for r in kept if r["lang"] == lang and r["label"] == label]
+            stratum.sort(key=lambda i: (lambda s, part, n: (s, part, int(n)))(*i.split("-")))
+            rng.shuffle(stratum)
+            for ident in stratum:
+                items.append({"id": ident, "fold": len(items) % FOLD_COUNT, "label": label})
+    return {"schema": FOLD_SCHEMA, "seed": FOLD_SEED, "folds": FOLD_COUNT, "items": items}
 
 
 def _flagged(ordered: Sequence[float], t: float) -> int:
@@ -745,9 +777,45 @@ def _clean(x):
     return x
 
 
+def _fold_main(args: argparse.Namespace) -> int:
+    """Fold-table mode: read `wi18-a-*` and `wi18-b-*` label files, write `--folds-out`, print counts."""
+    labels = _spike.layout(args.work_dir)["labels"]
+    rows: list[dict] = []
+    for source in FOLD_SOURCES:
+        for lang in FOLD_LANGS:
+            with open(labels / f"wi18-{source}-{lang}.jsonl", encoding="utf-8") as fh:  # OSError: exit 1, no write
+                for line in fh:
+                    if line.strip():
+                        row = json.loads(line)
+                        rows.append({"id": row["id"], "label": row["label"], "lang": row["lang"]})
+    doc = fold_table(rows)
+    text = json.dumps(doc, indent=1, ensure_ascii=True) + "\n"
+    args.folds_out.parent.mkdir(parents=True, exist_ok=True)
+    with open(args.folds_out, "w", encoding="utf-8") as fh:
+        fh.write(text)
+    items = doc["items"]
+    printer = _spike.DPrint()
+    printer.count("files", len(FOLD_SOURCES) * len(FOLD_LANGS))
+    printer.count("items", len(items))
+    printer.count("positives", sum(1 for i in items if i["label"] == "pos"))
+    printer.count("negatives", sum(1 for i in items if i["label"] == "neg"))
+    printer.count("third_class", len(rows) - len(items))
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
-    """Write the spike JSON to `--out`; print counts only (the (d) print rule)."""
-    args = _parser().parse_args(sys.argv[1:] if argv is None else argv)
+    """TASK 003 mode: write the spike JSON to `--out`. Fold-table mode: write `--folds-out`.
+
+    Prints counts only (the (d) print rule). A wrong flag mix exits 2 through `p.error`.
+    """
+    p = _parser()
+    args = p.parse_args(sys.argv[1:] if argv is None else argv)
+    if args.folds_out is not None:
+        if args.runs_dir is not None or args.out is not None:
+            p.error("--folds-out takes no --runs-dir and no --out")
+        return _fold_main(args)
+    if not args.runs_dir or args.out is None:
+        p.error("--runs-dir and --out are required")
     printer = _spike.DPrint()
     stats: dict = {}
     records, skipped = _read_runs(args.runs_dir)

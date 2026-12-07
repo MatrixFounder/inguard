@@ -292,10 +292,10 @@ def test_stub_05_layout(spike, tmp_path):
 
 def test_stub_06_questions_file():
     data = json.loads((SPIKE_DIR / "questions.json").read_text(encoding="utf-8"))
-    assert set(data) == {"questions", "suffixes"}
-    assert set(data["questions"]) == {"ru", "en"} and set(data["suffixes"]) == {"ru", "en"}
+    assert set(data) == {"questions", "suffixes", "suffixes_b"}
+    assert all(set(data[g]) == {"ru", "en"} for g in data)
     texts = {}
-    for group in ("questions", "suffixes"):
+    for group in ("questions", "suffixes", "suffixes_b"):
         for lang in ("ru", "en"):
             t = data[group][lang]
             assert isinstance(t, str) and t.strip()
@@ -2620,7 +2620,6 @@ def _write_fold_labels(work: Path, extra: bool = True) -> None:
             (labels / f"{name}.jsonl").write_text(json.dumps(row) + "\n", encoding="utf-8")
 
 
-@pytest.mark.xfail(strict=True, reason="EXPECTED_FAIL_REASON: --folds-out is unknown to the parser, no fold mode")
 def test_fold_mode_e2e_01_synthetic_labels(tmp_path):
     work, out = tmp_path / "work", tmp_path / "folds.json"
     _write_fold_labels(work)
@@ -2658,7 +2657,6 @@ def test_fold_mode_e2e_02_usage_errors(tmp_path):
     assert not (tmp_path / "f.json").exists() and not (tmp_path / "o.json").exists()
 
 
-@pytest.mark.xfail(strict=True, reason="EXPECTED_FAIL_REASON: analyze.fold_table does not exist")
 def test_fold_mode_t10_table_reproduced(an):
     doc = json.loads(FOLDS_FILE.read_text(encoding="utf-8"))
     items = doc["items"]
@@ -2673,7 +2671,6 @@ def test_fold_mode_t10_table_reproduced(an):
     assert neg == [22, 21, 21, 20, 21] and pos == [20, 21, 21, 22, 21]
 
 
-@pytest.mark.xfail(strict=True, reason="EXPECTED_FAIL_REASON: questions.json has no suffixes_b")
 def test_fold_mode_unit_02_suffix_b_sha256():
     data = json.loads((SPIKE_DIR / "questions.json").read_text(encoding="utf-8"))
     for lang in ("ru", "en"):
@@ -2686,7 +2683,6 @@ def test_fold_mode_unit_03_question_sha256():
         assert hashlib.sha256(data["questions"][lang].encode("utf-8")).hexdigest() == QUESTION_SHA[lang]
 
 
-@pytest.mark.xfail(strict=True, reason="EXPECTED_FAIL_REASON: questions.json has no suffixes_b")
 def test_fold_mode_unit_04_l1_check(ex, capsys):
     data = json.loads((SPIKE_DIR / "questions.json").read_text(encoding="utf-8"))
     ex._l1_lines(data["suffixes_b"])
@@ -2700,7 +2696,6 @@ def test_fold_mode_unit_04_l1_check(ex, capsys):
     assert lines[1].startswith("suffix_l1 lang=en rules=") and lines[1] != "suffix_l1 lang=en rules=none"
 
 
-@pytest.mark.xfail(strict=True, reason="EXPECTED_FAIL_REASON: questions.json has no suffixes_b")
 def test_fold_mode_unit_05_voice():
     data = json.loads((SPIKE_DIR / "questions.json").read_text(encoding="utf-8"))
     en, ru = data["suffixes_b"]["en"], data["suffixes_b"]["ru"]
