@@ -70,3 +70,38 @@ goes through the spike-port lock of PLAN rule 4.
     text of AD-18; it is no edit "to match code" (PLAN rule 15). The bare line numbers of
     `docs/TASK.md` (`DRIFT_SUSPECT`, no referent) are not examined; `docs/TASK.md` is frozen
     outside §4 (PLAN rule 1).
+- **Round 2** (fingerprint `84e27ca55cca` at start and end, match; `HEAD` `4fbc866`; scope
+  `git diff 5354026 4fbc866`): **APPROVED**, `has_critical_issues: false`. No finding.
+  - Fixes: `7b6f0cb` (red: `test_fold_mode_e2e_04_unknown_label` strict xfail; pins
+    `test_fold_mode_e2e_03_missing_label_file`, `test_fold_mode_unit_03b_first_suffix_sha256`);
+    `4fbc866` (green: `files=` counts the opened label files; an unknown label raises
+    `ValueError` before any write; `third_class` counts rows labelled `third`).
+  - The orchestrator re-ran the real step-6 command with the fixed code to a scratch output:
+    the same five counts and the sha256 of the committed table (`43d49a85…d30e73`).
+  - TASK 003 mode still byte-identical (`f0f7065` against `4fbc866`, 105,278 bytes).
+  - `check_positional_refs.py --all docs`: no `REFERENT_MOVED`, `REFERENT_AMBIGUOUS` or
+    `REFERENT_ABSENT`.
+  - Full pytest 1440 passed, 5 skipped. The developer's regression: TS 701 tests, 700 passed,
+    1 skipped; parity 1658 compared, 0 diffs.
+  - Mutants (failing test ids):
+
+| Mutant | Failing tests |
+| --- | --- |
+| M10 missing label file skipped | `test_fold_mode_e2e_03_missing_label_file` |
+| M18 one byte of first `suffixes.en` | `test_fold_mode_unit_03b_first_suffix_sha256` |
+| M18b one byte of first `suffixes.ru` | `test_fold_mode_unit_03b_first_suffix_sha256` |
+| M19 label check removed | `test_fold_mode_e2e_04_unknown_label` |
+| M19b unknown label skipped | `test_fold_mode_e2e_04_unknown_label` |
+| M19c check also rejects `third` | `test_fold_mode_e2e_01_synthetic_labels`, `test_fold_mode_e2e_03_missing_label_file` |
+| M19d label check after the write | `test_fold_mode_e2e_04_unknown_label` |
+| M20 `third_class = len(rows) - len(items)` | none: equivalent after the label check |
+| M20b `third_class = len(rows)` | `test_fold_mode_e2e_01_synthetic_labels` |
+| M21 `files` hard-coded 4 | none: equivalent (an exit-0 run opened all four files) |
+| M21b each open counted twice | `test_fold_mode_e2e_01_synthetic_labels` |
+| M21c skip a file and print 4 | `test_fold_mode_e2e_03_missing_label_file` |
+| M22 output created before the labels are read | `test_fold_mode_e2e_03_missing_label_file`, `test_fold_mode_e2e_04_unknown_label` |
+| M9 every label file read | `test_fold_mode_e2e_01_synthetic_labels`, `test_fold_mode_e2e_03_missing_label_file` |
+| M11 `third_class` printed as 0 | `test_fold_mode_e2e_01_synthetic_labels` |
+
+  - Close: 004-01 `done`; the reviewer's cosmetic note (a double space in
+    `python/tests/.AGENTS.md`) is folded into the close commit.

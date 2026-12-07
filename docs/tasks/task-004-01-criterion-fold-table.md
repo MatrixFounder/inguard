@@ -213,15 +213,15 @@ The review runs each and records the ids of the failing tests:
 
 ## Acceptance Criteria
 
-- [ ] AC-1.1: the AC-1.1 commit holds the fold procedure, `--folds-out`, the parser change, T-10,
+- [x] AC-1.1: the AC-1.1 commit holds the fold procedure, `--folds-out`, the parser change, T-10,
   the fold table and `suffixes_b`; `docs/TASK.md` with the criterion is in its tree.
-- [ ] AC-1.1: the commit holds no `--composite` and no other composite code.
-- [ ] AC-2.4: T-10 passes; each fold holds 42 items.
-- [ ] AC-5.1, AC-5.3: TC-UNIT-02 and TC-UNIT-03 pass.
-- [ ] AC-5.2: TC-UNIT-04 and TC-UNIT-05 pass.
-- [ ] Local Rule 3: the command of step 6 ran once on synthetic data (step 4) before X ran it.
-- [ ] Each mutant fails at least one test; the review lists the test ids.
-- [ ] Full regression passes; both `.AGENTS.md` files describe the change.
+- [x] AC-1.1: the commit holds no `--composite` and no other composite code.
+- [x] AC-2.4: T-10 passes; each fold holds 42 items.
+- [x] AC-5.1, AC-5.3: TC-UNIT-02 and TC-UNIT-03 pass.
+- [x] AC-5.2: TC-UNIT-04 and TC-UNIT-05 pass.
+- [x] Local Rule 3: the command of step 6 ran once on synthetic data (step 4) before X ran it.
+- [x] Each mutant fails at least one test; the review lists the test ids.
+- [x] Full regression passes; both `.AGENTS.md` files describe the change.
 
 ## Hand-back Evidence
 

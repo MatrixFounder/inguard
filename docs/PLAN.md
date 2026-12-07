@@ -364,7 +364,7 @@ R-01 to R-08; X checks R-09 and R-10 with the Release Gate.
 
 ### Stage 1: Criterion
 
-- [ ] [R-01] [R-02] [R-05] **Task 004-01** — The AC-1.1 commit: fold procedure, `--folds-out`,
+- [x] [R-01] [R-02] [R-05] **Task 004-01** — The AC-1.1 commit: fold procedure, `--folds-out`,
   parser change, T-10, fold table, second suffixes (`[LOGIC IMPLEMENTATION]`, `tdd-strict`)
   - Use Cases: UC-1, UC-2
   - Description File: [004-01](tasks/task-004-01-criterion-fold-table.md)
@@ -524,11 +524,11 @@ release: the version stays `0.3.0` (OQ-9).
   "schema": "plan-schedule/v1",
   "tasks": [
     {"id": "004-01", "title": "Criterion, fold table", "stage": "Stage 1 Criterion",
-     "est": 4, "deps": [], "status": "in-progress"},
+     "est": 4, "deps": [], "status": "done"},
     {"id": "004-02", "title": "Stub composite mode", "stage": "Stage 2 Stubs",
-     "est": 3, "deps": ["004-01"], "status": "not-started"},
+     "est": 3, "deps": ["004-01"], "status": "in-progress"},
     {"id": "004-03", "title": "Stub timing, f, spend", "stage": "Stage 2 Stubs",
-     "est": 3, "deps": ["004-01"], "status": "not-started"},
+     "est": 3, "deps": ["004-01"], "status": "in-progress"},
     {"id": "004-04", "title": "Spend cap 0.60, tag", "stage": "Stage 3 Logic",
      "est": 3, "deps": ["004-03"], "status": "not-started"},
     {"id": "004-05", "title": "Export source f", "stage": "Stage 3 Logic",
@@ -581,10 +581,10 @@ gantt
   tickInterval 5millisecond
   todayMarker off
   section Stage 1 Criterion
-    004-01 Criterion, fold table:active, crit, t004x01, 0, 4ms
+    004-01 Criterion, fold table:done, crit, t004x01, 0, 4ms
   section Stage 2 Stubs
-    004-02 Stub composite mode:crit, t004x02, 4, 3ms
-    004-03 Stub timing, f, spend:t004x03, 4, 3ms
+    004-02 Stub composite mode:active, crit, t004x02, 4, 3ms
+    004-03 Stub timing, f, spend:active, t004x03, 4, 3ms
   section Stage 3 Logic
     004-04 Spend cap 0.60, tag:t004x04, 7, 3ms
     004-05 Export source f:t004x05, 7, 3ms
@@ -607,13 +607,14 @@ gantt
     004-18 Documents, PR text:crit, t004x18, 43, 3ms
 ```
 
-Legend: amber fill — in progress · white fill — not started · red border — critical path.
+Legend: green fill — done · amber fill — in progress · white fill — not started · red border — critical path.
 
 Ready to start — every dependency done:
 
-- **004-01** Criterion, fold table — 4 h, critical path, in progress
+- **004-02** Stub composite mode — 3 h, critical path, in progress
+- **004-03** Stub timing, f, spend — 3 h, slack 10 h, in progress
 
-Critical path — 46 h by estimates, 0 of 14 tasks done, 46 h remaining: 004-01 → 004-02 → 004-07a → 004-07b → 004-08 → 004-10 → 004-11b → 004-12 → 004-13 → 004-14 → 004-15 → 004-16 → 004-17 → 004-18.
+Critical path — 46 h by estimates, 1 of 14 tasks done, 42 h remaining: 004-01 → 004-02 → 004-07a → 004-07b → 004-08 → 004-10 → 004-11b → 004-12 → 004-13 → 004-14 → 004-15 → 004-16 → 004-17 → 004-18.
 
 <!-- generated:plan-gantt-end -->
 
