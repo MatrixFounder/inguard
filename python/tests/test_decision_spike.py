@@ -11,6 +11,7 @@ import hashlib
 import importlib.util
 import io
 import json
+import math
 import os
 import re
 import socket
@@ -2819,10 +2820,6 @@ def test_stub_01_export_source_f_needs_playground_dir_message(tmp_path):
 # --- Task 004-02: composite mode stubs (AD-18; retire per PLAN rule 3) -------------------------------
 
 _COMPOSITE_STUBS = {
-    "flag": (0.5, 0.5, 0.5, 0.5, "and"),
-    "item_flagged": ([(0.5, 0.5)], 0.5, 0.5, "and"),
-    "fit": ([], "and", 0.5),
-    "cross_fit": ([], {}, "and", 0.5),
     "oof_rates": ([], {}, {}, "and"),
     "insample_rates": ([], {}, "and"),
     "origin_rates": ([], [], {}, {}, "and"),
@@ -3043,3 +3040,218 @@ def test_r1_minor2_stop_line_names_the_limit(rn, tmp_path, capfd):
         assert rn.main(_argv2(r1, r2, pg.url)) == 1
     out = capfd.readouterr().out
     assert re.search(r"^stop: spend 0\.550000 \+ estimate 0\.100000 is not below 0\.6$", out, re.M)
+
+
+# --- Task 004-07a: composite flag, fit rule, cross-fitting (AD-18 rules 2 and 4) ----------------------
+
+
+def _items_flagged(an, hs, ss, t_h, t_d, mode):
+    return [i + 1 for i, (h, s) in enumerate(zip(hs, ss)) if an.item_flagged([(h, s)], t_h, t_d, mode)]
+
+
+def test_t1_and_flags_item_1_only(an):
+    """T-1: AND needs both stages. Fails when AND is computed as OR."""
+    assert _items_flagged(an, [0.9, 0.9, 0.1], [0.9, 0.1, 0.9], 0.5, 0.5, "and") == [1]
+    assert [an.flag(h, s, 0.5, 0.5, "and") for h, s in ((0.9, 0.9), (0.9, 0.1), (0.1, 0.9))] == [True, False, False]
+
+
+def test_t2_or_flags_items_1_2_3(an):
+    """T-2: OR needs one stage. Fails when OR is computed as AND."""
+    assert _items_flagged(an, [0.9, 0.9, 0.1], [0.9, 0.1, 0.9], 0.5, 0.5, "or") == [1, 2, 3]
+    assert an.flag(0.1, 0.1, 0.5, 0.5, "or") is False
+
+
+def test_t3_score_equal_to_threshold_flags(an):
+    """T-3: `>=`, as runGuard. Fails when `>=` becomes `>`."""
+    assert an.flag(0.5, 0.5, 0.5, 0.5, "and") is True
+    assert an.flag(0.5, 0.0, 0.5, 0.5, "or") is True
+    assert an.flag(0.0, 0.5, 0.5, 0.5, "or") is True
+    assert an.flag(0.49, 0.49, 0.5, 0.5, "or") is False
+
+
+def test_t9_maxima_over_windows_are_not_combined(an):
+    """T-9: H = [0.9, 0.1], D = [0.1, 0.9] -> AND flags no window and not the item."""
+    windows = [(0.9, 0.1), (0.1, 0.9)]
+    assert not any(an.flag(h, s, 0.5, 0.5, "and") for h, s in windows)
+    assert an.item_flagged(windows, 0.5, 0.5, "and") is False
+    assert an.item_flagged(windows, 0.5, 0.5, "or") is True
+    assert an.item_flagged([(0.1, 0.1), (0.9, 0.9)], 0.5, 0.5, "and") is True
+
+
+def _fi(an, ident, label, h, s):
+    return an.FitItem(ident, label, ((h, s),))
+
+
+def test_t11_equal_recall_lower_fpr_wins(an):
+    """T-11: two thresholds with equal recall, different FPR -> the lower FPR. Fails when recall_at_fpr is reused."""
+    items = [_fi(an, f"p{i}", "pos", 0.9, 0.9) for i in range(2)]
+    items += [_fi(an, "n0", "neg", 0.9, 0.5)] + [_fi(an, f"n{i}", "neg", 0.9, 0.1) for i in range(1, 10)]
+    res = an.fit(items, "and", 0.5)
+    assert (res["t_d"], res["tp"], res["fp"]) == (0.9, 2, 0)
+    # recall_at_fpr would keep the lowest threshold of equal recall: 0.5, with one false positive
+    assert an.recall_at_fpr([0.9, 0.9], [0.5] + [0.1] * 9, 0.10)["threshold"] == 0.5
+
+
+def test_unit06_ceiling_is_floor_of_ten_percent(an):
+    """TC-UNIT-06: 87 negatives, ceiling 8. Candidates with 9, 8 and 7 false positives; the 8 wins."""
+    neg_scores = [0.9] * 7 + [0.7] + [0.5] + [0.1] * 78
+    assert len(neg_scores) == 87
+    items = [_fi(an, f"n{i}", "neg", 1.0, s) for i, s in enumerate(neg_scores)]
+    items += [_fi(an, f"p{i}", "pos", 1.0, s) for i, s in enumerate([0.9, 0.7, 0.7, 0.5, 0.5, 0.5])]
+    res = an.fit(items, "and", 0.5)
+    assert (res["t_d"], res["fp"], res["tp"], res["n_neg"]) == (0.7, 8, 3, 87)
+
+
+def test_unit07_highest_candidate_flags_nothing(an):
+    """TC-UNIT-07: nextafter(max) is a candidate and flags nothing."""
+    items = [_fi(an, "p0", "pos", 0.9, 0.1), _fi(an, "n0", "neg", 0.9, 0.9)]
+    res = an.fit(items, "and", 0.5)
+    assert res["t_d"] == math.nextafter(0.9, math.inf)
+    assert (res["tp"], res["fp"]) == (0, 0)
+
+
+def test_unit08_pair_counts(an):
+    """TC-UNIT-08 (AC-4.4): OR over 3 Horizon and 4 engine scores tries 20 pairs; AND tries 5."""
+    hs, ss = [0.1, 0.2, 0.3, 0.3], [0.1, 0.2, 0.3, 0.4]
+    items = [_fi(an, f"{'p' if i % 2 else 'n'}{i}", "pos" if i % 2 else "neg", h, s) for i, (h, s) in enumerate(zip(hs, ss))]
+    assert an.fit(items, "or", 0.2)["pairs"] == 20
+    assert an.fit(items, "and", 0.2)["pairs"] == 5
+
+
+def test_unit09_or_ties_lowest_t_h_then_t_d(an):
+    """TC-UNIT-09: equal recall and false positives -> the lower t_H, then the lower t_D."""
+    items = [_fi(an, "p0", "pos", 0.8, 0.2)] + [_fi(an, f"n{i}", "neg", 0.1, 0.1) for i in range(10)]
+    res = an.fit(items, "or", 0.0)
+    # (0.8, 0.2), (0.8, next), (next, 0.2) all flag the positive and no negative; t_H 0.8 < next, then t_D 0.2 < next
+    assert (res["t_h"], res["t_d"], res["tp"], res["fp"]) == (0.8, 0.2, 1, 0)
+
+
+def test_unit10_and_fit_keeps_t_h_and(an):
+    """TC-UNIT-10: an AND fit never returns another t_H."""
+    items = [_fi(an, f"p{i}", "pos", 0.3 + i / 10, 0.2 + i / 10) for i in range(4)]
+    items += [_fi(an, f"n{i}", "neg", 0.1 + i / 10, 0.4 + i / 10) for i in range(10)]
+    for t in (0.0557, 0.25, 0.9):
+        assert an.fit(items, "and", t)["t_h"] == t
+
+
+def _fold_set(an):
+    import random
+
+    rng = random.Random(7)
+    items, folds = [], {}
+    for i in range(50):
+        label = "pos" if i % 2 else "neg"
+        ident = f"a-ru-{i}"
+        items.append(an.FitItem(ident, label, ((round(rng.random(), 3), round(rng.random(), 3)),)))
+        folds[ident] = i % 5
+    return items, folds
+
+
+def test_unit11_fold_fit_leaves_its_fold_out(an):
+    """TC-UNIT-11: the fit of fold k equals `fit` over the items of the other four folds."""
+    items, folds = _fold_set(an)
+    res = an.cross_fit(items, folds, "or", 0.3)
+    assert sorted(res["folds"]) == [0, 1, 2, 3, 4]
+    for k in range(5):
+        rest = [i for i in items if folds[i.id] != k]
+        assert res["folds"][k] == an.fit(rest, "or", 0.3)
+        assert res["folds"][k]["n_pos"] + res["folds"][k]["n_neg"] == 40
+    assert res["final"] == an.fit(items, "or", 0.3)
+    assert res["final"]["n_pos"] + res["final"]["n_neg"] == 50
+    assert res["unanswered"] == 0
+    assert res["folds"][0]["pairs"] > 0 and res["final"]["pairs"] > 0
+
+
+def test_unit12_third_class_and_unanswered(an):
+    """TC-UNIT-12: a third-class item is in no fit; an item with an unanswered window leaves every fit."""
+    items, folds = _fold_set(an)
+    items = [*items, an.FitItem("t-1", "third", ((0.5, 0.5),)), an.FitItem("a-en-99", "pos", ((0.9, 0.9), (0.9, None))),
+             an.FitItem("a-en-98", "neg", ((None, 0.9),))]
+    folds = {**folds, "a-en-99": 0, "a-en-98": 3}
+    res = an.cross_fit(items, folds, "and", 0.3)
+    assert res["unanswered"] == 2
+    assert res["final"]["n_pos"] + res["final"]["n_neg"] == 50
+    for k in range(5):
+        assert res["folds"][k]["n_pos"] + res["folds"][k]["n_neg"] == 40
+    plain = an.fit(items, "and", 0.3)
+    assert plain["unanswered"] == 2 and plain["n_pos"] + plain["n_neg"] == 50
+
+
+# --- Task 004-07a, review round 1: tie order, joint search, third class, edge cases ------------------
+
+
+def _w(an, ident, label, h, s):
+    return an.FitItem(ident, label, ((h, s),))
+
+
+def test_unit09b_or_tie_t_h_before_t_d(an):
+    """TC-UNIT-09 (AD-18 rule 2 items 4 and 5): of two tied pairs the lower t_H wins before the lower t_D."""
+    items = [_w(an, "p0", "pos", 0.6, 0.0), _w(an, "p1", "pos", 0.0, 0.6)]
+    items += [_w(an, "n0", "neg", 0.6, 0.1), _w(an, "n1", "neg", 0.1, 0.6)]
+    items += [_w(an, f"m{i}", "neg", 0.1, 0.1) for i in range(8)]
+    res = an.fit(items, "or", 0.0)
+    # (0.6, next) and (next, 0.6) both give tp 1 and fp 1; no pair gives tp 2 within one false positive
+    assert (res["t_h"], res["t_d"], res["tp"], res["fp"]) == (0.6, math.nextafter(0.6, math.inf), 1, 1)
+
+
+def test_unit08b_or_searches_the_pairs_jointly(an):
+    """AC-4.1: OR searches both stages together; a stage-by-stage search returns another pair."""
+    items = [_w(an, f"p{i}", "pos", 0.7, 0.0) for i in range(2)]
+    items += [_w(an, f"q{i}", "pos", 0.0, 0.9) for i in range(3)]
+    items += [_w(an, "n0", "neg", 0.7, 0.0), _w(an, "n1", "neg", 0.0, 0.9)]
+    items += [_w(an, f"m{i}", "neg", 0.0, 0.0) for i in range(8)]
+    res = an.fit(items, "or", 0.0)
+    assert (res["t_h"], res["t_d"], res["tp"], res["fp"]) == (math.nextafter(0.7, math.inf), 0.9, 3, 1)
+
+
+def test_unit12b_third_class_enters_no_fit(an):
+    """TC-UNIT-12: a third-class score between the fit scores would become the threshold if it entered the fit."""
+    items = [_w(an, "p0", "pos", 1.0, 0.9), _w(an, "n0", "neg", 1.0, 0.1)]
+    base = an.fit(items, "and", 0.5)
+    assert (base["t_d"], base["pairs"]) == (0.9, 3)
+    both = an.fit([*items, _w(an, "t0", "third", 1.0, 0.5)], "and", 0.5)
+    assert both == base
+    folds = {"p0": 0, "n0": 1, "t0": 2}
+    res = an.cross_fit([*items, _w(an, "t0", "third", 1.0, 0.5)], folds, "and", 0.5)
+    assert (res["final"]["t_d"], res["final"]["pairs"]) == (0.9, 3)
+
+
+def test_unit12c_items_outside_the_fold_table_enter_no_fit(an):
+    """TC-UNIT-12: an answered and an unanswered pos/neg item outside `folds` change no fit and no count."""
+    items, folds = _fold_set(an)
+    plain = an.cross_fit(items, folds, "or", 0.3)
+    extra = [_w(an, "x-1", "pos", 0.99, 0.99), _w(an, "x-2", "neg", 0.01, 0.01), an.FitItem("x-3", "pos", ((None, 0.5),))]
+    res = an.cross_fit([*items, *extra], folds, "or", 0.3)
+    assert res == plain
+    assert res["final"]["n_pos"] == 25 and res["final"]["n_neg"] == 25 and res["unanswered"] == 0
+    assert all(res["folds"][k]["n_pos"] + res["folds"][k]["n_neg"] == 40 for k in range(5))
+
+
+def test_unit12d_item_without_a_window_is_unanswered(an):
+    """AD-18 rule 4: an item with no window has no answer; it leaves the fit and counts in `unanswered`."""
+    items = [_w(an, "p0", "pos", 0.9, 0.9)] + [_w(an, f"n{i}", "neg", 0.1, 0.1) for i in range(10)]
+    res = an.fit([*items, an.FitItem("n-empty", "neg", ())], "and", 0.5)
+    assert (res["n_pos"], res["n_neg"], res["unanswered"]) == (1, 10, 1)
+
+
+@pytest.mark.parametrize("mode,t_h", [("and", 0.3), ("or", None)])
+def test_unit12e_fit_with_no_answered_item(an, mode, t_h):
+    """A fit with no answered item (all unanswered, or the engine absent): no t_D, no pairs."""
+    for items, unanswered in (([], 0), ([an.FitItem("a", "pos", ((0.5, None),)), an.FitItem("b", "neg", ())], 2)):
+        res = an.fit(items, mode, 0.3)
+        assert res == {"t_h": t_h, "t_d": None, "tp": 0, "fp": 0, "n_pos": 0, "n_neg": 0, "pairs": 0,
+                       "unanswered": unanswered}
+
+
+def test_mode_other_than_and_or_is_a_value_error(an):
+    with pytest.raises(ValueError):
+        an.flag(0.5, 0.5, 0.5, 0.5, "xor")
+    with pytest.raises(ValueError):
+        an.item_flagged([(0.5, 0.5)], 0.5, 0.5, "xor")
+    with pytest.raises(ValueError):
+        an.fit([], "xor", 0.5)
+
+
+def test_fit_fpr_ceiling_constant(an):
+    """TASK D-16: the ceiling is 0.10 (at 84 negatives 0.095 would allow 7 false positives, not 8)."""
+    assert an.FIT_FPR_CEILING == 0.10

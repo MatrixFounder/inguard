@@ -812,6 +812,7 @@ def _fold_main(args: argparse.Namespace) -> int:
 
 # --- Task 004-02: composite mode stubs (AD-18); Tasks 004-06 to 004-11b implement them ------------------
 
+FIT_FPR_CEILING = 0.10  # TASK D-16: the false-positive ceiling of a fit (AD-18 rule 2)
 MAX_VARIANTS = 10  # AD-18 definitions, AC-1.6: the most (engine, mode) variants one run may report
 
 
@@ -827,25 +828,75 @@ class FitItem(NamedTuple):
 
 
 def flag(h: float, s: float, t_h: float, t_d: float, mode: str) -> bool:
-    """One window is flagged by the composite rule `mode` (`and` or `or`) at (t_h, t_d). AD-18 rule 4."""
-    raise NotImplementedError
+    """One window is flagged by the composite rule `mode` (`and` or `or`) at (t_h, t_d). AD-18 rule 4.
+    A score equal to its threshold flags, as `runGuard` does."""
+    if mode == "and":
+        return h >= t_h and s >= t_d
+    if mode == "or":
+        return h >= t_h or s >= t_d
+    raise ValueError("mode is and or or")
 
 
 def item_flagged(windows: Sequence[tuple[float, float]], t_h: float, t_d: float, mode: str) -> bool:
-    """An item is flagged when one of its windows is flagged. AD-18 rule 4."""
-    raise NotImplementedError
+    """An item is flagged when one of its windows is flagged. AD-18 rule 4. The two scores of one window are
+    combined first; maxima over windows are never combined."""
+    return any(flag(h, s, t_h, t_d, mode) for h, s in windows)
+
+
+def _answered(item: FitItem) -> bool:
+    """AD-18 rule 4: every window holds the Horizon score and the engine answer (and there is a window)."""
+    return bool(item.windows) and all(h is not None and s is not None for h, s in item.windows)
 
 
 def fit(items: Sequence[FitItem], mode: str, t_h_and: float) -> dict:
     """Fit the thresholds on `items`. Returns `t_h`, `t_d`, `tp`, `fp`, `n_pos`, `n_neg`, `pairs`,
-    `unanswered`. AD-18 rules 2 to 4."""
-    raise NotImplementedError
+    `unanswered`. AD-18 rules 2 to 4.
+
+    Third-class items enter no fit. An item with a window that lacks a score leaves the fit and is counted in
+    `unanswered`. Candidates of a stage are the distinct window scores plus `nextafter(max)`. AND fixes `t_H`
+    at `t_h_and`; OR tries every pair. Choice: false positives at most `floor(FIT_FPR_CEILING * n_neg + 1e-9)`,
+    then the highest recall count, the lowest false-positive count, the lowest `t_H`, the lowest `t_D`.
+
+    With no answered item the result is `t_d` None, `pairs` 0, `tp`, `fp`, `n_pos` and `n_neg` 0, and `t_h`
+    equal to `t_h_and` in AND and None in OR (Task 004-07b reads it)."""
+    if mode not in ("and", "or"):
+        raise ValueError("mode is and or or")
+    labelled = [i for i in items if i.label in ("pos", "neg")]
+    kept = [i for i in labelled if _answered(i)]
+    unanswered = len(labelled) - len(kept)
+    pos = [i.windows for i in kept if i.label == "pos"]
+    neg = [i.windows for i in kept if i.label == "neg"]
+    cands_d = candidates([s for i in kept for _, s in i.windows])
+    cands_h = [t_h_and] if mode == "and" else candidates([h for i in kept for h, _ in i.windows])
+    pairs = (len(cands_h) if mode == "or" else 1) * len(cands_d)
+    if not kept:
+        return {"t_h": t_h_and if mode == "and" else None, "t_d": None, "tp": 0, "fp": 0, "n_pos": 0, "n_neg": 0,
+                "pairs": 0, "unanswered": unanswered}
+    max_fp = math.floor(FIT_FPR_CEILING * len(neg) + _EPS)
+    best = None  # (key, tp, fp); key = (-tp, fp, t_h, t_d)
+    for t_h in cands_h:
+        for t_d in cands_d:
+            fp = sum(1 for w in neg if item_flagged(w, t_h, t_d, mode))
+            if fp > max_fp:
+                continue
+            tp = sum(1 for w in pos if item_flagged(w, t_h, t_d, mode))
+            key = (-tp, fp, t_h, t_d)
+            if best is None or key < best[0]:
+                best = (key, tp, fp)
+    key, tp, fp = best  # the last candidate flags nothing, so one always qualifies
+    return {"t_h": key[2], "t_d": key[3], "tp": tp, "fp": fp, "n_pos": len(pos), "n_neg": len(neg),
+            "pairs": pairs, "unanswered": unanswered}
 
 
 def cross_fit(items: Sequence[FitItem], folds: Mapping[str, int], mode: str, t_h_and: float) -> dict:
     """Five-fold cross-fit. Returns `folds` (the five fits by fold number), `final`, `unanswered`.
-    AD-18 rule 3."""
-    raise NotImplementedError
+    AD-18 rule 3. Fold k is fitted on the items of the other four folds; the final fit uses every item of the
+    table. Third-class items and items outside the fold table enter no fit. `unanswered` counts the table items
+    that the final fit leaves out."""
+    table = [i for i in items if i.label in ("pos", "neg") and i.id in folds]
+    fits = {k: fit([i for i in table if folds[i.id] != k], mode, t_h_and) for k in range(FOLD_COUNT)}
+    final = fit(table, mode, t_h_and)
+    return {"folds": fits, "final": final, "unanswered": final["unanswered"]}
 
 
 def oof_rates(items: Sequence[FitItem], folds: Mapping[str, int], fits: Mapping, mode: str) -> dict:
