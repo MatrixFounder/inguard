@@ -106,6 +106,73 @@ goes through the spike-port lock of PLAN rule 4.
   - Close: 004-01 `done`; the reviewer's cosmetic note (a double space in
     `python/tests/.AGENTS.md`) is folded into the close commit.
 
+## 004-02 — composite mode stubs of `analyze.py` (chain A)
+
+- **Round 1** (worktree `../injection-guard-chain-a`; fingerprint `0b10812d8555` at start and
+  end, match; `HEAD` `c2b4713`; scope `git diff 0e68687 c2b4713`; mutants planted in a
+  `git archive` copy, not in the worktree): REJECT, `has_critical_issues: false`. No BLOCKING,
+  2 MAJOR, 3 MINOR.
+  - Verified:
+    - AC-1.1 order: `87124c0` is an ancestor of `c2b4713`; `git log -S'"--composite"'` and
+      `-S composite_main` first hit `c2b4713`.
+    - AD-18 modes bullet: parser flags and the three exit-2 rules (`analyze.py:982-989`).
+    - 26 stubs equal the task list; each raises `NotImplementedError` (TC-STUB-03 parametrized
+      over all 26). `MAX_VARIANTS = 10`, `FitItem`, `COUNT_NAMES` and `LINE_RE` gain `variants`.
+    - TC-STUB-02: exit 3, `error=NotImplementedError`, no output written.
+    - AC-2.5: no new import; `script_main(main, always_d=True)` unchanged.
+    - TASK 003 mode and fold mode: `0e68687` and `c2b4713` give byte-identical JSON on the same
+      synthetic store (105,278 and 2,188 bytes) and identical printed lines.
+    - Signatures: all 26 match their callers in Tasks 004-06 to 004-11b. `build_composite` will
+      need the work directory, the timing and the variant list (through `parts` or a new
+      parameter, as the task file allows).
+    - PLAN rules 2, 3, 8, 13. Spike file 179 passed; full pytest 1469 passed, 6 skipped (the
+      6th: `test_tool_policy.py:678`, no `dist/` in the worktree).
+  - MAJOR-1: TC-STUB-01 does not fail when the `--composite` part of AD-18 rule 2 is dropped:
+    case 2 is also rejected by rule 3, case 3 by rule 1. M2, M2a and M5 survive. Without rule 2
+    a complete composite call with `--folds-out` reaches `composite_main` (exit 3).
+  - MAJOR-2: 9 stub docstrings cite the wrong AD-18 rule: `flag` and `item_flagged` (2 → 4),
+    `origin_rates` (4 → 3), `read_timing`, `latency_series`, `latency_summary`,
+    `share_and_cost`, `horizon_shares` (7 → 8), `check_r06_datasets` (8 → 7).
+  - MINOR-1: `c2b4713` moved 3 line references by 3 lines:
+    `architecture-decisions.md:954` (`analyze.py:137`), `architecture-004-review.md:195`,
+    `task-004-08-…md:61` (`analyze.py:283`).
+  - MINOR-2: `eval/.AGENTS.md:36` reads the `variants` `ValueError` as current behaviour.
+  - MINOR-3: one blank line, not two, before the `# --- Task 004-02` header
+    (`analyze.py:811-812`).
+  - Lock note: mutants M0 to M11b ran under one lock hold (22:39 to 22:56) and held chain B
+    back. After the orchestrator's note the batch was stopped and the rest ran with one lock
+    call per pytest invocation (PLAN rule 4, `826c8dd`).
+  - Mutants (failing test ids):
+
+| Mutant | Failing tests |
+| --- | --- |
+| M1 rule 1 dropped | `test_composite_stub_01_exit_2_matrix` (case 1) |
+| M2 rule 2 dropped | none: survives (MAJOR-1) |
+| M2a rule 2, `--composite` clause dropped | none: survives (MAJOR-1) |
+| M2b rule 2, `--folds` clause dropped | none: equivalent (rule 1 fires first) |
+| M3 rule 3 dropped | `test_composite_stub_01_exit_2_matrix` (case 4) |
+| M3a rule 3, missing `--folds` accepted | `test_composite_stub_01_exit_2_matrix` (case 4) |
+| M3b rule 3, missing `--runs-dir` accepted | `test_composite_stub_01_exit_2_matrix` (case 5) |
+| M3c rule 3, missing `--out` accepted | `test_composite_stub_01_exit_2_matrix` (case 6) |
+| M4 dispatch to `composite_main` removed | `test_composite_stub_02_valid_call_exits_3` |
+| M5 composite block above rule 2 | none: survives (MAJOR-1) |
+| M6 `MAX_VARIANTS` 10 to 11 | `test_composite_stub_06_constants_and_fititem` |
+| M6b `MAX_VARIANTS` 10 to 1000 | `test_composite_stub_06_constants_and_fititem` |
+| M7 `COUNT_NAMES` without `variants` | `test_composite_stub_05_variants_count_name` |
+| M8 `LINE_RE` without `variants` | `test_composite_stub_05_variants_count_name` |
+| M10 `composite_main` returns 0 | `test_composite_stub_03_raises_not_implemented[composite_main]`, `test_composite_stub_02_valid_call_exits_3` |
+| M11 `FitItem.origin` default `""` | `test_composite_stub_06_constants_and_fititem` |
+| M11b `FitItem` fields `id` and `label` swapped | `test_composite_stub_06_constants_and_fititem` |
+| M12 `--composite` never true | `test_composite_stub_01_exit_2_matrix` (case 2), `test_composite_stub_02_valid_call_exits_3` |
+| M13 stop paragraph removed from the `variants` docstring | none: survives by design (Task 004-08 owns the behaviour test) |
+| M14 `composite_main` writes `--out`, then raises | `test_composite_stub_02_valid_call_exits_3`, `test_composite_stub_03_raises_not_implemented[composite_main]` |
+| M15 `composite_main` raises `ValueError` | `test_composite_stub_03_raises_not_implemented[composite_main]`, `test_composite_stub_02_valid_call_exits_3` |
+| S-`<name>` each of the 26 stubs returns `None` (26 runs) | `test_composite_stub_03_raises_not_implemented[<name>]`; for `composite_main` also `test_composite_stub_02_valid_call_exits_3` |
+
+  - Dispositions: MAJOR-1, MAJOR-2 and MINOR-1 to MINOR-3 go to the developer (round 2). The
+    orchestrator adds the seventh case to the TC-STUB-01 list of the 004-02 task file in the
+    close commit.
+
 ## 004-03 — stubs of `timing.py`, source `f`, spend sum over a list (chain B)
 
 - **Round 1** (worktree `../injection-guard-chain-b`; fingerprint `96a0cd400c8a` at start and
