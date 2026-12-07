@@ -331,3 +331,65 @@ goes through the spike-port lock of PLAN rule 4.
 - **Close**: chain B merged into the task branch (`2fed8c3`). Full regression on that head: TS
   701 tests, 700 passed, 1 skipped; pytest 1291 passed, 5 skipped (no lock) and 156 passed (spike
   file, under the lock); parity 1658 vectors compared, 0 diffs. 004-03 `done`.
+
+## 004-04 — spend controls: limit 0.60, tag `wi18-composite`, sum over every runs directory (chain B)
+
+- **Round 1** (worktree `../injection-guard-chain-b`; fingerprint `45d27adf1a10` at start and
+  end, match; `HEAD` `353669f`; scope `git diff 5f3c5e5 353669f`, `da9f172` red and `353669f`
+  green; mutants in `git archive` copies): REJECT, `has_critical_issues: false`. No BLOCKING, no
+  MAJOR, 4 MINOR.
+  - Verified:
+    - Changes Description items; AC-9.2 (limit 0.60; gate and `--print-budget` sum
+      `wi18-composite` over every `--runs-dir`; TASK 003 spend does not count; first start value
+      0.50; pins changed in the green commit); AC-2.7 (T-12 kills the first-directory mutant and
+      M32); AC-10.1.
+    - Carried from 004-03: `recorded_spend([])` raises `SpendUnknown`; M32 dies by T-12.
+    - Red first on an archive of `da9f172`: 156 passed, 10 xfailed, no XPASS; `--runxfail` shows
+      each stated reason.
+    - Floats: all 61 cent pairs whose sum is 0.60 stop at the gate; printed budgets `0.20`,
+      `0.35`, `0.30`, `0.25`, `0.15`, `0.50` as expected.
+    - The (d) test edit outside the pin list (`test_unit_10_d_run_local_record_and_missing_dataset`
+      moved to `wi18-composite`) guards more than before: it now kills R11 (local exemption
+      removed), which it did not under the 1.0 limit (X1, X2).
+    - Retired TC-STUB-03 and TC-STUB-04 of 004-03 kept their still-valid assertions.
+    - Key search, privacy, references (`architecture-004-review.md:84` → `run.py:193`): clean.
+    - Suite: part 1 1290 passed, 6 skipped; spike file 166 passed.
+  - MINOR-1: an unlistable runs or date directory adds 0 to the spend sum:
+    `Path.glob("*/*.json")` (`run.py:72`) swallows `PermissionError` on Python 3.14.8 and
+    `is_dir()` is True at mode 000. Probe: a (0.30) and b (0.25) give 0.3 when b or its date
+    directory is mode 000. Pre-existing for one directory at `5f3c5e5` (0.0); now applies to every
+    directory, and both AD-15 controls read the sum.
+  - MINOR-2: no test pins the limit in the stop line; R10 (stop line hard-codes `1.0`) survives.
+  - MINOR-3: the run-form synopsis of `eval/.AGENTS.md:32` shows one `--runs-dir`.
+  - MINOR-4: `run.py:6` is 159 characters.
+  - Mutants (failing test ids):
+
+| Mutant | Failing tests |
+| --- | --- |
+| T1 sum the first directory only | `test_t12_gate_sums_every_runs_dir`, `test_tc_e2e_02_print_budget_sums_two_dirs`, `test_tc_unit_05_unreadable_file_in_second_dir_stops`, `test_recorded_spend_dir_named_twice_is_summed_twice` |
+| T2 sum `SPIKE_TAG` | `test_tc_unit_01_task003_tag_does_not_count`, `test_unit_08_first_control`, `test_unit_08_second_control_and_budget`, `test_unit_08_unusable_tagged_record_stops`, `test_m2_first_control_boundary`, `test_m3_negative_cost_is_a_stop`, `test_m3_local_run_is_not_under_the_cloud_cap`, `test_recorded_spend_takes_a_list`, `test_t12_gate_sums_every_runs_dir`, `test_tc_e2e_02_print_budget_sums_two_dirs`, `test_tc_unit_04_gate_boundary`, `test_recorded_spend_dir_named_twice_is_summed_twice` |
+| T3 body tag `SPIKE_TAG` | `test_tc_unit_02_body_tag_is_composite`, `test_unit_08_first_control` |
+| T4 `BUDGET_USD = 1.0` | `test_t12_gate_sums_every_runs_dir`, `test_tc_unit_03_limit_is_060`, `test_unit_08_first_control`, `test_unit_08_second_control_and_budget`, `test_m2_first_control_boundary`, `test_print_budget_with_two_empty_runs_dirs`, `test_tc_e2e_02_print_budget_sums_two_dirs`, `test_tc_unit_01_task003_tag_does_not_count`, `test_tc_unit_04_gate_boundary`, `test_tc_unit_06_both_tags_are_summed` |
+| T5 gate `<` to `<=` | `test_tc_unit_04_gate_boundary`, `test_m2_first_control_boundary` |
+| T6 unreadable file skipped | `test_tc_unit_05_unreadable_file_in_second_dir_stops`, `test_m3_unreadable_record_is_a_stop` |
+| M32 gate sums `args.runs_dir[:1]` | `test_t12_gate_sums_every_runs_dir`, `test_tc_unit_05_unreadable_file_in_second_dir_stops` |
+| M33 `--print-budget` sums `args.runs_dir[:1]` | `test_tc_e2e_02_print_budget_sums_two_dirs`, `test_tc_unit_05_unreadable_file_in_second_dir_stops` |
+| C1 empty list returns 0.0 | `test_tc_unit_07_recorded_spend_empty_list_fails_closed`, `test_recorded_spend_takes_a_list` |
+| R1 record with both tags skipped | `test_tc_unit_06_both_tags_are_summed` |
+| R2 `wi18-spike` also summed | `test_tc_unit_01_task003_tag_does_not_count`, `test_recorded_spend_dir_named_twice_is_summed_twice` |
+| R3 directory named twice deduplicated | `test_recorded_spend_dir_named_twice_is_summed_twice` |
+| R4 deduplicated by resolved path | `test_recorded_spend_dir_named_twice_is_summed_twice` |
+| R5 printed budget margin 0.05 | `test_unit_08_second_control_and_budget`, `test_print_budget_with_two_empty_runs_dirs`, `test_tc_e2e_02_print_budget_sums_two_dirs`, `test_tc_unit_01_task003_tag_does_not_count`, `test_tc_unit_03_limit_is_060`, `test_tc_unit_06_both_tags_are_summed` |
+| R6 `BUDGET_MARGIN_USD = 0.05` | same 6 as R5 |
+| R7 `SpendUnknown` of the second directory treated as 0 | `test_tc_unit_05_unreadable_file_in_second_dir_stops` |
+| R8 `total` reset per directory | `test_t12_gate_sums_every_runs_dir`, `test_tc_e2e_02_print_budget_sums_two_dirs`, `test_recorded_spend_takes_a_list`, `test_recorded_spend_dir_named_twice_is_summed_twice` |
+| R9 run body alone carries `SPIKE_TAG` | `test_tc_unit_02_body_tag_is_composite`, `test_unit_08_first_control` |
+| R10 stop line hard-codes `1.0` | none: survives (MINOR-2) |
+| R11 local exemption removed | `test_unit_10_d_run_local_record_and_missing_dataset`, `test_m3_local_run_is_not_under_the_cloud_cap` |
+| X1 R11 on base `5f3c5e5` | `test_m3_local_run_is_not_under_the_cloud_cap` |
+| X2 R11 on green, (d) record back to `wi18-spike` | `test_m3_local_run_is_not_under_the_cloud_cap` |
+
+  - `--print-budget` `> 0` to `>= 0` is equivalent: the printed value is never exactly 0.0 in the
+    tested range (Sterbenz).
+  - Dispositions: MINOR-1 to MINOR-4 go to the developer (round 2). MINOR-1 is a fail-open on
+    the spend cap; it is fixed in this wave (close-new-issues policy), not deferred.
