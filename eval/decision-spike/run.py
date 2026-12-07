@@ -18,6 +18,7 @@ import re
 import sys
 import urllib.error
 import urllib.request
+from collections.abc import Sequence
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -33,6 +34,7 @@ DATASETS = {
     "c": ("wi18-c-train", "wi18-c-test"),
     "d": ("wi18-d-ru", "wi18-d-en"),
     "e": ("wi18-e1-ru", "wi18-e1-en", "wi18-e2-ru", "wi18-e2-en"),
+    "f": ("wi18-e1b-ru", "wi18-e1b-en", "wi18-e2b-ru", "wi18-e2b-en"),
 }
 TIMEOUT_S = 900  # one read of a stream or a response
 _RUN_ID_RE = re.compile(r"[A-Za-z0-9_.-]{1,100}")
@@ -53,11 +55,14 @@ class SpendUnknown(Exception):
     """A run record that cannot be summed: the spend is unknown, so nothing may start."""
 
 
-def recorded_spend(runs_dir: Path) -> float:
+def recorded_spend(runs_dirs: Sequence[Path]) -> float:
     """The sum of `cost_usd` over the run records under `runs_dir/*/*.json` tagged `wi18-spike`.
 
     Fails closed: an unreadable file or a tagged record without a usable `cost_usd` raises, because the
     spend is then unknown."""
+    if len(runs_dirs) != 1:
+        raise NotImplementedError("the spend sum over several runs directories (Task 004-04)")
+    runs_dir = runs_dirs[0]
     total = 0.0
     for path in sorted(Path(runs_dir).glob("*/*.json")):
         try:
@@ -214,7 +219,7 @@ def _get(api: str, path: str) -> tuple[int, object | None]:
 def _parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(prog="run.py", allow_abbrev=False)
     p.add_argument("--print-budget", action="store_true")
-    p.add_argument("--runs-dir", required=True, type=Path)
+    p.add_argument("--runs-dir", required=True, action="append", type=Path)
     p.add_argument("--unrecorded-usd", type=float, default=0.0)
     p.add_argument("--source", choices=_spike.SOURCES)
     p.add_argument("--engine", action="append")
@@ -228,7 +233,7 @@ def main(argv: list[str] | None = None) -> int:
     args = p.parse_args(sys.argv[1:] if argv is None else argv)
     if not math.isfinite(args.unrecorded_usd) or args.unrecorded_usd < 0:
         p.error("--unrecorded-usd is a finite non-negative number")
-    if not args.runs_dir.is_dir():
+    if not all(r.is_dir() for r in args.runs_dir):
         p.error("--runs-dir is not a directory")
     d = args.source == "d"
     try:

@@ -383,11 +383,13 @@ def data(args: argparse.Namespace) -> int:
         printer.count("txt_files", txt_files)
         for lang, part_items in _by_lang(items).items():
             plans.append(("d", lang, part_items, lang))
-    else:
+    elif source == "e":
         a, b = _read_corpus()
         suffixes = json.loads(QUESTIONS_FILE.read_text(encoding="utf-8"))["suffixes"]
         _l1_lines(suffixes)
         plans = _e_plans(a, b, suffixes)
+    else:
+        raise NotImplementedError("source f export (Task 004-05)")
     plans = [p for p in plans if p[2]]
 
     async def cut_all() -> list[list[list[str]]]:
