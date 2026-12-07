@@ -855,7 +855,10 @@ def fit(items: Sequence[FitItem], mode: str, t_h_and: float) -> dict:
     Third-class items enter no fit. An item with a window that lacks a score leaves the fit and is counted in
     `unanswered`. Candidates of a stage are the distinct window scores plus `nextafter(max)`. AND fixes `t_H`
     at `t_h_and`; OR tries every pair. Choice: false positives at most `floor(FIT_FPR_CEILING * n_neg + 1e-9)`,
-    then the highest recall count, the lowest false-positive count, the lowest `t_H`, the lowest `t_D`."""
+    then the highest recall count, the lowest false-positive count, the lowest `t_H`, the lowest `t_D`.
+
+    With no answered item the result is `t_d` None, `pairs` 0, `tp`, `fp`, `n_pos` and `n_neg` 0, and `t_h`
+    equal to `t_h_and` in AND and None in OR (Task 004-07b reads it)."""
     if mode not in ("and", "or"):
         raise ValueError("mode is and or or")
     labelled = [i for i in items if i.label in ("pos", "neg")]
