@@ -129,8 +129,12 @@
      full pytest, that file alone, a mutant run) runs under the wrapper `spike-lock.sh` of X's
      session scratchpad. It serialises the binds of 8790, 8792 and 8093 across the chains and
      their reviews, and stops when another process listens on one of them.
-   - In a worktree, D and the reviewer run `$INGUARD_DIR/.venv/bin/python` and the Python suite.
-     The worktree has no `node_modules`; TS and parity run on the merged head in the main
+   - In a worktree, D and the reviewer run `$INGUARD_DIR/.venv/bin/python` and the Python suite,
+     with `PYTHONPATH` set to the absolute `python/` directory of the worktree. The editable
+     install of `inguard` points at the main checkout; without the variable,
+     `test_get_resource_dir_resolves_repo_directories[schemas]` and `[assets]` of
+     `python/tests/test_scaffold.py` fail in a worktree.
+   - The worktree has no `node_modules`; TS and parity run on the merged head in the main
      checkout. TASK 004 changes no file under `ts/` or `corpus/`.
    - Every commit of a chain branch passes the Python suite in its worktree. Each merge commit
      passes rule 5.
