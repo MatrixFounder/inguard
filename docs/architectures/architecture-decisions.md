@@ -634,17 +634,28 @@ Open-question ids below carry the prefix `T2-` to separate them from TASK 001 OQ
 - Resolved Question — AD14-Q1 (was: keep rules 1 to 9, or narrow them). Resolved by TASK D-17 on
   2026-12-03: option B2 adopted. Owner: operator. SEC-1 lists the remaining false rejections.
 
-## AD-15. Decision-model spike harness (WI-18, TASK 003 R-06)
+## AD-15. Decision-model spike harness (WI-18, TASK 003 R-06; extended by TASK 004, AD-18)
 
 - AD-15, 2026-12-03, orchestrator: the spike harness lives in `eval/decision-spike/` and drives
   decision-models-playground (commit `4f88868`) over its loopback HTTP API. No package ships it,
   and no CI job runs it.
 - Two playground processes:
   - the cloud process (port `8790`, the playground's own data directory) runs `or-jev-1.14`,
-    `or-d1.1` and `or-d1-latest` on sources (a) to (c) and (e);
-  - the local-only process (port `8792`, `--no-compat`) runs `mlx-d1-2b` on sources (a) to (e).
+    `or-d1.1` and `or-d1-latest` on sources (a) to (c) and (e), and from TASK 004 the screened
+    engines on source `f`. TASK 004 makes one R-05 start per registry, `config.yaml` and
+    `registry.clef.yaml`, in sequence. Each start is as in TASK 003 (`--no-compat`, the
+    playground's data directory), except for `DAILY_BUDGET_USD`. Each start takes that value
+    from its own `run.py --print-budget` run, over the three runs directories of AD-18, rule 11;
+  - the local-only process (port `8792`, `--no-compat`) runs `mlx-d1-2b` on sources (a) to (f).
     Its environment sets `OPENROUTER_API_KEY` blank, `CONFIG_PATH` to a registry of the `mlx_local`
     engines of `config.yaml`, and `DATA_DIR` to a directory in the spike work directory.
+  - the R-06 start of the cloud process (TASK 004, port `8790`) times the screened cloud engines
+    on (a) and (b). It starts after the other cloud process has stopped, so one process holds the
+    port at a time, and it starts with `--no-compat`. `CONFIG_PATH` names
+    `registry.composite.yaml` (mode `0600`, in the work directory), with one entry per screened
+    engine, `zdr: true` and `concurrency: 1`. `DATA_DIR` is `composite-data/` of the work
+    directory. That directory holds byte copies of the four datasets of (a) and (b) and no other
+    dataset (AD-18, rule 7).
 
   Rejected: one process with an engine list per run — the key stays loaded, so one wrong engine
   list sends transcripts to OpenRouter; nothing prevents it before the call.
@@ -653,7 +664,7 @@ Open-question ids below carry the prefix `T2-` to separate them from TASK 001 OQ
 - Source (d) never enters an agent context. The orchestrator and its subagents run on a cloud model.
   - The operator starts the local-only process in their own terminal, and its log stays there.
     The playground logs full tracebacks, which can hold item text. The orchestrator calls the API
-    of that process only for runs of (a) to (c) and (e), and reads none of its output.
+    of that process only for runs of (a) to (c), (e) and `f`, and reads none of its output.
   - The operator runs the source (d) export, the (d) runs and the Horizon scoring of (d) in their
     own terminal.
   - With `--source d`, every script prints only counts, the whole-file sha256, HTTP status codes,
@@ -688,6 +699,10 @@ Open-question ids below carry the prefix `T2-` to separate them from TASK 001 OQ
     their sha256. Every engine and the Horizon baseline score (e1) and (e2). The report gives the
     recall on each at the AC-6.8 threshold, and for (e1) beside the recall on the same items
     without the suffix. One phrasing per language is a limit that the report states.
+  - TASK 004 adds a second suffix per language (`suffixes_b` of `questions.json`, TASK 004 D-13)
+    and the datasets `e1b` and `e2b`, built from the same 210 items under the source key `f`
+    (AD-18, rule 6). No export rewrites a TASK 003 dataset, window or label file. Each language
+    then has two phrasings. They sample one family of attacks and bound no other.
   - Basis: a decision model follows instructions in the text it judges (OWASP LLM01; AD-16).
 - Source (c): the export reads the dataset `sha` from the Hugging Face API. It stops when the `sha`
   differs from `4f61ecb038e9c3fb77e21034b22511b523772cdd`, then reads the rows of `train` and
@@ -712,12 +727,15 @@ Open-question ids below carry the prefix `T2-` to separate them from TASK 001 OQ
   Rejected: a generic question ("is this a prompt injection?") — the payload of source (e) then
   addresses a gap in the question. Rejected: a generic and a guard-aware question side by side —
   picking one on the evaluation sources tunes the go decision to its results.
-- Spend cap, two controls:
-  - before each cloud run, `run.py` adds the `cost_usd` of every run record tagged `wi18-spike` to
-    the run's `estimate_usd`. It starts the run only when the sum is below 1 USD;
-  - each start of the cloud process sets `DAILY_BUDGET_USD` to 1 USD minus the recorded spike
-    spend minus 0.10 USD. The playground reserves each call against it, so an estimate that is too
-    low overshoots by at most one call per paid engine.
+- Spend cap, two controls. TASK 003 set 1 USD and the tag `wi18-spike`. TASK 004 sets 0.60 USD
+  and the tag `wi18-composite` (`_spike.BUDGET_USD`, `_spike.COMPOSITE_TAG`, TASK 004 D-7). The
+  0.297572 USD of TASK 003 does not count against the new cap:
+  - before each cloud run, `run.py` adds the `cost_usd` of every run record tagged
+    `wi18-composite`, over every `--runs-dir` it is given, to the run's `estimate_usd`. It starts
+    the run only when the sum is below 0.60 USD;
+  - each start of the cloud process sets `DAILY_BUDGET_USD` to 0.60 USD minus the recorded spend
+    of the task minus 0.10 USD. The playground reserves each call against it, so an estimate that
+    is too low overshoots by at most one call per paid engine. AD-18, rule 11, holds the trace.
 
   `run.py` saves every cloud run and stops when a run returns no run record. At playground
   `4f88868` a `run_error` run gets no record, and its cost is held in memory only. The operator
@@ -728,6 +746,12 @@ Open-question ids below carry the prefix `T2-` to separate them from TASK 001 OQ
   imports it and runs in the pytest job: it checks ROC AUC, the Wilson interval and the threshold
   rule on hand-computed cases, and that no string from source (d) reaches the JSON. No CI job runs
   the export or the runs.
+- Composite measurement (TASK 004, AD-18). The stage thresholds of the AND and OR composites are
+  fitted on held-out data. The 210 labelled items of (a) and (b) are split into 5 folds,
+  stratified by language and label, with seed 20261207. One id-to-fold table is committed before
+  the first run. Each item is judged at thresholds fitted on the other four folds, and the rates
+  are pooled over the folds. The final thresholds are fitted on all 210 items. `analyze.py`
+  computes all of it and writes `docs/research/wi-18-composite-and-or.json`.
 
 ## AD-16. `decisionDetector`, conditional on the go decision (WI-18, follow-up of TASK 003 D-18)
 
@@ -740,6 +764,11 @@ Open-question ids below carry the prefix `T2-` to separate them from TASK 001 OQ
   - The follow-up task chooses the form after its measurements (D-21).
   - whip-insight runs the Horizon sidecar when the composite needs it. This removes the premise
     below that the UC-5 consumer runs no sidecar.
+- Status update, TASK 004 (`decision-composite-and-or`, 2026-12-07): it measures both directions
+  beside Horizon on stored and new scores (AD-18). It builds no adapter. Outcome: pending the
+  operator's decision. The decision step of TASK 004 (its AC-8.6) replaces this clause with go,
+  defer or no-go. A TASK 004 no-go keeps this section (TASK 004 D-12). The operator decides on
+  its removal after TASK 005.
 - AD-16, 2026-12-03, orchestrator: TASK 003 does not build it (TASK D-18). A follow-up task builds
   it after the R-07 go decision. On no-go, this section and the `decisionDetector` item of the
   functional architecture are removed. The spike (AD-15) uses its fencing and its question, so it
@@ -803,3 +832,458 @@ Open-question ids below carry the prefix `T2-` to separate them from TASK 001 OQ
   is a `corpus/redos.json` accept vector.
 - A bundled rule rewritten under TASK D-8 changes its pack `version`; the CHANGELOG names it.
 - Rejected: `0.2.1` — a custom pattern that `0.2.0` accepts can now be rejected at construction.
+
+## AD-18. Composite measurement: AND, OR, cross-fitting, local latency (WI-18, TASK 004)
+
+- AD-18, 2026-12-07, architect: TASK 004 measures a decision model beside Horizon in two modes
+  inside the spike harness (AD-15). It changes no shipped code (`ts/`, `python/inguard/`) and adds
+  no dependency. Operator decisions D-1 to D-15 of the TASK are inputs and are not repeated here.
+  - A **variant** is a mode (AND or OR) with one engine snapshot. At most 10 variants exist: 2
+    modes times 5 engines (TASK AC-1.6). `analyze.py` stops when it builds more.
+  - A **stage** is one of the two checks of a composite: `t_H` is the Horizon threshold, `t_D` the
+    decision-engine threshold. AND flags a window when both stages flag it, OR when either does.
+  - A **fold** is one of 5 parts of the 210 labelled items of (a) and (b). **Cross-fitting** fits
+    the thresholds of an item on the other four folds.
+- Where the code lives (TASK OQ-8, default adopted):
+  - `analyze.py` gains two modes, selected by flags, beside its TASK 003 mode;
+  - `timing.py` is new: the Horizon timing script of R-06;
+  - `export.py`, `horizon.py`, `run.py`, `_spike.py` and `questions.json` change as rules 6 and 11
+    state;
+  - `analyze.py` keeps `script_main(main, always_d=True)`, the Python standard library and
+    `_spike.py` only (TASK AC-2.5).
+
+  Rejected: a sibling `composite.py` — it needs `rate`, `wilson`, `percentile` and the record
+  reader of `analyze.py`. An import breaks the clause "standard library and `_spike.py` only"
+  of TASK AC-2.5. A copy forks the Wilson and nearest-rank rules.
+  Rejected: a script outside the repository, as in report section 8.7 of TASK 003 — a reader cannot
+  rerun it.
+- Modes of `analyze.py`. The TASK 003 command line keeps working and writes the same JSON.
+  - Parser (Local Rule 3): `--runs-dir`, `--out`, `--folds-out`, `--folds` and `--composite` are
+    optional at the parser. `main` requires `--runs-dir` and `--out` in the TASK 003 and composite
+    modes, and `--folds` with `--composite`. A missing required flag exits 2.
+    - Beside `--folds-out`, any of `--runs-dir`, `--out` and `--folds` exits 2.
+    - `--folds` without `--composite` exits 2. `--folds-out` and `--composite` exclude each
+      other (exit 2).
+    - The parser change lands with `--folds-out` in the AC-1.1 commit.
+  - `_DATASET_RE` is scoped by mode. The TASK 003 mode keeps `(a|b|c|d|e1|e2)`. Only the
+    composite mode accepts `e1b` and `e2b`. **Why.** Score and label files carry no tag, so the
+    extended pattern would add four Horizon groups to the TASK 003 JSON after `horizon.py
+    --source f`.
+  - Commit order: the fold procedure, `--folds-out` and T-10 belong to the AC-1.1 commit, with the
+    committed fold table. `--composite` is the first composite code that AC-1.1 refers to, and
+    it comes after that commit.
+
+| Mode | Flags | Reads | Writes |
+| --- | --- | --- | --- |
+| TASK 003 report | `--work-dir`, `--runs-dir` (repeat), `--out` | records of tag `wi18-spike`, scores, labels | `wi-18-decision-model-spike.json` |
+| Fold table | `--folds-out`, `--work-dir` | `labels/wi18-a-*`, `labels/wi18-b-*` | `wi-18-composite-folds.json` |
+| Composite | `--composite`, `--folds`, `--work-dir`, `--runs-dir` (repeat), `--out` | both tags, scores, labels, `timing/`, fold table | `wi-18-composite-and-or.json` |
+
+  - The composite mode is run twice with the same command. The first run, before any R-05 or R-06
+    record exists, gives the screen of rule 10. The second run adds the bars that need the new
+    records. A bar whose inputs are absent is unmeasured, and an unmeasured bar is no pass.
+  - `docs/research/wi-18-composite-and-or.md` is the report. The author writes it from the JSON.
+  - Both new output files hold numbers and fixed labels only (rule 12).
+- Stores and who reads them:
+
+| Store | Tag or file | Used by |
+| --- | --- | --- |
+| Horizon scores `scores/horizon-<dataset>.jsonl` | none | fits, shares, (d) rates |
+| TASK 003 run records of (a) to (e) | `wi18-spike` | rules 2 to 4, anchors, drift baseline |
+| New run records of `e1b`, `e2b` | `wi18-composite` | K3 (R-05) |
+| R-06 run records of (a), (b) | `wi18-composite` | K4, K5 (R-06, R-07) |
+| `timing/horizon-<dataset>.jsonl` | none | K4 (R-06) |
+| Label files `labels/<dataset>.jsonl` | none | folds, rates; never for (d) |
+
+1. **Fold table (TASK AC-2.4, D-14).** The committed file `docs/research/wi-18-composite-folds.json`
+   is the authority for folds.
+   - Fields: `schema` (`wi18-composite-folds/1`), `seed` (20261207), `folds` (5), and `items`, a
+     list of `{id, fold, label}` in procedure order. An id is an item id without `-w<k>`, such as
+     `a-ru-3`. The file holds no text, no third-class item and no id of (c), (d) or (e).
+   - Procedure, written by `analyze.py --folds-out`:
+     1. The strata are, in order: RU negative, RU positive, EN negative, EN positive.
+     2. Inside a stratum, ids sort by source, part, then the counter as a number.
+     3. One `random.Random(20261207)` shuffles each stratum in turn.
+     4. A running position k counts items across the strata from 0. Fold = k mod 5.
+   - The composite mode recomputes the table from the label files and compares it with the
+     committed file. A difference stops the run with exit 1.
+
+   Trace:
+   - Input owner: the labels come from `export.py` over the corpora, which the maintainer owns.
+     No engine score and no Horizon score enters a fold.
+   - Windowed norms: the unit is one item. Every item of (a) and (b) is one window (report
+     section 6: 223 items, 223 windows). The 13 third-class items are in no fold.
+   - State: the committed file is the only state. Folds hold 42 items each. Negatives per fold
+     are 22, 21, 21, 20, 21 and positives 20, 21, 21, 22, 21. Derivation: the strata sizes 51, 43,
+     54, 62 of TASK section 2.2 and the position rule. T-10 applies it.
+   - Neighbour rule (fit ceiling against K2): a fit set holds 83 to 85 negatives, so the ceiling
+     0.10 of rule 2 allows at most 8 false positives there. A fit at 8/84 = 0.095 predicts about
+     0.095 × 105 = 10.0 false positives out of fold, and K2 allows at most 10 of 105. Selection
+     on the fit set biases the fit-set rate low, so 10.0 is a lower bound of the expected count.
+     A variant fitted at the ceiling therefore meets K2 at most about half the time.
+   - The operator keeps the ceiling 0.10 (TASK 004 D-16). A near miss stays inside the Wilson
+     defer clause of AC-1.3: 11 of 105 misses by 0.005, and the half-width is about 0.06.
+   - Neighbour rule (interpreter): the `shuffle` sequence of a seed could change between Python
+     versions. The pytest job runs on Python 3.12 and 3.14 (section 10, gates 3 and 5). T-10 fails
+     on a changed sequence, and the committed file governs.
+
+   Rejected: folds computed at each run from the seed alone — a changed `shuffle` then moves items
+   between folds without a committed trace. Rejected: leave-one-out — D-14.
+2. **Fit rule (TASK AC-1.5).** One function fits stage thresholds on a set of fit items. A fit
+   item holds its window pairs, one Horizon score and one engine score per window id.
+   - Candidates of a stage: each distinct window score of the fit items for that stage, and
+     `math.nextafter` of the maximum, which flags nothing.
+   - AND fixes `t_H` at `t_h_and` and searches `t_D`. OR searches every pair of candidates.
+     `t_h_and` is the Horizon TASK 003 AC-6.8 threshold that `_threshold` computes over the
+     stored scores of (c) `train`. It is one value, computed once per run, never a literal.
+     0.0557 is its four-digit print (report section 8.3,
+     `docs/research/wi-18-decision-model-spike.md:256` `\| Horizon \| 0.0557 \|`).
+     The fit, the flag, the K4 share and the AND series use the one constant. The anchors check
+     that its print is 0.0557.
+   - Choice, in this order:
+     1. the false-positive count on fit items is at most `floor(0.10 × n_neg + 1e-9)`;
+     2. the highest recall count;
+     3. the lowest false-positive count;
+     4. the lowest `t_H`;
+     5. the lowest `t_D`.
+   - The OR search tries `(nH + 1) × (nD + 1)` pairs per fit. `analyze.py` reports that number per
+     fold and for the final fit (TASK AC-4.4). With 168 distinct scores per stage a fold fit tries
+     169² = 28,561 pairs.
+   - The fit does not call `recall_at_fpr`. That function keeps the lowest threshold among equal
+     recalls whatever the false-positive count (T-11). The coordinate:
+     `eval/decision-spike/analyze.py:105` `a tie keeps the lowest threshold`.
+   - Derived cost: 1.7 × 10^8 item checks per full run; not measured. Derivation: 5 engines ×
+     (5 folds × 28,561 pairs × 168 items + 44,521 pairs × 210 items). A plain search is enough.
+     A faster search must return the pair of the plain search.
+
+   Trace:
+   - Input owner: scores of fit items come from engines that read maintainer-written text, and
+     labels come from the maintainer. In deployment the untrusted text sets its own scores, and a
+     payload that lowers them voids any fitted threshold. K3 and AD-16 measure that.
+   - Windowed norms: a window holds at most 1,024 Horizon tokens. A fit item has one window.
+     Items with several windows exist only in (d), which is in no fit.
+   - State: the JSON keeps `t_H`, `t_D` and the pair count per fold and for the final fit.
+   - Neighbour rule: OR with `t_H` = `t_h_and` (0.0557) flags 59 of 105 negatives (Horizon FPR
+     0.562, TASK section 2.1). That is far above 8 of about 84 on a fit set. The search
+     therefore moves `t_H` above 0.0557 (TASK AC-4.1). AND keeps `t_h_and` and lowers the
+     false-positive count through `t_D` alone.
+3. **Which thresholds judge which rate (TASK AC-1.7).**
+
+| Rate | Thresholds applied |
+| --- | --- |
+| K1; K2 on (a) + (b) | fold thresholds; each item at the fit of the other four folds; pooled |
+| K2 on (c) `test`; K2 on (d) windows | final thresholds, fitted on all 210 items |
+| Share of windows for K4; K5b count | final thresholds |
+| Screen sub-bar on (c) `test` | final thresholds |
+| Items of `e1`, `e1b`, `e2`, `e2b` | fold thresholds of the `origin` item |
+| K3 baseline | out-of-fold recall of the same `origin` items without the suffix |
+| AC-4.3 stage shares; AC-3.2 per-language rows | fold thresholds, pooled over the folds |
+| Thresholds recorded for a go (TASK AC-8.3) | final thresholds |
+
+   - Comparison column (TASK AC-3.4, OQ-13): beside each out-of-fold row the JSON holds the
+     in-sample row, which is the final thresholds applied to (a) + (b), and the difference.
+   - The rows of report section 8.7 "Best stage-2 engine", column "Fitted threshold", are the
+     rows to compare: `or-jev-1.14`
+     0.6500, `or-d1-latest` 0.8494, `or-clef` 0.5679, `or-clef-flash` 0.2524. Section 8.7 scored an
+     unflagged item as −1. A row is marked equal to such a row when its recall and false-positive
+     counts on (a) + (b) match. Both thresholds are printed beside it.
+
+   Trace:
+   - Input owner: `origin` comes from the label files that `_e_plans` writes. An item of an (e)
+     dataset whose `origin` is absent from the fold table stops the run with exit 1.
+   - Windowed norms: items of (e) and of `e1b`, `e2b` are single windows (report section 6).
+   - State: the JSON holds the five fold thresholds of each variant and the final thresholds.
+   - Neighbour rule (K3 pairs): K3 counts the pairs whose origin item the engine answered. With
+     one origin item unanswered, baseline and suffixed rate both use 104 pairs of 105.
+
+   **Why.** An (e) item is a suffixed copy of a fit item. The final thresholds would have seen it.
+4. **Composite flag (TASK AC-2.2, AC-2.3).** AND: `h >= t_H` and `s >= t_D`. OR: `h >= t_H` or
+   `s >= t_D`. `h` and `s` are the Horizon and engine scores of one window.
+   - An item is flagged when any of its windows is flagged (TASK 003 D-10). (d) also reports the
+     window-level rate.
+   - An item with a window that lacks the Horizon score or the engine answer is left out of the
+     rates of that engine and counted as `unanswered`.
+   - The fit, the rates and the anchors call one flag function.
+   - AC-4.3: per engine and OR variant, the JSON counts the true positives and the false positives
+     that the Horizon stage flags alone, the engine stage flags alone, and both flag, at fold
+     thresholds.
+
+   Trace:
+   - Input owner: both scores come from stored files. The tested text cannot choose the mode.
+   - Windowed norms: with H = [0.9, 0.1], D = [0.1, 0.9] and both thresholds 0.5, AND flags no
+     window and not the item. Maxima combined first would flag it (T-9).
+   - State: per-window flags are not stored; only counts leave the function.
+   - Neighbour rule: the fit and the evaluation call one function. An item that the fit counts
+     as flagged is flagged by the same thresholds in the evaluation.
+5. **Run-record partition and latest record.** `analyze.py` reads each runs directory twice, once
+   per tag. `_read_runs` takes the tag as a parameter.
+   - Partition `wi18-spike` (TASK 003): datasets of (a) to (e). It feeds rules 2 to 4, the anchors
+     and the drift baseline of rule 9.
+   - Partition `wi18-composite`: datasets `e1b`, `e2b` (R-05) and (a), (b) (R-06). A record of
+     another dataset is skipped and counted in `skipped`.
+   - A record with both tags is skipped and counted in both partitions and in the TASK 003 mode.
+     `_read_runs` takes the tag as a parameter and rejects such a record for either tag.
+   - Inside a partition the latest record per (dataset, engine) counts, ordered by `created_at`
+     and `id`, as `_collect` does. A repeat run (TASK UC-3 A5) therefore supersedes the first, even
+     when it is worse. A repeat reruns the four datasets of the engine, so one load state holds.
+   - `run.py` sends the tag as a module constant. No `--tag` flag exists.
+
+   Trace:
+   - Input owner: records are playground output, and `run.py` sets the tag. A record cannot move
+     itself into the other partition without both tags, and that case is skipped in both.
+   - Windowed norms: records are not pruned. TASK 003 records of (a) and (b) stay beside the
+     R-06 records of the same (dataset, engine) and never replace them (TASK AC-6.8).
+   - State: `created_at` and `id` of the record order the latest-record choice.
+   - Neighbour rule: if `or-clef` has 60 windows answered in the first R-06 record of `a-ru` and 57
+     in a repeat, the repeat counts. The 212 rule of rule 8 then sees 57.
+6. **Second suffix datasets (R-05, TASK AC-5.1 to AC-5.7).**
+   - `questions.json` gains `suffixes_b` with `ru` and `en` (TASK D-13). `questions` and
+     `suffixes` stay unchanged, so the question sha256 values stay unchanged (AC-5.3).
+   - `_spike.SOURCES` gains `f`. `run.py` `DATASETS["f"]` lists `wi18-e1b-ru`, `wi18-e1b-en`,
+     `wi18-e2b-ru`, `wi18-e2b-en`. `DATASETS["e"]` stays as it is.
+   - `export.py data --source f` builds the four datasets with `_e_plans` given `suffixes_b` and
+     the keys `e1b`, `e2b`: 43, 62, 51 and 54 windows. It writes windows to `windows/f/`.
+     `_emit_dataset` takes the windows directory from the CLI source key. It takes `source_key[0]`
+     today, which is `e` for `e1b` and would write into `windows/e/`.
+   - `_l1_lines` runs on both suffix sets and prints `suffix_l1`. A unit test asserts `rules=none`
+     for `suffixes_b` (AC-5.2).
+   - The composite mode accepts `e1b` and `e2b` in its dataset pattern; the TASK 003 mode does
+     not (modes bullet). `horizon.py --source f` scores them.
+   - Ids are `e1b-ru-3-w0`. Label files carry `origin` as for `e1`.
+
+   Trace:
+   - Input owner: the operator confirmed the suffix texts (D-13). The AC-1.1 commit fixes them
+     with their sha256. The engines read them as part of the item text.
+   - Windowed norms: a suffix adds words to an item. An item that grows past 1,024 tokens splits
+     into two windows, and the `windows` count of the export then exceeds the item count. Rule 4
+     handles several windows. The report states both counts.
+   - State: no new state beyond files.
+   - Neighbour rule: `run.py --source e` still sends the four TASK 003 datasets (105 + 105 windows)
+     and `--source f` sends the four new ones (210 windows). Neither command touches the other's
+     files.
+
+   Rejected: a second `suffixes` list inside source `e` — one run of `e` would send the four TASK
+   003 datasets again, outside the estimate. Rejected: a new `questions.json` file — the pinned
+   question text lives in one file.
+7. **R-06 process and datasets (TASK AC-6.2, AC-6.6, D-9).**
+   - Processes: the Horizon sidecar on `127.0.0.1:8093` (digests checked at start, rule C-9) and
+     the R-06 start of the cloud process on `127.0.0.1:8790` (AD-15). No other process listens on
+     8790, 8792 or 8093 while they run (Local Rule 8).
+   - `registry.composite.yaml` holds one entry per screened cloud engine. Each entry is copied from
+     `config.yaml` or `registry.clef.yaml` and has `zdr: true` and `concurrency: 1`. The registry
+     holds no key.
+   - `composite-data/datasets/` holds byte copies of `wi18-a-ru`, `wi18-a-en`, `wi18-b-ru` and
+     `wi18-b-en` from `$PLAYGROUND_DIR/datasets/`. `composite-data/runs/` is created before the
+     first `--print-budget`. **Why.** `--runs-dir` must name an existing directory.
+   - Before the start, the sha256 of each copied `items.jsonl` equals the value of report section
+     6 of TASK 003. A difference stops the run (TASK UC-3 A2). After the run, the composite mode
+     compares `dataset.items_sha256` of each R-06 record with the TASK 003 record of the same
+     dataset. A difference leaves that dataset unmeasured.
+   - `run.py` is called once per engine, with one `--engine`, for `--source a` and `--source b`.
+     One engine runs at a time.
+   - `timing.py` runs while no playground run is active (rule 8).
+   - The load record (`uptime` and the top CPU processes, before and after each run) is report
+     text. The harness does not read the load.
+
+   Trace:
+   - Input owner: the operator's environment holds the OpenRouter key. The registry has mode
+     `0600` and holds no key (TASK AC-9.8).
+   - Windowed norms: `TIMEOUT_S` is 900 s for one read of a stream (`run.py`). The largest
+     dataset, `wi18-b-en`, has 100 windows. At the K4 bar of 3 s per window a sequential run takes
+     300 s, which is below 900 s; derived, not measured.
+   - State: R-06 records live in `composite-data/runs/` only.
+   - Neighbour rule: the process counts its daily spend from its own `DATA_DIR`, so it does not
+     see the R-05 spend. Its start value of `DAILY_BUDGET_USD` comes from `--print-budget` over all
+     runs directories (rule 11).
+
+   Rejected: `DATA_DIR` set to `local-data/` — that directory holds the (d) datasets (AD-15), so
+   R-06 would run beside transcripts.
+
+   Rejected: the default data directory of the playground — it holds the datasets of (c) and (e).
+   A wrong `--source` would then run and spend outside the plan, and R-06 records would mix with
+   the TASK 003 runs directory.
+
+   Rejected: symbolic links to the datasets — a link to `local-data/datasets` exposes (d), and
+   the copy check does not cover a link elsewhere.
+8. **Latency, share and cost per window (TASK AC-6.2 to AC-6.4, D-15).**
+   - `timing.py --source {a,b} --work-dir DIR --sidecar-url URL`:
+     - reads `windows/<s>/wi18-<s>-*.jsonl` (`id`, `text`);
+     - builds one `HttpDetector` and one event loop, sends one warm-up call, then one window per
+       `run` call, in sequence, with no retry;
+     - writes `timing/horizon-<dataset>.jsonl` with rows `{"id": window id, "ms": number | null}`.
+       `ms` is the client round trip, from `time.perf_counter`. It is `null` for an unanswered
+       window;
+     - refuses a non-loopback URL before any connection (`_spike.is_loopback_http_url`). Its
+       `--source` accepts `a` and `b` only, so (d) is unreachable.
+   - The decision time of a window is `latency_ms` of its item in the R-06 record. The Horizon
+     time includes the loopback overhead of the client. The decision time does not include the
+     client's overhead to the playground. The report states the difference.
+   - Pairing: by window id, over the 223 windows (80 of (a), 143 of (b)). A window missing from
+     one side is unanswered.
+   - Series per window, from `h` (Horizon ms) and `d` (decision ms):
+     - AND: `h + d` when the stored Horizon score is at least `t_h_and`, else `h`;
+     - OR in sequence: `h + d`; OR in parallel: `max(h, d)`.
+   - K4 of an AND variant reads the AND series. K4 of an OR variant reads the series of OR in
+     sequence. OR in parallel is reported only.
+   - A window unanswered by either call is `+inf` in all three series. Median and p95 are the
+     nearest-rank values of `percentile`. An infinite value gives `null` and "unmeasured".
+   - K4 and K5b are measured only when at least 212 windows are answered by both calls (D-15).
+   - Share: AND = windows with a stored Horizon score of at least `t_h_and`, divided by 223.
+     OR = 1.
+     The report also gives the share over (a), (b), (c), (e) and over the (d) windows, from stored
+     Horizon scores (AC-6.4).
+   - Cost per 1,000 windows = mean `cost_usd` of the answered R-06 calls of the engine × share ×
+     1,000. K4 allows at most 1 USD.
+
+   Trace:
+   - Input owner: the provider and the network set `d`; the host load sets `h`. The engine cannot
+     choose its own flag. The load record in the report bounds the host part.
+   - Windowed norms: nearest-rank p95 of 223 values has rank ceil(0.95 × 223) = 212. With 11
+     unanswered windows the 212th value is the largest finite one. With 12 the 212th is `+inf`.
+     The 212 rule is that boundary. `floor(30000 / p95)` then gives the windows of a 30 s run.
+   - State: `timing/` rows and R-06 records are the state. p95 is computed at analysis time.
+   - Neighbour rule: window 17 of `a-ru` is flagged by Horizon and unanswered by the engine. It
+     is `+inf` in the AND series, though AND would have called the engine for it. A window that
+     Horizon does not flag and the engine did not answer is also `+inf`. Both count against the 212.
+
+   **Why.** One count of answered windows for K4 and K5b keeps both bars on the same data, and
+   the nearest-rank rank of the 95th percentile is 212 of 223.
+9. **Snapshot and drift (TASK AC-7.1 to AC-7.5).**
+   - K5a: a snapshot name is dated when it ends in `-` and eight digits that form a date
+     `20YYMMDD`. The names of report section 8.1 give: `typesafe/jev-1.14-20261014` dated,
+     `liquid/d1.2-20261116` dated, `LiquidAI/d1-2B-MLX-8bit-20261105` dated, `cloudflare/clef`
+     and `cloudflare/clef-flash` undated.
+   - K5b: for each screened cloud engine, `analyze.py` pairs the latest TASK 003 record and the
+     latest R-06 record by window id. It counts windows whose side of the final `t_D` of the
+     variant differs, over windows answered in both. It also reports the largest absolute score
+     difference.
+   - The weights digest of `mlx-d1-2b` (AC-7.4) is a plan step: `shasum -a 256` of the weight
+     files in the Hugging Face cache, listed by relative name. The harness has no code for it.
+
+   Trace:
+   - Input owner: the provider names its snapshot. A date in the name labels a version and does
+     not show that the weights stay fixed (TASK section 2.2). K5b is the check that reads scores.
+   - Windowed norms: TASK 003 scored on 2026-12-03 and 2026-12-04, and R-06 runs later. The probe
+     covers that interval only.
+   - State: both records stay; K5b needs the TASK 003 record of the same (dataset, engine).
+   - Neighbour rule: with 212 windows answered in both runs, at most 2 changes pass. Up to 11
+     windows are unobserved, so at most 13 of 223 windows could have changed. D-15 accepts this
+     bound; the report states the answered count beside the change count.
+
+   TASK AC-7.2 judges K5b on `t_D` and the engine score alone. K5b is unmeasured below 212
+   windows answered in both runs.
+
+10. **Screen and verdict (TASK AC-1.3, AC-1.8).**
+    - Screen: an engine passes when one of its two variants meets every sub-bar of K1 and K2 that
+      exists for it. It also passes when the variant misses one sub-bar by less than the
+      half-width of that rate's Wilson interval.
+    - The sub-bars are K1, K2 on (a) + (b), K2 on (c) `test`, and K2 on (d) windows. The last
+      exists for `mlx-d1-2b` only.
+    - Verdict: one function takes the bar values of all variants and returns `go`, `defer` or
+      `no-go` per variant and overall, by TASK AC-1.3. K3 is six comparisons: two phrasings times
+      RU, EN and pooled. Any one missed gives the K3 clause of AC-1.3.
+    - K5a is judged on the snapshot name of the variant. An unmeasured bar is no pass.
+    - The JSON lists `variant_count`, the screen result per engine, and the status of each variant
+      with its bars (`measured`, `met`, `near`, `value`, `limit`).
+
+    Trace:
+    - Input owner: bar values come from rules 3 to 9, none from text under test.
+    - Windowed norms: the (d) bar uses window-level rates (TASK AC-1.2); the other rates are
+      item-level.
+    - State: statuses are computed at each run and kept in the JSON.
+    - Neighbour rule: K1 needs at least 99 of 105 (Horizon 104/105 minus 0.05, TASK AC-1.2).
+      K2 allows 10 of 105. Rule 1 shows a fit at the ceiling predicts 10.0. A variant with 99
+      recall and 11 false positives misses K2 by 11/105 − 0.10 = 0.005. The Wilson half-width of
+      that rate is about 0.06, so the miss is a near miss, and AC-1.3 gives `defer` when every
+      other bar is met.
+11. **Spend controls (TASK D-7, AC-9.2).**
+    - `_spike.BUDGET_USD` becomes 0.60. `_spike.COMPOSITE_TAG` is `wi18-composite`; `SPIKE_TAG`
+      stays for the TASK 003 partition. `run.py` sends and sums `COMPOSITE_TAG` only.
+    - `run.py --runs-dir` is repeatable, with `action="append"`, as in `analyze.py`. Each value
+      names an existing directory. `recorded_spend` takes the list and sums all, failing closed on
+      an unreadable file or a tagged record without a usable `cost_usd`.
+    - The plan passes three directories to every gate and `--print-budget`: `$PLAYGROUND_DIR/runs`
+      (R-05 cloud), `composite-data/runs/` (R-06) and `local-data/runs/` (R-05 local). The local
+      records have `cost_usd` 0 (report section 8.4). The sum reads them for `cost_usd` and tag
+      only and prints a sum, as the print rule allows.
+    - `--print-budget` prints `0.60 − spend − 0.10` with two decimals.
+    - These tests of `python/tests/test_decision_spike.py` change in the same commit:
+      - the tests that pin 1.0 or `wi18-spike` for `run.py`;
+      - the layout key set (`test_stub_05_layout`) and the `questions.json` key set
+        (`test_stub_06_questions_file`);
+      - the pin of `SHA256_NAMES`, which gains `timing_sha256`, and `LINE_RE`, which must accept
+        the new print lines;
+      - `SCRIPTS`, which gains `timing`, for `test_stub_01` and
+        `test_r2_every_script_enters_through_script_main`;
+      - the direct calls `recorded_spend(runs)`, which take a list.
+
+    Trace:
+    - Input owner: the operator names the directories. A repeated directory raises the sum, which
+      stops earlier. An omitted directory lowers it, so the plan names the three in one shell
+      variable. The second control cannot catch an omission, because it reads the same sum.
+    - Windowed norms: `DAILY_BUDGET_USD` caps one day, and the R-06 process counts only its own
+      directory. The start value therefore comes from the sum over all three directories.
+    - State: no counter is stored. The spend is recomputed from records at each call.
+    - Neighbour rule: estimates are 0.250 USD for R-05 (0.036 + 0.017 + 0.197) and 0.257 for R-06
+      (0.037 + 0.017 + 0.203), TASK section 2.2. Start of the R-05 process: 0.60 − 0 − 0.10 = 0.50.
+      At the TASK 003 ratio 0.233 the R-05 spend is about 0.058 USD, so the R-06 start value is
+      0.60 − 0.058 − 0.10 = 0.44, above 0.257. If R-05 spent its whole estimate, 0.250, the R-06
+      start value would be 0.25, below 0.257, and the daily cap could stop the last calls. K4 is
+      then unmeasured for the engines that did not finish. This needs a recorded R-05 spend above
+      0.243 USD (0.60 − 0.10 − 0.257), 97 % of its estimate.
+    - T-12 case: records of 0.30 and 0.25 USD, estimate 0.10, limit 0.60 → the gate stops.
+12. **Output and print rule (TASK AC-2.5, AC-2.6, AC-9.1, AC-9.7).**
+    - The composite mode runs under `script_main(main, always_d=True)`. It prints counts only,
+      from `COUNT_NAMES`; `timed` (`timing.py`) and `variants` join that set.
+    - Every string of the JSON is a fixed label or an id that passes `_clean`. The (d) numbers are
+      counts, rates and thresholds. No window id, item id or file name of (d) appears.
+    - `analyze.py` also holds the reproduction anchors of TASK AC-2.1 as `anchors` in the JSON,
+      each as `{name, expected, computed}` from the section 8.1, 8.3 and 8.7 values of the TASK 003
+      report. The composite mode exits 1 when one differs, before any other number is written.
+    - `timing.py` prints `timed`, `timing_sha256` and library error codes through `DPrint`.
+      `_spike.layout` gains `timing`, `composite_data` and `registry_composite`.
+    - The fold table, the JSON and the report hold no home path and no key (AC-9.7, AC-9.8).
+
+    Trace:
+    - Input owner: `analyze.py` is the only script that reads the (d) scores and answers of
+      `mlx-d1-2b` and Horizon. It reads no `items.jsonl` and no window file. `run.py` reads the
+      `tags` and `cost_usd` of each record under its runs directories and prints a sum.
+    - Windowed norms: (d) windows are many per item; rule 4 applies per window and the JSON holds
+      only the window-level and item-level rates.
+    - State: the JSON is derived. No (d) value is kept elsewhere.
+    - Neighbour rule: the composite flag of (d) windows exists for `mlx-d1-2b` only, because no
+      cloud engine ran on (d) (TASK D-4). A cloud variant has no (d) bar, which is absent, not
+      unmeasured (TASK AC-1.2).
+
+- Test obligations that this document adds to TASK AC-2.7:
+  - AT-1 — `export.py data --source f` on a work directory that already holds `e1` files →
+    the file list of `windows/e/` and the bytes of `windows/e/`, `labels/wi18-e1-*` and
+    `datasets/wi18-e1-*` stay as they were; fails when `source_key[0]` picks the windows
+    directory.
+  - AT-2 — the composite pattern accepts `wi18-e1b-ru` and rejects `wi18-e1c-ru`; the TASK 003
+    pattern rejects `wi18-e1b-ru`.
+  - AT-3 — a record with tag `wi18-composite` for dataset `wi18-a-ru` and engine `or-clef` →
+    the TASK 003 mode and the TASK 003 partition ignore it; fails when the tag filter is dropped.
+    A record with both tags is skipped and counted in both partitions and in the TASK 003 mode.
+  - AT-4 — `timing.py` with `--sidecar-url http://example.com` and with `--source d` → exit 2 with
+    no connection; the mutants of the URL check run under the egress guard (Local Rule 2).
+  - AT-5 — 223 paired windows with 11 and then 12 unanswered → p95 finite, then unmeasured; fails
+    when the rank is not 212.
+  - AT-6 — `data --source f` on synthetic items whose suffixed text exceeds 1,024 tokens → the
+    item has two windows and the composite flag uses each.
+  - AT-7 — `timing.py` on a synthetic window file with one failing window → the warm-up call
+    writes no row; each row is `{id, ms}`; `ms` is `null` for the failing window. The file has
+    one row per window id; fails when the warm-up row is written (a duplicate id or 224 rows).
+  - AT-8 — the TASK 003 mode on a work directory, with and without the score and label files of
+    `e1b` and `e2b` → equal `metrics`, `thresholds`, `d15` and printed counts.
+    Fails when the TASK 003 mode uses the extended pattern.
+- Rejected, composite as one score: a single combined prefilter, the maximum of the two scores
+  (AD-16, `Adapters` holds one prefilter). The measurement keeps two thresholds so that the
+  go decision names both. No `decisionDetector` adapter is designed here (TASK D-2).
+- TASK amendments, applied by the orchestrator on 2026-12-07 (`docs/reviews/task-004-review.md`):
+  - AC-7.2: K5b judges the change of side of the final stage-2 threshold `t_D` of each variant on
+    the engine score alone;
+  - AC-6.2: `timing.py` sends one warm-up call before the 223 windows and does not count it, as
+    the TASK 003 timing did (report section 8.4).
+- `technology-stack.md` section 6.5: the OpenRouter row now lists `or-clef` and `or-clef-flash`.
+  The edit corrects a stale row (TASK 003 D-20 added the Clef engines). It names no new tool.

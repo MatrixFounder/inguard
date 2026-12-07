@@ -7,7 +7,7 @@
 - **Artifacts:** `docs/PLAN.md` (398 lines) and 11 task files `docs/tasks/task-003-01-*.md` to
   `task-003-11-*.md`
 - **Basis:**
-  - [TASK](../TASK.md) and [task-003-review.md](task-003-review.md);
+  - [TASK](../tasks/task-003-redos-residuals-decision-spike.md) and [task-003-review.md](task-003-review.md);
   - [ARCHITECTURE](../ARCHITECTURE.md) and [architecture-003-review.md](architecture-003-review.md);
   - the planner's list of gaps and readings.
 - **Tree fingerprint (quoted):** `b298b623d325`. The orchestrator re-computed it on return:

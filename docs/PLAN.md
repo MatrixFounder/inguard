@@ -1,262 +1,484 @@
-# Development Plan: TASK 003 — SEC-19 residuals, SEC-18 recheck, decision-model spike
+# Development Plan: TASK 004 — Decision-model composite beside Horizon, AND and OR modes
 
-- **Task ID:** 003 (`redos-residuals-decision-spike`). Base revision `0efbcf9`.
-- **Specification:** [TASK.md](TASK.md), reviewed in [task-003-review.md](reviews/task-003-review.md).
+- **Task ID:** 004 (`decision-composite-and-or`). Base revision `2124479`.
+- **Specification:** [TASK.md](TASK.md), reviewed in
+  [task-004-review.md](reviews/task-004-review.md).
 - **Architecture:** [ARCHITECTURE.md](ARCHITECTURE.md), Index Mode, reviewed in
-  [architecture-003-review.md](reviews/architecture-003-review.md) (gate passed after round 3):
-  - rule C-2, rules 1 to 10: [interfaces-and-contract-rules.md](architectures/interfaces-and-contract-rules.md);
-  - AD-14 to AD-17: [architecture-decisions.md](architectures/architecture-decisions.md);
-  - Decision-Model Spike Harness and ReDoS Sweep Tool:
-    [system-architecture.md](architectures/system-architecture.md) §3.3;
+  [architecture-004-review.md](reviews/architecture-004-review.md) (gate passed):
+  - AD-15, the AD-16 status line and AD-18:
+    [architecture-decisions.md](architectures/architecture-decisions.md);
+  - Decision-Model Spike Harness: [system-architecture.md](architectures/system-architecture.md)
+    §3.3;
   - spike data: [security.md](architectures/security.md) §7.2;
   - research tooling: [technology-stack.md](architectures/technology-stack.md) §6.5.
-- **Branch:** `task-003-redos-residuals-decision-spike`, one pull request into `main`.
-- **Format reference:** [plan-002-v1-1-hardening.md](plans/plan-002-v1-1-hardening.md).
-- **Size:** 11 tasks. Every task carries at least one RTM row. R-08 has no task (TASK D-18).
+- **Plan review:** [plan-004-review.md](reviews/plan-004-review.md).
+- **Branch:** `task-004-decision-composite-and-or`, one pull request into `main`.
+- **Format reference:**
+  [plan-003-redos-residuals-decision-spike.md](plans/plan-003-redos-residuals-decision-spike.md).
+- **Size:** 20 tasks, 63 estimate hours. Every RTM row R-01 to R-10 has a task. Tasks 004-07a,
+  004-07b, 004-11a and 004-11b carry a letter suffix, so no other task is renumbered (precedent
+  `002-27a`, `002-27b`).
 
 ## Planning Rules
 
-1. **Stub-first and `tdd-strict`.**
-   - Rule C-2 changes an existing function and adds no interface. Tasks 003-03 and 003-04 are
-     `tdd-strict`. The first commit of each holds the failing tests.
-   - The spike harness is a new component with a pytest test. Task 003-02 lands its stubs and
-     the stub tests. Tasks 003-06 and 003-07 replace the stubs, each with its tests first.
-   - The ReDoS sweep tool is an evidence tool. No CI job runs it, and it adds no library
-     interface. Task 003-01 is one task.
-   - Tasks 003-05 and 003-08 to 003-11 add no code interface. Each is one task. A library fix
-     inside Task 003-05 follows `tdd-strict`.
-2. **Cross-runtime parity, staged by runtime.**
-   - Task 003-03 lands rule C-2 in Python with Python tests. `corpus/redos.json` stays as it is.
-   - Task 003-04 ports rule C-2 to TS and adds the 69 shared vectors to `corpus/redos.json`.
-   - At the end of each task `run-parity` reports 0 diffs.
-   - Between the two tasks the runtimes may differ on patterns outside the corpus. No release is
-     cut between them.
+1. **Commit order of AC-1.1 (TASK D-3, AD-18 modes bullet).**
+   - **The planning commit.** X makes it after the plan review approves this plan and before
+     Task 004-01 starts. It holds:
+     - the TASK 003 archive: `docs/TASK.md` and `docs/PLAN.md` of TASK 003 renamed into
+       `docs/tasks/` and `docs/plans/`, with the link fixes staged in `docs/ARCHITECTURE.md`,
+       `docs/research/wi-18-decision-model-spike.md` and `docs/reviews/plan-003-review.md`;
+     - `docs/TASK.md` of TASK 004 and `docs/reviews/task-004-review.md`;
+     - the architecture delta: `docs/ARCHITECTURE.md`, the four changed files of
+       `docs/architectures/`, and `docs/reviews/architecture-004-review.md`;
+     - this plan, every `docs/tasks/task-004-*.md` file and `docs/reviews/plan-004-review.md`.
+   - Before it: the key search of rule 13. Commit message:
+     `docs(task-004): TASK, architecture delta and plan of TASK 004`.
+   - `docs/TASK.md` with the criterion is therefore in the tree of every later commit.
+   - Task 004-01 makes the AC-1.1 commit. It holds the fold procedure of AC-2.4 in
+     `analyze.py`, the `--folds-out` mode, the AD-18 parser change, test T-10, the committed fold
+     table `docs/research/wi-18-composite-folds.json` and the second suffixes of TASK D-13.
+   - `--composite` is the first composite code. Task 004-02 adds it, after the AC-1.1 commit.
+   - No run record of this task predates the AC-1.1 commit. The first record comes from Task
+     004-14.
+   - After the AC-1.1 commit, `docs/TASK.md` changes in §4 only. Any other change goes to the
+     operator first, and the report names it.
+2. **Stub-first and `tdd-strict`.**
+   - New interfaces get a stub task with stub tests before their logic: `--composite` and its
+     functions (Task 004-02); `timing.py`, source key `f` and the list form of the spend sum
+     (Task 004-03).
+   - A stub task carries no infrastructure, no performance budget and no hardening.
+   - A change to an existing function follows `tdd-strict`: the first commit of the task holds
+     the failing tests (Tasks 004-01, 004-04, 004-05, 004-06).
+   - A logic task that replaces stubs also commits its tests first (Tasks 004-07a to 004-11b).
+   - A red commit adds new tests only. Before it, D runs the new tests once without markers.
+     - A test that fails gets
+       `@pytest.mark.xfail(strict=True, reason="EXPECTED_FAIL_REASON: ...")`. The green commit
+       removes the marker with the code.
+     - A test that passes carries no marker. It is a pin test, and the hand-back lists it.
+   - Known pin tests: TC-E2E-02 and TC-UNIT-03 of Task 004-01; TC-E2E-03 and TC-UNIT-05 of Task
+     004-05; AT-8 of Task 004-06; the `--source d` function of AT-4 in Task 004-09.
 
-   **Why.** The AD-14 prototype is a Python design aid. The Python port is checked against the
-   C-2 text first. The TS port then follows reviewed Python code ⇒ each port is one task.
-3. **Parity pins.** `ts/test/parity.test.mjs` pins `files=15 compared=1589` and
-   `corpus-items=1576` at `0efbcf9`. The first commit of Task 003-04 sets `compared=1658` and
-   `corpus-items=1645` (AC-4.3). A later task that adds a vector updates the pins in the same
-   commit (rule 10).
-4. **Merge order on shared files.** Tasks merge into the branch one at a time. A task that edits
-   one of these files rebases on the tasks merged before it. It then recomputes its pins from its
-   own run.
-   - `python/inguard/_redos.py`, `ts/src/_redos.ts`, `python/tests/test_canonical_redos.py`,
-     `ts/test/canonical-redos.test.mjs`: Tasks 003-03, 003-04, 003-05.
-   - `corpus/redos.json`, `ts/test/parity.test.mjs`, `ts/test/stub-perf.test.mjs`,
-     `python/tests/test_stub_perf.py`: Tasks 003-04, 003-05.
-   - `eval/decision-spike/*`, `python/tests/test_decision_spike.py`, `eval/.AGENTS.md`: Tasks
-     003-02, 003-06, 003-07.
-   - `python/tests/.AGENTS.md`: Tasks 003-02, 003-03, 003-04, 003-06, 003-07.
-   - `CHANGELOG.md`: Tasks 003-10, 003-11. `docs/TASK.md` §4: Task 003-09.
+   **Why.** A strict `xfail` fails the suite when its test passes. A test that passes before the
+   change therefore carries no marker. Every commit of the branch then passes the suite, as rule
+   3 requires.
+3. **Same-commit test changes (AD-18 rule 11, TASK AC-9.2).** An edit of an existing pin lands
+   in the commit of the code it pins. Every commit leaves the suite green.
 
-   Two chains may run at the same time. The ReDoS chain is 003-01, 003-03, 003-04, 003-05 and
-   003-10. The spike chain is 003-02 and 003-06 to 003-09. They share `python/tests/.AGENTS.md`.
-5. **Local regression.** Every task ends with these three commands passing:
-   - `npm run build && CI=true npm test`
-   - `.venv/bin/python -m pytest python/tests`
-   - `node scripts/run-parity.mjs`
+   Pin edits in `python/tests/test_decision_spike.py`, by task and commit:
+   - Task 004-01, the AC-1.1 commit: the key set of `test_stub_06_questions_file` gains
+     `suffixes_b`.
+   - Task 004-02, the stub commit: `COUNT_NAMES` gains `variants`; `LINE_RE` accepts
+     `variants=`.
+   - Task 004-03, the stub commit:
+     - `SCRIPTS` gains `timing`, for `test_stub_01` and
+       `test_r2_every_script_enters_through_script_main`;
+     - the key set of `test_stub_05_layout` gains `timing`, `composite_data` and
+       `registry_composite`;
+     - the `SHA256_NAMES` pin of `test_stub_04_dprint` gains `timing_sha256`;
+     - `LINE_RE` accepts `timed=` and `timing_sha256=`;
+     - `rn.recorded_spend(runs)` becomes `rn.recorded_spend([runs])` in
+       `test_m3_unreadable_record_is_a_stop` and `test_m3_negative_cost_is_a_stop`.
+   - Task 004-04, the green commit: the pins of 1.0 and `wi18-spike` for `run.py` in
+     `test_unit_08_*`, `test_m1_*`, `test_m2_*` and `test_m3_*`.
+   - Task 004-06: `load_runs([runs])` in `test_unit_10_loaders` stays valid, because the tag
+     parameter of `_read_runs` has a default.
 
-   Plan-time baseline on the architecture tree: TS 693 passed and 1 skipped; pytest 1175 passed
-   and 5 skipped; parity 1589 compared, 0 diffs.
-6. **CI-only gates.** The developer host has Node 24 and Python 3.14, no Docker, no checkov and
-   no trivy.
-   - Push and the draft pull request wait for the operator's authorization, which is not given
-     at plan time. The orchestrator asks once, when Task 003-10 is done. Until then every task
-     commits on the branch only and closes on the local regression of rule 5.
-   - After the authorization, the orchestrator pushes the branch and opens the draft pull request
-     into `main` right after. The `opened` event starts the run of the head. `ci.yml` runs on
-     `pull_request` for branches.
-   - Until the first push, no commit on the branch is rewritten (no rebase, amend or squash). The
-     report of Task 003-08 names its draft commit (AC-6.6).
-   - A push waits until the run of the previous push completes. Runs of one pull request cancel
-     each other (`cancel-in-progress`).
-   - A cancelled run is re-run. The hand-back records the id of the completed run.
-7. **Host limits.** Python packages go only into the project `.venv`. The playground runs from
-   its own `.venv`. No system tool is installed on the host.
-8. **Source (d) privacy** (TASK AC-6.9, AC-6.10; AD-15; security §7.2). Tasks 003-02 and 003-06
-   to 003-09 state these constraints in full:
-   - Source (d) is the whip-insight transcript sample of TASK D-16.
-   - The orchestrator and every subagent open no (d) file and run no (d) step.
-   - They read no console or log output of the local-only playground process or of the Horizon
-     sidecar. Their scripts call the HTTP APIs of those processes for sources (a), (b), (c) and
-     (e) only (AD-15).
-   - The (d) run records and the (d) score file are (d) files. The orchestrator reaches them only
-     through `analyze.py`. A failure of `analyze.py` on them is debugged with synthetic records,
-     never by opening them.
-   - The operator starts those two processes in their own terminal.
-   - The operator runs every (d) step with the commands that Task 003-08 gives verbatim.
-   - With `--source d`, each script prints only counts, the whole-file sha256, HTTP status codes,
-     engine ids and kinds, and exception class names.
-   - No test reads the spike work directory. Tests use a temporary directory.
-   - The report and its JSON hold aggregates only, plus the item count and the whole-file
-     sha256 of the (d) dataset file (AC-6.13).
-9. **Spend and playground.**
-   - Cloud runs use sources (a), (b), (c) and (e) only, through OpenRouter with ZDR on.
-   - The total OpenRouter spend stays below 1 USD, under the two controls of AD-15 (AC-6.11).
-   - A change to a tracked file of the playground is proposed to the operator first. A developer
-     agent does not make it.
-   - Files in the playground's git-ignored `datasets/`, `runs/` and `reports/` are not a change
-     (TASK §2.4).
-10. **Findings and vector counts.**
-    - A review or CI finding is fixed in this task (TASK §2.4).
-    - A fix that changes a static-check verdict adds a vector to `corpus/redos.json` and moves the
-      pins.
-    - The executor records the new totals beside the AC-4.3 totals in the PR notes. The
-      orchestrator amends AC-4.3.
-11. **Documentation.**
-    - Each task updates the `.AGENTS.md` of every directory it edits (AC-9.4).
-    - The ARCHITECTURE delta describes the target state. No task edits rule C-2 or AD-14 to match
-      code.
-    - Code that cannot follow the C-2 text stops the task. The orchestrator routes the conflict to
-      the architect.
-    - A plan-level addition that the chunks do not name, or that differs from their text, is
-      listed in the PR notes. Task 003-11 routes it to the chunk text. The additions of this plan:
-      - the helper `eval/decision-spike/_spike.py` (Task 003-02);
-      - the option `--dist` of `scripts/redos-verdicts.mjs` (Task 003-01);
-      - the base extract of Task 003-01 by `git archive <base> python/inguard`. The ReDoS Sweep
-        Tool text of `system-architecture.md` names `git show <base>:python/inguard/...`.
-    - Options inside one script go into the PR notes only, not into the chunk text:
-      `run.py --estimate-only` and the ZDR checks of `export.py registry` and `run.py` (Task
-      003-07). AD-15 and TASK AC-6.11 name `run.py --unrecorded-usd`.
-    - For the architect and the PR notes: TC-E2E-01 of Task 003-07 runs the export on synthetic
-      data inside the pytest job. The plan reads AD-15 "No CI job runs the export or the runs" as
-      "no CI job runs the export or the runs on real data".
-12. **Paths.** No committed document holds an absolute home path. Commands name directories
-    outside this repository through four shell variables:
-    - `INGUARD_DIR` — this checkout;
-    - `PLAYGROUND_DIR` — decision-models-playground at commit `4f88868`;
-    - `WHIP_INSIGHT_DIR` — the whip-insight checkout of TASK D-16;
-    - `SPIKE_WORK_DIR` — the spike work directory, default `~/.local/share/inguard-wi18-spike`
-      (AD-15).
+   Stub tests, by task. A green commit retires or narrows the stub assertions on what it
+   implements, in the same commit. Tasks 003-06 and 003-07 did so with TC-STUB-03 of Task 003-02:
+   `python/tests/test_decision_spike.py:3` `TC-STUB-03, the exit 3 of a valid stub call, is gone`.
+   The green-commit step of each task names them:
+   - Task 004-04: TC-STUB-03 and TC-STUB-04 of Task 004-03 retire. T-12, TC-E2E-02 and
+     TC-UNIT-03 of Task 004-04 cover the sum over one and two directories.
+   - Task 004-05: TC-STUB-05 of Task 004-03 retires.
+   - Task 004-09: TC-STUB-02 of Task 004-03 retires.
+   - Tasks 004-06, 004-07a, 004-07b, 004-08, 004-10 and 004-11a: TC-STUB-03 of Task 004-02 drops
+     the functions that the task implements.
+   - Task 004-11a: TC-STUB-02 of Task 004-02 retires. A valid call now stops at the fold check,
+     before it reaches a stub.
+   - Task 004-11b: TC-STUB-03 of Task 004-02 retires with its last function, `build_composite`.
+   - The other stub tests stay as they are: TC-STUB-01, 04, 05 and 06 of Task 004-02, and
+     TC-STUB-01, 06 and 07 of Task 004-03.
 
-**Why rule 4.** Pins and goldens are exact counts. Two tasks computed in parallel produce two
-different values for the same line.
+4. **Merge order on shared files.** Tasks run one at a time, in sequence order, on the branch in
+   the main checkout (Local Rule 1). No worktree and no parallel chain. A task starts on the head
+   that the previous task left, and recomputes its pins from its own run.
+   - `eval/decision-spike/analyze.py`: Tasks 004-01, 004-02, 004-06, 004-07a, 004-07b, 004-08,
+     004-10, 004-11a, 004-11b.
+   - `eval/decision-spike/_spike.py`: Tasks 004-02, 004-03, 004-04. `run.py`: Tasks 004-03, 004-04.
+   - `eval/decision-spike/export.py`: Tasks 004-03, 004-05. `questions.json`: Task 004-01.
+   - `eval/decision-spike/timing.py`: Tasks 004-03, 004-09.
+   - `python/tests/test_decision_spike.py`: Tasks 004-01 to 004-11b.
+   - `eval/.AGENTS.md`, `python/tests/.AGENTS.md`: Tasks 004-01 to 004-11b and 004-18.
+   - `docs/research/wi-18-composite-and-or.md` and `.json`: Tasks 004-13, 004-16, 004-17.
+   - `docs/TASK.md` §4: Task 004-17. `docs/PLAN.md` schedule block: every task (rule 14).
 
-**Why the draft PR (rule 6).** `ci.yml` triggers on `push` to `main` and on `pull_request` ⇒ a
-branch push without an open pull request produces no run id.
+   The chart shows the dependencies. The execution order is the sequence order.
+5. **Local regression (Local Rule 8, TASK AC-9.4).** Every task ends with these steps:
+   - the ports 8790, 8792 and 8093 are free: `lsof -nP -iTCP:<port> -sTCP:LISTEN` prints no
+     listener line for each. A warning of `lsof` on stderr, as about an unreadable mount, is no
+     listener;
+   - `npm run build && CI=true npm test`;
+   - `.venv/bin/python -m pytest python/tests`;
+   - `node scripts/run-parity.mjs`.
+
+   Baseline, 2026-12-07: TS 701 tests, 700 passed, 1 skipped, 0 failed; pytest 1430 passed,
+   5 skipped; parity 15 corpus files, 1658 compared, 0 diffs. The regression never overlaps a
+   run of Tasks 004-14 or 004-15. While the playground or the sidecar runs, it waits.
+6. **CI and git (Local Rule 4, TASK AC-9.6).**
+   - Push and the draft pull request wait for the operator's authorization. The orchestrator
+     asks once, when Task 004-12 is done. Until then every task commits on the branch only.
+   - After the authorization, the orchestrator pushes the branch and opens the draft pull
+     request into `main`. The `opened` event starts the run of the head.
+   - Task 004-13 starts after that run passes. The pytest job runs T-10 on Python 3.12 and
+     3.14 before any money is spent (AD-18 rule 1, interpreter neighbour rule).
+   - Until the first push, no commit on the branch is rewritten: no rebase, amend or squash.
+   - `ci.yml` cancels an in-progress `pull_request` run on a new push. A push waits until the
+     run that a record names as evidence completes. A cancelled run is re-run, and the hand-back
+     records the id of the completed run.
+7. **Host limits.** Python packages go into the project `.venv` only. The playground runs from
+   its own `.venv`. No system tool is installed. No version change and no CHANGELOG entry
+   (OQ-9, AC-10.3). No change to `ts/` or `python/inguard/`.
+8. **Privacy and safety (TASK §2.3, AC-9.1, AC-9.7, AC-9.8; AD-15).** Every task file states
+   these constraints in full:
+   - No agent opens a source (d) file, a runs directory, playground `runs/`, or any whip-insight
+     file, and no agent runs a (d) step.
+   - Records are reached only through `analyze.py` (print rule,
+     `script_main(main, always_d=True)`) and the spend sum of `run.py`.
+   - X reads no console or log output of the Horizon sidecar or of the local-only process.
+   - X writes the spike work directory only through the harness scripts and the commands of the
+     task files. It opens no (d) file there.
+   - The OpenRouter key never enters the repository, a report, a JSON or an agent message.
+   - No test reads the spike work directory; tests use a temporary directory.
+   - No script accepts a non-loopback URL.
+   - The playground at `4f88868` stays unchanged unless the operator approves a change first.
+9. **Spend and playground (TASK D-7, AC-9.2, AC-9.3).**
+   - The spend limit is 0.60 USD over the records of tag `wi18-composite`. The 0.297572 USD of
+     TASK 003 does not count.
+   - Every gate and every `--print-budget` names the three runs directories through `RUNS_ARGS`
+     (rule 11).
+   - Each start of a cloud process sets `DAILY_BUDGET_USD` from `--print-budget`.
+   - A charge without a run record is read from OpenRouter by the operator. It enters both
+     controls through `UNRECORDED_USD`.
+   - Cloud runs use sources (a), (b) and `f` only, with ZDR on. No cloud engine runs on (d).
+   - Files in the playground's git-ignored `datasets/` and `runs/` are not a change (TASK 003
+     §2.4).
+10. **Roles (TASK UC-1, UC-3, §2.2, §2.3; AD-15; AD-18 rule 7; Local Rule 3).** The split follows
+    TASK 003-08, steps 1 to 18.
+    - **O** is the operator, in their own terminal. **X** is the orchestrator. **D** is the
+      developer subagent of a task. D runs no command on the real stores or processes.
+    - **X runs:**
+      - the fold-table command of Task 004-01;
+      - `export.py registry` and `export.py horizon-files` when a TASK 003 file is missing;
+      - `export.py data --source f` and `horizon.py --source f`;
+      - each start of the cloud process, in the background, with `DAILY_BUDGET_USD` from
+        `--print-budget`: the R-05 starts with the default data directory, and the R-06 start
+        with `--no-compat`, `CONFIG_PATH` and the `DATA_DIR` of `composite-data/`;
+      - the `--estimate-only` and cloud runs of `run.py`, and `run.py --print-budget`;
+      - the local R-05 run of `f` through `run.py` against the local-only process on 8792;
+      - the R-06 registry and the `composite-data/` copies with their sha256 check;
+      - `timing.py`, and both composite runs of `analyze.py`;
+      - the stop of the cloud process; after R-06, the stop of the sidecar (UC-3 step 6);
+      - the report and every commit of Tasks 004-13 to 004-17.
+    - **O runs:**
+      - the variables (O-1 of Task 004-01): O gives X the paths of rule 11;
+      - the Horizon sidecar, in a terminal, as TASK 003-08 O-2;
+      - the local-only process, in a terminal, as TASK 003-08 O-3, because its `DATA_DIR` holds
+        the (d) datasets; after R-05, the stop of both, as TASK 003-08 step 11;
+      - the host record, and the host load before and after each R-06 run (Local Rule 7, its
+        load step only);
+      - every (d) step, and the reading of OpenRouter charges without a run record (AC-9.3);
+      - the weights digest of `mlx-d1-2b`, which reads a home path outside the repository;
+      - the retention `rm` lines of Task 004-17.
+    - O passes on only the lines that its commands print.
+    - Task 004-12 runs every X and O command of Tasks 004-13 to 004-17 once on synthetic data, or
+      checks each flag against the parser or the TASK 003 command that ran (AC-6.7). Task 004-01
+      does the same for its own X command.
+    - `run.py --engine` takes one value per occurrence (`action="append"`). Several engines
+      repeat the flag.
+11. **Paths and shell variables.** No committed document holds an absolute home path. Commands
+    name outside directories through shell variables:
+
+    ```bash
+    export INGUARD_DIR="<path of the injection-guard checkout>"
+    export PLAYGROUND_DIR="<path of the decision-models-playground checkout>"
+    export SPIKE_WORK_DIR="$HOME/.local/share/inguard-wi18-spike"
+    export COMPOSITE_DATA_DIR="$SPIKE_WORK_DIR/composite-data"
+    RUNS_ARGS=(
+      --runs-dir "${PLAYGROUND_DIR:?}/runs"
+      --runs-dir "${COMPOSITE_DATA_DIR:?}/runs"
+      --runs-dir "${SPIKE_WORK_DIR:?}/local-data/runs"
+    )
+    UNRECORDED_USD=0
+    ```
+
+    - `RUNS_ARGS` is one shell array for the three runs directories of AD-18 rule 11: R-05
+      cloud, R-06 and R-05 local. zsh and bash expand `"${RUNS_ARGS[@]}"` alike.
+    - O pastes the block into each terminal that runs an O step, and gives X the three paths
+      (O-1 of Task 004-01, as TASK 003-08 step 2).
+    - X keeps the block in `env.sh` in its session scratchpad, outside both checkouts. Its shell
+      state does not persist between tool calls, so each X command runs in a Bash invocation that
+      first sources `env.sh`.
+    - X adds to `env.sh` the arrays of the screened engines (Task 004-13 step 6) and each new
+      value of `UNRECORDED_USD`. O sets `MLX_SNAPSHOT_DIR` in Task 004-16.
+    - When `env.sh` is gone, X rebuilds it:
+      - the paths: X asks O for them again;
+      - the `SCREENED_*` arrays: from `screen` of the JSON that the draft commit of Task 004-13
+        holds (`git show <draft commit>:docs/research/wi-18-composite-and-or.json`), by the rule
+        of its step 6;
+      - `UNRECORDED_USD`: the sum of the charges that O named (AC-9.3). The hand-backs of Tasks
+        004-14 and 004-15 list each charge with its amount and run. A running task takes them
+        from the evidence it has collected so far.
+    - Step 1 of Tasks 004-14 and 004-15 checks that the arrays are set. An unset array stops the
+      task. An empty one means no screened engine of its group (UC-1 A2).
+    - The dry run of Task 004-12 uses its own `env.sh` under a scratch `HOME`.
+12. **Mutants (Local Rules 2 and 9, TASK AC-2.8, AC-9.5).**
+    - Each code task lists its mutants. The review runs them and records, per mutant, the ids
+      of the failing tests, not only their count.
+    - Mutants of a loopback or URL check in `run.py`, `_spike.py` or `timing.py` run under the
+      in-process egress guard `net_guard` of `python/tests/test_decision_spike.py`. It raises
+      before any socket call. Tests that pass a non-loopback URL run in-process under it.
+      Subprocess tests pass loopback URLs only.
+13. **Key search before each commit (TASK AC-9.8).** Before each commit of this task:
+
+    ```bash
+    git diff --cached | grep -nE 'sk-or-[a-z0-9]+-[0-9a-f]{16}'
+    ```
+
+    It prints nothing and exits 1. The pattern does not match its own text. Task 004-16 also
+    runs it on the report and its JSON.
+14. **Decision ids and schedule (Local Rules 5 and 6).**
+    - A task file names a decision it will record as "the next free D-number of TASK §4". The
+      executor takes the number when it writes the entry.
+    - A commit that changes a task checkbox here also sets that task's `status` in the schedule
+      block (`in-progress`, `done`). It then runs:
+
+      ```bash
+      python3 .agent/skills/mermaid-authoring-guidelines/scripts/plan_gantt.py docs/PLAN.md \
+        --write docs/PLAN.md
+      ```
+
+    - `--check` compares the chart with the schedule block only, not with the checkboxes.
+15. **Findings and documentation.**
+    - A review or CI finding is fixed in this task (TASK §2.3). A ledger record is filed only
+      for a finding that needs an operator decision or an unavailable resource.
+    - Each code task updates `eval/.AGENTS.md` and `python/tests/.AGENTS.md` for what it
+      changes (AC-10.1).
+    - The architecture delta describes the target state. Code that cannot follow AD-18 stops
+      the task, and X routes the conflict to the architect. No task edits AD-18 to match code.
+16. **Plan-level additions.** The PR description lists these. Task 004-18 routes each to the
+    architect or the TASK author when it changes their text.
+    - Red commits use strict `xfail` markers; a test that passes before the change is an
+      unmarked pin test (rule 2).
+    - `--folds` and `--composite` land with the composite stub of Task 004-02. AD-18 places
+      "the parser change" in the AC-1.1 commit; `--composite` may not precede that commit.
+    - The AC-1.1 commit also holds `suffixes_b` with its sha256 test (TASK D-13).
+    - The spend-sum stub of Task 004-03 takes the list. Two or more directories raise
+      `NotImplementedError` until Task 004-04.
+    - The egress guard of Local Rule 2 is the existing fixture `net_guard`.
+    - `timing.py` sends one warm-up call per invocation, so the (a) and (b) runs send one each.
+      A failed warm-up call stops with exit 1 before any file is written.
+    - `export.py data --source e` keeps its `suffix_l1` lines for `suffixes`; `--source f`
+      prints them for `suffixes_b`.
+    - The composite JSON holds `first_record_epoch`, `last_record_epoch`, `spend_usd` and
+      `spend_skipped`. They read every record whose `tags` hold `wi18-composite`, the set that
+      `run.py` sums: superseded records and records with both tags count. The latest-record
+      partition of AD-18 rule 5 does not apply to them. The AC-1.1 time check and the report's
+      spend read them, not the runs directories.
+    - On an anchor difference the composite JSON holds `schema` and `anchors` only (UC-1 A5).
+    - The expected anchor values live in one module constant. In-process tests replace it.
+    - Task 004-13 commits the screen JSON and a report draft before any R-05 record.
+    - Task 004-15 builds `registry.composite.yaml` with an X heredoc that copies entries.
+    - The weights digest of AC-7.4 covers every file of the snapshot directory.
+    - Answers of one engine that name two snapshot names leave K5 of its variants unmet. The JSON
+      lists both names, and the report raises them to the operator.
+    - After R-06, X stops the sidecar, which runs in O's terminal, with `kill` on the process
+      that listens on 8093 (TASK UC-3 step 6).
+    - `$COMPOSITE_DATA_DIR/runs` exists before the first composite run. Both composite runs
+      then use one command.
+    - A record with both tags enters the spend sum of `run.py`; it holds `wi18-composite`.
+    - The planning commit fixes the archive link of `docs/research/wi-18-decision-model-spike.md`
+      (rule 1). That fix is not the AC-8.1 change. Task 004-13 step 7 checks AC-8.1 with a diff
+      from the planning commit: one added link line, no removed line.
 
 ## RTM Coverage Checklist
 
-One item maps one RTM requirement of [TASK.md](TASK.md) §1 to its tasks:
+One item maps one RTM requirement of [TASK.md](TASK.md) §1 to its tasks. Task 004-18 checks
+R-01 to R-08; X checks R-09 and R-10 with the Release Gate.
 
-- [x] [R-01] Variable-width elements keep the overlap chain (gap 4, residual 9) — Tasks `003-03`,
-  `003-04`, `003-05`, `003-11`
-- [x] [R-02] Rotated repeated groups count as overlapping (gap 6) — Tasks `003-03`, `003-04`,
-  `003-05`, `003-11`
-- [x] [R-03] Group bodies are transparent to the neighbour rule (residuals 7, 8) — Tasks `003-03`,
-  `003-04`, `003-05`, `003-11`
-- [x] [R-04] Verdict stability and evidence for the static check — Tasks `003-01`, `003-03`,
-  `003-04`, `003-05`, `003-10`, `003-11`
-- [x] [R-05] SEC-18 recheck recorded with a new trigger — Task `003-11`
-- [x] [R-06] Decision-model measurement spike — Tasks `003-02`, `003-06`, `003-07`, `003-08`,
-  `003-11`
-- [x] [R-07] Go/no-go decision on the prefilter — Tasks `003-08`, `003-09`, `003-11`
-- [R-08] `decisionDetector` prefilter adapter — not planned. TASK D-18 moves it to a follow-up
-  task. That task starts only on a go decision (Task 003-09).
-- [x] [R-09] Version, CHANGELOG, documents, release gate — Tasks `003-10`, `003-11`, Release Gate
+- [ ] [R-01] Go criterion and analysis registered before the first run — Tasks `004-01`,
+  `004-08`, `004-11a`, `004-11b`, `004-13`, `004-16`
+- [ ] [R-02] Reproducible composite computation with tests — Tasks `004-01`, `004-02`, `004-06`,
+  `004-07a`, `004-07b`, `004-11a`, `004-11b`, `004-13`
+- [ ] [R-03] AND mode with held-out stage-2 thresholds — Tasks `004-07a`, `004-07b`, `004-11b`,
+  `004-13`, `004-16`
+- [ ] [R-04] OR mode with fitted stage thresholds — Tasks `004-07a`, `004-07b`, `004-11b`,
+  `004-13`, `004-16`
+- [ ] [R-05] Second suffix phrasing per language — Tasks `004-01`, `004-03`, `004-05`, `004-14`,
+  `004-16`
+- [ ] [R-06] Latency and cost per window on the local host — Tasks `004-03`, `004-09`, `004-10`,
+  `004-12`, `004-15`, `004-16`
+- [ ] [R-07] Dated snapshot of each engine — Tasks `004-08`, `004-10`, `004-15`, `004-16`
+- [ ] [R-08] Report, recommendation, licence of a go — Tasks `004-13`, `004-16`, `004-17`
+- [ ] [R-09] Privacy, spend and process constraints — Tasks `004-03`, `004-04`, `004-06`,
+  `004-09`, `004-12`, `004-14`, `004-15`, `004-16`, `004-18`, Release Gate
+- [ ] [R-10] Documents, version, ledger closure — Tasks `004-17`, `004-18`, Release Gate
 
 <!-- contract:sequence -->
 
 ## Task Execution Sequence
 
-### Stage 1: Tools and Stubs
+### Stage 1: Criterion
 
-- [x] [R-04] **Task 003-01** — ReDoS sweep tool: seeded generator, verdict lists, timing probes,
-  witness inputs (`[TOOLING]`)
+- [ ] [R-01] [R-02] [R-05] **Task 004-01** — The AC-1.1 commit: fold procedure, `--folds-out`,
+  parser change, T-10, fold table, second suffixes (`[LOGIC IMPLEMENTATION]`, `tdd-strict`)
+  - Use Cases: UC-1, UC-2
+  - Description File: [004-01](tasks/task-004-01-criterion-fold-table.md)
+  - Priority: Critical
+  - Dependencies: none
+
+### Stage 2: Stubs
+
+- [ ] [R-02] **Task 004-02** — Composite mode stubs: `--composite`, `--folds`, exit-2 rules,
+  `MAX_VARIANTS`, full function signatures (`[STUB CREATION]`)
   - Use Cases: UC-2
-  - Description File: [003-01](tasks/task-003-01-tool-redos-sweep.md)
+  - Description File: [004-02](tasks/task-004-02-stub-analyze-composite.md)
   - Priority: High
-  - Dependencies: none
-- [x] [R-06] **Task 003-02** — Spike harness stubs: CLIs, print rule, questions, stub tests
-  (`[STUB CREATION]`)
-  - Use Cases: UC-4
-  - Description File: [003-02](tasks/task-003-02-stub-decision-spike-harness.md)
+  - Dependencies: Task 004-01
+- [ ] [R-05] [R-06] [R-09] **Task 004-03** — Stubs of `timing.py`, source key `f` and the spend
+  sum over a list (`[STUB CREATION]`)
+  - Use Cases: UC-1, UC-3
+  - Description File: [004-03](tasks/task-004-03-stub-timing-source-f-spend.md)
   - Priority: High
-  - Dependencies: none
+  - Dependencies: Task 004-01
 
-### Stage 2: Rule C-2
+### Stage 3: Logic
 
-- [x] [R-01] [R-02] [R-03] [R-04] **Task 003-03** — Rule C-2 rules 1 to 10 in Python
+- [ ] [R-09] **Task 004-04** — Spend controls: limit 0.60, tag `wi18-composite`, sum over every
+  runs directory (`[LOGIC IMPLEMENTATION]`, `tdd-strict`)
+  - Use Cases: UC-1, UC-3
+  - Description File: [004-04](tasks/task-004-04-impl-spend-controls.md)
+  - Priority: Critical
+  - Dependencies: Task 004-03
+- [ ] [R-05] **Task 004-05** — `export.py data --source f` and `horizon.py --source f`
   (`[LOGIC IMPLEMENTATION]`, `tdd-strict`)
-  - Use Cases: UC-1, UC-2
-  - Description File: [003-03](tasks/task-003-03-impl-redos-c2-python.md)
-  - Priority: Critical
-  - Dependencies: none
-- [x] [R-01] [R-02] [R-03] [R-04] **Task 003-04** — Rule C-2 in TS, 69 shared vectors, parity
-  pins (`[LOGIC IMPLEMENTATION]`, `tdd-strict`)
-  - Use Cases: UC-1, UC-2
-  - Description File: [003-04](tasks/task-003-04-impl-redos-c2-ts-vectors.md)
-  - Priority: Critical
-  - Dependencies: Task 003-03
-- [x] [R-04] **Task 003-05** — SEC-19 evidence: timing of the new rejects, sample sweep,
-  loosening check, check speed (`[EVIDENCE]`)
+  - Use Cases: UC-1
+  - Description File: [004-05](tasks/task-004-05-impl-export-source-f.md)
+  - Priority: High
+  - Dependencies: Task 004-03
+- [ ] [R-02] [R-09] **Task 004-06** — Record partition by tag and dataset pattern by mode
+  (`[LOGIC IMPLEMENTATION]`, `tdd-strict`)
   - Use Cases: UC-2
-  - Description File: [003-05](tasks/task-003-05-evidence-redos-sweep.md)
+  - Description File: [004-06](tasks/task-004-06-impl-record-partition.md)
   - Priority: High
-  - Dependencies: Task 003-01, Task 003-04
-
-### Stage 3: Decision-Model Spike
-
-- [x] [R-06] **Task 003-06** — `analyze.py`: metrics, thresholds, go criterion
-  (`[LOGIC IMPLEMENTATION]`, `tdd-strict`)
-  - Use Cases: UC-4
-  - Description File: [003-06](tasks/task-003-06-impl-spike-analyze.md)
-  - Priority: High
-  - Dependencies: Task 003-02
-- [x] [R-06] **Task 003-07** — `export.py`, `horizon.py`, `run.py` (`[LOGIC IMPLEMENTATION]`,
-  `tdd-strict`)
-  - Use Cases: UC-4
-  - Description File: [003-07](tasks/task-003-07-impl-spike-export-horizon-run.md)
-  - Priority: High
-  - Dependencies: Task 003-02
-- [x] [R-06] [R-07] **Task 003-08** — Spike runs, report and recommendation (`[RESEARCH]`)
-  - Reopened by TASK D-20 for the Clef runs (steps 14 to 18); closed again after step 18.
-  - Use Cases: UC-4
-  - Description File: [003-08](tasks/task-003-08-research-spike-runs-report.md)
-  - Priority: High
-  - Dependencies: Task 003-06, Task 003-07
-- [x] [R-07] **Task 003-09** — The operator's go/no-go decision and its record (`[DECISION]`)
-  - Use Cases: UC-4
-  - Description File: [003-09](tasks/task-003-09-decision-prefilter-go-no-go.md)
-  - Priority: High
-  - Dependencies: Task 003-08
-
-### Stage 4: Release
-
-- [x] [R-04] [R-09] **Task 003-10** — Version `0.3.0`, CHANGELOG `0.3.0`, README link
-  (`[DOCUMENTATION]`)
-  - Use Cases: UC-1, UC-2
-  - Description File: [003-10](tasks/task-003-10-release-version-changelog.md)
-  - Priority: High
-  - Dependencies: Task 003-05
-- [x] [R-01] [R-02] [R-03] [R-04] [R-05] [R-06] [R-07] [R-09] **Task 003-11** — Ledger closure,
-  SEC-18 recheck record, final sweep, PR description (`[RELEASE]`)
-  - Use Cases: UC-2, UC-3, UC-4
-  - Description File: [003-11](tasks/task-003-11-release-ledger-sec18.md)
+  - Dependencies: Task 004-02
+- [ ] [R-02] [R-03] [R-04] **Task 004-07a** — Composite flag, fit rule, cross-fitting
+  (`[LOGIC IMPLEMENTATION]`)
+  - Use Cases: UC-2
+  - Description File: [004-07a](tasks/task-004-07a-impl-flag-fit-cross-fit.md)
   - Priority: Critical
-  - Dependencies: Task 003-09, Task 003-10
+  - Dependencies: Task 004-02
+- [ ] [R-02] [R-03] [R-04] **Task 004-07b** — Out-of-fold, in-sample, origin and stage-share
+  rates (`[LOGIC IMPLEMENTATION]`)
+  - Use Cases: UC-2
+  - Description File: [004-07b](tasks/task-004-07b-impl-oof-origin-stage-rates.md)
+  - Priority: Critical
+  - Dependencies: Task 004-07a
+- [ ] [R-01] [R-07] **Task 004-08** — Variants and their cap, bars K1 to K5, screen, verdict
+  (`[LOGIC IMPLEMENTATION]`)
+  - Use Cases: UC-1, UC-2
+  - Description File: [004-08](tasks/task-004-08-impl-bars-screen-verdict.md)
+  - Priority: Critical
+  - Dependencies: Task 004-07b
+- [ ] [R-06] [R-09] **Task 004-09** — `timing.py`: warm-up, one window per call, loopback check
+  (`[LOGIC IMPLEMENTATION]`)
+  - Use Cases: UC-3
+  - Description File: [004-09](tasks/task-004-09-impl-timing-script.md)
+  - Priority: High
+  - Dependencies: Task 004-03
+- [ ] [R-06] [R-07] **Task 004-10** — Latency series, share and cost, dated name, drift probe
+  (`[LOGIC IMPLEMENTATION]`)
+  - Use Cases: UC-2, UC-3
+  - Description File: [004-10](tasks/task-004-10-impl-latency-snapshot.md)
+  - Priority: High
+  - Dependencies: Task 004-06, Task 004-07b, Task 004-08
+- [ ] [R-01] [R-02] **Task 004-11a** — Composite mode: fold check, `t_h_and`, reproduction
+  anchors (`[LOGIC IMPLEMENTATION]`)
+  - Use Cases: UC-1, UC-2
+  - Description File: [004-11a](tasks/task-004-11a-impl-fold-check-anchors.md)
+  - Priority: Critical
+  - Dependencies: Task 004-06, Task 004-07a
+- [ ] [R-01] [R-02] [R-03] [R-04] **Task 004-11b** — Composite mode: variant stop, composite
+  JSON, print rule (`[LOGIC IMPLEMENTATION]`)
+  - Use Cases: UC-2
+  - Description File: [004-11b](tasks/task-004-11b-impl-variants-composite-json.md)
+  - Priority: Critical
+  - Dependencies: Task 004-05, Task 004-08, Task 004-10, Task 004-11a
 
-### Release Gate (after Task 003-11)
+### Stage 4: Runs
 
-The orchestrator runs these steps after Task 003-11 is `done`, after the operator's push and PR
-authorization (rule 6). Every item blocks the merge.
+- [ ] [R-06] [R-09] **Task 004-12** — Dry run of every run command on synthetic data, in
+  isolation (`[OPERATIONS]`)
+  - Use Cases: UC-1, UC-3
+  - Description File: [004-12](tasks/task-004-12-ops-dry-run-commands.md)
+  - Priority: Critical
+  - Dependencies: Task 004-04, Task 004-09, Task 004-11b
+- [ ] [R-01] [R-02] [R-03] [R-04] [R-08] **Task 004-13** — First composite run on stored scores:
+  anchors and screen (`[RESEARCH]`)
+  - Use Cases: UC-1, UC-2
+  - Description File: [004-13](tasks/task-004-13-research-screen-run.md)
+  - Priority: Critical
+  - Dependencies: Task 004-12
+- [ ] [R-05] [R-09] **Task 004-14** — R-05 runs: suffix datasets, Horizon scores, screened
+  engines (`[RESEARCH]`)
+  - Use Cases: UC-1
+  - Description File: [004-14](tasks/task-004-14-research-r05-suffix-runs.md)
+  - Priority: High
+  - Dependencies: Task 004-13
+- [ ] [R-06] [R-07] [R-09] **Task 004-15** — R-06 runs: composite registry and data, paired
+  timing, host and load record (`[RESEARCH]`)
+  - Use Cases: UC-1, UC-3
+  - Description File: [004-15](tasks/task-004-15-research-r06-latency-run.md)
+  - Priority: High
+  - Dependencies: Task 004-14
+- [ ] [R-01] [R-03] [R-04] [R-05] [R-06] [R-07] [R-08] [R-09] **Task 004-16** — Second
+  composite run, weights digest, report and recommendation (`[RESEARCH]`)
+  - Use Cases: UC-1, UC-2
+  - Description File: [004-16](tasks/task-004-16-research-report.md)
+  - Priority: Critical
+  - Dependencies: Task 004-15
 
-- [x] [R-09] Local regression on the pull request head:
-  - the three commands of rule 5;
-  - `bash scripts/smoke-install-ts.sh`.
-  - The Python install smoke runs in CI only. The gate 3 run ids of Python 3.12 and 3.14 cover it.
-- [x] [R-09] AC-9.6: all 17 CI jobs pass on the pull request head. The PR description lists the
-  run id.
-- [x] [R-05] AC-5.2: `git diff --exit-code 0efbcf9 -- ci/locks/checkov.lock` exits 0 on the head.
-- [x] [R-04] AC-4.3: `node scripts/run-parity.mjs` prints `compared=1658` and `corpus-items=1645`.
-  After a rule 10 fix, it prints the totals that the orchestrator amended into AC-4.3.
-- [x] [R-07] AC-7.3: TASK §4 holds the decision of Task 003-09. WI-18 holds the outcome of TASK
-  §7.
-- [x] [R-09] AC-9.7: every record edit of Task 003-11 names the CI run that proves its criteria.
+### Stage 5: Decision and Close-out
 
-TASK D-22: the tag `v0.3.0` sits on the last commit of the branch; the orchestrator pushes it,
-merges the PR with a merge commit and creates the GitHub release.
+- [ ] [R-08] [R-10] **Task 004-17** — The operator's decision, WI-18 record, AD-16 status line
+  (`[DECISION]`)
+  - Use Cases: UC-1
+  - Description File: [004-17](tasks/task-004-17-decision-composite.md)
+  - Priority: Critical
+  - Dependencies: Task 004-16
+- [ ] [R-09] [R-10] **Task 004-18** — Document sweep, AC-10.3 check, PR description, RTM rows
+  R-01 to R-08 checked (`[DOCUMENTATION]`)
+  - Use Cases: UC-1
+  - Description File: [004-18](tasks/task-004-18-docs-close-out.md)
+  - Priority: High
+  - Dependencies: Task 004-17
+
+### Release Gate (after Task 004-18)
+
+X runs these steps after Task 004-18 is `done`. Every item blocks the merge.
+
+- [ ] [R-09] Local regression on the pull request head: the steps of rule 5, with the ports free.
+- [ ] [R-09] AC-9.6: every job of the CI run on the pull request head passes. The PR description
+  names the run id, and no later push cancels it (Local Rule 4).
+- [ ] [R-10] AC-10.3: the `git diff --exit-code` command of Task 004-18 step D-3 exits 0 on the
+  pull request head.
+- [ ] [R-08] AC-8.6: TASK §4 and WI-18 hold the decision of Task 004-17.
+- [ ] [R-10] AC-10.4: the WI-18 diff matches TASK §7 and nothing else.
+
+When every item holds, X checks them here and the RTM rows R-09 and R-10 in one commit that
+changes this file only: `docs(task-004): Release Gate met; CI run <id> on <head>`. That commit
+starts its own CI run, and the protection of `main` blocks the merge until it passes (Local Rule
+4). X then merges the pull request on the operator's word and deletes the branch. No tag and no
+release: the version stays `0.3.0` (OQ-9).
 
 ## Schedule
 
@@ -266,17 +488,46 @@ merges the PR with a merge commit and creates the GitHub release.
 {
   "schema": "plan-schedule/v1",
   "tasks": [
-    {"id": "003-01", "title": "ReDoS sweep tool", "stage": "Stage 1 Tools and stubs", "est": 4, "deps": [], "status": "done"},
-    {"id": "003-02", "title": "Stub spike harness", "stage": "Stage 1 Tools and stubs", "est": 3, "deps": [], "status": "done"},
-    {"id": "003-03", "title": "C-2 rules in Python", "stage": "Stage 2 Rule C-2", "est": 4, "deps": [], "status": "done"},
-    {"id": "003-04", "title": "C-2 in TS, vectors", "stage": "Stage 2 Rule C-2", "est": 4, "deps": ["003-03"], "status": "done"},
-    {"id": "003-05", "title": "SEC-19 evidence run", "stage": "Stage 2 Rule C-2", "est": 3, "deps": ["003-01", "003-04"], "status": "done"},
-    {"id": "003-06", "title": "Spike analyze.py", "stage": "Stage 3 Spike", "est": 3, "deps": ["003-02"], "status": "done"},
-    {"id": "003-07", "title": "Spike export, run", "stage": "Stage 3 Spike", "est": 4, "deps": ["003-02"], "status": "done"},
-    {"id": "003-08", "title": "Spike runs, report", "stage": "Stage 3 Spike", "est": 4, "deps": ["003-06", "003-07"], "status": "done"},
-    {"id": "003-09", "title": "Go/no-go decision", "stage": "Stage 3 Spike", "est": 1, "deps": ["003-08"], "status": "done"},
-    {"id": "003-10", "title": "Version, CHANGELOG", "stage": "Stage 4 Release", "est": 3, "deps": ["003-05"], "status": "done"},
-    {"id": "003-11", "title": "Ledger, SEC-18, release", "stage": "Stage 4 Release", "est": 4, "deps": ["003-09", "003-10"], "status": "done"}
+    {"id": "004-01", "title": "Criterion, fold table", "stage": "Stage 1 Criterion",
+     "est": 4, "deps": [], "status": "not-started"},
+    {"id": "004-02", "title": "Stub composite mode", "stage": "Stage 2 Stubs",
+     "est": 3, "deps": ["004-01"], "status": "not-started"},
+    {"id": "004-03", "title": "Stub timing, f, spend", "stage": "Stage 2 Stubs",
+     "est": 3, "deps": ["004-01"], "status": "not-started"},
+    {"id": "004-04", "title": "Spend cap 0.60, tag", "stage": "Stage 3 Logic",
+     "est": 3, "deps": ["004-03"], "status": "not-started"},
+    {"id": "004-05", "title": "Export source f", "stage": "Stage 3 Logic",
+     "est": 3, "deps": ["004-03"], "status": "not-started"},
+    {"id": "004-06", "title": "Tag partition, pattern", "stage": "Stage 3 Logic",
+     "est": 3, "deps": ["004-02"], "status": "not-started"},
+    {"id": "004-07a", "title": "Flag, fit, cross-fit", "stage": "Stage 3 Logic",
+     "est": 3, "deps": ["004-02"], "status": "not-started"},
+    {"id": "004-07b", "title": "OOF, origin, stage rates", "stage": "Stage 3 Logic",
+     "est": 3, "deps": ["004-07a"], "status": "not-started"},
+    {"id": "004-08", "title": "Variants, bars, verdict", "stage": "Stage 3 Logic",
+     "est": 3, "deps": ["004-07b"], "status": "not-started"},
+    {"id": "004-09", "title": "Timing script", "stage": "Stage 3 Logic",
+     "est": 3, "deps": ["004-03"], "status": "not-started"},
+    {"id": "004-10", "title": "Latency, cost, drift", "stage": "Stage 3 Logic",
+     "est": 4, "deps": ["004-06", "004-07b", "004-08"], "status": "not-started"},
+    {"id": "004-11a", "title": "Fold check, anchors", "stage": "Stage 3 Logic",
+     "est": 2, "deps": ["004-06", "004-07a"], "status": "not-started"},
+    {"id": "004-11b", "title": "Variants stop, JSON", "stage": "Stage 3 Logic",
+     "est": 4, "deps": ["004-05", "004-08", "004-10", "004-11a"], "status": "not-started"},
+    {"id": "004-12", "title": "Dry run of commands", "stage": "Stage 4 Runs",
+     "est": 4, "deps": ["004-04", "004-09", "004-11b"], "status": "not-started"},
+    {"id": "004-13", "title": "Screen on stored scores", "stage": "Stage 4 Runs",
+     "est": 2, "deps": ["004-12"], "status": "not-started"},
+    {"id": "004-14", "title": "R-05 suffix runs", "stage": "Stage 4 Runs",
+     "est": 3, "deps": ["004-13"], "status": "not-started"},
+    {"id": "004-15", "title": "R-06 latency runs", "stage": "Stage 4 Runs",
+     "est": 4, "deps": ["004-14"], "status": "not-started"},
+    {"id": "004-16", "title": "Second run, report", "stage": "Stage 4 Runs",
+     "est": 4, "deps": ["004-15"], "status": "not-started"},
+    {"id": "004-17", "title": "Operator decision", "stage": "Stage 5 Close-out",
+     "est": 2, "deps": ["004-16"], "status": "not-started"},
+    {"id": "004-18", "title": "Documents, PR text", "stage": "Stage 5 Close-out",
+     "est": 3, "deps": ["004-17"], "status": "not-started"}
   ]
 }
 ```
@@ -286,36 +537,48 @@ merges the PR with a merge commit and creates the GitHub release.
 **Plan chart.** Each bar starts when its last dependency ends and lasts its estimate; the axis counts estimate hours from the start, not dates.
 
 ```mermaid
-%%{init: {"look": "classic", "themeVariables": {"doneTaskBkgColor": "#C8E6C9", "doneTaskBorderColor": "#2E7D32", "activeTaskBkgColor": "#FFF3C4", "activeTaskBorderColor": "#F9A825", "taskBkgColor": "#FFFFFF", "taskBorderColor": "#9E9E9E", "critBkgColor": "#FFFFFF", "critBorderColor": "#C62828", "taskTextColor": "#212121", "taskTextDarkColor": "#212121"}, "gantt": {"barHeight": 16, "barGap": 4, "topPadding": 50, "fontSize": 12, "sectionFontSize": 12, "numberSectionStyles": 2, "useWidth": 900, "leftPadding": 190, "rightPadding": 311}, "themeCSS": ".grid .tick line { stroke-opacity: 0.25; } .activeText0.taskTextOutsideRight, .activeText1.taskTextOutsideRight, .activeText2.taskTextOutsideRight, .activeText3.taskTextOutsideRight, .activeCritText0.taskTextOutsideRight, .activeCritText1.taskTextOutsideRight, .activeCritText2.taskTextOutsideRight, .activeCritText3.taskTextOutsideRight, .doneText0.taskTextOutsideRight, .doneText1.taskTextOutsideRight, .doneText2.taskTextOutsideRight, .doneText3.taskTextOutsideRight, .doneCritText0.taskTextOutsideRight, .doneCritText1.taskTextOutsideRight, .doneCritText2.taskTextOutsideRight, .doneCritText3.taskTextOutsideRight, .activeText0.taskTextOutsideLeft, .activeText1.taskTextOutsideLeft, .activeText2.taskTextOutsideLeft, .activeText3.taskTextOutsideLeft, .activeCritText0.taskTextOutsideLeft, .activeCritText1.taskTextOutsideLeft, .activeCritText2.taskTextOutsideLeft, .activeCritText3.taskTextOutsideLeft, .doneText0.taskTextOutsideLeft, .doneText1.taskTextOutsideLeft, .doneText2.taskTextOutsideLeft, .doneText3.taskTextOutsideLeft, .doneCritText0.taskTextOutsideLeft, .doneCritText1.taskTextOutsideLeft, .doneCritText2.taskTextOutsideLeft, .doneCritText3.taskTextOutsideLeft { fill: #ffffff !important; mix-blend-mode: difference; }"}}%%
+%%{init: {"look": "classic", "themeVariables": {"doneTaskBkgColor": "#C8E6C9", "doneTaskBorderColor": "#2E7D32", "activeTaskBkgColor": "#FFF3C4", "activeTaskBorderColor": "#F9A825", "taskBkgColor": "#FFFFFF", "taskBorderColor": "#9E9E9E", "critBkgColor": "#FFFFFF", "critBorderColor": "#C62828", "taskTextColor": "#212121", "taskTextDarkColor": "#212121"}, "gantt": {"barHeight": 16, "barGap": 4, "topPadding": 50, "fontSize": 12, "sectionFontSize": 12, "numberSectionStyles": 2, "useWidth": 900, "leftPadding": 147, "rightPadding": 254}, "themeCSS": ".grid .tick line { stroke-opacity: 0.25; } .activeText0.taskTextOutsideRight, .activeText1.taskTextOutsideRight, .activeText2.taskTextOutsideRight, .activeText3.taskTextOutsideRight, .activeCritText0.taskTextOutsideRight, .activeCritText1.taskTextOutsideRight, .activeCritText2.taskTextOutsideRight, .activeCritText3.taskTextOutsideRight, .doneText0.taskTextOutsideRight, .doneText1.taskTextOutsideRight, .doneText2.taskTextOutsideRight, .doneText3.taskTextOutsideRight, .doneCritText0.taskTextOutsideRight, .doneCritText1.taskTextOutsideRight, .doneCritText2.taskTextOutsideRight, .doneCritText3.taskTextOutsideRight, .activeText0.taskTextOutsideLeft, .activeText1.taskTextOutsideLeft, .activeText2.taskTextOutsideLeft, .activeText3.taskTextOutsideLeft, .activeCritText0.taskTextOutsideLeft, .activeCritText1.taskTextOutsideLeft, .activeCritText2.taskTextOutsideLeft, .activeCritText3.taskTextOutsideLeft, .doneText0.taskTextOutsideLeft, .doneText1.taskTextOutsideLeft, .doneText2.taskTextOutsideLeft, .doneText3.taskTextOutsideLeft, .doneCritText0.taskTextOutsideLeft, .doneCritText1.taskTextOutsideLeft, .doneCritText2.taskTextOutsideLeft, .doneCritText3.taskTextOutsideLeft { fill: #ffffff !important; mix-blend-mode: difference; }"}}%%
 gantt
   accTitle: Plan chart
   accDescr: Each bar starts when its last dependency ends and lasts its estimate, the axis counts estimate hours from the start, not dates.
   dateFormat x
   axisFormat %Q
-  tickInterval 2millisecond
+  tickInterval 5millisecond
   todayMarker off
-  section Stage 1 Tools and stubs
-    003-01 ReDoS sweep tool:done, t003x01, 0, 4ms
-    003-02 Stub spike harness:done, t003x02, 0, 3ms
-  section Stage 2 Rule C-2
-    003-03 C-2 rules in Python:done, crit, t003x03, 0, 4ms
-    003-04 C-2 in TS, vectors:done, crit, t003x04, 4, 4ms
-    003-05 SEC-19 evidence run:done, crit, t003x05, 8, 3ms
-  section Stage 3 Spike
-    003-06 Spike analyze.py:done, t003x06, 3, 3ms
-    003-07 Spike export, run:done, t003x07, 3, 4ms
-    003-08 Spike runs, report:done, t003x08, 7, 4ms
-    003-09 Go/no-go decision:done, t003x09, 11, 1ms
-  section Stage 4 Release
-    003-10 Version, CHANGELOG:done, crit, t003x10, 11, 3ms
-    003-11 Ledger, SEC-18, release:done, crit, t003x11, 14, 4ms
+  section Stage 1 Criterion
+    004-01 Criterion, fold table:crit, t004x01, 0, 4ms
+  section Stage 2 Stubs
+    004-02 Stub composite mode:crit, t004x02, 4, 3ms
+    004-03 Stub timing, f, spend:t004x03, 4, 3ms
+  section Stage 3 Logic
+    004-04 Spend cap 0.60, tag:t004x04, 7, 3ms
+    004-05 Export source f:t004x05, 7, 3ms
+    004-06 Tag partition, pattern:t004x06, 7, 3ms
+    004-07a Flag, fit, cross-fit:crit, t004x07a, 7, 3ms
+    004-09 Timing script:t004x09, 7, 3ms
+    004-07b OOF, origin, stage rates:crit, t004x07b, 10, 3ms
+    004-11a Fold check, anchors:t004x11a, 10, 2ms
+    004-08 Variants, bars, verdict:crit, t004x08, 13, 3ms
+    004-10 Latency, cost, drift:crit, t004x10, 16, 4ms
+    004-11b Variants stop, JSON:crit, t004x11b, 20, 4ms
+  section Stage 4 Runs
+    004-12 Dry run of commands:crit, t004x12, 24, 4ms
+    004-13 Screen on stored scores:crit, t004x13, 28, 2ms
+    004-14 R-05 suffix runs:crit, t004x14, 30, 3ms
+    004-15 R-06 latency runs:crit, t004x15, 33, 4ms
+    004-16 Second run, report:crit, t004x16, 37, 4ms
+  section Stage 5 Close-out
+    004-17 Operator decision:crit, t004x17, 41, 2ms
+    004-18 Documents, PR text:crit, t004x18, 43, 3ms
 ```
 
-Legend: green fill — done · red border — critical path.
+Legend: white fill — not started · red border — critical path.
 
-Ready to start: none.
+Ready to start — every dependency done:
 
-Critical path — 18 h by estimates, 5 of 5 tasks done, 0 h remaining: 003-03 → 003-04 → 003-05 → 003-10 → 003-11.
+- **004-01** Criterion, fold table — 4 h, critical path
+
+Critical path — 46 h by estimates: 004-01 → 004-02 → 004-07a → 004-07b → 004-08 → 004-10 → 004-11b → 004-12 → 004-13 → 004-14 → 004-15 → 004-16 → 004-17 → 004-18.
 
 <!-- generated:plan-gantt-end -->
 
@@ -325,78 +588,90 @@ Critical path — 18 h by estimates, 5 of 5 tasks done, 0 h remaining: 003-03 �
 
 | Use Case | Tasks |
 | --- | --- |
-| UC-1 | 003-03, 003-04, 003-10 |
-| UC-2 | 003-01, 003-03, 003-04, 003-05, 003-10, 003-11, Release Gate |
-| UC-3 | 003-11 |
-| UC-4 | 003-02, 003-06, 003-07, 003-08, 003-09, 003-11 |
-| UC-5 | none: the follow-up task of TASK D-18 |
+| UC-1 | 004-01, 004-03 to 004-05, 004-08, 004-11a, 004-12 to 004-18 |
+| UC-2 | 004-01, 004-02, 004-06 to 004-08, 004-10, 004-11a, 004-11b, 004-13, 004-16 |
+| UC-3 | 004-03, 004-04, 004-09, 004-10, 004-12, 004-15 |
 
 Use cases of [TASK.md](TASK.md) §5:
 
-- UC-1 Policy author adds a custom pattern.
-- UC-2 Maintainer merges a change under CI.
-- UC-3 Maintainer rechecks the checkov closure.
-- UC-4 Operator decides on a decision-model prefilter.
-- UC-5 Consumer runs a decision-model prefilter (follow-up task, TASK D-18).
+- UC-1 Operator decides on a Horizon plus decision-model composite.
+- UC-2 Maintainer reproduces the composite numbers from stored scores.
+- UC-3 Operator measures latency and cost per window on the local host.
 
 ## Acceptance Criteria Coverage
 
-Every acceptance criterion of [TASK.md](TASK.md) §6 maps to at least one task. AC-8.1 to AC-8.8
-belong to the follow-up task of TASK D-18.
+Every acceptance criterion of [TASK.md](TASK.md) §6 maps to at least one task. A range such as
+"004-06 to 004-08" includes 004-07a and 004-07b.
 
 | AC | Tasks | AC | Tasks |
 | --- | --- | --- | --- |
-| AC-1.1 | 003-03, 003-04 | AC-5.1 | 003-11 |
-| AC-1.2 | 003-03, 003-04 | AC-5.2 | 003-11, Release Gate |
-| AC-1.3 | 003-03, 003-04 | AC-5.3 | 003-11 |
-| AC-1.4 | 003-03, 003-04 | AC-5.4 | 003-11 |
-| AC-1.5 | not applicable (AD-14, rule 2) | AC-5.5 | 003-11 |
-| AC-2.1 | 003-03, 003-04 | AC-5.6 | 003-11 |
-| AC-2.2 | 003-03, 003-04 | AC-6.1 | 003-07, 003-08 |
-| AC-2.3 | 003-03, 003-04 | AC-6.2 | 003-07, 003-08 |
-| AC-3.1 | 003-03, 003-04 | AC-6.3 | 003-07, 003-08 |
-| AC-3.2 | 003-03, 003-04 | AC-6.4 | 003-07 |
-| AC-3.3 | 003-03, 003-04 | AC-6.5 | 003-02, 003-07, 003-08 |
-| AC-3.4 | 003-03, 003-04 | AC-6.6 | 003-06, 003-08 |
-| AC-3.5 | 003-03, 003-04 | AC-6.7 | 003-06, 003-08 |
-| AC-4.1 | 003-03, 003-04 | AC-6.8 | 003-06, 003-08 |
-| AC-4.2 | 003-03, 003-04 | AC-6.9 | 003-02, 003-07, 003-08 |
-| AC-4.3 | 003-03, 003-04, Release Gate | AC-6.10 | 003-06, 003-08 |
-| AC-4.4 | 003-01 | AC-6.11 | 003-07, 003-08 |
-| AC-4.5 | 003-05 | AC-6.12 | 003-08 |
-| AC-4.6 | 003-01 (generator), 003-05 | AC-6.13 | 003-06, 003-08 |
-| AC-4.7 | 003-03, 003-04 | AC-7.1 | 003-08 |
-| AC-4.8 | 003-01 (speed mode), 003-05 | AC-7.2 | 003-08 |
-| AC-4.9 | 003-05 (lists), 003-11 (SEC-1 text) | AC-7.3 | 003-09, 003-11, Release Gate |
-| AC-4.10 | 003-05 | AC-9.1 | 003-10 |
-| AC-9.2 | 003-10, 003-11 (SEC-18 line) | AC-9.3 | 003-11 |
-| AC-9.4 | every task, 003-11 (final sweep) | AC-9.5 | 003-10 |
-| AC-9.6 | Release Gate | AC-9.7 | 003-11, Release Gate |
+| AC-1.1 | 004-01, 004-11b, 004-16 | AC-6.1 | 004-15, 004-16 |
+| AC-1.2 | 004-08, 004-16 | AC-6.2 | 004-03, 004-09, 004-15 |
+| AC-1.3 | 004-08, 004-16 | AC-6.3 | 004-10, 004-16 |
+| AC-1.4 | 004-11b, 004-16 | AC-6.4 | 004-10, 004-16 |
+| AC-1.5 | 004-07a | AC-6.5 | 004-10, 004-15 |
+| AC-1.6 | 004-02, 004-08, 004-11b, 004-16 | AC-6.6 | 004-15 |
+| AC-1.7 | 004-07b, 004-10, 004-11b | AC-6.7 | 004-12 |
+| AC-1.8 | 004-08, 004-13 | AC-6.8 | 004-06, 004-15 |
+| AC-2.1 | 004-11a, 004-13 | AC-6.9 | 004-16 |
+| AC-2.2 | 004-07a | AC-7.1 | 004-10, 004-16 |
+| AC-2.3 | 004-07a, 004-11b | AC-7.2 | 004-10, 004-15, 004-16 |
+| AC-2.4 | 004-01, 004-07a, 004-07b, 004-11a | AC-7.3 | 004-08, 004-16 |
+| AC-2.5 | 004-02, 004-11a, 004-11b | AC-7.4 | 004-16 |
+| AC-2.6 | 004-11b | AC-7.5 | 004-10, 004-16 |
+| AC-2.7 | per test below | AC-8.1 | 004-13, 004-16 |
+| AC-2.8 | 004-01 to 004-11b (reviews) | AC-8.2 | 004-16 |
+| AC-3.1 | 004-07a, 004-11b | AC-8.3 | 004-16, 004-17 |
+| AC-3.2 | 004-07b, 004-16 | AC-8.4 | 004-16 |
+| AC-3.3 | 004-11b, 004-16 | AC-8.5 | 004-17 |
+| AC-3.4 | 004-07b, 004-11b, 004-16 | AC-8.6 | 004-17, Release Gate |
+| AC-3.5 | 004-11b, 004-16 | AC-9.1 | every task (rule 8), 004-13 to 004-17 |
+| AC-4.1 | 004-07a | AC-9.2 | 004-03, 004-04, 004-14, 004-15 |
+| AC-4.2 | 004-07b, 004-16 | AC-9.3 | 004-11b, 004-14, 004-15, 004-16 |
+| AC-4.3 | 004-07b, 004-16 | AC-9.4 | every task (rule 5) |
+| AC-4.4 | 004-07a, 004-16 | AC-9.5 | 004-03, 004-09 |
+| AC-5.1 | 004-01, 004-16 | AC-9.6 | rule 6, Release Gate |
+| AC-5.2 | 004-01, 004-05 | AC-9.7 | 004-13, 004-16 |
+| AC-5.3 | 004-01 | AC-9.8 | every commit (rule 13), 004-16 |
+| AC-5.4 | 004-05, 004-14, 004-16 | AC-10.1 | 004-04, code tasks, 004-18 |
+| AC-5.5 | 004-14 | AC-10.2 | 004-17, 004-18 |
+| AC-5.6 | 004-07b, 004-16 | AC-10.3 | 004-18, Release Gate |
+| AC-5.7 | 004-16 | AC-10.4 | 004-17, Release Gate |
 
-AC-1.5 applies only to a bundled rule rewritten under D-8. AD-14 (decisions on rule 2) states
-that no rewrite is needed. A bundled rule that Task 003-03 or 003-04 rejects stops the task
-(rule 11).
+Test obligations of TASK AC-2.7 and AD-18:
+
+| Test | Task | Test | Task |
+| --- | --- | --- | --- |
+| T-1 | 004-07a | T-12 | 004-04 |
+| T-2 | 004-07a | AT-1 | 004-05 |
+| T-3 | 004-07a | AT-2 | 004-06 |
+| T-4 | 004-07b | AT-3 | 004-06 |
+| T-5 | 004-11b | AT-4 | 004-09 |
+| T-6 | 004-07b | AT-5 | 004-10 |
+| T-7 | 004-08 | AT-6 | 004-11b |
+| T-8 | 004-07b | AT-7 | 004-09 |
+| T-9 | 004-07a | AT-8 | 004-06 |
+| T-10 | 004-01 | T-11 | 004-07a |
 
 ## CI Run Matrix
 
-No per-task run ids. The first authorized run on the head (Task 003-11 step 1, all 17 jobs)
-covers gates 2 to 5 of every earlier task. The Release Gate records the run of the final head.
+No per-task run ids before the authorization of rule 6. The first run on the head after Task
+004-12 covers Tasks 004-01 to 004-12. Each later push gets its own run. The Release Gate records
+the run of the final head.
 
 ## Notes
 
-- **SEC-18 date.** TASK D-3 replaces the recheck "from 2026-12-08" with a read of the PyPI
-  metadata on 2026-12-03. The note of AC-5.1 carries that read date.
-  - No step of this plan waits for 2026-12-08.
-  - Task 003-11 repeats the read on its own date (AC-5.6) and appends the result.
-  - A Task 003-11 run on or after 2026-12-08 also covers the date that the record names today.
-  - A trigger that fires is recorded, and the lock stays (TASK D-7).
-- **Ledger edits.** Every record edit of TASK §7 lands in Task 003-11, after the CI run that proves
-  its criteria. This holds for SEC-1, SEC-18, SEC-19 and WI-18 (AC-9.7).
-- **R-08.** TASK D-18 moves the adapter out. On go, the follow-up task builds it from AD-16 with
-  the engine snapshot, question and threshold of the decision. On no-go, WI-18 is dropped.
-- **Retention (TASK D-16).** The operator deletes the (d) copies in the spike work directory
-  after the decision of Task 003-09. Task 003-09 gives the command.
-- **Not planned.**
-  - any npm or PyPI publishing (TASK §3);
-  - WI-18 step 3 (whip-insight WI-63) and the WI-18 gap 2 measurements (TASK §3);
-  - the `ecdsa` half of SEC-18, an `asteval` override, a lock regeneration (TASK D-3, D-7).
+- **Two composite runs (AD-18 modes bullet).** Task 004-13 runs the composite mode before any
+  R-05 or R-06 record exists. Task 004-16 runs the same command after them. A bar whose inputs
+  are absent is unmeasured, and an unmeasured bar is no pass.
+- **No engine passes the screen (UC-1 A2).** Tasks 004-14 and 004-15 then run no cloud engine.
+  Task 004-14 still runs the local engine when it passes. Task 004-16 reports the offline result.
+- **Spend estimate.** About 0.250 USD for R-05 and 0.257 USD for R-06 (TASK §2.2). The
+  `--estimate-only` output replaces both before any run.
+- **Retention (TASK D-8).** The operator deletes the (d) copies after the report commit of Task
+  004-16. Task 004-17 gives the command.
+- **Plan review round 1** (REJECTED, 5 MAJOR, 15 MINOR). Round 2 restores the X and O roles of
+  the approved TASK (rule 10) and isolates the dry run (Task 004-12). It splits Tasks 004-07 and
+  004-11, and it fixes each MINOR in place.
+- **Not planned.** TASK 005 measurements 3, 4 and 6; the `decisionDetector` adapter; any
+  version, tag, CHANGELOG entry or publishing (TASK §3, OQ-9).

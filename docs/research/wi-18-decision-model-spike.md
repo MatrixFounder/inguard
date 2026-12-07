@@ -737,7 +737,7 @@ WI-18 gaps that stay open:
 ## 9. Decision (Task 003-09)
 
 The operator decided **defer** on 2026-12-04: TASK 003 decision D-21 in
-[`docs/TASK.md`](../TASK.md) §4. WI-18 stays open, and TASK 003 builds no adapter.
+[`task-003`](../tasks/task-003-redos-residuals-decision-spike.md) §4. WI-18 stays open, and TASK 003 builds no adapter.
 
 - The go criterion D-15 stays unchanged. The verdict of section 8.5 stays no-go for each of the
   five snapshots.

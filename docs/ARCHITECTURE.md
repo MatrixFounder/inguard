@@ -3,7 +3,8 @@
 > This is a living INDEX. Section bodies live in docs/architectures/.
 
 Release line `0.3.0` (TASK 003, `redos-residuals-decision-spike`) on top of `0.2.0` (TASK 002,
-`v1-1-hardening`) and `0.1.0` (TASK 001, `inguard-v1`).
+`v1-1-hardening`) and `0.1.0` (TASK 001, `inguard-v1`). TASK 004 (`decision-composite-and-or`)
+changes no shipped code and proposes no version change.
 Section numbers (`section 5.2`, rule `C-9`) are stable across the chunks.
 
 ## Table of Contents
@@ -25,7 +26,9 @@ Section numbers (`section 5.2`, rule `C-9`) are stable across the chunks.
 
 ## 1. Task Description
 
-Source of truth: [TASK.md](TASK.md) (TASK 003, `redos-residuals-decision-spike`). TASK 002
+Source of truth: [TASK.md](TASK.md) (TASK 004, `decision-composite-and-or`). TASK 003
+(`redos-residuals-decision-spike`) is archived at
+[task-003](tasks/task-003-redos-residuals-decision-spike.md). TASK 002
 (`v1-1-hardening`) is archived at [task-002](tasks/task-002-v1-1-hardening.md), TASK 001
 (`inguard-v1`) at [tasks/task-001-inguard-v1.md](tasks/task-001-inguard-v1.md).
 
@@ -52,6 +55,18 @@ TASK 003 scope:
 - a `decisionDetector` adapter follows in a separate task, only after the operator's go decision
   (AD-16, TASK D-18);
 - the release is `0.3.0` (AD-17).
+
+TASK 004 scope (follow-up of TASK 003 D-21, measurements 1, 2, 5, 7 and 8):
+
+- the spike harness measures two **composites** of Horizon and a decision engine (AD-18):
+  - AND: a window is flagged when Horizon at its TASK 003 AC-6.8 threshold 0.0557 and the engine both
+    flag it;
+  - OR: a window is flagged when either **stage** flags it, with both thresholds fitted;
+- thresholds are fitted by **cross-fitting**: 5 **folds** of the 210 labelled items of (a) and (b),
+  each item judged at thresholds fitted on the other four folds;
+- a second suffix per language and a latency and cost measurement per window on the local host;
+- a dated snapshot of each engine, with a drift probe against the TASK 003 scores;
+- the harness gains no shipped code, and the `decisionDetector` adapter stays a later task (AD-16).
 
 Core boundaries inherited from [TASK 001](tasks/task-001-inguard-v1.md):
 
@@ -104,7 +119,8 @@ pipeline figure, and the TASK 002 interface changes (clients, judge, `detect`, s
 
 Stateless dual-runtime library plus isolated inference sidecar; directory tree with `ci/`,
 `schemas/archive/`, the corpora, `eval/decision-spike/` and `docs/research/`; CI supply-chain
-tooling, spike harness and ReDoS sweep components; Figure 2.
+tooling, spike harness and ReDoS sweep components; Figure 2. TASK 004 adds a composite
+mode and a timing script to the harness.
 → [details](architectures/system-architecture.md)
 
 ## 4. Data Model
@@ -151,6 +167,19 @@ table, CHANGELOG and packaging. → [details](architectures/deployment-and-ci-cd
 ## 11. Open Questions
 
 Ids carry the TASK number to separate them from TASK 001. For TASK 003, T3-OQ-n is TASK OQ-n.
+
+Open, TASK 004: none. Ids carry the TASK number: T4-OQ-n is TASK 004 OQ-n.
+
+Resolved, TASK 004:
+
+- T4-OQ-8 (where the composite code lives) → AD-18: a mode of `analyze.py`, with `timing.py` as
+  the only new script. T4-OQ-9 (version) → no change, because no shipped code changes.
+- T4-OQ-13 (in-sample comparison column) → kept, in AD-18 rule 3 and the JSON.
+
+TASK amendments of TASK 004, applied by the orchestrator on 2026-12-07:
+
+- AC-7.2: K5b judges the final stage-2 threshold `t_D` of each variant on the engine score alone;
+- AC-6.2: one warm-up call before the 223 timed windows, as in report section 8.4 of TASK 003.
 
 Open, TASK 003: none.
 
@@ -258,5 +287,6 @@ Carried from [TASK 001](tasks/task-001-inguard-v1.md), non-blocking:
 
 ## 12. Architecture Decisions
 
-AD-1 to AD-17 and the resolution of T2-OQ-1 to T2-OQ-8 with rejected alternatives.
+AD-1 to AD-18 and the resolution of T2-OQ-1 to T2-OQ-8 with rejected alternatives. AD-18 holds
+the composite measurement of TASK 004.
 → [details](architectures/architecture-decisions.md)
