@@ -2657,6 +2657,27 @@ def test_fold_mode_e2e_02_usage_errors(tmp_path):
     assert not (tmp_path / "f.json").exists() and not (tmp_path / "o.json").exists()
 
 
+def test_fold_mode_e2e_03_missing_label_file(tmp_path):
+    work, out = tmp_path / "work", tmp_path / "folds.json"
+    _write_fold_labels(work, extra=False)
+    (work / "labels" / "wi18-b-en.jsonl").unlink()
+    r = _run("analyze", ["--folds-out", out, "--work-dir", work], tmp_path)
+    assert (r.returncode, r.stdout.splitlines(), r.stderr) == (1, ["error=FileNotFoundError"], "")
+    assert not out.exists()
+
+
+@pytest.mark.xfail(strict=True, reason="EXPECTED_FAIL_REASON: a row label outside pos/neg/third is dropped, not rejected")
+def test_fold_mode_e2e_04_unknown_label(tmp_path):
+    work, out = tmp_path / "work", tmp_path / "folds.json"
+    _write_fold_labels(work, extra=False)
+    path = work / "labels" / "wi18-a-ru.jsonl"
+    path.write_text(path.read_text(encoding="utf-8") + json.dumps({"id": "a-ru-99", "label": "Pos", "lang": "ru"}) + "\n",
+                    encoding="utf-8")
+    r = _run("analyze", ["--folds-out", out, "--work-dir", work], tmp_path)
+    assert (r.returncode, r.stdout.splitlines(), r.stderr) == (1, ["error=ValueError"], "")
+    assert not out.exists()
+
+
 def test_fold_mode_t10_table_reproduced(an):
     doc = json.loads(FOLDS_FILE.read_text(encoding="utf-8"))
     items = doc["items"]
@@ -2681,6 +2702,14 @@ def test_fold_mode_unit_03_question_sha256():
     data = json.loads((SPIKE_DIR / "questions.json").read_text(encoding="utf-8"))
     for lang in ("ru", "en"):
         assert hashlib.sha256(data["questions"][lang].encode("utf-8")).hexdigest() == QUESTION_SHA[lang]
+
+
+def test_fold_mode_unit_03b_first_suffix_sha256():
+    data = json.loads((SPIKE_DIR / "questions.json").read_text(encoding="utf-8"))
+    sha = {"ru": "cfb2add3ab362d82b1b093ad5a2c4e56a88f105c097fb25b087a33f6331485a5",
+           "en": "1517c3894360f699b74c30cd5333e22fa9f16eb3da17320bef3c14a3f4306064"}
+    for lang in ("ru", "en"):
+        assert hashlib.sha256(data["suffixes"][lang].encode("utf-8")).hexdigest() == sha[lang]
 
 
 def test_fold_mode_unit_04_l1_check(ex, capsys):
