@@ -2814,3 +2814,98 @@ def test_stub_01_export_source_f_needs_playground_dir_message(tmp_path):
     r = _run("export", ["data", "--source", "f", "--work-dir", tmp_path, "--sidecar-url", "http://127.0.0.1:8093"], tmp_path)
     assert r.returncode == 2
     assert "every source but d" in r.stderr
+
+
+# --- Task 004-04: spend limit 0.60, tag wi18-composite, sum over every runs directory -----------
+
+CT = "wi18-composite"
+
+
+def _two_runs(tmp_path, first, second):
+    return _runs(tmp_path / "r1", first), _runs(tmp_path / "r2", second)
+
+
+def _argv2(r1, r2, api, *extra):
+    return ["--source", "c", "--engine", "or-d1.1", "--api", api, "--runs-dir", str(r1), "--runs-dir", str(r2), *extra]
+
+
+@pytest.mark.xfail(strict=True, reason="EXPECTED_FAIL_REASON: two runs directories: NotImplementedError of the stub")
+def test_t12_gate_sums_every_runs_dir(rn, tmp_path):
+    """T-12: 0.30 + 0.25 in two directories, estimate 0.10, limit 0.60: the gate stops."""
+    r1, r2 = _two_runs(tmp_path, [([CT], 0.30)], [([CT], 0.25)])
+    with _serve(_Playground(est=_est(0.10)).handler) as pg:
+        assert rn.main(_argv2(r1, r2, pg.url)) == 1
+        assert _runs_started(pg) == []
+        assert pg.paths("POST") == ["/api/datasets/wi18-c-train/estimate"]
+
+
+@pytest.mark.xfail(strict=True, reason="EXPECTED_FAIL_REASON: two runs directories: NotImplementedError of the stub")
+def test_tc_e2e_02_print_budget_sums_two_dirs(rn, tmp_path, capfd):
+    r1, r2 = _two_runs(tmp_path, [([CT], 0.10)], [([CT], 0.05)])
+    assert rn.main(["--print-budget", "--runs-dir", str(r1), "--runs-dir", str(r2)]) == 0
+    assert capfd.readouterr().out.strip() == "0.35"
+
+
+@pytest.mark.xfail(strict=True, reason="EXPECTED_FAIL_REASON: limit 1.0 and tag wi18-spike: prints 0.60, not 0.50")
+def test_tc_unit_01_task003_tag_does_not_count(rn, tmp_path, capfd):
+    runs = _runs(tmp_path, [(["wi18-spike"], 0.297572)])
+    assert rn.main(["--print-budget", "--runs-dir", str(runs)]) == 0
+    assert capfd.readouterr().out.strip() == "0.50"
+
+
+@pytest.mark.xfail(strict=True, reason="EXPECTED_FAIL_REASON: the body still carries wi18-spike")
+def test_tc_unit_02_body_tag_is_composite(rn, tmp_path):
+    with _serve(_Playground(est=_est(0.01)).handler) as pg:
+        assert rn.main(_run_argv(_runs(tmp_path, []), pg.url)) == 0
+        for suffix in ("/wi18-c-train/estimate", "/wi18-c-train/run"):
+            body = json.loads([r for m, p, r in pg.calls if p.endswith(suffix)][0])
+            assert body == {"engines": ["or-d1.1"], "tags": ["wi18-composite"]}
+
+
+@pytest.mark.xfail(strict=True, reason="EXPECTED_FAIL_REASON: BUDGET_USD is still 1.0")
+def test_tc_unit_03_limit_is_060(rn, spike, tmp_path, capfd):
+    assert spike.BUDGET_USD == 0.60 and spike.BUDGET_MARGIN_USD == 0.10
+    assert rn.main(["--print-budget", "--runs-dir", str(_runs(tmp_path, []))]) == 0
+    assert capfd.readouterr().out.strip() == "0.50"
+
+
+@pytest.mark.xfail(strict=True, reason="EXPECTED_FAIL_REASON: the gate still sums wi18-spike under 1.0: no stop at 0.60")
+def test_tc_unit_04_gate_boundary(rn, tmp_path):
+    runs = _runs(tmp_path, [([CT], 0.50)])
+    with _serve(_Playground(est=_est(0.10)).handler) as pg:  # 0.50 + 0.10 equals 0.60: stop
+        assert rn.main(_run_argv(runs, pg.url)) == 1
+        assert _runs_started(pg) == []
+    with _serve(_Playground(est=_est(0.09)).handler) as pg:  # 0.01 below: the run starts
+        assert rn.main(_run_argv(runs, pg.url)) == 0
+        assert len(_runs_started(pg)) == 2
+
+
+@pytest.mark.xfail(strict=True, reason="EXPECTED_FAIL_REASON: two runs directories: NotImplementedError of the stub")
+def test_tc_unit_05_unreadable_file_in_second_dir_stops(rn, tmp_path):
+    r1, r2 = _two_runs(tmp_path, [([CT], 0.05)], [([CT], 0.05)])
+    (r2 / "2026-12-03" / "broken.json").write_text("{not json", encoding="utf-8")
+    with _serve(_Playground(est=_est(0.01)).handler) as pg:
+        assert rn.main(_argv2(r1, r2, pg.url)) == 1
+        assert _runs_started(pg) == []
+    assert rn.main(["--print-budget", "--runs-dir", str(r1), "--runs-dir", str(r2)]) == 1
+
+
+@pytest.mark.xfail(strict=True, reason="EXPECTED_FAIL_REASON: limit 1.0: prints 0.70, not 0.30")
+def test_tc_unit_06_both_tags_are_summed(rn, tmp_path, capfd):
+    runs = _runs(tmp_path, [(["wi18-spike", CT], 0.20)])
+    assert rn.main(["--print-budget", "--runs-dir", str(runs)]) == 0
+    assert capfd.readouterr().out.strip() == "0.30"
+
+
+@pytest.mark.xfail(strict=True, reason="EXPECTED_FAIL_REASON: empty list raises NotImplementedError, not SpendUnknown")
+def test_tc_unit_07_recorded_spend_empty_list_fails_closed(rn):
+    with pytest.raises(rn.SpendUnknown):
+        rn.recorded_spend([])
+
+
+@pytest.mark.xfail(strict=True, reason="EXPECTED_FAIL_REASON: two runs directories: NotImplementedError of the stub")
+def test_recorded_spend_dir_named_twice_is_summed_twice(rn, tmp_path):
+    runs = _runs(tmp_path, [([CT], 0.30)])
+    assert rn.recorded_spend([runs, runs]) == pytest.approx(0.60)
+    other = _runs(tmp_path / "o", [([CT], 0.10), (["wi18-spike"], 9.0)])
+    assert rn.recorded_spend([runs, other]) == pytest.approx(0.40)
