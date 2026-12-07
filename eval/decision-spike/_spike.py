@@ -62,6 +62,7 @@ COUNT_NAMES = frozenset(
         "skipped",
         "runs",
         "calls",
+        "variants",
     }
 )
 SHA256_NAMES = frozenset({"dataset_sha256", "scores_sha256"})
