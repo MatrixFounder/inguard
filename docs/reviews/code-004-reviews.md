@@ -1782,3 +1782,79 @@ goes through the spike-port lock of PLAN rule 4.
   merged tree); full regression on that head: TS 701 tests, 700 passed, 1 skipped; pytest 1291
   passed, 5 skipped (no lock) and 554 passed (spike file, under the lock); parity 1658 vectors
   compared, 0 diffs. 004-11a `done`; 004-11b `in-progress` (chain A).
+
+## 004-11b — composite mode: variants, composite JSON, print rule (chain A)
+
+- **Round 1** (worktree `../injection-guard-chain-a`; fingerprint `bc265a768135` at start and
+  end, match; `HEAD` `727d026`; scope `git diff b6273b2 727d026`: `dfb0622` red, `88928e2`
+  green, `727d026` three pins after green from the developer's mutant run; mutants in `git
+  archive` copies): REJECT, `has_critical_issues: false`. No BLOCKING, 1 MAJOR, 6 MINOR.
+  - Verified:
+    - Red first on an archive of `dfb0622`: 67 strict xfail and 1 pin; every red failure is
+      exit 3 at the stub (52 `assert 3 == 0`, 13 `assert (3 == 0)`, 1 `assert 3 == 1`, 1
+      tuple); 1,145 lines added, 0 deleted. The green test diff removes the 48 markers and the
+      `_COMPOSITE_STUBS` block (TC-STUB-03 retires, PLAN rule 3).
+    - Spike file 621 (`88928e2`) and 624 (`727d026`) passed; part 1 1290 passed, 6 skipped.
+      References 0 errors. Key search and home-path search clean.
+    - Print rule: stdout counts only; every string passes `_clean`; `allow_nan=False`. A
+      sentinel in the (d) day directory, kind, `run_error`, engine kind and `http_status`, in a
+      composite-tagged (d) record, and in the free strings and snapshots of non-(d) records
+      reaches neither stdout nor the JSON; the only snapshot in the JSON is a composite one in
+      `k5.names` (an id, AC-6.10).
+    - The TASK 003 mode and the fold mode give byte-identical output at `b6273b2` and `727d026`.
+      Five hash seeds give one output.
+    - AC-3.4: the section 8.7 constants match the report (0.6500 97/9; 0.8494 95/9; 0.5679 99/8;
+      0.2524 84/10; N = 105). AC-1.6: the variant stop follows `MAX_VARIANTS`; an old `--out`
+      stays untouched. `spend_usd` and the record set equal `recorded_spend` of `run.py` apart
+      from the documented `_fsum` and 1e300 rules.
+    - The JSON carries what Tasks 004-13, 004-16 and 004-17 need. Readings 3, 4, 5, 7, 8, 10
+      (except MINOR-4), 11 and 12 accepted.
+  - MAJOR-1: `read_window_ids` opens `windows/{a,b}/wi18-{a,b}-{ru,en}.jsonl` on every
+    composite run; AD-15 (`architecture-decisions.md:677`), the AD-18 rule 12 trace
+    (`architecture-decisions.md:1249`) and `system-architecture.md:209` say `analyze.py` opens
+    no window file. The orchestrator routes option (a) (PLAN rule 15, architecture unchanged):
+    every (a) and (b) item is one window (AD-18 rule 1, `architecture-decisions.md:914`: 223
+    items, 223 windows), so the window ids are `<item>-w0` of the (a)/(b) label rows.
+  - MINOR-1: the inputs of `build_composite` travel in `stats["inputs"]` with silent defaults;
+    without them `spend_usd` is 0.0 with `spend_skipped` 0, which looks measured. Routed: explicit
+    keyword-only parameters; the two 004-11a spies change in the same commit.
+  - MINOR-2: snapshot names come from the composite partition only; a rename between a TASK 003
+    record and an R-06 record is invisible (AC-7.1 "of this task or of TASK 003", PLAN rule 16),
+    and an engine without composite records gets no name. Take the names from the latest records
+    of both partitions, non-(d) datasets only.
+  - MINOR-3: an unreadable tagged record file or an unlistable tagged directory is not counted in
+    `spend_skipped` (`run.py` raises `SpendUnknown` on the same tree).
+  - MINOR-4: the printed `files` counts datasets with a usable row, not files read (TASK 003
+    meaning); `eval/.AGENTS.md` calls the per-variant `latency` "the series" (it is the summary).
+  - MINOR-5: no test checks that a (d) window id is absent from the JSON; X26 ((d) window ids
+    appended to `anchors`) passes `_clean` and every test.
+  - MINOR-6: surviving mutants X03 ((d) rates at the fold-0 fit; the test world has equal fold
+    and final thresholds), X06 to X08 (`read_window_ids` part check, missing file, skip count;
+    they move to the label-derived ids), X09 (names from superseded records), X22 (engines from
+    the composite partition), X24 (the printed `skipped` without window and timing skips).
+  - Mutants (failing test ids; prefix `test_` dropped; task mutants on the whole spike file, 624
+    cases; extra and developer mutants on `-k "b11 or c11 or at8"`, 149 cases; one lock call
+    each):
+
+| Mutant | Failing tests |
+| --- | --- |
+| T1 / T1b (task) a free (d) string into a snapshot name / `r06_datasets` | `b11_snapshot_names_map_to_dated_and_changes` (2 cases), `b11_t5_no_free_string_reaches_the_output` / `b11_a_dataset_that_differs_from_the_task_003_one_is_unmeasured`, `b11_e2e03_full_json`, `b11_t5_…` |
+| T2 (task) window 0 only | `b11_at6_export_horizon_composite_chain_reads_window_1` |
+| T3 / T3b (task) `ValueError` not caught / the stop exits 0 | `b11_e2e04_variant_stop_exit_1_no_out` / the same and `b11_variant_stop_leaves_an_old_out_alone` |
+| T4 (task) `first_record_epoch` dropped | `b11_e2e03_full_json`, `b11_record_times_come_from_composite_records_only`, `b11_unit02_*` (10) |
+| T5 (task) spend over `wi18-spike` | `b11_record_times_come_from_composite_records_only`, `b11_spend_*` (9), `b11_unit02_no_record_gives_null`, `b11_unit04_spend_sums_every_composite_record` |
+| T6a / T6b (task) latest records only / partition records | `b11_spend_*` (3), `b11_unit02_record_times_cover_every_tagged_record`, `b11_unit04_…` / `b11_spend_is_the_recorded_spend_of_run_py`, `b11_unit02_record_times_…`, `b11_unit04_…` |
+| T7 (task) offset check removed | `b11_unit02_a_value_without_an_offset_gives_null` (2), `b11_unit02_one_value_without_an_offset_voids_both` |
+| X01 / X02 8.7 column for OR too / at the fitted `t_H` | `b11_unit03_section_8_7_column_equal` (4), X01 also `b11_e2e03_full_json` |
+| X04 / X17 / X21 (d) for every engine / AND-OR missing / partial item counted | `b11_bars_input_d_window`, `b11_unit01_*` / the same / `b11_d_item_with_an_unanswered_window_is_left_out` |
+| X05 / X15 / X16 | `b11_bars_input_horizon_recall_at_t_h_and` / `b11_in_sample_row_differs_from_the_out_of_fold_row` / `b11_c_test_is_judged_at_the_final_thresholds` |
+| X10 / X11 / X12 / X20 / X25 (spend and times) | `b11_spend_a_directory_named_twice_is_summed_twice` / `b11_unit02_one_value_without_an_offset_voids_both` / `b11_spend_an_unusable_cost_is_skipped` (6), `b11_unit04_…` / `b11_spend_is_the_recorded_spend_of_run_py`, `b11_unit02_offsets_…`, `b11_unit02_record_times_…` / `b11_spend_an_unusable_cost_is_skipped[-0.01]` |
+| X13 / X14 / X23 (prints) | `b11_e2e03_full_json` / `b11_e2e04_…` / `b11_e2e03_full_json` |
+| X18 / X19 / X27 | `b11_datasets_hold_name_count_and_hash_of_the_composite_records`, `b11_key_sets_…` / `b11_a_dataset_that_differs_…` / the same and `b11_e2e03_full_json` |
+| developer m01, m16, m17, m22, m23, m27, m37, m38, m41, m48 to m50 | as in the developer's table (m27 killed at HEAD) |
+| developer m08, m09, m10 | 68 tests each, by a crash (every in-process run exits 1) |
+| X03, X06, X07, X08, X09, X22, X24 | none (MINOR-6) |
+| X26 (d) window ids into `anchors` | none (MINOR-5) |
+
+  - Evidence: `rev-a-004-11b/` in the session scratchpad (`mut/defs.py`, `mut/summary*.txt`,
+    `probes/test_rev_probe.py` P1 to P10).
