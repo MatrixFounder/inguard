@@ -960,3 +960,54 @@ goes through the spike-port lock of PLAN rule 4.
     orchestrator's call, option (a), count and skip the one entry, red test first; it changes
     behaviour in that error case only, so the reviewer checks the follow-up's new tests and
     mutants.
+- **Follow-up** (bounded, no new round; fingerprint `0c4c632d9d32` at start and end, match;
+  `HEAD` `4322565`; scope `git diff 8f390d6 4322565`, `013e86d` red, `a811656` fix, `4322565`
+  test refactor). The reviewer checked MINOR-5 in full and MINOR-6/MINOR-7 for neutrality.
+  - Red first on an archive of `013e86d`: 241 passed, 2 xfailed (strict:
+    `test_cr2_minor5_symlink_loop_costs_one_entry_not_the_runs_dir`,
+    `test_cr2_minor5_symlink_into_a_locked_dir_costs_one_entry`); the MINOR-6 pin
+    `test_cr2_minor6_bad_label_lines_of_a_dropped_dataset_count_only_where_read` passes; one
+    appended hunk, no removed line; no amend.
+  - MINOR-5: `_record_files` catches the `OSError` of each top-level `is_dir()`, counts 1, skips
+    the entry and keeps the rest. Listing probe against `glob("*/*.json")`: ELOOP `(0, 1)` →
+    `(2, 1)`, EACCES `(0, 1)` → `(2, 1)`, both `(0, 1)` → `(2, 2)`, loop plus a mode-000 date
+    directory `(0, 1)` → `(1, 2)`; same set in every case, the 13 round-2 cases unchanged.
+  - TASK 003 mode and fold mode against `8ddaf3b`: byte-identical on `plain`, `extras`,
+    `devstore`; on `both` the intended difference only; on `mode000` and `loop` only the printed
+    `skipped` 0→1. Partition dumps of `8f390d6` and `4322565` identical on four stores.
+  - MINOR-7: test file only; the shared helpers have the same body and euid condition; every
+    assertion and expected value unchanged; 243 passed.
+  - Suite: part 1 1290 passed, 6 skipped; spike file 243 passed. References: 0 errors. Key
+    search clean.
+  - MINOR-8 (new, test-only): whether "the other entries stay listed" holds depends on `scandir`
+    order (APFS lists the bad entry last in the cr2 test); P3 (`break` at the first bad entry)
+    and P7 (one count per runs directory) survive. Fix: a test with two self-loops beside a good
+    date directory, expecting one file and a count of 2. Bounded follow-up without re-review.
+  - Mutants (failing test ids; whole spike file, one lock call each):
+
+| Mutant | Failing tests |
+| --- | --- |
+| N1a bad lines of a dropped dataset counted, scores | `test_cr1_minor1_bad_lines_count_only_in_the_partition_that_keeps_the_file` |
+| N1b bad lines of a dropped dataset counted, labels | `test_cr2_minor6_bad_label_lines_of_a_dropped_dataset_count_only_where_read` |
+| L1 date-directory listing error swallowed | `test_cr1_minor3_unlistable_date_dir_is_counted`, `test_cr1_minor3_task003_mode_counts_an_unlistable_date_dir` |
+| L2 runs-directory listing error swallowed | `test_cr1_minor3_unlistable_runs_dir_is_counted` |
+| L3 `is_dir(follow_symlinks=False)` | `test_cr1_minor3_file_set_equals_glob`, `test_cr2_minor5_symlink_loop_costs_one_entry_not_the_runs_dir`, `test_cr2_minor5_symlink_into_a_locked_dir_costs_one_entry` |
+| L5 / L11 back to `glob` / `unlisted` not added | `test_cr1_minor3_unlistable_date_dir_is_counted`, `test_cr1_minor3_unlistable_runs_dir_is_counted`, `test_cr1_minor3_task003_mode_counts_an_unlistable_date_dir`, `test_cr2_minor5_symlink_loop_…`, `test_cr2_minor5_symlink_into_a_locked_dir_…` |
+| L12 a date-directory error drops the runs directory | `test_cr1_minor3_unlistable_date_dir_is_counted`, `test_cr1_minor3_task003_mode_counts_an_unlistable_date_dir` |
+| R5 MINOR-5 reverted | `test_cr2_minor5_symlink_loop_…`, `test_cr2_minor5_symlink_into_a_locked_dir_…` |
+| P1 / P2 / P4 / P8 bad entry not counted / counts 2 / kept as a date directory / all records dropped | `test_cr2_minor5_symlink_loop_…`, `test_cr2_minor5_symlink_into_a_locked_dir_…` |
+| P3 bad entry ends the listing | none: survives (MINOR-8) |
+| P5 per-entry `except PermissionError` only | `test_cr2_minor5_symlink_loop_…` |
+| P6 runs-directory error returns 1, not `failed + 1` | none: equivalent (differs only if the iteration fails after a bad entry; not constructible) |
+| P7 one count per runs directory | none: survives (MINOR-8) |
+  - MINOR-8 fix (bounded, no re-review): `dc53086` adds
+    `test_cr2_minor8_two_bad_entries_cost_two_and_keep_the_rest` (self-loops `aaa` and `zzz`
+    beside one good date directory: one file, unlisted 2; `read_partitions` 2 per partition,
+    `stats` 4); an unmarked pin; no existing test edited; spike file 244 passed. The
+    orchestrator re-ran P3 and P7 from the reviewer's definitions: each fails only that test;
+    a clean archive passes it.
+- **Close**: chain B merged into the task branch (`0540d48`; the conflict at the appended test
+  sections resolved by keeping both; spike file 270 passed on the merged tree); full regression
+  on that head: TS 701 tests, 700 passed, 1 skipped; pytest 1291 passed, 5 skipped (no lock) and
+  270 passed (spike file, under the lock); parity 1658 vectors compared, 0 diffs. 004-06
+  `done`; 004-05 `in-progress` (chain B).

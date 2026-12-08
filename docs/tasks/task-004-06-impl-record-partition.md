@@ -137,12 +137,12 @@ The review runs each and records the ids of the failing tests:
 
 ## Acceptance Criteria
 
-- [ ] AC-6.8: R-06 records never replace a TASK 003 record (TC-UNIT-02).
-- [ ] AC-9.2: `analyze.py` reads `wi18-spike` for R-02 to R-04 and `wi18-composite` for R-05 to
+- [x] AC-6.8: R-06 records never replace a TASK 003 record (TC-UNIT-02).
+- [x] AC-9.2: `analyze.py` reads `wi18-spike` for R-02 to R-04 and `wi18-composite` for R-05 to
   R-07.
-- [ ] AC-2.7: AT-2, AT-3 and AT-8 pass and fail under their mutants.
-- [ ] Each mutant fails at least one test; the review lists the test ids.
-- [ ] Full regression passes; both `.AGENTS.md` files describe the partitions.
+- [x] AC-2.7: AT-2, AT-3 and AT-8 pass and fail under their mutants.
+- [x] Each mutant fails at least one test; the review lists the test ids.
+- [x] Full regression passes; both `.AGENTS.md` files describe the partitions.
 
 ## Hand-back Evidence
 
