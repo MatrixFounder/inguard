@@ -456,7 +456,7 @@ R-01 to R-08; X checks R-09 and R-10 with the Release Gate.
   - Description File: [004-11a](tasks/task-004-11a-impl-fold-check-anchors.md)
   - Priority: Critical
   - Dependencies: Task 004-06, Task 004-07a
-- [ ] [R-01] [R-02] [R-03] [R-04] **Task 004-11b** — Composite mode: variant stop, composite
+- [x] [R-01] [R-02] [R-03] [R-04] **Task 004-11b** — Composite mode: variant stop, composite
   JSON, print rule (`[LOGIC IMPLEMENTATION]`)
   - Use Cases: UC-2
   - Description File: [004-11b](tasks/task-004-11b-impl-variants-composite-json.md)
@@ -562,9 +562,9 @@ release: the version stays `0.3.0` (OQ-9).
     {"id": "004-11a", "title": "Fold check, anchors", "stage": "Stage 3 Logic",
      "est": 2, "deps": ["004-06", "004-07a"], "status": "done"},
     {"id": "004-11b", "title": "Variants stop, JSON", "stage": "Stage 3 Logic",
-     "est": 4, "deps": ["004-05", "004-08", "004-10", "004-11a"], "status": "in-progress"},
+     "est": 4, "deps": ["004-05", "004-08", "004-10", "004-11a"], "status": "done"},
     {"id": "004-12", "title": "Dry run of commands", "stage": "Stage 4 Runs",
-     "est": 4, "deps": ["004-04", "004-09", "004-11b"], "status": "not-started"},
+     "est": 4, "deps": ["004-04", "004-09", "004-11b"], "status": "in-progress"},
     {"id": "004-13", "title": "Screen on stored scores", "stage": "Stage 4 Runs",
      "est": 2, "deps": ["004-12"], "status": "not-started"},
     {"id": "004-14", "title": "R-05 suffix runs", "stage": "Stage 4 Runs",
@@ -609,9 +609,9 @@ gantt
     004-11a Fold check, anchors:done, t004x11a, 10, 2ms
     004-08 Variants, bars, verdict:done, crit, t004x08, 13, 3ms
     004-10 Latency, cost, drift:done, crit, t004x10, 16, 4ms
-    004-11b Variants stop, JSON:active, crit, t004x11b, 20, 4ms
+    004-11b Variants stop, JSON:done, crit, t004x11b, 20, 4ms
   section Stage 4 Runs
-    004-12 Dry run of commands:crit, t004x12, 24, 4ms
+    004-12 Dry run of commands:active, crit, t004x12, 24, 4ms
     004-13 Screen on stored scores:crit, t004x13, 28, 2ms
     004-14 R-05 suffix runs:crit, t004x14, 30, 3ms
     004-15 R-06 latency runs:crit, t004x15, 33, 4ms
@@ -625,9 +625,9 @@ Legend: green fill — done · amber fill — in progress · white fill — not 
 
 Ready to start — every dependency done:
 
-- **004-11b** Variants stop, JSON — 4 h, critical path, in progress
+- **004-12** Dry run of commands — 4 h, critical path, in progress
 
-Critical path — 46 h by estimates, 6 of 14 tasks done, 26 h remaining: 004-01 → 004-02 → 004-07a → 004-07b → 004-08 → 004-10 → 004-11b → 004-12 → 004-13 → 004-14 → 004-15 → 004-16 → 004-17 → 004-18.
+Critical path — 46 h by estimates, 7 of 14 tasks done, 22 h remaining: 004-01 → 004-02 → 004-07a → 004-07b → 004-08 → 004-10 → 004-11b → 004-12 → 004-13 → 004-14 → 004-15 → 004-16 → 004-17 → 004-18.
 
 <!-- generated:plan-gantt-end -->
 

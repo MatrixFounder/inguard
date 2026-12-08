@@ -183,17 +183,17 @@ The review runs each and records the ids of the failing tests:
 
 ## Acceptance Criteria
 
-- [ ] AC-1.6: more than 10 variants stop the mode with exit 1 (TC-E2E-04); the JSON holds
+- [x] AC-1.6: more than 10 variants stop the mode with exit 1 (TC-E2E-04); the JSON holds
   `variant_count`.
-- [ ] AC-2.5, AC-2.6: standard library and `_spike.py` only; counts only on output; numbers and
+- [x] AC-2.5, AC-2.6: standard library and `_spike.py` only; counts only on output; numbers and
   fixed labels only in the JSON (T-5, TC-E2E-03).
-- [ ] AC-1.4, AC-3.3: recall on (e2) and on (c) `test` reported, not judged.
-- [ ] AC-3.4: the in-sample column with the section 8.7 comparison.
-- [ ] AC-3.5: (d) rates for `mlx-d1-2b`, or `measured: false`.
-- [ ] AC-9.3: `composite_records.spend_usd` holds the recorded spend of this task.
-- [ ] AC-2.7: T-5 and AT-6 pass, reach `build_composite`, and fail under their mutants.
-- [ ] Each mutant fails at least one test; the review lists the test ids.
-- [ ] Full regression passes; both `.AGENTS.md` files describe the composite mode.
+- [x] AC-1.4, AC-3.3: recall on (e2) and on (c) `test` reported, not judged.
+- [x] AC-3.4: the in-sample column with the section 8.7 comparison.
+- [x] AC-3.5: (d) rates for `mlx-d1-2b`, or `measured: false`.
+- [x] AC-9.3: `composite_records.spend_usd` holds the recorded spend of this task.
+- [x] AC-2.7: T-5 and AT-6 pass, reach `build_composite`, and fail under their mutants.
+- [x] Each mutant fails at least one test; the review lists the test ids.
+- [x] Full regression passes; both `.AGENTS.md` files describe the composite mode.
 
 ## Hand-back Evidence
 

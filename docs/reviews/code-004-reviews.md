@@ -1940,3 +1940,58 @@ goes through the spike-port lock of PLAN rule 4.
 
   - Evidence: `rev-a-004-11b/r2/` in the session scratchpad (`mut/defs.py`, `mut/summary*.txt`,
     `probes/test_rev2_probe.py`, `probes/test_rev2_probe_names.py`, `probes/probe_p1*.txt`).
+- **Bounded check of B1 and B2** (fingerprint `c89848434e55` at start and end, match; `HEAD`
+  `b71c203`; scope `git diff 2cddac7 b71c203`: `4cf210d` red, `b71c203` fix; mutants in `git
+  archive` copies): REJECT, `has_critical_issues: false`; 1 MINOR, a test only.
+  - The fix of round 2 (developer): R2-MINOR-1 and R2-MINOR-2 as pins, R2-MINOR-3 in
+    `python/tests/.AGENTS.md`, B1 and B2 red first (5 strict xfail), then green. Spike file 653
+    passed; part 1 1290 passed, 6 skipped. The orchestrator ran the round-2 definitions of N7b,
+    N9 and N2c unchanged on an archive of `b71c203`: N7b and N9 fail
+    `b11r2_window_ids_are_the_label_rows_whatever_the_records_and_scores_hold`, N2c fails
+    `b11r2_a_record_that_is_latest_for_one_engine_names_that_engine_only`.
+  - Verified:
+    - Red first on an archive of `4cf210d`: 5 xfailed and 4 pins passed; with `--runxfail` each
+      of the 5 fails at the missing behaviour. The `2cddac7` `analyze.py` with the `b71c203` test
+      file fails exactly the 5. `b71c203` removes only the 3 marker lines.
+    - B1: a stray `wi18-a-xx` label file gives `windows=223` and a measured latency. The window
+      ids, the fits and `check_folds` treat a stray part alike.
+    - B2: a missing runs directory, a regular file and a dangling link each add 1 to
+      `spend_skipped` where `run.py` raises `SpendUnknown`; `spend_usd`, `records` and `skipped`
+      stay unchanged. An empty runs directory adds 0; an unreadable one adds 1 through
+      `_record_files`; a missing one named twice adds 2.
+    - The TASK 003 mode and the fold mode give byte-identical output at `2cddac7` and `b71c203`,
+      also with a missing `--runs-dir`. Spike file 653 passed. Key search clean.
+  - Not routed: `horizon_shares` counts the Horizon scores of every (a) part, so a stray part with
+    a score file changes the (a) share. AD-18 rule 8 defines the share over the stored Horizon
+    scores, no bar reads it, and neither `export.py` nor `horizon.py` writes such a part. With
+    TASK 003 records of a stray part the anchor check stops the run.
+  - R3-MINOR-1: three B2 counting rules have no test: an empty runs directory counts nothing
+    (B2h survives), an unreadable one counts once (B2d), a missing one named twice counts twice
+    (B2e, B2f).
+  - Mutants (failing test ids; prefix `test_` dropped; `-k "b11 or c11 or at8"`, 178 cases; one
+    lock call each; `b11r2_runs` = `b11r2_a_runs_dir_that_cannot_be_opened_counts_in_spend_skipped`):
+
+| Mutant | Failing tests |
+| --- | --- |
+| B1a the `FOLD_LANGS` filter removed | `b11r2_a_stray_label_part_adds_no_window`, `b11r2_export_window_ids_take_the_fold_languages_only` |
+| B1b the filter on `ru` only | W12 of round 2, `b11r2_a_stray_label_part_adds_no_window`, `b11r2_export_window_ids_take_the_fold_languages_only`, `b11r2_window_ids_are_the_label_rows_whatever_the_records_and_scores_hold` |
+| B2a a regular file not counted | `b11r2_runs[regular file]` |
+| B2b a missing directory not counted | `b11r2_runs[missing]`, `[dangling link]` |
+| B2c the count in the partition `skipped` | `b11r2_runs[missing]`, `[regular file]`, `[dangling link]` |
+| B2g `exists` instead of `scandir` | `b11r2_runs[regular file]` |
+| B2i the check also in the partitions | `b11r2_runs[missing]`, `[regular file]`, `[dangling link]` |
+| B1c by item language | none; an invalid form (`UnboundLocalError`) |
+| B2d, B2e, B2f, B2h | none (R3-MINOR-1) |
+
+  - Follow-up of R3-MINOR-1 (developer, `063828a`; test only, appended:
+    `test_b11r3_runs_dir_counting_rules`, 3 cases; spike file 656 passed). The orchestrator ran
+    the reviewer's B2d, B2e, B2f and B2h unchanged on an archive of `063828a`: B2d fails
+    `b11r3_runs_dir_counting_rules[unreadable runs dir-1]`, B2e and B2f
+    `b11r3_runs_dir_counting_rules[missing dir named twice-2]`, B2h
+    `b11r3_runs_dir_counting_rules[empty runs dir-0]`.
+  - Evidence: `rev-a-004-11b/r3/`, `x-004-11b-r3/`, `x-004-11b-r4/`, `dev-a-004-11b-r3/` and
+    `dev-a-004-11b-r4/` in the session scratchpad.
+- **Close**: chain A merged into the task branch (`eeca8d8`; no conflict: since `b6273b2` the task
+  branch changed only the review record and the task file of 004-11b; `build_composite` was the
+  last stub, so `_COMPOSITE_STUBS` and TC-STUB-03 retire; spike file 656 passed on the merged
+  tree); full regression on that head: TS 701 tests, 700 passed, 1 skipped; pytest 1291 passed, 5 skipped (no lock) and 656 passed (spike file, under the lock); parity 1658 vectors compared, 0 diffs. 004-11b `done`; 004-12 `in-progress` (main checkout).
