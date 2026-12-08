@@ -73,3 +73,24 @@ policy example; (3) the whip-insight `guard_input` step under WI-63.
 > a decision model beside Horizon, in AND and OR modes, and as the judge, by the list of D-21.
 > Gap 1 is partly measured by the report; gaps 2 to 4 stay open. Status stays `open`. Recorded
 > in Task 003-11 after CI run 47306304309 on `1a6518d`, all 17 jobs green.
+
+> **TASK 004 outcome, 2026-12-08: defer (TASK 004 D-17).** TASK 004 measured five
+> decision-model snapshots beside Horizon in AND and OR modes: cross-fitted thresholds, a second
+> suffix per language, latency and cost per window on the local host, and a drift probe. Report:
+> [`wi-18-composite-and-or.md`](../research/wi-18-composite-and-or.md). No variant meets the go
+> criterion of TASK 004 AC-1.3. One variant reaches defer: OR with `or-jev-1.14`
+> (`typesafe/jev-1.14-20261014`), final thresholds `t_H` 0.9897 and `t_D` 0.65. On (a) and (b)
+> it finds 100 of 105 positives and flags 11 of 105 negatives (bar: at most 10; Horizon alone:
+> 59). On the local host its p95 is 0.48 s per window and its cost 0.056 USD per 1,000 windows.
+> TASK 005 takes this variant as the input of its measurement 6 (TASK 004 D-12). Open
+> measurements:
+>
+> - the FPR on source (d), the transcripts, for the engine of the composite. It needs a local run
+>   of the engine's weights (TASK 003 D-21 item 6). Whether the `or-jev-1.14` weights can run
+>   locally is not checked. The Clef weights do not fit the memory of the local host (operator);
+> - the judge role: TASK 003 D-21 measurements 3 and 4, and the judge calls of measurement 7
+>   (TASK 005);
+> - gap 2, the latency from the whip-insight VM; gaps 3 and 4. Gap 1 is measured on the
+>   synthetic and public sets beside Horizon, not on transcripts for a cloud engine.
+>
+> Status stays `open`. Recorded in Task 004-17.

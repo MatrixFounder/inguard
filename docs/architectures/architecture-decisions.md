@@ -765,10 +765,9 @@ Open-question ids below carry the prefix `T2-` to separate them from TASK 001 OQ
   - whip-insight runs the Horizon sidecar when the composite needs it. This removes the premise
     below that the UC-5 consumer runs no sidecar.
 - Status update, TASK 004 (`decision-composite-and-or`, 2026-12-07): it measures both directions
-  beside Horizon on stored and new scores (AD-18). It builds no adapter. Outcome: pending the
-  operator's decision. The decision step of TASK 004 (its AC-8.6) replaces this clause with go,
-  defer or no-go. A TASK 004 no-go keeps this section (TASK 004 D-12). The operator decides on
-  its removal after TASK 005.
+  beside Horizon on stored and new scores (AD-18). It builds no adapter. Outcome: defer (TASK
+  004 D-17, 2026-12-08); OR with `or-jev-1.14` is the input of TASK 005 measurement 6. A TASK
+  004 no-go keeps this section (TASK 004 D-12). The operator decides on its removal after TASK 005.
 - AD-16, 2026-12-03, orchestrator: TASK 003 does not build it (TASK D-18). A follow-up task builds
   it after the R-07 go decision. On no-go, this section and the `decisionDetector` item of the
   functional architecture are removed. The spike (AD-15) uses its fencing and its question, so it

@@ -664,8 +664,8 @@ section 7: two phrasings times RU, EN and both.
 - Gaps that stay open:
   - WI-18 gap 2: the VM network path is not measured (D-9). K4 holds for the local host only,
     under the load of section 8.1.
-  - The FPR of a cloud engine on real transcripts, source (d), is unknown. TASK 005 measures it as
-    a local run of the Clef weights (TASK 003 D-21 item 6).
+  - The FPR of a cloud engine on real transcripts, source (d), is unknown. TASK 003 D-21 item 6
+    assigns it to TASK 005, as a local run of the engine's weights.
   - The judge role (TASK 003 D-21 measurements 3, 4 and 6) and the judge-call part of measurement
     7 belong to TASK 005 (D-1, D-11).
   - WI-18 gap 1 is measured on the synthetic and public sets beside Horizon, not on Russian
@@ -691,3 +691,8 @@ section 7: two phrasings times RU, EN and both.
   - any claim about the latency over the network path from the whip-insight VM (D-9).
 - The operator decides in Task 004-17. The decision goes to WI-18 and to section 4 of the TASK in
   the Decision form (AC-8.6).
+
+**Operator decision, 2026-12-08: defer (TASK D-17).** TASK 005 takes OR with `or-jev-1.14` and the
+inputs of section 11.2 as the input of its measurement 6. The Clef weights do not fit the memory of
+the local host, so TASK 005 runs no local Clef weights. Whether the `or-jev-1.14` weights can run
+locally is not checked.

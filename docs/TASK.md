@@ -387,6 +387,23 @@ takes the next free D-number of this section (Local Rule 5). Ids of TASK 003 are
   - The report states this bias next to the K2 results.
   - Rejected: a ceiling of 0.07 or 0.05 on the fit items — each lowers recall, and K1 needs 99 of 105.
     In report section 8.7 the best Horizon then `or-clef` variant reached 99 of 105 at 10 of 105 false positives.
+- **D-17, 2026-12-08, operator (Task 004-17, AC-8.6):** defer ("defer, локально clef много
+  занимает - не хватит памяти"). WI-18 stays `open` (section 7).
+  - Basis: the verdict of the report by AC-1.3 is defer (`wi-18-composite-and-or.md`, section 11).
+    One variant reaches it: OR with `or-jev-1.14` (`typesafe/jev-1.14-20261014`).
+    It misses K2 on (a) + (b) only: 11 of 105 against at most 10, a miss of 0.0048, below the Wilson half-width 0.0592.
+    No variant reaches go.
+  - TASK 005 takes this variant as the input of its measurement 6 (D-12): OR, final thresholds `t_H` 0.9897253456339269 and `t_D` 0.65,
+    the question sha256 of section 2.2 and both suffix sets (report sections 7 and 11.2).
+  - The operator states that the Clef weights do not fit the memory of the local host.
+    TASK 005 therefore runs no local Clef weights. This removes the premise of the D-10 basis that TASK 005 runs them.
+    `or-clef` OR, which met K1 to K4 and missed K5a and K5b, is not carried forward.
+  - Open: whether the weights of `or-jev-1.14` can run locally is not checked.
+    Measurement 6 of a cloud engine needs a local run of its weights (TASK 003 D-21 item 6, D-4).
+  - Rejected: go — the variant misses K2, and AC-1.3 gives go only when every bar is met.
+  - Rejected: no-go — it closes the prefilter direction before the FPR on source (d) is measured.
+  - Rejected: a local run of the Clef weights in TASK 005 — offered to the operator; the memory of the local host is too small.
+  - The defer licenses none of the items of AC-8.4.
 
 <!-- contract:use-cases -->
 
