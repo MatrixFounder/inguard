@@ -1858,3 +1858,84 @@ goes through the spike-port lock of PLAN rule 4.
 
   - Evidence: `rev-a-004-11b/` in the session scratchpad (`mut/defs.py`, `mut/summary*.txt`,
     `probes/test_rev_probe.py` P1 to P10).
+- **Round 2** (fingerprint `11ccbe47d63e` at start and end, match; `HEAD` `2cddac7`; scope `git
+  diff 727d026 2cddac7`: `e2e126f` red, `2cddac7` fix; mutants in `git archive` copies): REJECT,
+  `has_critical_issues: false`. No BLOCKING, no MAJOR, 3 MINOR. MAJOR-1 and MINOR-1 to MINOR-6
+  of round 1 are fixed.
+  - Verified:
+    - Red first on an archive of `e2e126f`: 10 strict xfail and 10 pins; with `--runxfail` each
+      of the 10 fails at the missing behaviour. Three red tests also held a wrong expectation of
+      their own behind the first failing assertion; `2cddac7` corrects them and names them. The
+      `727d026` `analyze.py` with the `2cddac7` test file fails 13 tests: the 10, the first
+      004-11a spy, `test_b11_latency_and_cost_inputs` and `test_b11_a_window_file_is_never_read`.
+    - The fix commit names every existing test it changes; no other test changed.
+    - Spike file 644 passed; part 1 1290 passed, 6 skipped. References 0 errors; key search and
+      home-path search clean.
+    - No file under `windows/` is opened (an open spy over a full composite run). A store without
+      window files gives 223 ids, equal to the timing ids, the (a)/(b) Horizon score ids and the
+      R-06 item ids; `windows=223`, latency measured.
+    - The TASK 003 mode and the fold mode give byte-identical output at `b6273b2`, `727d026` and
+      `2cddac7`; the output is deterministic.
+    - `spend_usd` agrees with `recorded_spend` of `run.py` on every readable tree. An unparseable
+      file and an unlistable day directory count in `spend_skipped` where `run.py` raises
+      `SpendUnknown`.
+    - Readings accepted: the printed `skipped` sums both partition passes (a label line read by
+      both counts twice; the JSON splits it per partition); X03 is killed for every fold; T1 is
+      killed by T-5.
+  - R2-MINOR-1: two sources of the window ids are untested. N7b (R-06 item ids that parse join
+    the ids) and N9 (ids from the (a)/(b) Horizon scores) survive. The fix commit's form of
+    `test_b11_latency_and_cost_inputs` lost the check that the records add no id. Under N9 one
+    missing Horizon score of a third-class (a) window gives `windows=222` and an unmeasured
+    latency. Routed: a test with an R-06 item id that is no label row and a dropped Horizon score.
+  - R2-MINOR-2: the rule "a record that is latest for one engine names that engine only" has no
+    test; N2c survives. A rerun of one engine on one dataset would then give two names and fail
+    K5. Routed: the reviewer's probe P13 as a test.
+  - R2-MINOR-3: the carried-rules line of `python/tests/.AGENTS.md` names the deleted test
+    `test_b11_without_window_files_the_latency_is_unmeasured` and says that no 004-11a test
+    changed.
+  - Two observations of the reviewer, routed by the orchestrator as behaviour changes of the same
+    wave (red first, bounded reviewer check):
+    - B1: `export_window_ids` takes every part of (a) and (b); a stray label file of another part
+      adds its ids (`windows=224`, latency unmeasured). The `727d026` form and `check_folds` read
+      the parts of `FOLD_LANGS` only. Routed: the `FOLD_LANGS` filter.
+    - B2: a `--runs-dir` that does not exist lists as empty in `_tagged_records`, so
+      `spend_skipped` stays 0 where `run.py` raises `SpendUnknown`. Routed: count it in `failed`;
+      `_record_files`, the partitions and the TASK 003 mode stay unchanged.
+  - Mutants (failing test ids; prefix `test_` dropped; `-k "b11 or c11 or at8"`, 169 cases; one
+    lock call each). W12 = `b11_a_dataset_that_differs_from_the_task_003_one_is_unmeasured`,
+    `b11_a_window_file_is_never_read`, `b11_bars_inputs_measured_values`, `b11_e2e03_full_json`,
+    `b11_k4_reads_the_series_of_its_mode`, `b11_latency_and_cost_inputs`,
+    `b11r1_a_bad_label_line_and_a_bad_timing_row_count_in_the_printed_skipped`,
+    `b11r1_a_repeated_label_row_is_one_window`,
+    `b11r1_a_store_with_no_window_file_still_has_223_windows`,
+    `b11r1_build_composite_inputs_are_keyword_only`, `b11r1_export_window_ids_rules`,
+    `b11r1_window_ids_are_the_label_rows_and_no_window_file`. D5 =
+    `b11r1_d_rates_are_judged_at_the_final_fit[0]` to `[4]`.
+
+| Mutant | Failing tests |
+| --- | --- |
+| X03 (d) rates at fold 0, 1, 2, 3, 4 (five mutants); at the lowest fold `t_D` | D5 each |
+| X06c window ids from every source | W12, `b11_a_value_that_is_shown_but_unmeasured_reaches_bars_as_none` |
+| X06d window ids of (a) only | W12 |
+| X07c window ids with repeats | `b11r1_export_window_ids_rules` |
+| X08c third class dropped | W12 |
+| X08d suffix `-w1` | `b11_a_dataset_that_differs_…`, `b11_a_value_that_is_shown_…`, `b11_a_window_file_is_never_read`, `b11_bars_inputs_measured_values`, `b11_k4_reads_the_series_of_its_mode`, `b11_latency_and_cost_inputs`, `b11r1_a_store_with_no_window_file_…`, `b11r1_export_window_ids_rules`, `b11r1_window_ids_are_the_label_rows_…` |
+| T1 a (d) snapshot into the names | `b11_t5_no_free_string_reaches_the_output` |
+| X09 names from every record of the partition | `b11r1_a_superseded_record_gives_no_name` |
+| N2 / N2b / N2d names from the composite partition only / the spike partition only / composite wins | `b11r1_a_rename_between_task_003_and_r06_gives_both_names`, N2 also `b11r1_an_engine_without_composite_records_keeps_its_task_003_name` |
+| X22 / X22b engines from the composite partition / the union | `b11r1_composite_records_of_other_engines_add_no_variant` |
+| X24 / X24c timing skips not printed / label skips counted once | `b11r1_a_bad_label_line_and_a_bad_timing_row_count_in_the_printed_skipped` |
+| X26 (d) ids into `anchors` | `b11_e2e03_full_json`, `b11_t5_…`, `b11r1_no_d_window_or_item_id_reaches_the_json` |
+| N1 / N1c a window file read back in / only opened | `b11_a_window_file_is_never_read`, `b11_latency_and_cost_inputs`, `b11r1_analyze_opens_no_window_file`, `b11r1_window_ids_are_the_label_rows_…` / `b11r1_analyze_opens_no_window_file` |
+| N7 / N8 R-06 record items / timing rows join the ids | `b11_t5_…` (by its unparseable marker item) / `b11_latency_and_cost_inputs` |
+| N3 / N3d `failed` dropped / 0 at the call | `b11r1_an_unlistable_tagged_directory_counts_in_spend_skipped`, `b11r1_an_unreadable_tagged_file_counts_in_spend_skipped` |
+| N3b / N3c an unparseable file / an unlistable directory not counted | `b11r1_an_unreadable_tagged_file_…` / `b11r1_an_unlistable_tagged_directory_…` |
+| N4 / N4b / N4c `files` counts datasets / both partitions / the composite partition | `b11r1_printed_files_counts_the_files_read`, N4b and N4c also `b11_e2e03_full_json` |
+| N5 / N5b / N5c keyword defaults / not keyword-only / `tagged_failed` default | `b11r1_build_composite_inputs_are_keyword_only` |
+| N7b, N9, N2c | none (R2-MINOR-1, R2-MINOR-2) |
+| X03 at the highest fold `t_D`, at the majority fold `t_D` | none; equal to the final fit in every test world (accepted) |
+| N9b ids from the composite label files | none; equivalent (the same files) |
+| N3e a JSON that is no object counted | none; `run.py` skips such a file too (accepted) |
+
+  - Evidence: `rev-a-004-11b/r2/` in the session scratchpad (`mut/defs.py`, `mut/summary*.txt`,
+    `probes/test_rev2_probe.py`, `probes/test_rev2_probe_names.py`, `probes/probe_p1*.txt`).
