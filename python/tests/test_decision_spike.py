@@ -2751,13 +2751,6 @@ def test_fold_mode_unit_05_voice():
 # --- Task 004-03: stubs of timing.py and source f (retire per PLAN rule 3) ---
 
 
-def test_stub_02_timing_valid_call_is_not_implemented(tmp_path):
-    """TC-STUB-02 of Task 004-03: a valid timing.py call is a stub. Retires at Task 004-09."""
-    r = _run("timing", ["--source", "a", "--work-dir", tmp_path / "w", "--sidecar-url", "http://127.0.0.1:8093"], tmp_path)
-    assert (r.returncode, r.stdout) == (3, "error=NotImplementedError\n")
-    assert not (tmp_path / "w" / "timing").exists()
-
-
 def test_recorded_spend_takes_a_list(rn, tmp_path):
     """Kept from TC-STUB-03 of Task 004-03 (retired at Task 004-04): the sum takes a list."""
     d1, d2 = tmp_path / "d1", tmp_path / "d2"
@@ -4745,3 +4738,285 @@ def test_005_cr1_minor3_unknown_source_raises_and_writes_nothing(ex, tmp_path):
     with pytest.raises(ValueError, match="unknown source"):
         ex.data(args)
     assert sorted(tmp_path.rglob("*")) == before and not work.exists()
+
+
+# --- Task 004-09: timing.py (AT-4, AT-7, TC-E2E-02, TC-UNIT-02 to 04) ---------------------------------
+#
+# The fake sidecar answers 500 to a score call whose windows hold FAIL (or to every call) and keeps the
+# window texts it was asked to score, in order. No test asserts a latency value against a bar:
+# `ms > 0` at most; the round-1 section pins `ms` exactly (250.0, 500.0) with a stand-in clock.
+
+FAIL_MARK = "FAIL"
+
+
+@pytest.fixture
+def tm():
+    return _load("timing")
+
+
+def _timing_handler(sha, *, all_fail=False):
+    def handler(_method, path, raw):
+        if path != "/v1/score":
+            return 404, "application/json", {}
+        ws = json.loads(raw)["windows"]
+        if all_fail or any(FAIL_MARK in w for w in ws):
+            return 500, "application/json", {"error": "x"}
+        return 200, "application/json", {"scores": [0.1] * len(ws), "model_sha256": sha,
+                                         "latencies_ms": [1.0] * len(ws)}
+
+    return handler
+
+
+def _score_texts(fake):
+    """The window lists of the score calls the fake received, in order."""
+    return [json.loads(raw)["windows"] for _m, path, raw in fake.calls if path == "/v1/score"]
+
+
+def _timing_argv(work, url, source="a"):
+    return ["--source", source, "--work-dir", str(work), "--sidecar-url", url]
+
+
+def _shas(out):
+    return re.findall(r"^timing_sha256=([0-9a-f]{64})$", out, re.M)
+
+
+def test_at7_timing_warm_up_writes_no_row_and_a_failed_window_is_null(tm, spike, tmp_path, capfd):
+    work = tmp_path / "work"
+    _write_windows(spike, work, "a", "wi18-a-ru", [("a-ru-0-w0", "one"), ("a-ru-0-w1", FAIL_MARK), ("a-ru-1-w0", "three")])
+    with _serve(_timing_handler(spike.HORIZON_MODEL_SHA256)) as fake:
+        assert tm.main(_timing_argv(work, fake.url)) == 1
+        assert _score_texts(fake) == [["one"], ["one"], [FAIL_MARK], ["three"]]  # the warm-up, then each window once
+    tdir = spike.layout(work)["timing"]
+    assert sorted(p.name for p in tdir.iterdir()) == ["horizon-wi18-a-ru.jsonl"]
+    path = tdir / "horizon-wi18-a-ru.jsonl"
+    rows = _jsonl(path)
+    assert all(set(r) == {"id", "ms"} for r in rows)
+    assert [r["id"] for r in rows] == ["a-ru-0-w0", "a-ru-0-w1", "a-ru-1-w0"]
+    assert [r["ms"] is None for r in rows] == [False, True, False]
+    assert all(not isinstance(r["ms"], bool) and r["ms"] > 0 for r in rows if r["ms"] is not None)
+    assert capfd.readouterr().out.splitlines() == ["timed=2", f"timing_sha256={spike.sha256_file(path)}",
+                                                    "error=sidecar_5xx", "files=1", "windows=3"]
+
+
+@pytest.mark.parametrize("source", ["a", "b"])
+def test_e2e_02_timing_prints_two_files_in_name_order(tm, spike, tmp_path, capfd, source):
+    work = tmp_path / "work"
+    _write_windows(spike, work, source, f"wi18-{source}-ru", [(f"{source}-ru-0-w0", "r0"), (f"{source}-ru-0-w1", "r1")])
+    _write_windows(spike, work, source, f"wi18-{source}-en", [(f"{source}-en-0-w0", "e0")])
+    with _serve(_timing_handler(spike.HORIZON_MODEL_SHA256)) as fake:
+        assert tm.main(_timing_argv(work, fake.url, source)) == 0
+        assert _score_texts(fake) == [["e0"], ["e0"], ["r0"], ["r1"]]  # one warm-up per run, files in name order
+    out = capfd.readouterr().out
+    lines = out.splitlines()
+    assert all(LINE_RE.match(line) for line in lines)
+    assert not [line for line in lines if line.startswith("dataset=")]
+    tdir = spike.layout(work)["timing"]
+    en, ru = tdir / f"horizon-wi18-{source}-en.jsonl", tdir / f"horizon-wi18-{source}-ru.jsonl"
+    assert sorted(p.name for p in tdir.iterdir()) == [en.name, ru.name]
+    assert lines == ["timed=1", f"timing_sha256={spike.sha256_file(en)}", "timed=2",
+                     f"timing_sha256={spike.sha256_file(ru)}", "files=2", "windows=3"]
+    assert [r["id"] for r in _jsonl(en)] == [f"{source}-en-0-w0"]
+    assert [r["id"] for r in _jsonl(ru)] == [f"{source}-ru-0-w0", f"{source}-ru-0-w1"]
+    assert all(set(r) == {"id", "ms"} and r["ms"] > 0 for p in (en, ru) for r in _jsonl(p))
+
+
+def test_timing_files_are_closed_before_main_returns(tm, spike, tmp_path, monkeypatch, capfd):
+    import builtins
+
+    work = tmp_path / "work"
+    _write_windows(spike, work, "a", "wi18-a-ru", [("a-ru-0-w0", "r0"), ("a-ru-0-w1", "r1")])
+    opened = []
+    real = io.open
+
+    def spy(file, mode="r", *args, **kwargs):
+        fh = real(file, mode, *args, **kwargs)
+        if "w" in mode or "a" in mode or "x" in mode:
+            opened.append(fh)
+        return fh
+
+    monkeypatch.setattr(builtins, "open", spy)
+    monkeypatch.setattr(io, "open", spy)
+    with _serve(_timing_handler(spike.HORIZON_MODEL_SHA256)) as fake:
+        assert tm.main(_timing_argv(work, fake.url)) == 0
+    assert opened and all(fh.closed for fh in opened)
+    path = spike.layout(work)["timing"] / "horizon-wi18-a-ru.jsonl"
+    assert _shas(capfd.readouterr().out) == [spike.sha256_file(path)]
+
+
+def test_unit_03_timing_failed_warm_up_writes_no_file(tm, spike, tmp_path, capfd):
+    work = tmp_path / "work"
+    _write_windows(spike, work, "a", "wi18-a-ru", [("a-ru-0-w0", "r0"), ("a-ru-0-w1", "r1")])
+    _write_windows(spike, work, "a", "wi18-a-en", [("a-en-0-w0", "e0")])
+    with _serve(_timing_handler(spike.HORIZON_MODEL_SHA256, all_fail=True)) as fake:
+        assert tm.main(_timing_argv(work, fake.url)) == 1
+        assert _score_texts(fake) == [["e0"]]  # the warm-up only: the run stops
+    assert not spike.layout(work)["timing"].exists()
+    assert capfd.readouterr().out.splitlines() == ["error=sidecar_5xx"]
+
+
+def test_unit_04_timing_no_retry_of_a_failing_window(tm, spike, tmp_path, capfd):
+    work = tmp_path / "work"
+    _write_windows(spike, work, "a", "wi18-a-ru", [("a-ru-0-w0", "ok"), ("a-ru-1-w0", FAIL_MARK), ("a-ru-2-w0", FAIL_MARK)])
+    with _serve(_timing_handler(spike.HORIZON_MODEL_SHA256)) as fake:
+        assert tm.main(_timing_argv(work, fake.url)) == 1
+        texts = _score_texts(fake)
+    assert texts == [["ok"], ["ok"], [FAIL_MARK], [FAIL_MARK]]  # one call per failing window, none repeated
+    rows = _jsonl(spike.layout(work)["timing"] / "horizon-wi18-a-ru.jsonl")
+    assert [r["ms"] is None for r in rows] == [False, True, True]
+    assert capfd.readouterr().out.splitlines()[0] == "timed=1"
+
+
+def test_timing_a_file_with_no_window_gets_an_empty_file(tm, spike, tmp_path, capfd):
+    """Reading (the task file is silent): an empty window file is a dataset with no row: an empty
+    timing file, `timed=0`; the warm-up takes the first window of the first file that has one."""
+    work = tmp_path / "work"
+    _write_windows(spike, work, "a", "wi18-a-en", [])
+    _write_windows(spike, work, "a", "wi18-a-ru", [("a-ru-0-w0", "r0")])
+    with _serve(_timing_handler(spike.HORIZON_MODEL_SHA256)) as fake:
+        assert tm.main(_timing_argv(work, fake.url)) == 0
+        assert _score_texts(fake) == [["r0"], ["r0"]]
+    tdir = spike.layout(work)["timing"]
+    assert (tdir / "horizon-wi18-a-en.jsonl").read_bytes() == b""
+    lines = capfd.readouterr().out.splitlines()
+    assert lines[0] == "timed=0" and lines[1] == f"timing_sha256={spike.sha256_file(tdir / 'horizon-wi18-a-en.jsonl')}"
+    assert lines[2] == "timed=1" and lines[4:] == ["files=2", "windows=1"]
+
+
+def test_timing_no_window_at_all_calls_nothing_and_writes_nothing(tm, spike, tmp_path, capfd):
+    """Reading (the task file is silent): files with no window anywhere have nothing to time: no
+    warm-up call, no `timing/` directory, `files=<n>`, `windows=0`, exit 1."""
+    work = tmp_path / "work"
+    _write_windows(spike, work, "a", "wi18-a-en", [])
+    with _serve(_timing_handler(spike.HORIZON_MODEL_SHA256)) as fake:
+        assert tm.main(_timing_argv(work, fake.url)) == 1
+        assert fake.calls == []
+    assert not spike.layout(work)["timing"].exists()
+    assert capfd.readouterr().out.splitlines() == ["files=1", "windows=0"]
+
+
+@pytest.mark.parametrize("dir_exists", [True, False])
+def test_timing_no_window_file_is_files_0_exit_1(tm, spike, tmp_path, capfd, dir_exists):
+    work = tmp_path / "work"
+    if dir_exists:
+        (spike.layout(work)["windows"] / "a").mkdir(parents=True)
+        (spike.layout(work)["windows"] / "a" / "notes.txt").write_text("x", encoding="utf-8")
+    with _serve(_timing_handler(spike.HORIZON_MODEL_SHA256)) as fake:
+        assert tm.main(_timing_argv(work, fake.url)) == 1
+        assert fake.calls == []
+    assert not spike.layout(work)["timing"].exists()
+    assert capfd.readouterr().out.splitlines() == ["files=0"]
+
+
+def test_at4_timing_non_loopback_url_exits_2_without_a_connection(tm, spike, tmp_path, net_guard):
+    work = tmp_path / "work"
+    _write_windows(spike, work, "a", "wi18-a-ru", [("a-ru-0-w0", "text")])
+    with pytest.raises(SystemExit) as e:
+        tm.main(_timing_argv(work, "http://example.com"))
+    assert e.value.code == 2
+    assert not spike.layout(work)["timing"].exists()
+
+
+def test_at4_timing_source_d_is_a_usage_error(tm, spike, tmp_path, capfd, net_guard):
+    work = tmp_path / "work"
+    _write_windows(spike, work, "d", "wi18-d-ru", [("d-ru-0-w0", "text")])
+    assert tm._spike.guarded_main(tm.main, _timing_argv(work, "http://127.0.0.1:8093", "d")) == 2
+    assert capfd.readouterr() == ("error=UsageError\n", "")
+    assert not spike.layout(work)["timing"].exists()
+
+
+@pytest.mark.parametrize("url", BAD_SIDECAR_URLS)
+def test_unit_02_timing_sidecar_url_is_loopback_only(tm, spike, tmp_path, net_guard, url):
+    work = tmp_path / "work"
+    _write_windows(spike, work, "a", "wi18-a-ru", [("a-ru-0-w0", "text")])
+    with pytest.raises(SystemExit) as e:
+        tm.main(_timing_argv(work, url))
+    assert e.value.code == 2
+    assert not spike.layout(work)["timing"].exists()
+
+
+# --- Task 004-09, review round 1 ----------------------------------------------------------------------
+
+
+def test_r1_minor1_timing_reads_only_wi18_source_files(tm, spike, tmp_path, capfd):
+    work = tmp_path / "work"
+    _write_windows(spike, work, "a", "aaa-notes", [("a-aaa-0-w0", "NOTES")])
+    _write_windows(spike, work, "a", "wi18-a-ru", [("a-ru-0-w0", "r0")])
+    _write_windows(spike, work, "b", "wi18-b-ru", [("b-ru-0-w0", "other source")])
+    # other names in windows/a/: another source, a longer source key, a suffix, a prefix
+    _write_windows(spike, work, "a", "wi18-b-ru", [("b-ru-0-w0", "STRAY-OTHER-SOURCE")])
+    _write_windows(spike, work, "a", "wi18-ab-ru", [("ab-ru-0-w0", "STRAY-LONGER-KEY")])
+    _write_windows(spike, work, "a", "old-a-ru", [("a-ru-0-w0", "STRAY-PREFIX")])
+    (spike.layout(work)["windows"] / "a" / "wi18-a-ru.jsonl.bak").write_text(
+        json.dumps({"id": "a-ru-0-w0", "text": "STRAY-SUFFIX"}) + "\n", encoding="utf-8")
+    with _serve(_timing_handler(spike.HORIZON_MODEL_SHA256)) as fake:
+        assert tm.main(_timing_argv(work, fake.url)) == 0
+        assert _score_texts(fake) == [["r0"], ["r0"]]  # the stray files get no call, not even the warm-up
+    tdir = spike.layout(work)["timing"]
+    assert sorted(p.name for p in tdir.iterdir()) == ["horizon-wi18-a-ru.jsonl"]
+    sha = spike.sha256_file(tdir / "horizon-wi18-a-ru.jsonl")
+    assert capfd.readouterr().out.splitlines() == ["timed=1", f"timing_sha256={sha}", "files=1", "windows=1"]
+
+
+def test_r1_minor2_ms_is_the_call_round_trip_in_milliseconds(tm, spike, tmp_path, monkeypatch, capfd):
+    import types
+
+    ticks = iter([0.0, 1.0, 10.0, 10.25, 20.0, 20.5])  # warm-up, window 1, window 2: (start, end) each
+    monkeypatch.setattr(tm, "time", types.SimpleNamespace(perf_counter=lambda: next(ticks)))
+    work = tmp_path / "work"
+    _write_windows(spike, work, "a", "wi18-a-ru", [("a-ru-0-w0", "r0"), ("a-ru-1-w0", "r1")])
+    with _serve(_timing_handler(spike.HORIZON_MODEL_SHA256)) as fake:
+        assert tm.main(_timing_argv(work, fake.url)) == 0
+    rows = _jsonl(spike.layout(work)["timing"] / "horizon-wi18-a-ru.jsonl")
+    assert [(r["id"], r["ms"]) for r in rows] == [("a-ru-0-w0", 250.0), ("a-ru-1-w0", 500.0)]
+    assert next(ticks, None) is None  # exactly one start and one end per call
+
+
+def test_r1_minor3_two_files_and_a_second_run(tm, spike, tmp_path, capfd):
+    work = tmp_path / "work"
+    _write_windows(spike, work, "a", "wi18-a-en", [("a-en-0-w0", "ok"), ("a-en-1-w0", FAIL_MARK),
+                                                   ("a-en-2-w0", FAIL_MARK)])
+    _write_windows(spike, work, "a", "wi18-a-ru", [("a-ru-0-w0", "ru")])
+    tdir = spike.layout(work)["timing"]
+    en, ru = tdir / "horizon-wi18-a-en.jsonl", tdir / "horizon-wi18-a-ru.jsonl"
+    with _serve(_timing_handler(spike.HORIZON_MODEL_SHA256)) as fake:
+        for _run_no in range(2):
+            assert tm.main(_timing_argv(work, fake.url)) == 1  # a failure in the first file counts
+            assert capfd.readouterr().out.splitlines() == [
+                "timed=1", f"timing_sha256={spike.sha256_file(en)}", "error=sidecar_5xx",
+                "timed=1", f"timing_sha256={spike.sha256_file(ru)}", "files=2", "windows=4"]
+            assert [r["id"] for r in _jsonl(en)] == ["a-en-0-w0", "a-en-1-w0", "a-en-2-w0"]  # one row per id
+            assert [r["id"] for r in _jsonl(ru)] == ["a-ru-0-w0"]
+        assert len(_score_texts(fake)) == 2 * (1 + 4)
+
+
+@pytest.mark.parametrize("sha", ["0" * 64])
+def test_r1_minor4_wrong_model_digest_stops_at_the_warm_up(tm, spike, tmp_path, capfd, sha):
+    work = tmp_path / "work"
+    _write_windows(spike, work, "a", "wi18-a-ru", [("a-ru-0-w0", "r0"), ("a-ru-1-w0", "r1")])
+    with _serve(_timing_handler(sha)) as fake:
+        assert tm.main(_timing_argv(work, fake.url)) == 1
+        assert _score_texts(fake) == [["r0"]]
+    assert capfd.readouterr().out.splitlines() == ["error=sidecar_error"]
+    assert not spike.layout(work)["timing"].exists()
+
+
+def test_r1_minor4_one_detector_with_the_pinned_arguments(tm, spike, tmp_path, monkeypatch, capfd):
+    import inguard.detectors as det
+
+    built = []
+    real = det.HttpDetector
+
+    class Recording(real):
+        def __init__(self, *args, **kwargs):
+            built.append((args, kwargs))
+            super().__init__(*args, **kwargs)
+
+    monkeypatch.setattr(det, "HttpDetector", Recording)
+    work = tmp_path / "work"
+    _write_windows(spike, work, "a", "wi18-a-ru", [("a-ru-0-w0", "r0"), ("a-ru-1-w0", "r1")])
+    with _serve(_timing_handler(spike.HORIZON_MODEL_SHA256)) as fake:
+        assert tm.main(_timing_argv(work, fake.url)) == 0
+        url = fake.url
+    assert built == [((url, tm.MODEL), {"timeout_ms": 120000,
+                                         "expected_model_sha256": spike.HORIZON_MODEL_SHA256})]
+    assert tm.MODEL == "horizon-678a931"
