@@ -139,15 +139,15 @@ The review runs each and records the ids of the failing tests:
 
 ## Acceptance Criteria
 
-- [ ] AC-1.2: each bar has its value and limit; the (d) bar is absent for an engine with no (d)
+- [x] AC-1.2: each bar has its value and limit; the (d) bar is absent for an engine with no (d)
   run.
-- [ ] AC-1.3, AC-7.3: the verdict follows the clauses; an undated snapshot reaches no `go` and
+- [x] AC-1.3, AC-7.3: the verdict follows the clauses; an undated snapshot reaches no `go` and
   can reach `defer`.
-- [ ] AC-1.6: `variants` stops above `MAX_VARIANTS` (TC-UNIT-08).
-- [ ] AC-1.8: the screen follows the sub-bars of K1 and K2.
-- [ ] AC-2.7: T-7 passes and fails under its mutant.
-- [ ] Each mutant fails at least one test; the review lists the test ids.
-- [ ] Full regression passes; both `.AGENTS.md` files describe the bars.
+- [x] AC-1.6: `variants` stops above `MAX_VARIANTS` (TC-UNIT-08).
+- [x] AC-1.8: the screen follows the sub-bars of K1 and K2.
+- [x] AC-2.7: T-7 passes and fails under its mutant.
+- [x] Each mutant fails at least one test; the review lists the test ids.
+- [x] Full regression passes; both `.AGENTS.md` files describe the bars.
 
 ## Hand-back Evidence
 

@@ -1120,6 +1120,90 @@ goes through the spike-port lock of PLAN rule 4.
   - Dispositions: MAJOR-1, MAJOR-2 and MINOR-1 to MINOR-3 go to the developer (round 2); for
     MINOR-3 also a fail-closed K3 check (a comparison whose suffixed and baseline `n` differ is
     unmeasured, AD-18 rule 3).
+- **Round 2** (fingerprint `b5c6f2f2c636` at start and end, match; `HEAD` `f40a945`;
+  scope `git diff e8561ba f40a945`, `24ade6a` red and `f40a945` fix): REJECT,
+  `has_critical_issues: false`. No BLOCKING, no MAJOR, 1 MINOR. Round 1 MAJOR-1, MAJOR-2 and
+  MINOR-1 to MINOR-3 are fixed; every round 1 kill still holds; the six round 1 survivors (T6c,
+  R17, R18, R19, R24, R25) are killed.
+  - Verified:
+    - Red first on an archive of `24ade6a`: 283 passed, 11 xfailed (strict,
+      `raises=(AssertionError, KeyError)`), no XPASS; `--runxfail` gives the reported failures.
+      The red commit adds 26 cases (11 xfail, 15 pins; the developer's "39 new, 28 pins" is
+      wrong) and removes no line; the fix removes only `_R1_XFAIL` and its 3 uses. No amend.
+    - Spike file 294 passed; part 1 1290 passed, 6 skipped; signatures unchanged; references 0
+      errors; key search clean.
+    - `_bars_of` fills each of the 13 required bars (all but `k2_d_window`) missing from a
+      carried mapping as unmeasured; dropping each one alone from a carried `go` mapping gives
+      `no-go`, and the screen fails exactly for `k1`, `k2_ab`, `k2_c_test`.
+    - On computed bars `_bars_of` changes nothing: `e8561ba` against `f40a945` on 3,000 random
+      sets, 6,000 sets perturbed from a `go` variant and the 20 round 1 probes: 0 differences.
+    - The K3 `n` check marks no legitimate comparison unmeasured: real `origin_rates` output over
+      one dataset (with unanswered pairs and a `no_fit` fold) gives equal `n` per language;
+      (e2) alone was already unmeasured; (e1) + (e2) mixed (53 against 26) is now unmeasured.
+    - `d_window` `{"measured": False}` and `n` 0 as unmeasured agree with round 1 and
+      TC-UNIT-05. The developer's N4 (missing bar `measured` False, `met` True) is equivalent.
+  - MINOR-1 (test-only): the new tests check the fill and the `n` check in groups. F6, F7, F10
+    (the fill leaves out `k2_ab`, `k5b_changes`, `k3_e1b_en`), K3 (`n` check one direction) and
+    K7 (`n` check on `e1` only) survive and each brings back a fail-open `go`. It changes no
+    behaviour and weakens no test: bounded follow-up without re-review.
+  - Mutants (failing test ids; the 55 Task 004-08 cases unless "full file"; one lock call each;
+    "round 1 ids" = the ids of the round 1 table, all still failing):
+
+| Mutant | Failing tests (round 2) |
+| --- | --- |
+| T1a (task) unmeasured counted as met | round 1 ids, plus `test_r1_major2_incomplete_bars_are_unmeasured[empty\|no_k1\|no_k2_c_test\|no_k3\|no_k4_cost\|no_k4_k5]`, `test_r1_minor2_nan_and_bool_are_unmeasured[all 9]`, `test_r1_minor3a_d_window_none_absent_measured_false_unmeasured`, `test_r1_minor3b_e1_with_e2_items_gives_unequal_n`, `test_r1_minor3b_k3_unequal_pairs_are_unmeasured[langs0-3]` |
+| T1b | round 1 ids, plus `test_r1_minor2_nan_and_bool_are_unmeasured[all 9]` |
+| T1c | round 1 ids, plus `test_r1_major2_incomplete_…[no_k3]`, `test_r1_minor3b_e1_with_e2_…`, `test_r1_minor3b_k3_unequal_…[langs0-3]` |
+| T1d | round 1 ids, plus `test_r1_major2_incomplete_…[empty\|no_k1\|no_k2_c_test]`, `test_r1_minor3a_…` |
+| T1e, T2, T3, T5, T6a (task) | round 1 ids (unchanged) |
+| T4 (task) | round 1 ids, plus `test_r1_major1_screen_passing_and_before_failing_or`, `test_r1_major2_complete_mapping_without_d_bar_still_goes`, `test_r1_minor3a_…` |
+| T6b | round 1 ids, plus `test_r1_major2_hand_built_k4_near_is_no_go` |
+| T6c (survived round 1) | `test_r1_major2_hand_built_k4_near_is_no_go` |
+| R17 `+ _EPS` dropped (survived round 1) | `test_r1_minor2_k4_cost_tolerance` |
+| R18 NaN guard dropped (survived round 1) | `test_r1_minor2_nan_and_bool_are_unmeasured[nan-p95_ms\|nan-cost_per_1000\|nan-changes]` |
+| R19 bool guard dropped (survived round 1) | `test_r1_minor2_nan_and_bool_are_unmeasured[True-…\|False-…]` (6 cases) |
+| R24 `MIN_ANSWERED` 211 (full file; survived round 1) | `test_r1_minor1_min_answered_constant` |
+| R25 last variant decides (survived round 1) | `test_r1_major1_screen_passing_and_before_failing_or` |
+| R16, R20 | round 1 ids, plus `test_r1_minor2_k4_cost_tolerance` |
+| R06, R07 | round 1 ids, plus `test_r1_major1_…`, `test_r1_major2_complete_mapping_…` |
+| R12 | round 1 ids, plus `test_r1_minor3b_k3_unequal_…[langs0-2]` |
+| R15 | round 1 ids, plus `test_r1_major2_complete_mapping_…`, `test_r1_minor3b_k3_unequal_…[langs0-2]` |
+| R26, R30 | round 1 ids, plus `test_r1_major1_…` |
+| R28 | round 1 ids, plus `test_r1_minor3a_…` |
+| R43, D_M7 (re-anchored) | round 1 ids, plus `test_r1_major2_complete_mapping_…` (D_M7 also `test_defer_k3_clause_needs_k1_k2_k4_k5`, `test_r1_minor3b_k3_unequal_…[langs0-3]`, `test_unit05_d_bar_absent_unmeasured_and_cloud_go`, `test_verdict_and_screen_accept_precomputed_bars`, `test_verdict_overall_is_the_best_status`) |
+| D_M18 | round 1 ids, plus `test_r1_minor2_nan_and_bool_are_unmeasured[False-changes-k5b_changes]` |
+| R01–R05, R08–R11, R13, R14, R21, R22, R27, R29, R31–R42, R44–R48, R50, R53, R54, D_M12, D_M13 | round 1 ids (unchanged) |
+| R23, R49 | none: equivalent (as in round 1) |
+| N1 missing bar counted as met | `test_r1_major2_incomplete_bars_are_unmeasured[all six]` |
+| N2 `n` check dropped | `test_r1_minor3b_e1_with_e2_items_gives_unequal_n`, `test_r1_minor3b_k3_unequal_pairs_are_unmeasured[langs0-3]` |
+| N3 `n` check on the pooled row only | `test_r1_minor3b_k3_unequal_…[langs0\|langs1\|langs3]` |
+| N4 missing bar `measured` False, `met` True | none: equivalent |
+| F1 fill marks `k2_d_window` unmeasured / F9 fill overrides carried bars | `test_defer_clauses_each_alone_and_with_one_more_miss`, `test_defer_k3_…`, `test_r1_major1_…`, `test_r1_major2_complete_mapping_…`, `test_t7_verdict_go_defer_clauses_and_no_go`, `test_unit04_screen_best_variant_and_order`, `test_unit04_screen_sub_bars`, `test_unit05_…`, `test_unit06_each_k3_comparison_missed_alone[all six]`, `test_verdict_and_screen_…`, `test_verdict_overall_…` |
+| F2 / F3 fill skips K3 / K4-K5 | `test_r1_major2_incomplete_…[no_k3]` / `[no_k4_cost\|no_k4_k5]` |
+| F4 / F5 fill skips `k1` / `k2_c_test` | `test_r1_major2_incomplete_…[no_k1]` / `[no_k2_c_test]` |
+| F6 / F7 / F10 fill skips `k2_ab` / `k5b_changes` / `k3_e1b_en` | none: survive (MINOR-1) |
+| F8 fill dropped | `test_r1_major2_incomplete_…[all six]` |
+| K1 `n` check against the pooled baseline | `test_r1_minor3b_k3_unequal_…[langs0\|langs1\|langs2]` |
+| K2 `n` check on `k` / K6 reads the `fpr` row | `test_defer_clauses_…`, `test_defer_k3_…`, `test_near_miss_only_on_rate_bars_with_the_variants_own_half_width`, `test_r1_major2_complete_mapping_…`, `test_r1_minor3b_k3_unequal_…[langs0-2]`, `test_t7_verdict_…`, `test_unit05_…`, `test_unit06_each_k3_…[all six]`, `test_unit06_k3_boundary_and_near`, `test_verdict_and_screen_…`, `test_verdict_overall_…` |
+| K3 `n` check one direction / K7 on `e1` only | none: survive (MINOR-1) |
+| K4 `n` check blanks the baseline | none: same statuses; only `limit` and `reference` of the unmeasured bar differ (note) |
+| K5 `n` check on `ru` rows only | `test_r1_minor3b_e1_with_e2_…`, `test_r1_minor3b_k3_unequal_…[langs1\|langs2\|langs3]` |
+  - MINOR-1 fix (bounded, no re-review): `66a22de` adds
+    `test_r1_minor1_each_dropped_bar_is_unmeasured` (13 cases, parametrized at collection over
+    the names `bars` returns for a complete `go` variant, through a module-level
+    `pytest_generate_tests` scoped to that one function) and
+    `test_r1_minor1_k3_unequal_pairs_both_directions_and_e1b`; unmarked pins; no existing test
+    edited; spike file 308 passed. The orchestrator re-ran F6, F7, F10, K3 and K7 from the
+    reviewer's definitions: F6, F7, F10 each fail
+    `test_r1_minor1_each_dropped_bar_is_unmeasured[k2_ab|k5b_changes|k3_e1b_en]`; K3 and K7 fail
+    `test_r1_minor1_k3_unequal_pairs_both_directions_and_e1b`; a clean archive passes all 14.
+- **Close**: chain A merged into the task branch (`1dc6a99`; conflicts: the stub table keeps
+  neither the 004-08 nor the 004-06 entries, the appended test sections keep both;
+  `eval/.AGENTS.md` no longer lists `read_partitions` as a stub, a line 004-06 left stale;
+  spike file 335 passed on the merged tree); full regression on that head: TS 701 tests, 700
+  passed, 1 skipped; pytest 1291 passed, 5 skipped (no lock) and 335 passed (spike file, under
+  the lock); parity 1658 vectors compared, 0 diffs. 004-08 `done`; 004-10 `in-progress`
+  (chain A).
 
 ## 004-05 — `export.py data --source f` and `horizon.py --source f` (chain B)
 
