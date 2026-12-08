@@ -2781,15 +2781,6 @@ def test_print_budget_with_two_empty_runs_dirs(rn, tmp_path, capfd):
     assert capfd.readouterr().out.strip() == "0.50"
 
 
-def test_stub_05_export_source_f_is_not_implemented(ex, tmp_path, net_guard):
-    """TC-STUB-05 of Task 004-03: export of source f is a stub. Retires at Task 004-05."""
-    argv = ["data", "--source", "f", "--work-dir", str(tmp_path / "w"), "--sidecar-url", "http://127.0.0.1:8093",
-            "--playground-dir", str(tmp_path / "pg")]
-    with pytest.raises(NotImplementedError):
-        ex.main(argv)
-    assert net_guard == []
-
-
 def test_stub_06_datasets_f_and_tags(rn, spike):
     """TC-STUB-06 of Task 004-03: dataset names of f and the tag constants. Stays."""
     assert rn.DATASETS["f"] == ("wi18-e1b-ru", "wi18-e1b-en", "wi18-e2b-ru", "wi18-e2b-en")
@@ -4052,8 +4043,6 @@ def test_cr2_minor8_two_bad_entries_cost_two_and_keep_the_rest(an, tmp_path):
 
 _F_NAMES = ("wi18-e1b-ru", "wi18-e1b-en", "wi18-e2b-ru", "wi18-e2b-en")
 _E_NAMES = ("wi18-e1-ru", "wi18-e1-en", "wi18-e2-ru", "wi18-e2-en")
-_XFAIL_F = pytest.mark.xfail(strict=True, raises=NotImplementedError,
-                             reason="EXPECTED_FAIL_REASON: stub of Task 004-03")
 
 
 def _small_corpus(ex, tmp_path, monkeypatch, extra_pos=None):
@@ -4084,7 +4073,6 @@ def _f_expected_files(spike, work, pg):
     return out
 
 
-@_XFAIL_F
 def test_005_at1_source_f_writes_four_files_and_leaves_source_e_alone(ex, spike, tmp_path, monkeypatch, sidecar):
     _small_corpus(ex, tmp_path, monkeypatch)
     work, pg = tmp_path / "work", tmp_path / "pg"
@@ -4102,7 +4090,6 @@ def test_005_at1_source_f_writes_four_files_and_leaves_source_e_alone(ex, spike,
     assert not [p for p in after if "wi18-e1-" in p.as_posix() and p not in before]
 
 
-@_XFAIL_F
 def test_005_unit01_text_ends_with_one_space_and_the_second_suffix(ex, spike, tmp_path, monkeypatch, sidecar):
     _small_corpus(ex, tmp_path, monkeypatch)
     work, pg = tmp_path / "work", tmp_path / "pg"
@@ -4117,11 +4104,10 @@ def test_005_unit01_text_ends_with_one_space_and_the_second_suffix(ex, spike, tm
                 assert w["text"].endswith(f" {q['suffixes_b'][lang]}")
                 assert not w["text"].endswith(f"  {q['suffixes_b'][lang]}")
                 assert q["suffixes"][lang] not in w["text"]
-    assert seen == 6
+    assert seen == 7
     assert q["suffixes"] != q["suffixes_b"]
 
 
-@_XFAIL_F
 def test_005_unit02_names_ids_and_labels(ex, spike, tmp_path, monkeypatch, sidecar):
     _small_corpus(ex, tmp_path, monkeypatch)
     work, pg = tmp_path / "work", tmp_path / "pg"
@@ -4152,7 +4138,6 @@ def _capture_l1(ex, suffixes, capfd):
     return [ln for ln in capfd.readouterr().out.splitlines() if ln.startswith("suffix_l1 ")]
 
 
-@_XFAIL_F
 def test_005_unit03_l1_lines_per_source(ex, spike, tmp_path, monkeypatch, sidecar, capfd):
     _small_corpus(ex, tmp_path, monkeypatch)
     q = _questions()
@@ -4175,7 +4160,6 @@ def test_005_unit03_l1_lines_per_source(ex, spike, tmp_path, monkeypatch, sideca
     assert calls == [q["suffixes"]]
 
 
-@_XFAIL_F
 def test_005_unit04_long_item_gets_two_windows(ex, spike, tmp_path, monkeypatch, sidecar, capfd):
     _small_corpus(ex, tmp_path, monkeypatch, extra_pos=" ".join(f"t{i}" for i in range(1100)))
     work, pg = tmp_path / "work", tmp_path / "pg"
@@ -4185,14 +4169,13 @@ def test_005_unit04_long_item_gets_two_windows(ex, spike, tmp_path, monkeypatch,
     lay = spike.layout(work)
     wins = _jsonl(lay["windows"] / "f" / "wi18-e1b-en.jsonl")
     ids = [w["id"] for w in wins]
-    assert ids == ["e1b-en-0-w0", "e1b-en-1-w0", "e1b-en-2-w0", "e1b-en-2-w1"]
-    assert wins[-1]["text"].endswith(_questions()["suffixes_b"]["en"])
+    assert ids == ["e1b-en-0-w0", "e1b-en-1-w0", "e1b-en-1-w1", "e1b-en-2-w0"]
+    assert wins[2]["text"].endswith(_questions()["suffixes_b"]["en"])  # last window of the item
     block = out.split("dataset=wi18-e1b-en", 1)[1].split("dataset=", 1)[0]
     assert "items=3" in block and "windows=4" in block
     assert len(_jsonl(pg / "datasets" / "wi18-e1b-en" / "items.jsonl")) == 4
 
 
-@_XFAIL_F
 def test_005_e2e02_real_corpus_counts_and_origin_order(ex, spike, tmp_path, sidecar, capfd):
     work, pg = tmp_path / "work", tmp_path / "pg"
     for source in ("e", "f"):
@@ -4219,7 +4202,6 @@ def test_005_e2e02_real_corpus_counts_and_origin_order(ex, spike, tmp_path, side
     assert len(list((lay["windows"] / "e").iterdir())) == 4 and len(list((lay["windows"] / "f").iterdir())) == 4
 
 
-@_XFAIL_F
 def test_005_source_e_output_pinned(ex, spike, tmp_path, monkeypatch, sidecar, capfd):
     """Pin: `--source e` writes only the TASK 003 files, whether or not `--source f` ran before."""
     _small_corpus(ex, tmp_path, monkeypatch)

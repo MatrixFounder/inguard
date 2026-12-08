@@ -44,7 +44,7 @@ PLAN rule 8 applies in full:
   and builds the plans with `keys=("e1b", "e2b")`. Item counts: 43, 62, 51, 54.
 - `_emit_dataset` takes the windows directory from the CLI source key: `windows/f/` for `f`,
   `windows/e/` for `e`. The choice by `source_key[0]` goes:
-  `eval/decision-spike/export.py:345` `lay["windows"] / source_key[0]`.
+  `eval/decision-spike/export.py:345@17b14ca` `lay["windows"] / source_key[0]`.
 - Ids are `e1b-ru-3-w0`. Label rows carry `origin` as for `e1`. Every item is a positive.
 - Branch `e`: its `suffix_l1` lines and files stay as they are.
 
