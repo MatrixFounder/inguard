@@ -1995,3 +1995,41 @@ goes through the spike-port lock of PLAN rule 4.
   branch changed only the review record and the task file of 004-11b; `build_composite` was the
   last stub, so `_COMPOSITE_STUBS` and TC-STUB-03 retire; spike file 656 passed on the merged
   tree); full regression on that head: TS 701 tests, 700 passed, 1 skipped; pytest 1291 passed, 5 skipped (no lock) and 656 passed (spike file, under the lock); parity 1658 vectors compared, 0 diffs. 004-11b `done`; 004-12 `in-progress` (main checkout).
+
+## 004-12 — dry run of every run command on synthetic data (main checkout)
+
+- **Dry run** (developer as D; `HEAD` `967a7a6`; operations task, no code change, so no code
+  review; `DRY_DIR` in the session scratchpad, `HOME` inside it; both worktrees and chain
+  branches removed before the start).
+  - Step 2, guard check (TC-E2E-03): a copy of `env.sh` with `COMPOSITE_DATA_DIR` outside
+    `DRY_DIR` printed `stop: a path outside DRY_DIR`, exit 1, and ran no later command.
+  - Steps 4 and 5 (TC-E2E-01): every command of Tasks 004-13 to 004-17 gave its expected outcome.
+    - 004-13: playground checks exit 128; the composite run `exit=1` at the anchors, the JSON
+      holds `schema` and `anchors` only, removed after `??`; the AC-8.1 check alone prints no
+      line, exit 1, and finds the planning commit.
+    - 004-14: the array check, and `stop: SCREENED_CLEF unset` when unset; export and Horizon
+      `f` `files=4`; the cloud, Clef and local-only starts print the expected stand-in lines;
+      estimates exit 0; `SCREENED_CONFIG=()` exits 2 with no call; runs `runs=4`; spend `0.50`.
+    - 004-15: `cloud=2`; host and load lines without a directory part; the registry stops on an
+      `sk-or-` value and is then written `-rw-------` with `concurrency: 1`; four `FAILED` copy
+      checks (new nonces); R-06 start, estimates and runs (`runs=2` twice); timing `exit=0`,
+      223 windows timed (80 and 143), all lines match `LINE_RE`; spend `0.30`.
+    - 004-16: the digest of a scratch snapshot (three `./` lines, a symbolic link followed); the
+      composite run as in 004-13; the checks with `C` = `87124c0`.
+    - 004-17: the two retention lines remove the synthetic `windows/d` and
+      `local-data/datasets/wi18-d-ru`; a second run prints `no matches found`.
+  - Step 6: `inguard.sidecar --help` lists `--model-dir`, `--host`, `--port` (TASK 003-08
+    step 4); `export.py registry --help` and `horizon-files --help` list the flags of TASK 003-08
+    step 3; the playground start names equal TASK 003-08 steps 6, 9 and 15, and the playground
+    `app/` defines them as pydantic-settings fields.
+  - TC-E2E-02: no output line holds the real home path; `DRY_DIR` appears only in shell error
+    text and in the `print -r --` guard lines before each `rm`. No file of `DRY_DIR` holds an
+    `sk-or-` value. The orchestrator repeated these greps and the port check.
+  - F-1 (004-12 step 6 wording): the four environment names are lower-case fields of
+    `app/settings.py`, so a case-sensitive `grep -rn` misses `CONFIG_PATH`. Fixed in step 6.
+  - F-2 to F-4, no change: the port line of 004-14 step 1 shows the dry run's own sidecar
+    stand-in; `grep` of this host is `ugrep` (a missing file gives a warning and exit 2); zsh
+    `nomatch` ends a script at the second retention line only when both lines run as one script.
+  - Ports 8790, 8792 and 8093 free at the end; `git status --porcelain` empty; no background job.
+- **Close**: full regression on `967a7a6` with the ports free: TS 701 tests, 700 passed, 1 skipped; pytest 1291 passed, 5 skipped (no lock) and 656 passed (spike file, under the lock); parity 1658 vectors compared, 0 diffs. 004-12 `done`. AC-9.6 stays open until the CI run of the head after
+  the push passes (step 10).

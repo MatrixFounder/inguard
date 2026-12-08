@@ -212,8 +212,10 @@ invocations that do not source it, so the commit uses the normal `HOME`.
      `export.py horizon-files --help` list the flags of TASK 003-08 step 3, which ran.
    - each playground start of Tasks 004-14 and 004-15: its environment names and flags equal
      TASK 003-08 steps 6, 9 and 15, which ran. With the real playground path from X, D finds
-     `APP_PORT`, `DAILY_BUDGET_USD`, `CONFIG_PATH`, `DATA_DIR` and `--no-compat` in its `app/`
-     sources with `grep -rn`.
+     `APP_PORT`, `DAILY_BUDGET_USD`, `CONFIG_PATH` and `DATA_DIR` as the fields `app_port`,
+     `daily_budget_usd`, `config_path` and `data_dir` of `app/settings.py` (pydantic-settings
+     reads the environment names case-insensitively), and `--no-compat` in `app/__main__.py`,
+     with `grep -rni` (dry run of this task, F-1).
 7. **D, stand-ins stopped.** The `kill` line of Task 004-14 step 7 for each port that still
    listens. `DRY_DIR` stays in the session scratchpad; it holds synthetic files only.
 8. **D, regression.** The ports are free; `git status --porcelain` lists no file of this task
@@ -248,12 +250,12 @@ None: no code changes.
 
 ## Acceptance Criteria
 
-- [ ] AC-6.7: every O command of Tasks 004-13 to 004-17 ran once on synthetic data, or its flags
+- [x] AC-6.7: every O command of Tasks 004-13 to 004-17 ran once on synthetic data, or its flags
   were checked against the parser or a TASK 003 command that ran. The X commands did the same.
-- [ ] Each outcome of steps 4 and 5 holds; a different one was fixed in the task that owns it.
-- [ ] Every dry-run invocation sourced `env.sh`, and the guard check of step 2 held.
-- [ ] No file of `DRY_DIR` is committed.
-- [ ] Full regression passes with the ports free.
+- [x] Each outcome of steps 4 and 5 holds; a different one was fixed in the task that owns it.
+- [x] Every dry-run invocation sourced `env.sh`, and the guard check of step 2 held.
+- [x] No file of `DRY_DIR` is committed.
+- [x] Full regression passes with the ports free.
 - [ ] AC-9.6: the CI run of the head after the push passes before Task 004-13 starts.
 
 ## Hand-back Evidence

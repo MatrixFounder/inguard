@@ -465,7 +465,7 @@ R-01 to R-08; X checks R-09 and R-10 with the Release Gate.
 
 ### Stage 4: Runs
 
-- [ ] [R-06] [R-09] **Task 004-12** — Dry run of every run command on synthetic data, in
+- [x] [R-06] [R-09] **Task 004-12** — Dry run of every run command on synthetic data, in
   isolation (`[OPERATIONS]`)
   - Use Cases: UC-1, UC-3
   - Description File: [004-12](tasks/task-004-12-ops-dry-run-commands.md)
@@ -564,7 +564,7 @@ release: the version stays `0.3.0` (OQ-9).
     {"id": "004-11b", "title": "Variants stop, JSON", "stage": "Stage 3 Logic",
      "est": 4, "deps": ["004-05", "004-08", "004-10", "004-11a"], "status": "done"},
     {"id": "004-12", "title": "Dry run of commands", "stage": "Stage 4 Runs",
-     "est": 4, "deps": ["004-04", "004-09", "004-11b"], "status": "in-progress"},
+     "est": 4, "deps": ["004-04", "004-09", "004-11b"], "status": "done"},
     {"id": "004-13", "title": "Screen on stored scores", "stage": "Stage 4 Runs",
      "est": 2, "deps": ["004-12"], "status": "not-started"},
     {"id": "004-14", "title": "R-05 suffix runs", "stage": "Stage 4 Runs",
@@ -611,7 +611,7 @@ gantt
     004-10 Latency, cost, drift:done, crit, t004x10, 16, 4ms
     004-11b Variants stop, JSON:done, crit, t004x11b, 20, 4ms
   section Stage 4 Runs
-    004-12 Dry run of commands:active, crit, t004x12, 24, 4ms
+    004-12 Dry run of commands:done, crit, t004x12, 24, 4ms
     004-13 Screen on stored scores:crit, t004x13, 28, 2ms
     004-14 R-05 suffix runs:crit, t004x14, 30, 3ms
     004-15 R-06 latency runs:crit, t004x15, 33, 4ms
@@ -621,13 +621,13 @@ gantt
     004-18 Documents, PR text:crit, t004x18, 43, 3ms
 ```
 
-Legend: green fill — done · amber fill — in progress · white fill — not started · red border — critical path.
+Legend: green fill — done · white fill — not started · red border — critical path.
 
 Ready to start — every dependency done:
 
-- **004-12** Dry run of commands — 4 h, critical path, in progress
+- **004-13** Screen on stored scores — 2 h, critical path
 
-Critical path — 46 h by estimates, 7 of 14 tasks done, 22 h remaining: 004-01 → 004-02 → 004-07a → 004-07b → 004-08 → 004-10 → 004-11b → 004-12 → 004-13 → 004-14 → 004-15 → 004-16 → 004-17 → 004-18.
+Critical path — 46 h by estimates, 8 of 14 tasks done, 18 h remaining: 004-01 → 004-02 → 004-07a → 004-07b → 004-08 → 004-10 → 004-11b → 004-12 → 004-13 → 004-14 → 004-15 → 004-16 → 004-17 → 004-18.
 
 <!-- generated:plan-gantt-end -->
 
