@@ -3479,12 +3479,12 @@ def test_unit08b_items_outside_the_fold_table_enter_no_oof_rate(an):
 
 
 def test_unit09_a_fold_without_a_fit_is_counted_not_judged(an):
-    """A fold whose fit has no `t_d` (or is absent) judges nothing: its answered items are in `no_fit`."""
+    """A fold whose fit has no `t_d` judges nothing: its answered items are in `no_fit`. (A fold number
+    that `fits` lacks raises; see `test_r1_minor4`.)"""
     items, folds, fits, _ = _rate_set(an)
-    for broken in ({**fits, 3: {**_NO_FIT, "t_d": None}}, {k: v for k, v in fits.items() if k != 3}):
-        res = an.oof_rates(items, folds, broken, "and")
-        assert (res["no_fit"], res["unanswered"]) == (2, 0)
-        assert _ks(res) == {"ru": (2, 3, 1, 3), "en": (1, 1, 0, 1), "all": (3, 4, 1, 4)}
+    res = an.oof_rates(items, folds, {**fits, 3: {**_NO_FIT, "t_d": None}}, "and")
+    assert (res["no_fit"], res["unanswered"]) == (2, 0)
+    assert _ks(res) == {"ru": (2, 3, 1, 3), "en": (1, 1, 0, 1), "all": (3, 4, 1, 4)}
 
 
 def test_unit10_folds_without_positives_or_negatives(an):
@@ -3609,8 +3609,6 @@ def test_r1_minor3_e2_baseline_lands_in_the_fpr_row(an):
     assert res["baseline"]["all"]["recall"]["n"] == 0
 
 
-@pytest.mark.xfail(strict=True, raises=pytest.fail.Exception,
-                   reason="EXPECTED_FAIL_REASON: a missing fold fit is counted in no_fit before review round 1")
 @pytest.mark.parametrize("func", ["oof_rates", "stage_shares", "origin_rates"])
 def test_r1_minor4_a_fits_mapping_without_a_fold_raises(an, func):
     """Fail closed: `fits` must hold every fold number of the table; `cross_fit` always returns 0 to 4. The

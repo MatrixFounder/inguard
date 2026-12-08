@@ -910,9 +910,9 @@ def _check_mode(mode: str) -> None:
         raise ValueError("mode is and or or")
 
 
-def _usable(fit_: Mapping | None) -> bool:
+def _usable(fit_: Mapping) -> bool:
     """A fit judges only when it found a `t_d` (AD-18 rule 4: an empty fit has none)."""
-    return fit_ is not None and fit_.get("t_d") is not None
+    return fit_.get("t_d") is not None
 
 
 def _rate_rows(counts: Mapping[str, list[int]]) -> dict:
@@ -946,8 +946,9 @@ def oof_rates(items: Sequence[FitItem], folds: Mapping[str, int], fits: Mapping,
     false-positive rate are pooled over the folds, per language `ru`, `en` and `all` (a `rate`
     row each, count and Wilson interval; no rate per fold). Third-class items and items outside
     `folds` enter no rate. An item with an unanswered window is counted in `unanswered`; an
-    answered item of a fold whose fit has no `t_d` (or no fit) is counted in `no_fit`. Returns
-    `ru`, `en`, `all`, `unanswered`, `no_fit`."""
+    answered item of a fold whose fit has no `t_d` is counted in `no_fit`. A fold number of the
+    table that `fits` lacks raises `KeyError` (a caller error: `cross_fit` returns folds 0 to
+    4). Returns `ru`, `en`, `all`, `unanswered`, `no_fit`."""
     _check_mode(mode)
     counts, unanswered, no_fit = {}, 0, 0
     for item in items:
@@ -956,7 +957,7 @@ def oof_rates(items: Sequence[FitItem], folds: Mapping[str, int], fits: Mapping,
         if not _answered(item):
             unanswered += 1
             continue
-        fit_ = fits.get(folds[item.id])
+        fit_ = fits[folds[item.id]]
         if not _usable(fit_):
             no_fit += 1
             continue
@@ -994,10 +995,16 @@ def origin_rates(
     whose suffixed item and origin item are both answered count in either rate, so both rows
     rest on the same `pairs`; the others are counted in `unanswered` (an origin absent from
     `ab_items` is one), and a pair whose origin fold has no usable fit in `no_fit`. An origin
-    that is `None` or outside `folds` raises `ValueError` (Task 004-11b stops the run with exit
-    1). A third-class item, or one whose origin is third class, enters no rate. Returns
-    `suffixed`, `baseline` (rows of `oof_rates`, language of the suffixed item), `pairs`,
-    `unanswered`, `no_fit`."""
+    that is `None` or outside `folds` raises `ValueError`; Task 004-11a stops such a label row
+    before any rate is computed, and the harness turns an uncaught exception into exit 1. A
+    third-class item, or one whose origin is third class, enters no rate. A fold missing from
+    `fits` raises `KeyError`.
+
+    Labels: `export._e_plans` labels every (e) item `pos`, and the origin of an (e2) or (e2b)
+    item is a negative; the baseline keeps the origin's label. The (e1) pairs fill `suffixed`
+    and `baseline` recall; the (e2) pairs fill `suffixed` recall and the `baseline` false-
+    positive rate (`baseline` recall is empty). Returns `suffixed`, `baseline` (rows of
+    `oof_rates`, language of the suffixed item), `pairs`, `unanswered`, `no_fit`."""
     _check_mode(mode)
     by_id = {i.id: i for i in ab_items}
     suffixed, baseline, pairs, unanswered, no_fit = {}, {}, 0, 0, 0
@@ -1012,7 +1019,7 @@ def origin_rates(
         if origin is None or not _answered(origin) or not _answered(item):
             unanswered += 1
             continue
-        fit_ = fits.get(folds[item.origin])
+        fit_ = fits[folds[item.origin]]
         if not _usable(fit_):
             no_fit += 1
             continue
@@ -1042,12 +1049,12 @@ def stage_shares(items: Sequence[FitItem], folds: Mapping[str, int], fits: Mappi
         if not _answered(item):
             unanswered += 1
             continue
-        fit_ = fits.get(folds[item.id])
+        fit_ = fits[folds[item.id]]
         if not _usable(fit_):
             no_fit += 1
             continue
-        h_hit = any(h >= fit_["t_h"] for h, _ in item.windows)
-        s_hit = any(s >= fit_["t_d"] for _, s in item.windows)
+        h_hit = item_flagged(item.windows, fit_["t_h"], math.inf, "or")
+        s_hit = item_flagged(item.windows, math.inf, fit_["t_d"], "or")
         if not (h_hit or s_hit):
             continue
         key = "both" if h_hit and s_hit else "horizon_only" if h_hit else "engine_only"
