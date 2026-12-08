@@ -5417,3 +5417,70 @@ def test_c11_check_folds_reads_the_languages_of_the_fold_mode_only(an, c11):
     labels = _c11_labels(an, c11)
     labels["wi18-a-de"] = {"a-de-0": {"label": "pos", "origin": None}, "a-de-1": {"label": "neg", "origin": None}}
     assert an.check_folds(c11["folds"], labels) is not None
+
+
+# --- Task 004-11a, review round 1: schema id, malformed folds, merged snapshots, windowless items -------
+
+
+def _c11_got(an, world, t=0.5):
+    return {e["name"]: e["computed"] for e in an.check_anchors(_c11_parts(an, world), t)}
+
+
+@pytest.mark.xfail(strict=True, raises=AssertionError,
+                   reason="EXPECTED_FAIL_REASON: schema id of review round 1 MINOR-1")
+def test_c11_r1_minor1_stop_document_schema_is_wi18_composite_1(c11, tmp_path):
+    """Task 004-11b step 9 names `wi18-composite/1` for the `--out` document of this mode."""
+    out = tmp_path / "o.json"
+    assert _run("analyze", _c11_argv(c11, out), tmp_path).returncode == 1
+    assert json.loads(out.read_text(encoding="utf-8"))["schema"] == "wi18-composite/1"
+
+
+@pytest.mark.parametrize("content,err", [(b"{", "error=JSONDecodeError"),
+                                         (b"\xff\xfe{}", "error=UnicodeDecodeError")])
+def test_c11_r1_minor4_malformed_folds_file_exits_1_with_the_class_name(c11, tmp_path, content, err):
+    folds = tmp_path / "f.json"
+    folds.write_bytes(content)
+    out = tmp_path / "o.json"
+    r = _run("analyze", _c11_argv(c11, out, folds=folds), tmp_path)
+    assert (r.returncode, r.stdout.splitlines(), r.stderr) == (1, [err], "")
+    assert not out.exists()
+
+
+def test_c11_r1_minor4_snapshots_of_one_engine_are_merged(an, tmp_path):
+    """Windows that name another snapshot still belong to the engine id (kills a per-snapshot overwrite)."""
+    world = _c11_world(tmp_path / "w")
+    path = next(p for p in world["runs"].glob("*/R*.json")
+                if json.loads(p.read_text(encoding="utf-8"))["dataset"]["name"] == "wi18-c-train")
+    rec = json.loads(path.read_text(encoding="utf-8"))
+    for it in rec["items"]:
+        if it["id"] in ("c-train-29-w0", "c-train-0-w0"):
+            it["results"]["or-jev-1.14"]["snapshot"] = "jev-snap-2"
+    path.write_text(json.dumps(rec), encoding="utf-8")
+    assert _c11_got(an, world) == _C11_COMPUTED
+
+
+def test_c11_r1_minor4_item_without_any_window_is_left_out(an, tmp_path):
+    eng = {e: {"a-ru-8-w0": None} for e, _k, _s in _C11_ENGINES}
+    world = _c11_world(tmp_path / "w", h={"a-ru-8-w0": None}, s=eng)
+    got = _c11_got(an, world)
+    assert got["and:or-jev-1.14:fpr_ab"] == [1, 17]
+    assert got["and:or-clef:fpr_ab"] == [2, 17]
+
+
+def test_c11_r1_minor4_e_items_stay_out_of_the_ab_totals(an, tmp_path):
+    world = _c11_world(tmp_path / "w")
+    (world["work"] / "scores" / "horizon-wi18-e1-ru.jsonl").write_text(
+        json.dumps({"id": "e1-ru-0", "window": 0, "score": 0.9}) + "\n", encoding="utf-8")
+    _write_record(world["runs"], _record("wi18-e1-ru", list(_C11_ENGINES),
+                                         {e: {"e1-ru-0-w0": 0.9} for e, _k, _s in _C11_ENGINES},
+                                         sha=_sha("e1"), total=1, rid="R950"))
+    expected = {k: ([v[0] + 1, v[1]] if k.startswith("calls:") else v) for k, v in _C11_COMPUTED.items()}
+    assert _c11_got(an, world) == expected  # one more call per engine, no change in the (a)+(b) totals
+
+
+def test_c11_r1_minor4_two_window_item_with_one_gap_is_left_out(an, tmp_path):
+    world = _c11_world(tmp_path / "w", h={"c-test-1-w1": None},
+                       extra={"c-test-1-w1": (None, {"or-jev-1.14": 0.9, "or-clef": 0.9})})
+    got = _c11_got(an, world)
+    assert got["and:or-jev-1.14:recall_c_test"] == [3, 4]  # c-test-0 fails, c-test-1 left out
+    assert got["and:or-clef:recall_c_test"] == [3, 4]
