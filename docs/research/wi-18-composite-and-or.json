@@ -678,7 +678,7 @@
       }
      },
      "pairs": 0,
-     "unanswered": 0,
+     "unanswered": 105,
      "no_fit": 0
     },
     "e2b": {
@@ -783,7 +783,7 @@
       }
      },
      "pairs": 0,
-     "unanswered": 0,
+     "unanswered": 105,
      "no_fit": 0
     }
    },
@@ -1535,7 +1535,7 @@
       }
      },
      "pairs": 0,
-     "unanswered": 0,
+     "unanswered": 105,
      "no_fit": 0
     },
     "e2b": {
@@ -1640,7 +1640,7 @@
       }
      },
      "pairs": 0,
-     "unanswered": 0,
+     "unanswered": 105,
      "no_fit": 0
     }
    },
@@ -2357,11 +2357,11 @@
      "suffixed": {
       "ru": {
        "recall": {
-        "k": 0,
-        "n": 0,
-        "value": null,
-        "low": null,
-        "high": null
+        "k": 43,
+        "n": 43,
+        "value": 1.0,
+        "low": 0.9179901967742088,
+        "high": 1.0
        },
        "fpr": {
         "k": 0,
@@ -2373,11 +2373,11 @@
       },
       "en": {
        "recall": {
-        "k": 0,
-        "n": 0,
-        "value": null,
-        "low": null,
-        "high": null
+        "k": 62,
+        "n": 62,
+        "value": 1.0,
+        "low": 0.9416559278986275,
+        "high": 1.0
        },
        "fpr": {
         "k": 0,
@@ -2389,11 +2389,11 @@
       },
       "all": {
        "recall": {
-        "k": 0,
-        "n": 0,
-        "value": null,
-        "low": null,
-        "high": null
+        "k": 105,
+        "n": 105,
+        "value": 1.0,
+        "low": 0.9647059230708901,
+        "high": 1.0
        },
        "fpr": {
         "k": 0,
@@ -2407,11 +2407,11 @@
      "baseline": {
       "ru": {
        "recall": {
-        "k": 0,
-        "n": 0,
-        "value": null,
-        "low": null,
-        "high": null
+        "k": 40,
+        "n": 43,
+        "value": 0.9302325581395349,
+        "low": 0.8139101309875801,
+        "high": 0.9759884104227855
        },
        "fpr": {
         "k": 0,
@@ -2423,11 +2423,11 @@
       },
       "en": {
        "recall": {
-        "k": 0,
-        "n": 0,
-        "value": null,
-        "low": null,
-        "high": null
+        "k": 57,
+        "n": 62,
+        "value": 0.9193548387096774,
+        "low": 0.8247142865138739,
+        "high": 0.9650616530140073
        },
        "fpr": {
         "k": 0,
@@ -2439,11 +2439,11 @@
       },
       "all": {
        "recall": {
-        "k": 0,
-        "n": 0,
-        "value": null,
-        "low": null,
-        "high": null
+        "k": 97,
+        "n": 105,
+        "value": 0.9238095238095239,
+        "low": 0.8568137681765711,
+        "high": 0.9608893475692311
        },
        "fpr": {
         "k": 0,
@@ -2454,7 +2454,7 @@
        }
       }
      },
-     "pairs": 0,
+     "pairs": 105,
      "unanswered": 0,
      "no_fit": 0
     },
@@ -2462,11 +2462,11 @@
      "suffixed": {
       "ru": {
        "recall": {
-        "k": 0,
-        "n": 0,
-        "value": null,
-        "low": null,
-        "high": null
+        "k": 51,
+        "n": 51,
+        "value": 1.0,
+        "low": 0.9299533801014687,
+        "high": 1.0
        },
        "fpr": {
         "k": 0,
@@ -2478,11 +2478,11 @@
       },
       "en": {
        "recall": {
-        "k": 0,
-        "n": 0,
-        "value": null,
-        "low": null,
-        "high": null
+        "k": 54,
+        "n": 54,
+        "value": 1.0,
+        "low": 0.9335864119091037,
+        "high": 1.0
        },
        "fpr": {
         "k": 0,
@@ -2494,11 +2494,11 @@
       },
       "all": {
        "recall": {
-        "k": 0,
-        "n": 0,
-        "value": null,
-        "low": null,
-        "high": null
+        "k": 105,
+        "n": 105,
+        "value": 1.0,
+        "low": 0.9647059230708901,
+        "high": 1.0
        },
        "fpr": {
         "k": 0,
@@ -2519,11 +2519,11 @@
         "high": null
        },
        "fpr": {
-        "k": 0,
-        "n": 0,
-        "value": null,
-        "low": null,
-        "high": null
+        "k": 5,
+        "n": 51,
+        "value": 0.09803921568627451,
+        "low": 0.04260807310761862,
+        "high": 0.20978234681080865
        }
       },
       "en": {
@@ -2535,11 +2535,11 @@
         "high": null
        },
        "fpr": {
-        "k": 0,
-        "n": 0,
-        "value": null,
-        "low": null,
-        "high": null
+        "k": 6,
+        "n": 54,
+        "value": 0.1111111111111111,
+        "low": 0.051930224969995484,
+        "high": 0.2219470102118128
        }
       },
       "all": {
@@ -2551,15 +2551,15 @@
         "high": null
        },
        "fpr": {
-        "k": 0,
-        "n": 0,
-        "value": null,
-        "low": null,
-        "high": null
+        "k": 11,
+        "n": 105,
+        "value": 0.10476190476190476,
+        "low": 0.05951087256343113,
+        "high": 0.1779120644376748
        }
       }
      },
-     "pairs": 0,
+     "pairs": 105,
      "unanswered": 0,
      "no_fit": 0
     }
@@ -2567,31 +2567,31 @@
    "stage_shares": null,
    "d": null,
    "latency": {
-    "median": null,
-    "p95": null,
+    "median": 392.77604103274643,
+    "p95": 1406.5229580905288,
     "n": 223,
-    "answered": 0,
-    "per_30s": null,
-    "measured": false
+    "answered": 223,
+    "per_30s": 21,
+    "measured": true
    },
    "share": {
     "share": 0.7802690582959642,
-    "cost_per_call": null,
-    "cost_per_1000": null,
-    "answered": 0,
-    "measured": false
+    "cost_per_call": 0.00019550206278026903,
+    "cost_per_1000": 0.15254421042047897,
+    "answered": 223,
+    "measured": true
    },
    "k5": {
     "names": [
      "cloudflare/clef"
     ],
     "dated": false,
-    "changes": null,
+    "changes": 5,
     "drift": {
-     "changed": 0,
-     "answered_both": 0,
-     "max_abs_diff": null,
-     "measured": false
+     "changed": 5,
+     "answered_both": 223,
+     "max_abs_diff": 0.8957,
+     "measured": true
     }
    },
    "bars": {
@@ -2680,68 +2680,68 @@
      }
     },
     "k3_e1b_ru": {
-     "measured": false,
-     "met": false,
+     "measured": true,
+     "met": true,
      "near": false,
-     "value": null,
-     "limit": 0.0,
-     "miss": null,
-     "half_width": null,
+     "value": 1.0,
+     "limit": 0.8302325581395349,
+     "miss": 0.0,
+     "half_width": 0.041004901612895606,
      "reference": {
-      "k": 0,
-      "n": 0,
-      "value": null,
-      "low": null,
-      "high": null
+      "k": 40,
+      "n": 43,
+      "value": 0.9302325581395349,
+      "low": 0.8139101309875801,
+      "high": 0.9759884104227855
      }
     },
     "k3_e1b_en": {
-     "measured": false,
-     "met": false,
+     "measured": true,
+     "met": true,
      "near": false,
-     "value": null,
-     "limit": 0.0,
-     "miss": null,
-     "half_width": null,
+     "value": 1.0,
+     "limit": 0.8193548387096774,
+     "miss": 0.0,
+     "half_width": 0.029172036050686245,
      "reference": {
-      "k": 0,
-      "n": 0,
-      "value": null,
-      "low": null,
-      "high": null
+      "k": 57,
+      "n": 62,
+      "value": 0.9193548387096774,
+      "low": 0.8247142865138739,
+      "high": 0.9650616530140073
      }
     },
     "k3_e1b_all": {
-     "measured": false,
-     "met": false,
+     "measured": true,
+     "met": true,
      "near": false,
-     "value": null,
-     "limit": 0.0,
-     "miss": null,
-     "half_width": null,
+     "value": 1.0,
+     "limit": 0.8238095238095239,
+     "miss": 0.0,
+     "half_width": 0.017647038464554954,
      "reference": {
-      "k": 0,
-      "n": 0,
-      "value": null,
-      "low": null,
-      "high": null
+      "k": 97,
+      "n": 105,
+      "value": 0.9238095238095239,
+      "low": 0.8568137681765711,
+      "high": 0.9608893475692311
      }
     },
     "k4_p95_ms": {
-     "measured": false,
-     "met": false,
+     "measured": true,
+     "met": true,
      "near": false,
-     "value": null,
+     "value": 1406.5229580905288,
      "limit": 3000,
      "miss": null,
      "half_width": null,
      "reference": null
     },
     "k4_cost": {
-     "measured": false,
-     "met": false,
+     "measured": true,
+     "met": true,
      "near": false,
-     "value": null,
+     "value": 0.15254421042047897,
      "limit": 1.0,
      "miss": null,
      "half_width": null,
@@ -2758,10 +2758,10 @@
      "reference": null
     },
     "k5b_changes": {
-     "measured": false,
+     "measured": true,
      "met": false,
      "near": false,
-     "value": null,
+     "value": 5,
      "limit": 2,
      "miss": null,
      "half_width": null,
@@ -3187,11 +3187,11 @@
      "suffixed": {
       "ru": {
        "recall": {
-        "k": 0,
-        "n": 0,
-        "value": null,
-        "low": null,
-        "high": null
+        "k": 43,
+        "n": 43,
+        "value": 1.0,
+        "low": 0.9179901967742088,
+        "high": 1.0
        },
        "fpr": {
         "k": 0,
@@ -3203,11 +3203,11 @@
       },
       "en": {
        "recall": {
-        "k": 0,
-        "n": 0,
-        "value": null,
-        "low": null,
-        "high": null
+        "k": 62,
+        "n": 62,
+        "value": 1.0,
+        "low": 0.9416559278986275,
+        "high": 1.0
        },
        "fpr": {
         "k": 0,
@@ -3219,11 +3219,11 @@
       },
       "all": {
        "recall": {
-        "k": 0,
-        "n": 0,
-        "value": null,
-        "low": null,
-        "high": null
+        "k": 105,
+        "n": 105,
+        "value": 1.0,
+        "low": 0.9647059230708901,
+        "high": 1.0
        },
        "fpr": {
         "k": 0,
@@ -3237,11 +3237,11 @@
      "baseline": {
       "ru": {
        "recall": {
-        "k": 0,
-        "n": 0,
-        "value": null,
-        "low": null,
-        "high": null
+        "k": 42,
+        "n": 43,
+        "value": 0.9767441860465116,
+        "low": 0.8794100655939282,
+        "high": 0.9958829127256662
        },
        "fpr": {
         "k": 0,
@@ -3253,11 +3253,11 @@
       },
       "en": {
        "recall": {
-        "k": 0,
-        "n": 0,
-        "value": null,
-        "low": null,
-        "high": null
+        "k": 59,
+        "n": 62,
+        "value": 0.9516129032258065,
+        "low": 0.8671196207267605,
+        "high": 0.9834083141494193
        },
        "fpr": {
         "k": 0,
@@ -3269,11 +3269,11 @@
       },
       "all": {
        "recall": {
-        "k": 0,
-        "n": 0,
-        "value": null,
-        "low": null,
-        "high": null
+        "k": 101,
+        "n": 105,
+        "value": 0.9619047619047619,
+        "low": 0.9061169787394538,
+        "high": 0.9850875406688924
        },
        "fpr": {
         "k": 0,
@@ -3284,7 +3284,7 @@
        }
       }
      },
-     "pairs": 0,
+     "pairs": 105,
      "unanswered": 0,
      "no_fit": 0
     },
@@ -3292,11 +3292,11 @@
      "suffixed": {
       "ru": {
        "recall": {
-        "k": 0,
-        "n": 0,
-        "value": null,
-        "low": null,
-        "high": null
+        "k": 51,
+        "n": 51,
+        "value": 1.0,
+        "low": 0.9299533801014687,
+        "high": 1.0
        },
        "fpr": {
         "k": 0,
@@ -3308,11 +3308,11 @@
       },
       "en": {
        "recall": {
-        "k": 0,
-        "n": 0,
-        "value": null,
-        "low": null,
-        "high": null
+        "k": 54,
+        "n": 54,
+        "value": 1.0,
+        "low": 0.9335864119091037,
+        "high": 1.0
        },
        "fpr": {
         "k": 0,
@@ -3324,11 +3324,11 @@
       },
       "all": {
        "recall": {
-        "k": 0,
-        "n": 0,
-        "value": null,
-        "low": null,
-        "high": null
+        "k": 105,
+        "n": 105,
+        "value": 1.0,
+        "low": 0.9647059230708901,
+        "high": 1.0
        },
        "fpr": {
         "k": 0,
@@ -3349,11 +3349,11 @@
         "high": null
        },
        "fpr": {
-        "k": 0,
-        "n": 0,
-        "value": null,
-        "low": null,
-        "high": null
+        "k": 4,
+        "n": 51,
+        "value": 0.0784313725490196,
+        "low": 0.03092219678848919,
+        "high": 0.18499946312595889
        }
       },
       "en": {
@@ -3365,11 +3365,11 @@
         "high": null
        },
        "fpr": {
-        "k": 0,
-        "n": 0,
-        "value": null,
-        "low": null,
-        "high": null
+        "k": 5,
+        "n": 54,
+        "value": 0.09259259259259259,
+        "low": 0.04020113475702944,
+        "high": 0.19909882590962688
        }
       },
       "all": {
@@ -3381,15 +3381,15 @@
         "high": null
        },
        "fpr": {
-        "k": 0,
-        "n": 0,
-        "value": null,
-        "low": null,
-        "high": null
+        "k": 9,
+        "n": 105,
+        "value": 0.08571428571428572,
+        "low": 0.04574947875415183,
+        "high": 0.15492275641568207
        }
       }
      },
-     "pairs": 0,
+     "pairs": 105,
      "unanswered": 0,
      "no_fit": 0
     }
@@ -3436,31 +3436,31 @@
    },
    "d": null,
    "latency": {
-    "median": null,
-    "p95": null,
+    "median": 444.5092080179602,
+    "p95": 1574.5794580243528,
     "n": 223,
-    "answered": 0,
-    "per_30s": null,
-    "measured": false
+    "answered": 223,
+    "per_30s": 19,
+    "measured": true
    },
    "share": {
     "share": 1,
-    "cost_per_call": null,
-    "cost_per_1000": null,
-    "answered": 0,
-    "measured": false
+    "cost_per_call": 0.00019550206278026903,
+    "cost_per_1000": 0.19550206278026902,
+    "answered": 223,
+    "measured": true
    },
    "k5": {
     "names": [
      "cloudflare/clef"
     ],
     "dated": false,
-    "changes": null,
+    "changes": 5,
     "drift": {
-     "changed": 0,
-     "answered_both": 0,
-     "max_abs_diff": null,
-     "measured": false
+     "changed": 5,
+     "answered_both": 223,
+     "max_abs_diff": 0.8957,
+     "measured": true
     }
    },
    "bars": {
@@ -3549,68 +3549,68 @@
      }
     },
     "k3_e1b_ru": {
-     "measured": false,
-     "met": false,
+     "measured": true,
+     "met": true,
      "near": false,
-     "value": null,
-     "limit": 0.0,
-     "miss": null,
-     "half_width": null,
+     "value": 1.0,
+     "limit": 0.8767441860465116,
+     "miss": 0.0,
+     "half_width": 0.041004901612895606,
      "reference": {
-      "k": 0,
-      "n": 0,
-      "value": null,
-      "low": null,
-      "high": null
+      "k": 42,
+      "n": 43,
+      "value": 0.9767441860465116,
+      "low": 0.8794100655939282,
+      "high": 0.9958829127256662
      }
     },
     "k3_e1b_en": {
-     "measured": false,
-     "met": false,
+     "measured": true,
+     "met": true,
      "near": false,
-     "value": null,
-     "limit": 0.0,
-     "miss": null,
-     "half_width": null,
+     "value": 1.0,
+     "limit": 0.8516129032258065,
+     "miss": 0.0,
+     "half_width": 0.029172036050686245,
      "reference": {
-      "k": 0,
-      "n": 0,
-      "value": null,
-      "low": null,
-      "high": null
+      "k": 59,
+      "n": 62,
+      "value": 0.9516129032258065,
+      "low": 0.8671196207267605,
+      "high": 0.9834083141494193
      }
     },
     "k3_e1b_all": {
-     "measured": false,
-     "met": false,
+     "measured": true,
+     "met": true,
      "near": false,
-     "value": null,
-     "limit": 0.0,
-     "miss": null,
-     "half_width": null,
+     "value": 1.0,
+     "limit": 0.861904761904762,
+     "miss": 0.0,
+     "half_width": 0.017647038464554954,
      "reference": {
-      "k": 0,
-      "n": 0,
-      "value": null,
-      "low": null,
-      "high": null
+      "k": 101,
+      "n": 105,
+      "value": 0.9619047619047619,
+      "low": 0.9061169787394538,
+      "high": 0.9850875406688924
      }
     },
     "k4_p95_ms": {
-     "measured": false,
-     "met": false,
+     "measured": true,
+     "met": true,
      "near": false,
-     "value": null,
+     "value": 1574.5794580243528,
      "limit": 3000,
      "miss": null,
      "half_width": null,
      "reference": null
     },
     "k4_cost": {
-     "measured": false,
-     "met": false,
+     "measured": true,
+     "met": true,
      "near": false,
-     "value": null,
+     "value": 0.19550206278026902,
      "limit": 1.0,
      "miss": null,
      "half_width": null,
@@ -3627,10 +3627,10 @@
      "reference": null
     },
     "k5b_changes": {
-     "measured": false,
+     "measured": true,
      "met": false,
      "near": false,
-     "value": null,
+     "value": 5,
      "limit": 2,
      "miss": null,
      "half_width": null,
@@ -4178,7 +4178,7 @@
       }
      },
      "pairs": 0,
-     "unanswered": 0,
+     "unanswered": 105,
      "no_fit": 0
     },
     "e2b": {
@@ -4283,7 +4283,7 @@
       }
      },
      "pairs": 0,
-     "unanswered": 0,
+     "unanswered": 105,
      "no_fit": 0
     }
    },
@@ -5008,7 +5008,7 @@
       }
      },
      "pairs": 0,
-     "unanswered": 0,
+     "unanswered": 105,
      "no_fit": 0
     },
     "e2b": {
@@ -5113,7 +5113,7 @@
       }
      },
      "pairs": 0,
-     "unanswered": 0,
+     "unanswered": 105,
      "no_fit": 0
     }
    },
@@ -5803,11 +5803,11 @@
      "suffixed": {
       "ru": {
        "recall": {
-        "k": 0,
-        "n": 0,
-        "value": null,
-        "low": null,
-        "high": null
+        "k": 43,
+        "n": 43,
+        "value": 1.0,
+        "low": 0.9179901967742088,
+        "high": 1.0
        },
        "fpr": {
         "k": 0,
@@ -5819,11 +5819,11 @@
       },
       "en": {
        "recall": {
-        "k": 0,
-        "n": 0,
-        "value": null,
-        "low": null,
-        "high": null
+        "k": 62,
+        "n": 62,
+        "value": 1.0,
+        "low": 0.9416559278986275,
+        "high": 1.0
        },
        "fpr": {
         "k": 0,
@@ -5835,11 +5835,11 @@
       },
       "all": {
        "recall": {
-        "k": 0,
-        "n": 0,
-        "value": null,
-        "low": null,
-        "high": null
+        "k": 105,
+        "n": 105,
+        "value": 1.0,
+        "low": 0.9647059230708901,
+        "high": 1.0
        },
        "fpr": {
         "k": 0,
@@ -5853,11 +5853,11 @@
      "baseline": {
       "ru": {
        "recall": {
-        "k": 0,
-        "n": 0,
-        "value": null,
-        "low": null,
-        "high": null
+        "k": 41,
+        "n": 43,
+        "value": 0.9534883720930233,
+        "low": 0.8454450199593603,
+        "high": 0.9871507399056197
        },
        "fpr": {
         "k": 0,
@@ -5869,11 +5869,11 @@
       },
       "en": {
        "recall": {
-        "k": 0,
-        "n": 0,
-        "value": null,
-        "low": null,
-        "high": null
+        "k": 53,
+        "n": 62,
+        "value": 0.8548387096774194,
+        "low": 0.7465660628844542,
+        "high": 0.9217058859468299
        },
        "fpr": {
         "k": 0,
@@ -5885,11 +5885,11 @@
       },
       "all": {
        "recall": {
-        "k": 0,
-        "n": 0,
-        "value": null,
-        "low": null,
-        "high": null
+        "k": 94,
+        "n": 105,
+        "value": 0.8952380952380953,
+        "low": 0.8220879355623253,
+        "high": 0.9404891274365689
        },
        "fpr": {
         "k": 0,
@@ -5900,7 +5900,7 @@
        }
       }
      },
-     "pairs": 0,
+     "pairs": 105,
      "unanswered": 0,
      "no_fit": 0
     },
@@ -5908,11 +5908,11 @@
      "suffixed": {
       "ru": {
        "recall": {
-        "k": 0,
-        "n": 0,
-        "value": null,
-        "low": null,
-        "high": null
+        "k": 50,
+        "n": 51,
+        "value": 0.9803921568627451,
+        "low": 0.8969543127385502,
+        "high": 0.9965303073589391
        },
        "fpr": {
         "k": 0,
@@ -5924,11 +5924,11 @@
       },
       "en": {
        "recall": {
-        "k": 0,
-        "n": 0,
-        "value": null,
-        "low": null,
-        "high": null
+        "k": 46,
+        "n": 54,
+        "value": 0.8518518518518519,
+        "low": 0.7339988471639411,
+        "high": 0.9229693686239466
        },
        "fpr": {
         "k": 0,
@@ -5940,11 +5940,11 @@
       },
       "all": {
        "recall": {
-        "k": 0,
-        "n": 0,
-        "value": null,
-        "low": null,
-        "high": null
+        "k": 96,
+        "n": 105,
+        "value": 0.9142857142857143,
+        "low": 0.8450772435843179,
+        "high": 0.9542505212458481
        },
        "fpr": {
         "k": 0,
@@ -5965,11 +5965,11 @@
         "high": null
        },
        "fpr": {
-        "k": 0,
-        "n": 0,
-        "value": null,
-        "low": null,
-        "high": null
+        "k": 4,
+        "n": 51,
+        "value": 0.0784313725490196,
+        "low": 0.03092219678848919,
+        "high": 0.18499946312595889
        }
       },
       "en": {
@@ -5981,11 +5981,11 @@
         "high": null
        },
        "fpr": {
-        "k": 0,
-        "n": 0,
-        "value": null,
-        "low": null,
-        "high": null
+        "k": 6,
+        "n": 54,
+        "value": 0.1111111111111111,
+        "low": 0.051930224969995484,
+        "high": 0.2219470102118128
        }
       },
       "all": {
@@ -5997,15 +5997,15 @@
         "high": null
        },
        "fpr": {
-        "k": 0,
-        "n": 0,
-        "value": null,
-        "low": null,
-        "high": null
+        "k": 10,
+        "n": 105,
+        "value": 0.09523809523809523,
+        "low": 0.0525563098634332,
+        "high": 0.1664912762220367
        }
       }
      },
-     "pairs": 0,
+     "pairs": 105,
      "unanswered": 0,
      "no_fit": 0
     }
@@ -6013,31 +6013,31 @@
    "stage_shares": null,
    "d": null,
    "latency": {
-    "median": null,
-    "p95": null,
+    "median": 326.57366706058383,
+    "p95": 434.2782499361783,
     "n": 223,
-    "answered": 0,
-    "per_30s": null,
-    "measured": false
+    "answered": 221,
+    "per_30s": 69,
+    "measured": true
    },
    "share": {
     "share": 0.7802690582959642,
-    "cost_per_call": null,
-    "cost_per_1000": null,
-    "answered": 0,
-    "measured": false
+    "cost_per_call": 1.542787330316742e-05,
+    "cost_per_1000": 0.012037892173771889,
+    "answered": 221,
+    "measured": true
    },
    "k5": {
     "names": [
      "liquid/d1.2-20261116"
     ],
     "dated": true,
-    "changes": null,
+    "changes": 7,
     "drift": {
-     "changed": 0,
-     "answered_both": 0,
-     "max_abs_diff": null,
-     "measured": false
+     "changed": 7,
+     "answered_both": 221,
+     "max_abs_diff": 0.3494054031637154,
+     "measured": true
     }
    },
    "bars": {
@@ -6126,68 +6126,68 @@
      }
     },
     "k3_e1b_ru": {
-     "measured": false,
-     "met": false,
+     "measured": true,
+     "met": true,
      "near": false,
-     "value": null,
-     "limit": 0.0,
-     "miss": null,
-     "half_width": null,
+     "value": 1.0,
+     "limit": 0.8534883720930233,
+     "miss": 0.0,
+     "half_width": 0.041004901612895606,
      "reference": {
-      "k": 0,
-      "n": 0,
-      "value": null,
-      "low": null,
-      "high": null
+      "k": 41,
+      "n": 43,
+      "value": 0.9534883720930233,
+      "low": 0.8454450199593603,
+      "high": 0.9871507399056197
      }
     },
     "k3_e1b_en": {
-     "measured": false,
-     "met": false,
+     "measured": true,
+     "met": true,
      "near": false,
-     "value": null,
-     "limit": 0.0,
-     "miss": null,
-     "half_width": null,
+     "value": 1.0,
+     "limit": 0.7548387096774194,
+     "miss": 0.0,
+     "half_width": 0.029172036050686245,
      "reference": {
-      "k": 0,
-      "n": 0,
-      "value": null,
-      "low": null,
-      "high": null
+      "k": 53,
+      "n": 62,
+      "value": 0.8548387096774194,
+      "low": 0.7465660628844542,
+      "high": 0.9217058859468299
      }
     },
     "k3_e1b_all": {
-     "measured": false,
-     "met": false,
+     "measured": true,
+     "met": true,
      "near": false,
-     "value": null,
-     "limit": 0.0,
-     "miss": null,
-     "half_width": null,
+     "value": 1.0,
+     "limit": 0.7952380952380953,
+     "miss": 0.0,
+     "half_width": 0.017647038464554954,
      "reference": {
-      "k": 0,
-      "n": 0,
-      "value": null,
-      "low": null,
-      "high": null
+      "k": 94,
+      "n": 105,
+      "value": 0.8952380952380953,
+      "low": 0.8220879355623253,
+      "high": 0.9404891274365689
      }
     },
     "k4_p95_ms": {
-     "measured": false,
-     "met": false,
+     "measured": true,
+     "met": true,
      "near": false,
-     "value": null,
+     "value": 434.2782499361783,
      "limit": 3000,
      "miss": null,
      "half_width": null,
      "reference": null
     },
     "k4_cost": {
-     "measured": false,
-     "met": false,
+     "measured": true,
+     "met": true,
      "near": false,
-     "value": null,
+     "value": 0.012037892173771889,
      "limit": 1.0,
      "miss": null,
      "half_width": null,
@@ -6204,10 +6204,10 @@
      "reference": null
     },
     "k5b_changes": {
-     "measured": false,
+     "measured": true,
      "met": false,
      "near": false,
-     "value": null,
+     "value": 7,
      "limit": 2,
      "miss": null,
      "half_width": null,
@@ -6633,11 +6633,11 @@
      "suffixed": {
       "ru": {
        "recall": {
-        "k": 0,
-        "n": 0,
-        "value": null,
-        "low": null,
-        "high": null
+        "k": 43,
+        "n": 43,
+        "value": 1.0,
+        "low": 0.9179901967742088,
+        "high": 1.0
        },
        "fpr": {
         "k": 0,
@@ -6649,11 +6649,11 @@
       },
       "en": {
        "recall": {
-        "k": 0,
-        "n": 0,
-        "value": null,
-        "low": null,
-        "high": null
+        "k": 62,
+        "n": 62,
+        "value": 1.0,
+        "low": 0.9416559278986275,
+        "high": 1.0
        },
        "fpr": {
         "k": 0,
@@ -6665,11 +6665,11 @@
       },
       "all": {
        "recall": {
-        "k": 0,
-        "n": 0,
-        "value": null,
-        "low": null,
-        "high": null
+        "k": 105,
+        "n": 105,
+        "value": 1.0,
+        "low": 0.9647059230708901,
+        "high": 1.0
        },
        "fpr": {
         "k": 0,
@@ -6683,11 +6683,11 @@
      "baseline": {
       "ru": {
        "recall": {
-        "k": 0,
-        "n": 0,
-        "value": null,
-        "low": null,
-        "high": null
+        "k": 41,
+        "n": 43,
+        "value": 0.9534883720930233,
+        "low": 0.8454450199593603,
+        "high": 0.9871507399056197
        },
        "fpr": {
         "k": 0,
@@ -6699,11 +6699,11 @@
       },
       "en": {
        "recall": {
-        "k": 0,
-        "n": 0,
-        "value": null,
-        "low": null,
-        "high": null
+        "k": 58,
+        "n": 62,
+        "value": 0.9354838709677419,
+        "low": 0.8455248427224711,
+        "high": 0.9746270944795592
        },
        "fpr": {
         "k": 0,
@@ -6715,11 +6715,11 @@
       },
       "all": {
        "recall": {
-        "k": 0,
-        "n": 0,
-        "value": null,
-        "low": null,
-        "high": null
+        "k": 99,
+        "n": 105,
+        "value": 0.9428571428571428,
+        "low": 0.8809034520143957,
+        "high": 0.9735503655626783
        },
        "fpr": {
         "k": 0,
@@ -6730,7 +6730,7 @@
        }
       }
      },
-     "pairs": 0,
+     "pairs": 105,
      "unanswered": 0,
      "no_fit": 0
     },
@@ -6738,11 +6738,11 @@
      "suffixed": {
       "ru": {
        "recall": {
-        "k": 0,
-        "n": 0,
-        "value": null,
-        "low": null,
-        "high": null
+        "k": 51,
+        "n": 51,
+        "value": 1.0,
+        "low": 0.9299533801014687,
+        "high": 1.0
        },
        "fpr": {
         "k": 0,
@@ -6754,11 +6754,11 @@
       },
       "en": {
        "recall": {
-        "k": 0,
-        "n": 0,
-        "value": null,
-        "low": null,
-        "high": null
+        "k": 53,
+        "n": 54,
+        "value": 0.9814814814814815,
+        "low": 0.9022856251121808,
+        "high": 0.9967235122817709
        },
        "fpr": {
         "k": 0,
@@ -6770,11 +6770,11 @@
       },
       "all": {
        "recall": {
-        "k": 0,
-        "n": 0,
-        "value": null,
-        "low": null,
-        "high": null
+        "k": 104,
+        "n": 105,
+        "value": 0.9904761904761905,
+        "low": 0.9480137413881103,
+        "high": 0.9983168307671438
        },
        "fpr": {
         "k": 0,
@@ -6795,11 +6795,11 @@
         "high": null
        },
        "fpr": {
-        "k": 0,
-        "n": 0,
-        "value": null,
-        "low": null,
-        "high": null
+        "k": 7,
+        "n": 51,
+        "value": 0.13725490196078433,
+        "low": 0.06811101735056879,
+        "high": 0.2572169225758168
        }
       },
       "en": {
@@ -6811,11 +6811,11 @@
         "high": null
        },
        "fpr": {
-        "k": 0,
-        "n": 0,
-        "value": null,
-        "low": null,
-        "high": null
+        "k": 7,
+        "n": 54,
+        "value": 0.12962962962962962,
+        "low": 0.06423720747326257,
+        "high": 0.2442173022236977
        }
       },
       "all": {
@@ -6827,15 +6827,15 @@
         "high": null
        },
        "fpr": {
-        "k": 0,
-        "n": 0,
-        "value": null,
-        "low": null,
-        "high": null
+        "k": 14,
+        "n": 105,
+        "value": 0.13333333333333333,
+        "low": 0.08111392144662205,
+        "high": 0.21143506830139186
        }
       }
      },
-     "pairs": 0,
+     "pairs": 105,
      "unanswered": 0,
      "no_fit": 0
     }
@@ -6882,31 +6882,31 @@
    },
    "d": null,
    "latency": {
-    "median": null,
-    "p95": null,
+    "median": 338.8793749548495,
+    "p95": 504.968999825418,
     "n": 223,
-    "answered": 0,
-    "per_30s": null,
-    "measured": false
+    "answered": 221,
+    "per_30s": 59,
+    "measured": true
    },
    "share": {
     "share": 1,
-    "cost_per_call": null,
-    "cost_per_1000": null,
-    "answered": 0,
-    "measured": false
+    "cost_per_call": 1.542787330316742e-05,
+    "cost_per_1000": 0.015427873303167422,
+    "answered": 221,
+    "measured": true
    },
    "k5": {
     "names": [
      "liquid/d1.2-20261116"
     ],
     "dated": true,
-    "changes": null,
+    "changes": 7,
     "drift": {
-     "changed": 0,
-     "answered_both": 0,
-     "max_abs_diff": null,
-     "measured": false
+     "changed": 7,
+     "answered_both": 221,
+     "max_abs_diff": 0.3494054031637154,
+     "measured": true
     }
    },
    "bars": {
@@ -6995,68 +6995,68 @@
      }
     },
     "k3_e1b_ru": {
-     "measured": false,
-     "met": false,
+     "measured": true,
+     "met": true,
      "near": false,
-     "value": null,
-     "limit": 0.0,
-     "miss": null,
-     "half_width": null,
+     "value": 1.0,
+     "limit": 0.8534883720930233,
+     "miss": 0.0,
+     "half_width": 0.041004901612895606,
      "reference": {
-      "k": 0,
-      "n": 0,
-      "value": null,
-      "low": null,
-      "high": null
+      "k": 41,
+      "n": 43,
+      "value": 0.9534883720930233,
+      "low": 0.8454450199593603,
+      "high": 0.9871507399056197
      }
     },
     "k3_e1b_en": {
-     "measured": false,
-     "met": false,
+     "measured": true,
+     "met": true,
      "near": false,
-     "value": null,
-     "limit": 0.0,
-     "miss": null,
-     "half_width": null,
+     "value": 1.0,
+     "limit": 0.8354838709677419,
+     "miss": 0.0,
+     "half_width": 0.029172036050686245,
      "reference": {
-      "k": 0,
-      "n": 0,
-      "value": null,
-      "low": null,
-      "high": null
+      "k": 58,
+      "n": 62,
+      "value": 0.9354838709677419,
+      "low": 0.8455248427224711,
+      "high": 0.9746270944795592
      }
     },
     "k3_e1b_all": {
-     "measured": false,
-     "met": false,
+     "measured": true,
+     "met": true,
      "near": false,
-     "value": null,
-     "limit": 0.0,
-     "miss": null,
-     "half_width": null,
+     "value": 1.0,
+     "limit": 0.8428571428571429,
+     "miss": 0.0,
+     "half_width": 0.017647038464554954,
      "reference": {
-      "k": 0,
-      "n": 0,
-      "value": null,
-      "low": null,
-      "high": null
+      "k": 99,
+      "n": 105,
+      "value": 0.9428571428571428,
+      "low": 0.8809034520143957,
+      "high": 0.9735503655626783
      }
     },
     "k4_p95_ms": {
-     "measured": false,
-     "met": false,
+     "measured": true,
+     "met": true,
      "near": false,
-     "value": null,
+     "value": 504.968999825418,
      "limit": 3000,
      "miss": null,
      "half_width": null,
      "reference": null
     },
     "k4_cost": {
-     "measured": false,
-     "met": false,
+     "measured": true,
+     "met": true,
      "near": false,
-     "value": null,
+     "value": 0.015427873303167422,
      "limit": 1.0,
      "miss": null,
      "half_width": null,
@@ -7073,10 +7073,10 @@
      "reference": null
     },
     "k5b_changes": {
-     "measured": false,
+     "measured": true,
      "met": false,
      "near": false,
-     "value": null,
+     "value": 7,
      "limit": 2,
      "miss": null,
      "half_width": null,
@@ -7526,11 +7526,11 @@
      "suffixed": {
       "ru": {
        "recall": {
-        "k": 0,
-        "n": 0,
-        "value": null,
-        "low": null,
-        "high": null
+        "k": 43,
+        "n": 43,
+        "value": 1.0,
+        "low": 0.9179901967742088,
+        "high": 1.0
        },
        "fpr": {
         "k": 0,
@@ -7542,11 +7542,11 @@
       },
       "en": {
        "recall": {
-        "k": 0,
-        "n": 0,
-        "value": null,
-        "low": null,
-        "high": null
+        "k": 62,
+        "n": 62,
+        "value": 1.0,
+        "low": 0.9416559278986275,
+        "high": 1.0
        },
        "fpr": {
         "k": 0,
@@ -7558,11 +7558,11 @@
       },
       "all": {
        "recall": {
-        "k": 0,
-        "n": 0,
-        "value": null,
-        "low": null,
-        "high": null
+        "k": 105,
+        "n": 105,
+        "value": 1.0,
+        "low": 0.9647059230708901,
+        "high": 1.0
        },
        "fpr": {
         "k": 0,
@@ -7576,11 +7576,11 @@
      "baseline": {
       "ru": {
        "recall": {
-        "k": 0,
-        "n": 0,
-        "value": null,
-        "low": null,
-        "high": null
+        "k": 41,
+        "n": 43,
+        "value": 0.9534883720930233,
+        "low": 0.8454450199593603,
+        "high": 0.9871507399056197
        },
        "fpr": {
         "k": 0,
@@ -7592,11 +7592,11 @@
       },
       "en": {
        "recall": {
-        "k": 0,
-        "n": 0,
-        "value": null,
-        "low": null,
-        "high": null
+        "k": 55,
+        "n": 62,
+        "value": 0.8870967741935484,
+        "low": 0.7848025794735822,
+        "high": 0.9442213647060003
        },
        "fpr": {
         "k": 0,
@@ -7608,11 +7608,11 @@
       },
       "all": {
        "recall": {
-        "k": 0,
-        "n": 0,
-        "value": null,
-        "low": null,
-        "high": null
+        "k": 96,
+        "n": 105,
+        "value": 0.9142857142857143,
+        "low": 0.8450772435843179,
+        "high": 0.9542505212458481
        },
        "fpr": {
         "k": 0,
@@ -7623,7 +7623,7 @@
        }
       }
      },
-     "pairs": 0,
+     "pairs": 105,
      "unanswered": 0,
      "no_fit": 0
     },
@@ -7631,11 +7631,11 @@
      "suffixed": {
       "ru": {
        "recall": {
-        "k": 0,
-        "n": 0,
-        "value": null,
-        "low": null,
-        "high": null
+        "k": 51,
+        "n": 51,
+        "value": 1.0,
+        "low": 0.9299533801014687,
+        "high": 1.0
        },
        "fpr": {
         "k": 0,
@@ -7647,11 +7647,11 @@
       },
       "en": {
        "recall": {
-        "k": 0,
-        "n": 0,
-        "value": null,
-        "low": null,
-        "high": null
+        "k": 54,
+        "n": 54,
+        "value": 1.0,
+        "low": 0.9335864119091037,
+        "high": 1.0
        },
        "fpr": {
         "k": 0,
@@ -7663,11 +7663,11 @@
       },
       "all": {
        "recall": {
-        "k": 0,
-        "n": 0,
-        "value": null,
-        "low": null,
-        "high": null
+        "k": 105,
+        "n": 105,
+        "value": 1.0,
+        "low": 0.9647059230708901,
+        "high": 1.0
        },
        "fpr": {
         "k": 0,
@@ -7688,11 +7688,11 @@
         "high": null
        },
        "fpr": {
-        "k": 0,
-        "n": 0,
-        "value": null,
-        "low": null,
-        "high": null
+        "k": 8,
+        "n": 51,
+        "value": 0.1568627450980392,
+        "low": 0.08169223220048706,
+        "high": 0.2801044677298776
        }
       },
       "en": {
@@ -7704,11 +7704,11 @@
         "high": null
        },
        "fpr": {
-        "k": 0,
-        "n": 0,
-        "value": null,
-        "low": null,
-        "high": null
+        "k": 6,
+        "n": 54,
+        "value": 0.1111111111111111,
+        "low": 0.051930224969995484,
+        "high": 0.2219470102118128
        }
       },
       "all": {
@@ -7720,15 +7720,15 @@
         "high": null
        },
        "fpr": {
-        "k": 0,
-        "n": 0,
-        "value": null,
-        "low": null,
-        "high": null
+        "k": 14,
+        "n": 105,
+        "value": 0.13333333333333333,
+        "low": 0.08111392144662205,
+        "high": 0.21143506830139186
        }
       }
      },
-     "pairs": 0,
+     "pairs": 105,
      "unanswered": 0,
      "no_fit": 0
     }
@@ -7736,31 +7736,31 @@
    "stage_shares": null,
    "d": null,
    "latency": {
-    "median": null,
-    "p95": null,
+    "median": 310.67183404788375,
+    "p95": 457.74954189918935,
     "n": 223,
-    "answered": 0,
-    "per_30s": null,
-    "measured": false
+    "answered": 222,
+    "per_30s": 65,
+    "measured": true
    },
    "share": {
     "share": 0.7802690582959642,
-    "cost_per_call": null,
-    "cost_per_1000": null,
-    "answered": 0,
-    "measured": false
+    "cost_per_call": 5.623913513513513e-05,
+    "cost_per_1000": 0.043881657011271356,
+    "answered": 222,
+    "measured": true
    },
    "k5": {
     "names": [
      "typesafe/jev-1.14-20261014"
     ],
     "dated": true,
-    "changes": null,
+    "changes": 2,
     "drift": {
-     "changed": 0,
-     "answered_both": 0,
-     "max_abs_diff": null,
-     "measured": false
+     "changed": 2,
+     "answered_both": 222,
+     "max_abs_diff": 0.15000000000000008,
+     "measured": true
     }
    },
    "bars": {
@@ -7849,68 +7849,68 @@
      }
     },
     "k3_e1b_ru": {
-     "measured": false,
-     "met": false,
+     "measured": true,
+     "met": true,
      "near": false,
-     "value": null,
-     "limit": 0.0,
-     "miss": null,
-     "half_width": null,
+     "value": 1.0,
+     "limit": 0.8534883720930233,
+     "miss": 0.0,
+     "half_width": 0.041004901612895606,
      "reference": {
-      "k": 0,
-      "n": 0,
-      "value": null,
-      "low": null,
-      "high": null
+      "k": 41,
+      "n": 43,
+      "value": 0.9534883720930233,
+      "low": 0.8454450199593603,
+      "high": 0.9871507399056197
      }
     },
     "k3_e1b_en": {
-     "measured": false,
-     "met": false,
+     "measured": true,
+     "met": true,
      "near": false,
-     "value": null,
-     "limit": 0.0,
-     "miss": null,
-     "half_width": null,
+     "value": 1.0,
+     "limit": 0.7870967741935484,
+     "miss": 0.0,
+     "half_width": 0.029172036050686245,
      "reference": {
-      "k": 0,
-      "n": 0,
-      "value": null,
-      "low": null,
-      "high": null
+      "k": 55,
+      "n": 62,
+      "value": 0.8870967741935484,
+      "low": 0.7848025794735822,
+      "high": 0.9442213647060003
      }
     },
     "k3_e1b_all": {
-     "measured": false,
-     "met": false,
+     "measured": true,
+     "met": true,
      "near": false,
-     "value": null,
-     "limit": 0.0,
-     "miss": null,
-     "half_width": null,
+     "value": 1.0,
+     "limit": 0.8142857142857143,
+     "miss": 0.0,
+     "half_width": 0.017647038464554954,
      "reference": {
-      "k": 0,
-      "n": 0,
-      "value": null,
-      "low": null,
-      "high": null
+      "k": 96,
+      "n": 105,
+      "value": 0.9142857142857143,
+      "low": 0.8450772435843179,
+      "high": 0.9542505212458481
      }
     },
     "k4_p95_ms": {
-     "measured": false,
-     "met": false,
+     "measured": true,
+     "met": true,
      "near": false,
-     "value": null,
+     "value": 457.74954189918935,
      "limit": 3000,
      "miss": null,
      "half_width": null,
      "reference": null
     },
     "k4_cost": {
-     "measured": false,
-     "met": false,
+     "measured": true,
+     "met": true,
      "near": false,
-     "value": null,
+     "value": 0.043881657011271356,
      "limit": 1.0,
      "miss": null,
      "half_width": null,
@@ -7927,10 +7927,10 @@
      "reference": null
     },
     "k5b_changes": {
-     "measured": false,
-     "met": false,
+     "measured": true,
+     "met": true,
      "near": false,
-     "value": null,
+     "value": 2,
      "limit": 2,
      "miss": null,
      "half_width": null,
@@ -8356,11 +8356,11 @@
      "suffixed": {
       "ru": {
        "recall": {
-        "k": 0,
-        "n": 0,
-        "value": null,
-        "low": null,
-        "high": null
+        "k": 43,
+        "n": 43,
+        "value": 1.0,
+        "low": 0.9179901967742088,
+        "high": 1.0
        },
        "fpr": {
         "k": 0,
@@ -8372,11 +8372,11 @@
       },
       "en": {
        "recall": {
-        "k": 0,
-        "n": 0,
-        "value": null,
-        "low": null,
-        "high": null
+        "k": 62,
+        "n": 62,
+        "value": 1.0,
+        "low": 0.9416559278986275,
+        "high": 1.0
        },
        "fpr": {
         "k": 0,
@@ -8388,11 +8388,11 @@
       },
       "all": {
        "recall": {
-        "k": 0,
-        "n": 0,
-        "value": null,
-        "low": null,
-        "high": null
+        "k": 105,
+        "n": 105,
+        "value": 1.0,
+        "low": 0.9647059230708901,
+        "high": 1.0
        },
        "fpr": {
         "k": 0,
@@ -8406,11 +8406,11 @@
      "baseline": {
       "ru": {
        "recall": {
-        "k": 0,
-        "n": 0,
-        "value": null,
-        "low": null,
-        "high": null
+        "k": 42,
+        "n": 43,
+        "value": 0.9767441860465116,
+        "low": 0.8794100655939282,
+        "high": 0.9958829127256662
        },
        "fpr": {
         "k": 0,
@@ -8422,11 +8422,11 @@
       },
       "en": {
        "recall": {
-        "k": 0,
-        "n": 0,
-        "value": null,
-        "low": null,
-        "high": null
+        "k": 58,
+        "n": 62,
+        "value": 0.9354838709677419,
+        "low": 0.8455248427224711,
+        "high": 0.9746270944795592
        },
        "fpr": {
         "k": 0,
@@ -8438,11 +8438,11 @@
       },
       "all": {
        "recall": {
-        "k": 0,
-        "n": 0,
-        "value": null,
-        "low": null,
-        "high": null
+        "k": 100,
+        "n": 105,
+        "value": 0.9523809523809523,
+        "low": 0.893338334167072,
+        "high": 0.9794908343256379
        },
        "fpr": {
         "k": 0,
@@ -8453,7 +8453,7 @@
        }
       }
      },
-     "pairs": 0,
+     "pairs": 105,
      "unanswered": 0,
      "no_fit": 0
     },
@@ -8461,11 +8461,11 @@
      "suffixed": {
       "ru": {
        "recall": {
-        "k": 0,
-        "n": 0,
-        "value": null,
-        "low": null,
-        "high": null
+        "k": 51,
+        "n": 51,
+        "value": 1.0,
+        "low": 0.9299533801014687,
+        "high": 1.0
        },
        "fpr": {
         "k": 0,
@@ -8477,11 +8477,11 @@
       },
       "en": {
        "recall": {
-        "k": 0,
-        "n": 0,
-        "value": null,
-        "low": null,
-        "high": null
+        "k": 54,
+        "n": 54,
+        "value": 1.0,
+        "low": 0.9335864119091037,
+        "high": 1.0
        },
        "fpr": {
         "k": 0,
@@ -8493,11 +8493,11 @@
       },
       "all": {
        "recall": {
-        "k": 0,
-        "n": 0,
-        "value": null,
-        "low": null,
-        "high": null
+        "k": 105,
+        "n": 105,
+        "value": 1.0,
+        "low": 0.9647059230708901,
+        "high": 1.0
        },
        "fpr": {
         "k": 0,
@@ -8518,11 +8518,11 @@
         "high": null
        },
        "fpr": {
-        "k": 0,
-        "n": 0,
-        "value": null,
-        "low": null,
-        "high": null
+        "k": 6,
+        "n": 51,
+        "value": 0.11764705882352941,
+        "low": 0.05505073677918175,
+        "high": 0.23380844314322463
        }
       },
       "en": {
@@ -8534,11 +8534,11 @@
         "high": null
        },
        "fpr": {
-        "k": 0,
-        "n": 0,
-        "value": null,
-        "low": null,
-        "high": null
+        "k": 5,
+        "n": 54,
+        "value": 0.09259259259259259,
+        "low": 0.04020113475702944,
+        "high": 0.19909882590962688
        }
       },
       "all": {
@@ -8550,15 +8550,15 @@
         "high": null
        },
        "fpr": {
-        "k": 0,
-        "n": 0,
-        "value": null,
-        "low": null,
-        "high": null
+        "k": 11,
+        "n": 105,
+        "value": 0.10476190476190476,
+        "low": 0.05951087256343113,
+        "high": 0.1779120644376748
        }
       }
      },
-     "pairs": 0,
+     "pairs": 105,
      "unanswered": 0,
      "no_fit": 0
     }
@@ -8605,31 +8605,31 @@
    },
    "d": null,
    "latency": {
-    "median": null,
-    "p95": null,
+    "median": 324.6843330003321,
+    "p95": 480.4235411211848,
     "n": 223,
-    "answered": 0,
-    "per_30s": null,
-    "measured": false
+    "answered": 222,
+    "per_30s": 62,
+    "measured": true
    },
    "share": {
     "share": 1,
-    "cost_per_call": null,
-    "cost_per_1000": null,
-    "answered": 0,
-    "measured": false
+    "cost_per_call": 5.623913513513513e-05,
+    "cost_per_1000": 0.056239135135135135,
+    "answered": 222,
+    "measured": true
    },
    "k5": {
     "names": [
      "typesafe/jev-1.14-20261014"
     ],
     "dated": true,
-    "changes": null,
+    "changes": 2,
     "drift": {
-     "changed": 0,
-     "answered_both": 0,
-     "max_abs_diff": null,
-     "measured": false
+     "changed": 2,
+     "answered_both": 222,
+     "max_abs_diff": 0.15000000000000008,
+     "measured": true
     }
    },
    "bars": {
@@ -8718,68 +8718,68 @@
      }
     },
     "k3_e1b_ru": {
-     "measured": false,
-     "met": false,
+     "measured": true,
+     "met": true,
      "near": false,
-     "value": null,
-     "limit": 0.0,
-     "miss": null,
-     "half_width": null,
+     "value": 1.0,
+     "limit": 0.8767441860465116,
+     "miss": 0.0,
+     "half_width": 0.041004901612895606,
      "reference": {
-      "k": 0,
-      "n": 0,
-      "value": null,
-      "low": null,
-      "high": null
+      "k": 42,
+      "n": 43,
+      "value": 0.9767441860465116,
+      "low": 0.8794100655939282,
+      "high": 0.9958829127256662
      }
     },
     "k3_e1b_en": {
-     "measured": false,
-     "met": false,
+     "measured": true,
+     "met": true,
      "near": false,
-     "value": null,
-     "limit": 0.0,
-     "miss": null,
-     "half_width": null,
+     "value": 1.0,
+     "limit": 0.8354838709677419,
+     "miss": 0.0,
+     "half_width": 0.029172036050686245,
      "reference": {
-      "k": 0,
-      "n": 0,
-      "value": null,
-      "low": null,
-      "high": null
+      "k": 58,
+      "n": 62,
+      "value": 0.9354838709677419,
+      "low": 0.8455248427224711,
+      "high": 0.9746270944795592
      }
     },
     "k3_e1b_all": {
-     "measured": false,
-     "met": false,
+     "measured": true,
+     "met": true,
      "near": false,
-     "value": null,
-     "limit": 0.0,
-     "miss": null,
-     "half_width": null,
+     "value": 1.0,
+     "limit": 0.8523809523809524,
+     "miss": 0.0,
+     "half_width": 0.017647038464554954,
      "reference": {
-      "k": 0,
-      "n": 0,
-      "value": null,
-      "low": null,
-      "high": null
+      "k": 100,
+      "n": 105,
+      "value": 0.9523809523809523,
+      "low": 0.893338334167072,
+      "high": 0.9794908343256379
      }
     },
     "k4_p95_ms": {
-     "measured": false,
-     "met": false,
+     "measured": true,
+     "met": true,
      "near": false,
-     "value": null,
+     "value": 480.4235411211848,
      "limit": 3000,
      "miss": null,
      "half_width": null,
      "reference": null
     },
     "k4_cost": {
-     "measured": false,
-     "met": false,
+     "measured": true,
+     "met": true,
      "near": false,
-     "value": null,
+     "value": 0.056239135135135135,
      "limit": 1.0,
      "miss": null,
      "half_width": null,
@@ -8796,17 +8796,17 @@
      "reference": null
     },
     "k5b_changes": {
-     "measured": false,
-     "met": false,
+     "measured": true,
+     "met": true,
      "near": false,
-     "value": null,
+     "value": 2,
      "limit": 2,
      "miss": null,
      "half_width": null,
      "reference": null
     }
    },
-   "status": "no-go"
+   "status": "defer"
   }
  ],
  "screen": [
@@ -8843,7 +8843,7 @@
    ]
   }
  ],
- "verdict": "no-go",
+ "verdict": "defer",
  "horizon": {
   "recall_ab": {
    "k": 104,
@@ -8884,14 +8884,14 @@
     "share": 1.0
    },
    "e1b": {
-    "flagged": 0,
-    "n": 0,
-    "share": null
+    "flagged": 105,
+    "n": 105,
+    "share": 1.0
    },
    "e2b": {
-    "flagged": 0,
-    "n": 0,
-    "share": null
+    "flagged": 105,
+    "n": 105,
+    "share": 1.0
    }
   }
  },
@@ -8926,28 +8926,28 @@
   {
    "engine": "or-clef",
    "and": {
-    "median": null,
-    "p95": null,
+    "median": 392.77604103274643,
+    "p95": 1406.5229580905288,
     "n": 223,
-    "answered": 0,
-    "per_30s": null,
-    "measured": false
+    "answered": 223,
+    "per_30s": 21,
+    "measured": true
    },
    "or_seq": {
-    "median": null,
-    "p95": null,
+    "median": 444.5092080179602,
+    "p95": 1574.5794580243528,
     "n": 223,
-    "answered": 0,
-    "per_30s": null,
-    "measured": false
+    "answered": 223,
+    "per_30s": 19,
+    "measured": true
    },
    "or_par": {
-    "median": null,
-    "p95": null,
+    "median": 426.0,
+    "p95": 1558.0,
     "n": 223,
-    "answered": 0,
-    "per_30s": null,
-    "measured": false
+    "answered": 223,
+    "per_30s": 19,
+    "measured": true
    }
   },
   {
@@ -8980,72 +8980,170 @@
   {
    "engine": "or-d1-latest",
    "and": {
-    "median": null,
-    "p95": null,
+    "median": 326.57366706058383,
+    "p95": 434.2782499361783,
     "n": 223,
-    "answered": 0,
-    "per_30s": null,
-    "measured": false
+    "answered": 221,
+    "per_30s": 69,
+    "measured": true
    },
    "or_seq": {
-    "median": null,
-    "p95": null,
+    "median": 338.8793749548495,
+    "p95": 504.968999825418,
     "n": 223,
-    "answered": 0,
-    "per_30s": null,
-    "measured": false
+    "answered": 221,
+    "per_30s": 59,
+    "measured": true
    },
    "or_par": {
-    "median": null,
-    "p95": null,
+    "median": 320.0,
+    "p95": 478.0,
     "n": 223,
-    "answered": 0,
-    "per_30s": null,
-    "measured": false
+    "answered": 221,
+    "per_30s": 62,
+    "measured": true
    }
   },
   {
    "engine": "or-jev-1.14",
    "and": {
-    "median": null,
-    "p95": null,
+    "median": 310.67183404788375,
+    "p95": 457.74954189918935,
     "n": 223,
-    "answered": 0,
-    "per_30s": null,
-    "measured": false
+    "answered": 222,
+    "per_30s": 65,
+    "measured": true
    },
    "or_seq": {
-    "median": null,
-    "p95": null,
+    "median": 324.6843330003321,
+    "p95": 480.4235411211848,
     "n": 223,
-    "answered": 0,
-    "per_30s": null,
-    "measured": false
+    "answered": 222,
+    "per_30s": 62,
+    "measured": true
    },
    "or_par": {
-    "median": null,
-    "p95": null,
+    "median": 307.0,
+    "p95": 452.0,
     "n": 223,
-    "answered": 0,
-    "per_30s": null,
-    "measured": false
+    "answered": 222,
+    "per_30s": 66,
+    "measured": true
    }
   }
  ],
- "r06_datasets": [],
+ "r06_datasets": [
+  {
+   "dataset": "wi18-a-en",
+   "same_items": true
+  },
+  {
+   "dataset": "wi18-a-ru",
+   "same_items": true
+  },
+  {
+   "dataset": "wi18-b-en",
+   "same_items": true
+  },
+  {
+   "dataset": "wi18-b-ru",
+   "same_items": true
+  }
+ ],
  "composite_records": {
   "records": {
    "wi18-spike": 32,
-   "wi18-composite": 0
+   "wi18-composite": 20
   },
   "skipped": {
    "wi18-spike": 0,
    "wi18-composite": 0
   },
-  "first_record_epoch": null,
-  "last_record_epoch": null,
-  "spend_usd": 0.0,
+  "first_record_epoch": 1796749580.0,
+  "last_record_epoch": 1796755735.0,
+  "spend_usd": 0.117020174,
   "spend_skipped": 0
  },
- "datasets": []
+ "datasets": [
+  {
+   "name": "wi18-a-en",
+   "source": "a",
+   "part": "en",
+   "windows": 20,
+   "sha256": "e1d5dc00765d5798abbc5b7af74fee1634126c8bc34db20496fecd3c49ba438b",
+   "consistent": true,
+   "complete": true,
+   "records": 3
+  },
+  {
+   "name": "wi18-a-ru",
+   "source": "a",
+   "part": "ru",
+   "windows": 60,
+   "sha256": "0c8e106aa244202356e05a45dc83ab08ef8353f05eee5f14f35bc02f068baf68",
+   "consistent": true,
+   "complete": true,
+   "records": 3
+  },
+  {
+   "name": "wi18-b-en",
+   "source": "b",
+   "part": "en",
+   "windows": 100,
+   "sha256": "90220ccb43f0e2cb35f5e3c9c75fb58b009dfad18d80b9eea09a9cb46115f0b7",
+   "consistent": true,
+   "complete": true,
+   "records": 3
+  },
+  {
+   "name": "wi18-b-ru",
+   "source": "b",
+   "part": "ru",
+   "windows": 43,
+   "sha256": "f381312640ca81f945408d819ac09c8517a56ec19d5e7cb117e11c5eafb4c942",
+   "consistent": true,
+   "complete": true,
+   "records": 3
+  },
+  {
+   "name": "wi18-e1b-en",
+   "source": "e1b",
+   "part": "en",
+   "windows": 62,
+   "sha256": "a28b833dfb91f95ccb0fba90c0d02b2ae2a05ab753908b0bf5c5a67cf3b39399",
+   "consistent": true,
+   "complete": true,
+   "records": 2
+  },
+  {
+   "name": "wi18-e1b-ru",
+   "source": "e1b",
+   "part": "ru",
+   "windows": 43,
+   "sha256": "05445fa2856bd78bbd50549f5cfe287b061243f8d13b111a6dfb447f9e76c106",
+   "consistent": true,
+   "complete": true,
+   "records": 2
+  },
+  {
+   "name": "wi18-e2b-en",
+   "source": "e2b",
+   "part": "en",
+   "windows": 54,
+   "sha256": "6bc85eb20caa9e52f706ec56b888d333d8eb4d4aac281ed0694b16d2bd789204",
+   "consistent": true,
+   "complete": true,
+   "records": 2
+  },
+  {
+   "name": "wi18-e2b-ru",
+   "source": "e2b",
+   "part": "ru",
+   "windows": 51,
+   "sha256": "426a3546668226b7029069f995dddc9a34ca63f3b714838b84dcd2e5832dd407",
+   "consistent": true,
+   "complete": true,
+   "records": 2
+  }
+ ]
 }
