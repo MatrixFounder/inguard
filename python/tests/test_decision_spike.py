@@ -3653,3 +3653,16 @@ def test_cr2_minor6_bad_label_lines_of_a_dropped_dataset_count_only_where_read(a
     parts = an.read_partitions([tmp_path / "runs"], work, stats)
     assert (parts[SP]["skipped"], parts[CP]["skipped"], stats["skipped"]) == (2, 0, 2)
     assert parts[CP]["labels"] == {} and set(parts[SP]["labels"]) == {"wi18-c-test", "wi18-e1-ru"}
+
+
+def test_cr2_minor8_two_bad_entries_cost_two_and_keep_the_rest(an, tmp_path):
+    """Pin: each unreadable top-level entry counts one, whatever its place in the listing."""
+    runs = tmp_path / "runs"
+    _write_record(runs, _clef_record("wi18-a-ru", "K1", 0.5, tags=[SP]))
+    for name in ("aaa", "zzz"):
+        os.symlink(name, runs / name)  # self-loops: `is_dir()` raises ELOOP
+    files, unlisted = an._record_files(runs)
+    assert [p.name for p in files] == ["K1.json"] and unlisted == 2
+    stats = {}
+    parts = an.read_partitions([runs], tmp_path / "work", stats)
+    assert parts[SP]["skipped"] == parts[CP]["skipped"] == 2 and stats["skipped"] == 4
