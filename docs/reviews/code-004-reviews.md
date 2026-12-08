@@ -2178,3 +2178,43 @@ goes through the spike-port lock of PLAN rule 4.
     lines with the literal work-directory path (on request, in place of `${SPIKE_WORK_DIR:?}`)
     and confirmed ("удалил"). The (d) run records and the (d) score file stay.
 - **Close**: regression of `2c843e6` with ports 8790, 8792 and 8093 free and no run active: TS 701 tests, 700 passed, 1 skipped; pytest 1291 passed, 5 skipped (no lock) and 656 passed (spike file, under the lock); parity 1658 vectors compared, 0 diffs. 004-17 `done`.
+
+## 004-18 — Document sweep, AC-10.3 check, PR description (main checkout)
+
+- **Work** (documentation task, no code change, so no code review; D was a developer subagent,
+  X the orchestrator):
+  - D-1: `eval/.AGENTS.md` checked against `eval/decision-spike/`; fixed the entries of
+    `_spike.py` (`default_work_dir`, `is_loopback_http_url`), `export.py horizon-files` (its
+    `file=<name> sha256=<digest>` print), `horizon.py` (the per-dataset `dataset=<name>` line, not
+    under (d)), `analyze.py` (the `wi18-spike` read is the TASK 003 mode; the composite mode also
+    reads `wi18-composite`), `run.py` (no `wi18-spike` statement), and the work-directory line
+    (who writes `timing/`, `registry.composite.yaml`, `composite-data/`). X corrected the
+    work-directory wording. `python/tests/.AGENTS.md` gained an index of the TASK 004 tests by
+    task.
+  - TC-E2E-02: `grep -n "1.0" eval/.AGENTS.md` shows the policy version `1.1.0` and the K4 bar
+    `k4_cost` (<= 1.0), no budget line of `run.py`; `grep -n "wi18-spike"` shows the TASK 003
+    mode and partition, the schema `wi18-spike/1` and the default work-directory name only.
+  - D-2: each TASK 004 statement of system-architecture §3.3, security §7.2 and AD-15 has a code
+    line, except the R-06 process statements (`DATA_DIR` with the four (a) and (b) datasets only,
+    `registry.composite.yaml` at mode `0600`, `--no-compat`), which rest on the operator commands
+    of Tasks 004-12 and 004-15. Finding: the security §7.2 bullet on the `run.py` spend sum did
+    not match the code. `technology-stack.md` §6.5: no new tool. TC-E2E-03: AD-15 holds the second
+    suffix, the cross-fitting rule, the cap 0.60 USD with tag `wi18-composite`, and the R-06
+    process in "Two playground processes".
+  - Routing (PLAN rules 15 and 16), by the architect: AD-18 modes bullet (`--folds` and
+    `--composite` land with Task 004-02); rule 5 (`composite_records` reads every
+    `wi18-composite` record); rule 9 (two snapshot names leave K5 unmet; the weights digest covers
+    every file of the snapshot directory); security §7.2 (`run.py` sums over every `--runs-dir`,
+    reads `tags` and `cost_usd` only, prints numbers only). X checked rules 5 and 9 and the
+    `run.py` bullet against `analyze.py` and `run.py`, and narrowed "reads no other field" to the
+    two fields.
+  - D-3, TC-E2E-01 (AC-10.3): `git diff --exit-code 2124479 HEAD -- package.json
+    package-lock.json pyproject.toml CHANGELOG.md ts python/inguard` printed nothing, exit 0.
+  - D-4: the PR description holds the outcome with D-17, the plan-level additions with their
+    routing, the code-review rulings, a per-task mutant summary (719 rows over 13 code tasks) and
+    the CI run ids. The full mutant tables, with the failing test ids as recorded here, exceed the
+    65,536-character limit of a GitHub description, so they go into two comments of the pull
+    request, which the description names.
+  - D-5: commit `b783733`; the key search of the staged diff printed nothing.
+- **Close**: regression of `b783733` with ports 8790, 8792 and 8093 free and no run active: TS 701 tests, 700 passed, 1 skipped; pytest 1291 passed, 5 skipped (no lock) and 656 passed (spike file, under the lock); parity 1658 vectors compared, 0 diffs. 004-18 `done`. RTM rows R-01 to R-08 checked; R-09 and R-10 wait for
+  the Release Gate.

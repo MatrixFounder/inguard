@@ -108,13 +108,13 @@ None: no code changes.
 
 ## Acceptance Criteria
 
-- [ ] AC-10.1: `eval/.AGENTS.md`, system-architecture §3.3 and security §7.2 describe the new
+- [x] AC-10.1: `eval/.AGENTS.md`, system-architecture §3.3 and security §7.2 describe the new
   datasets, the composite computation and the local latency run.
-- [ ] AC-10.2: AD-15 and the AD-16 status line hold the TASK 004 statements.
-- [ ] AC-10.3: no version change, no CHANGELOG entry, no change to `ts/` or `python/inguard/`.
-- [ ] The PR description lists the plan-level additions and the mutant evidence.
-- [ ] The RTM rows R-01 to R-08 of the PLAN are checked.
-- [ ] Full regression passes.
+- [x] AC-10.2: AD-15 and the AD-16 status line hold the TASK 004 statements.
+- [x] AC-10.3: no version change, no CHANGELOG entry, no change to `ts/` or `python/inguard/`.
+- [x] The PR description lists the plan-level additions and the mutant evidence.
+- [x] The RTM rows R-01 to R-08 of the PLAN are checked.
+- [x] Full regression passes.
 
 ## Hand-back Evidence
 

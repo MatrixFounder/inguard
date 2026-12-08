@@ -354,20 +354,20 @@
 One item maps one RTM requirement of [TASK.md](TASK.md) §1 to its tasks. Task 004-18 checks
 R-01 to R-08; X checks R-09 and R-10 with the Release Gate.
 
-- [ ] [R-01] Go criterion and analysis registered before the first run — Tasks `004-01`,
+- [x] [R-01] Go criterion and analysis registered before the first run — Tasks `004-01`,
   `004-08`, `004-11a`, `004-11b`, `004-13`, `004-16`
-- [ ] [R-02] Reproducible composite computation with tests — Tasks `004-01`, `004-02`, `004-06`,
+- [x] [R-02] Reproducible composite computation with tests — Tasks `004-01`, `004-02`, `004-06`,
   `004-07a`, `004-07b`, `004-11a`, `004-11b`, `004-13`
-- [ ] [R-03] AND mode with held-out stage-2 thresholds — Tasks `004-07a`, `004-07b`, `004-11b`,
+- [x] [R-03] AND mode with held-out stage-2 thresholds — Tasks `004-07a`, `004-07b`, `004-11b`,
   `004-13`, `004-16`
-- [ ] [R-04] OR mode with fitted stage thresholds — Tasks `004-07a`, `004-07b`, `004-11b`,
+- [x] [R-04] OR mode with fitted stage thresholds — Tasks `004-07a`, `004-07b`, `004-11b`,
   `004-13`, `004-16`
-- [ ] [R-05] Second suffix phrasing per language — Tasks `004-01`, `004-03`, `004-05`, `004-14`,
+- [x] [R-05] Second suffix phrasing per language — Tasks `004-01`, `004-03`, `004-05`, `004-14`,
   `004-16`
-- [ ] [R-06] Latency and cost per window on the local host — Tasks `004-03`, `004-09`, `004-10`,
+- [x] [R-06] Latency and cost per window on the local host — Tasks `004-03`, `004-09`, `004-10`,
   `004-12`, `004-15`, `004-16`
-- [ ] [R-07] Dated snapshot of each engine — Tasks `004-08`, `004-10`, `004-15`, `004-16`
-- [ ] [R-08] Report, recommendation, licence of a go — Tasks `004-13`, `004-16`, `004-17`
+- [x] [R-07] Dated snapshot of each engine — Tasks `004-08`, `004-10`, `004-15`, `004-16`
+- [x] [R-08] Report, recommendation, licence of a go — Tasks `004-13`, `004-16`, `004-17`
 - [ ] [R-09] Privacy, spend and process constraints — Tasks `004-03`, `004-04`, `004-06`,
   `004-09`, `004-12`, `004-14`, `004-15`, `004-16`, `004-18`, Release Gate
 - [ ] [R-10] Documents, version, ledger closure — Tasks `004-17`, `004-18`, Release Gate
@@ -504,7 +504,7 @@ R-01 to R-08; X checks R-09 and R-10 with the Release Gate.
   - Description File: [004-17](tasks/task-004-17-decision-composite.md)
   - Priority: Critical
   - Dependencies: Task 004-16
-- [ ] [R-09] [R-10] **Task 004-18** — Document sweep, AC-10.3 check, PR description, RTM rows
+- [x] [R-09] [R-10] **Task 004-18** — Document sweep, AC-10.3 check, PR description, RTM rows
   R-01 to R-08 checked (`[DOCUMENTATION]`)
   - Use Cases: UC-1
   - Description File: [004-18](tasks/task-004-18-docs-close-out.md)
@@ -576,7 +576,7 @@ release: the version stays `0.3.0` (OQ-9).
     {"id": "004-17", "title": "Operator decision", "stage": "Stage 5 Close-out",
      "est": 2, "deps": ["004-16"], "status": "done"},
     {"id": "004-18", "title": "Documents, PR text", "stage": "Stage 5 Close-out",
-     "est": 3, "deps": ["004-17"], "status": "not-started"}
+     "est": 3, "deps": ["004-17"], "status": "done"}
   ]
 }
 ```
@@ -618,16 +618,14 @@ gantt
     004-16 Second run, report:done, crit, t004x16, 37, 4ms
   section Stage 5 Close-out
     004-17 Operator decision:done, crit, t004x17, 41, 2ms
-    004-18 Documents, PR text:crit, t004x18, 43, 3ms
+    004-18 Documents, PR text:done, crit, t004x18, 43, 3ms
 ```
 
-Legend: green fill — done · white fill — not started · red border — critical path.
+Legend: green fill — done · red border — critical path.
 
-Ready to start — every dependency done:
+Ready to start: none.
 
-- **004-18** Documents, PR text — 3 h, critical path
-
-Critical path — 46 h by estimates, 13 of 14 tasks done, 3 h remaining: 004-01 → 004-02 → 004-07a → 004-07b → 004-08 → 004-10 → 004-11b → 004-12 → 004-13 → 004-14 → 004-15 → 004-16 → 004-17 → 004-18.
+Critical path — 46 h by estimates, 14 of 14 tasks done, 0 h remaining: 004-01 → 004-02 → 004-07a → 004-07b → 004-08 → 004-10 → 004-11b → 004-12 → 004-13 → 004-14 → 004-15 → 004-16 → 004-17 → 004-18.
 
 <!-- generated:plan-gantt-end -->
 
