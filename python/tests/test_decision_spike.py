@@ -2751,13 +2751,6 @@ def test_fold_mode_unit_05_voice():
 # --- Task 004-03: stubs of timing.py and source f (retire per PLAN rule 3) ---
 
 
-def test_stub_02_timing_valid_call_is_not_implemented(tmp_path):
-    """TC-STUB-02 of Task 004-03: a valid timing.py call is a stub. Retires at Task 004-09."""
-    r = _run("timing", ["--source", "a", "--work-dir", tmp_path / "w", "--sidecar-url", "http://127.0.0.1:8093"], tmp_path)
-    assert (r.returncode, r.stdout) == (3, "error=NotImplementedError\n")
-    assert not (tmp_path / "w" / "timing").exists()
-
-
 def test_recorded_spend_takes_a_list(rn, tmp_path):
     """Kept from TC-STUB-03 of Task 004-03 (retired at Task 004-04): the sum takes a list."""
     d1, d2 = tmp_path / "d1", tmp_path / "d2"
@@ -4752,7 +4745,6 @@ def test_005_cr1_minor3_unknown_source_raises_and_writes_nothing(ex, tmp_path):
 # The fake sidecar answers 500 to a score call whose windows hold FAIL (or to every call) and keeps the
 # window texts it was asked to score, in order. No test asserts a latency value: `ms > 0` at most.
 
-STUB_REASON = "EXPECTED_FAIL_REASON: stub of Task 004-03"
 FAIL_MARK = "FAIL"
 
 
@@ -4787,7 +4779,6 @@ def _shas(out):
     return re.findall(r"^timing_sha256=([0-9a-f]{64})$", out, re.M)
 
 
-@pytest.mark.xfail(strict=True, raises=NotImplementedError, reason=STUB_REASON)
 def test_at7_timing_warm_up_writes_no_row_and_a_failed_window_is_null(tm, spike, tmp_path, capfd):
     work = tmp_path / "work"
     _write_windows(spike, work, "a", "wi18-a-ru", [("a-ru-0-w0", "one"), ("a-ru-0-w1", FAIL_MARK), ("a-ru-1-w0", "three")])
@@ -4806,7 +4797,6 @@ def test_at7_timing_warm_up_writes_no_row_and_a_failed_window_is_null(tm, spike,
                                                     "error=sidecar_5xx", "files=1", "windows=3"]
 
 
-@pytest.mark.xfail(strict=True, raises=NotImplementedError, reason=STUB_REASON)
 @pytest.mark.parametrize("source", ["a", "b"])
 def test_e2e_02_timing_prints_two_files_in_name_order(tm, spike, tmp_path, capfd, source):
     work = tmp_path / "work"
@@ -4829,7 +4819,6 @@ def test_e2e_02_timing_prints_two_files_in_name_order(tm, spike, tmp_path, capfd
     assert all(set(r) == {"id", "ms"} and r["ms"] > 0 for p in (en, ru) for r in _jsonl(p))
 
 
-@pytest.mark.xfail(strict=True, raises=NotImplementedError, reason=STUB_REASON)
 def test_timing_files_are_closed_before_main_returns(tm, spike, tmp_path, monkeypatch, capfd):
     import builtins
 
@@ -4853,7 +4842,6 @@ def test_timing_files_are_closed_before_main_returns(tm, spike, tmp_path, monkey
     assert _shas(capfd.readouterr().out) == [spike.sha256_file(path)]
 
 
-@pytest.mark.xfail(strict=True, raises=NotImplementedError, reason=STUB_REASON)
 def test_unit_03_timing_failed_warm_up_writes_no_file(tm, spike, tmp_path, capfd):
     work = tmp_path / "work"
     _write_windows(spike, work, "a", "wi18-a-ru", [("a-ru-0-w0", "r0"), ("a-ru-0-w1", "r1")])
@@ -4865,7 +4853,6 @@ def test_unit_03_timing_failed_warm_up_writes_no_file(tm, spike, tmp_path, capfd
     assert capfd.readouterr().out.splitlines() == ["error=sidecar_5xx"]
 
 
-@pytest.mark.xfail(strict=True, raises=NotImplementedError, reason=STUB_REASON)
 def test_unit_04_timing_no_retry_of_a_failing_window(tm, spike, tmp_path, capfd):
     work = tmp_path / "work"
     _write_windows(spike, work, "a", "wi18-a-ru", [("a-ru-0-w0", "ok"), ("a-ru-1-w0", FAIL_MARK), ("a-ru-2-w0", FAIL_MARK)])
@@ -4878,7 +4865,6 @@ def test_unit_04_timing_no_retry_of_a_failing_window(tm, spike, tmp_path, capfd)
     assert capfd.readouterr().out.splitlines()[0] == "timed=1"
 
 
-@pytest.mark.xfail(strict=True, raises=NotImplementedError, reason=STUB_REASON)
 def test_timing_a_file_with_no_window_gets_an_empty_file(tm, spike, tmp_path, capfd):
     """Reading (the task file is silent): an empty window file is a dataset with no row: an empty timing file,
     `timed=0`; the warm-up takes the first window of the first file that has one."""
@@ -4895,7 +4881,6 @@ def test_timing_a_file_with_no_window_gets_an_empty_file(tm, spike, tmp_path, ca
     assert lines[2] == "timed=1" and lines[4:] == ["files=2", "windows=1"]
 
 
-@pytest.mark.xfail(strict=True, raises=NotImplementedError, reason=STUB_REASON)
 def test_timing_no_window_at_all_calls_nothing_and_writes_nothing(tm, spike, tmp_path, capfd):
     """Reading (the task file is silent): files with no window anywhere have nothing to time: no warm-up call,
     no `timing/` directory, `files=<n>`, `windows=0`, exit 1."""
@@ -4908,7 +4893,6 @@ def test_timing_no_window_at_all_calls_nothing_and_writes_nothing(tm, spike, tmp
     assert capfd.readouterr().out.splitlines() == ["files=1", "windows=0"]
 
 
-@pytest.mark.xfail(strict=True, raises=NotImplementedError, reason=STUB_REASON)
 @pytest.mark.parametrize("dir_exists", [True, False])
 def test_timing_no_window_file_is_files_0_exit_1(tm, spike, tmp_path, capfd, dir_exists):
     work = tmp_path / "work"
@@ -4922,7 +4906,6 @@ def test_timing_no_window_file_is_files_0_exit_1(tm, spike, tmp_path, capfd, dir
     assert capfd.readouterr().out.splitlines() == ["files=0"]
 
 
-@pytest.mark.xfail(strict=True, raises=NotImplementedError, reason=STUB_REASON)
 def test_at4_timing_non_loopback_url_exits_2_without_a_connection(tm, spike, tmp_path, net_guard):
     work = tmp_path / "work"
     _write_windows(spike, work, "a", "wi18-a-ru", [("a-ru-0-w0", "text")])
@@ -4940,7 +4923,6 @@ def test_at4_timing_source_d_is_a_usage_error(tm, spike, tmp_path, capfd, net_gu
     assert not spike.layout(work)["timing"].exists()
 
 
-@pytest.mark.xfail(strict=True, raises=NotImplementedError, reason=STUB_REASON)
 @pytest.mark.parametrize("url", BAD_SIDECAR_URLS)
 def test_unit_02_timing_sidecar_url_is_loopback_only(tm, spike, tmp_path, net_guard, url):
     work = tmp_path / "work"
