@@ -154,13 +154,13 @@ None: no code changes.
 
 ## Acceptance Criteria
 
-- [ ] AC-2.1: the anchors match, or the task stopped by UC-1 A5 with the values listed.
-- [ ] AC-1.8: the screen of each engine is in the JSON and in the report draft.
-- [ ] AC-8.1: the report and its JSON exist under `docs/research/`; since the planning commit,
+- [x] AC-2.1: the anchors match, or the task stopped by UC-1 A5 with the values listed.
+- [x] AC-1.8: the screen of each engine is in the JSON and in the report draft.
+- [x] AC-8.1: the report and its JSON exist under `docs/research/`; since the planning commit,
   the TASK 003 report gained one link line and lost none (step 7).
-- [ ] The draft commit precedes every R-05 record (`first_record_epoch` is `null`).
-- [ ] AC-9.7: the key and home-path greps print nothing.
-- [ ] AC-9.4: the regression of step 8 passed with the ports free.
+- [x] The draft commit precedes every R-05 record (`first_record_epoch` is `null`).
+- [x] AC-9.7: the key and home-path greps print nothing.
+- [x] AC-9.4: the regression of step 8 passed with the ports free.
 
 ## Hand-back Evidence
 

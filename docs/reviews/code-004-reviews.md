@@ -2035,3 +2035,28 @@ goes through the spike-port lock of PLAN rule 4.
   the push passes (step 10).
 - **AC-9.6**: after the operator's authorization the branch was pushed and draft pull request #5
   opened; CI run 48091170115 of `edd64d3` passed, 17 jobs, all `success`. 004-13 `in-progress`.
+
+## 004-13 — first composite run on stored scores: anchors and screen (main checkout)
+
+- **Run** (the orchestrator as X; research task, no code change, so no code review; `HEAD`
+  `ccf8018`):
+  - Preconditions: 004-12 `done` and CI run 48091170115 passed; the playground at `4f88868` with
+    a clean `status --porcelain --untracked-files=no`; ports 8790, 8792 and 8093 free;
+    `$COMPOSITE_DATA_DIR/runs` created.
+  - Composite run (step 4): `records=32`, `skipped=0`, `files=22`, `windows=223`, `items=210`,
+    `calls=5887`, `variants=10`, `exit=0`.
+  - Anchors (AC-2.1, TC-E2E-01): all 17 entries have `computed` equal to `expected`: the six
+    thresholds of report section 8.3, the two AND rows of section 8.7 (`or-jev-1.14`, `or-clef`)
+    and the five call counts of section 8.1.
+  - Screen (AC-1.8, TC-E2E-02): `variant_count` 10, a result for each of the five engines.
+    `or-jev-1.14` passes in OR, `or-d1-latest` in AND and OR, `or-clef` in OR; `mlx-d1-2b` and
+    `or-clef-flash` fail. Arrays of step 6 in X's `env.sh`: `SCREENED_CONFIG=(or-jev-1.14
+    or-d1-latest)`, `SCREENED_CLEF=(or-clef)`, `SCREENED_LOCAL=no`.
+  - No record yet (TC-E2E-03): `first_record_epoch` `null`, `spend_usd` 0. Every variant is
+    `no-go` because K3 (e1b), K4 and K5b are not measured before R-05 and R-06.
+  - Draft commit `e78056a`: the JSON, the report draft (anchors, variant count, screen, AC-1.1
+    commit `87124c0`; later sections pending) and one link line in the TASK 003 report. Before
+    it, the key, home-path and (d)-id greps of Task 004-16 step 3 printed nothing.
+  - AC-8.1 check from the planning commit `5ed1917`: `1 0` for
+    `docs/research/wi-18-decision-model-spike.md`, and the added link line.
+- **Close**: full regression on `e78056a` with the ports free: TS 701 tests, 700 passed, 1 skipped; pytest 1291 passed, 5 skipped (no lock) and 656 passed (spike file, under the lock); parity 1658 vectors compared, 0 diffs. 004-13 `done`. 004-14 waits for the operator's sidecar (O-1).
