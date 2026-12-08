@@ -7288,3 +7288,66 @@ def test_b11_the_output_does_not_depend_on_file_or_directory_order(an, tmp_path,
         assert rc == 0
         assert (tmp_path / f"m{k}.json").read_bytes() == (tmp_path / "one.json").read_bytes()
         assert lines == first[1]
+
+
+# --- Task 004-11b, pins added after the mutant run ---------------------------------------------------------
+
+
+def test_b11_drift_is_judged_at_the_final_t_d_of_the_variant(an, b11_full, tmp_path, capfd, monkeypatch):
+    """K5b: window `a-ru-3-w0` scores 0.3 in the TASK 003 record and 0.25 in the R-06 record. The final t_D of
+    the AND variant is 0.2 (both sides flag: no change); that of the OR variant is 0.3 (a change); `t_h_and`
+    (0.5) would see none in either, and the t_D of the other mode the wrong count in one."""
+    world = _b11_clone(b11_full, tmp_path / "c")
+
+    def set_score(p):
+        def edit(rec):
+            for it in rec["items"]:
+                if it["id"] == "a-ru-3-w0":
+                    it["results"]["or-clef"]["answers"]["injection"]["probabilities"] = {"true": p, "false": 1 - p}
+        return edit
+
+    _b11_edit(world, lambda r: r["dataset"]["name"] == "wi18-a-ru" and r["tags"] == ["wi18-spike"], set_score(0.3))
+    _b11_edit(world, lambda r: r["dataset"]["name"] == "wi18-a-ru" and r["tags"] == ["wi18-composite"], set_score(0.25))
+    rc, _lines, doc = _b11_run(an, world, tmp_path, capfd, monkeypatch)
+    assert rc == 0
+    clef = {v["mode"]: v for v in doc["variants"] if v["engine"] == "or-clef"}
+    assert clef["and"]["fits"]["final"]["t_d"] == 0.2 and clef["or"]["fits"]["final"]["t_d"] == 0.3
+    for mode, changed in (("and", 0), ("or", 1)):
+        drift = clef[mode]["k5"]["drift"]
+        assert (drift["changed"], drift["answered_both"], drift["measured"]) == (changed, 223, True), mode
+        assert drift["max_abs_diff"] == pytest.approx(0.05) and clef[mode]["k5"]["changes"] == changed
+        assert clef[mode]["bars"]["k5b_changes"]["value"] == changed
+
+
+def test_b11_k4_reads_the_series_of_its_mode(an, tmp_path, capfd, monkeypatch):
+    """h 50 ms; d 100 ms on positives and third class, 1,000 ms on negatives. AND: negatives are not flagged
+    by Horizon, so 105 x 50 and 118 x 150 (p95 150); OR in sequence: 118 x 150 and 105 x 1,050 (p95 1,050); OR in
+    parallel: max(h, d), 118 x 100 and 105 x 1,000 (p95 1,000)."""
+    neg = {f"{i}-w0" for n in _B11_FULL for i, lab in _b11_sets(_B11_FULL)[n] if lab == "neg"}
+    world = _b11_world(tmp_path / "w", counts=_B11_FULL, r06=True, timing=True,
+                       lat=lambda eid, wid: 1000.0 if wid in neg else 100.0)
+    calls = _b11_spy(an, monkeypatch, "bars")
+    rc, _lines, doc = _b11_run(an, world, tmp_path, capfd, monkeypatch)
+    assert rc == 0
+    lat = next(x for x in doc["latency"] if x["engine"] == "or-clef")
+    assert (lat["and"]["p95"], lat["or_seq"]["p95"], lat["or_par"]["p95"]) == (150.0, 1050.0, 1000.0)
+    inputs = _b11_inputs(calls)
+    assert inputs[("or-clef", "and")]["p95_ms"] == 150.0 and inputs[("or-clef", "or")]["p95_ms"] == 1050.0
+    clef = {v["mode"]: v for v in doc["variants"] if v["engine"] == "or-clef"}
+    assert clef["and"]["latency"] == lat["and"] and clef["or"]["latency"] == lat["or_seq"]
+
+
+def test_b11_a_value_that_is_shown_but_unmeasured_reaches_bars_as_none(an, tmp_path, capfd, monkeypatch):
+    """Carried (004-08): 40 windows, not 223: the summary shows a p95 of 150 ms, a cost and a change count, none
+    of them measured; `bars` gets None for each (a value of an unmeasured bar is no pass)."""
+    calls = _b11_spy(an, monkeypatch, "bars")
+    world = _b11_world(tmp_path / "w", r06=True, timing=True)
+    rc, _lines, doc = _b11_run(an, world, tmp_path, capfd, monkeypatch)
+    assert rc == 0
+    clef = {v["mode"]: v for v in doc["variants"] if v["engine"] == "or-clef"}
+    assert clef["or"]["latency"]["p95"] == 150.0 and clef["or"]["latency"]["measured"] is False
+    assert clef["or"]["share"]["cost_per_1000"] is not None and clef["or"]["share"]["measured"] is False
+    assert clef["or"]["k5"]["drift"]["measured"] is False and clef["or"]["k5"]["drift"]["changed"] == 0
+    for mode in ("and", "or"):
+        v = _b11_inputs(calls)[("or-clef", mode)]
+        assert v["p95_ms"] is None and v["cost_per_1000"] is None and v["changes"] is None
