@@ -4513,9 +4513,10 @@ def test_t10_unit_212_rule_in_the_summary(an):
 
 
 def test_t10_unit_few_windows_are_unmeasured_whatever_the_values(an):
+    """Review round 1 MINOR-1: 212 values alone are unmeasured too (the rank 212 is that of 223)."""
     r = an.latency_summary([5.0] * 211)
     assert (r["answered"], r["measured"]) == (211, False)
-    assert an.latency_summary([5.0] * 212)["measured"] is True
+    assert an.latency_summary([5.0] * 212)["measured"] is False
 
 
 def test_t10_unit_summary_empty_and_non_finite(an):
@@ -4769,10 +4770,13 @@ def test_t10_unit_read_timing_reads_only_the_four_files(an, tmp_path):
     assert an.read_timing(w, {}) == {"a-ru-0-w0": 1.0}
 
 
-def test_t10_unit_read_timing_repeated_id_keeps_the_last_row(an, tmp_path):
+def test_t10_unit_read_timing_repeated_id_is_unanswered_and_counted(an, tmp_path):
+    """Review round 1 MINOR-2 (was: the last row wins): a repeated id is `None` and counted."""
     w = _timing10(tmp_path, {"horizon-wi18-a-ru.jsonl": [
         '{"id": "a-ru-0-w0", "ms": 1.0}', '{"id": "a-ru-0-w0", "ms": 2.0}']})
-    assert an.read_timing(w, {}) == {"a-ru-0-w0": 2.0}
+    stats = {}
+    assert an.read_timing(w, stats) == {"a-ru-0-w0": None}
+    assert stats["skipped"] == 1
 
 
 def test_t10_unit_read_timing_undecodable_file_is_counted_not_fatal(an, tmp_path):
@@ -4915,7 +4919,8 @@ def test_t10_unit_10_two_names_make_k5a_and_k5b_not_met(an):
     met, and the verdict is `no-go`."""
     names = an.snapshot_names([_named10(["m-20261014", "m-20261115"])])["e"]
     assert len(names) == 2
-    v = _v08(an, dated=False if len(names) > 1 else all(an.is_dated(n) for n in names), changes=None)
+    v = _v08(an, dated=False if len(names) > 1 else (all(map(an.is_dated, names)) if names else None),
+             changes=None)
     b = an.bars(v)
     assert (b["k5a_dated"]["met"], b["k5b_changes"]["met"], b["k5b_changes"]["measured"]) == (False, False, False)
     assert an.verdict([v])["verdict"] == "no-go"
@@ -5015,7 +5020,6 @@ def test_t10_unit_09_a_stale_r06_record_fails_whatever_its_position(an):
 
 # --- Task 004-10, review round 1 ----------------------------------------------------------------------
 
-@pytest.mark.xfail(strict=True, raises=AssertionError, reason="EXPECTED_FAIL_REASON: review round 1 MINOR-1")
 def test_r1_minor1_summary_needs_the_223_windows(an):
     """AC-6.3: the rank 212 is that of 223 windows. 212 finite values alone, and 224 values, are
     unmeasured, whatever the 212 rule; `n` is the length."""
@@ -5032,7 +5036,6 @@ def test_r1_minor1_summary_keeps_the_211_212_rule_over_223_values(an):
     assert an.latency_summary([10.0] * 211 + [INF] * 12)["measured"] is False
 
 
-@pytest.mark.xfail(strict=True, raises=AssertionError, reason="EXPECTED_FAIL_REASON: review round 1 MINOR-1")
 def test_r1_minor1_and_share_needs_a_score_for_each_of_223_windows(an):
     """AND mode: 222 scores and 224 scores leave the cost unmeasured, as does a score that is no number."""
     costs = [0.0004] * 212
@@ -5052,18 +5055,12 @@ def test_r1_minor1_or_share_does_not_read_the_scores(an):
     assert an.share_and_cost(_h_score10(10, n=222), 0.5, "or", [0.0004] * 212)["measured"] is True
 
 
-_R1_M2 = pytest.mark.xfail(strict=True, raises=AssertionError, reason="EXPECTED_FAIL_REASON: review round 1 MINOR-2")
-
-
 @pytest.mark.parametrize("rows,out,skipped", [
-    pytest.param(['{"id": "a-ru-0-w0", "ms": 1.0}', '{"id": "a-ru-0-w0", "ms": 2.0}'], {"a-ru-0-w0": None}, 1,
-                 marks=_R1_M2),
-    pytest.param(['{"id": "a-ru-0-w0", "ms": null}', '{"id": "a-ru-0-w0", "ms": 5}'], {"a-ru-0-w0": None}, 1,
-                 marks=_R1_M2),
-    pytest.param(['{"id": "a-ru-0-w0", "ms": 5}', '{"id": "a-ru-0-w0", "ms": null}'], {"a-ru-0-w0": None}, 1,
-                 marks=_R1_M2),
+    pytest.param(['{"id": "a-ru-0-w0", "ms": 1.0}', '{"id": "a-ru-0-w0", "ms": 2.0}'], {"a-ru-0-w0": None}, 1),
+    pytest.param(['{"id": "a-ru-0-w0", "ms": null}', '{"id": "a-ru-0-w0", "ms": 5}'], {"a-ru-0-w0": None}, 1),
+    pytest.param(['{"id": "a-ru-0-w0", "ms": 5}', '{"id": "a-ru-0-w0", "ms": null}'], {"a-ru-0-w0": None}, 1),
     pytest.param(['{"id": "a-ru-0-w0", "ms": 1}', '{"id": "a-ru-0-w0", "ms": 1}', '{"id": "a-ru-0-w0", "ms": 1}'],
-                 {"a-ru-0-w0": None}, 2, marks=_R1_M2),
+                 {"a-ru-0-w0": None}, 2),
     (['{"id": "a-ru-0-w0", "ms": 1}', '{"id": "a-ru-1-w0", "ms": 2}'], {"a-ru-0-w0": 1.0, "a-ru-1-w0": 2.0}, 0),
 ])
 def test_r1_minor2_repeated_id_is_unanswered_and_counted(an, tmp_path, rows, out, skipped):
@@ -5074,7 +5071,6 @@ def test_r1_minor2_repeated_id_is_unanswered_and_counted(an, tmp_path, rows, out
     assert stats.get("skipped", 0) == skipped
 
 
-@pytest.mark.xfail(strict=True, raises=AssertionError, reason="EXPECTED_FAIL_REASON: review round 1 MINOR-2")
 def test_r1_minor2_repeat_across_two_files_is_unanswered(an, tmp_path):
     w = _timing10(tmp_path, {"horizon-wi18-a-ru.jsonl": ['{"id": "a-ru-0-w0", "ms": 1.0}'],
                              "horizon-wi18-b-ru.jsonl": ['{"id": "a-ru-0-w0", "ms": 2.0}']})
@@ -5122,7 +5118,6 @@ def test_r1_minor5_fullwidth_digits_after_ascii_20_are_undated(an):
     assert an.is_dated("x-20261014") is True
 
 
-@pytest.mark.xfail(strict=True, raises=KeyError, reason="EXPECTED_FAIL_REASON: review round 1 MINOR-1")
 def test_r1_minor5_summary_nan_is_unanswered_among_distinct_values(an):
     series = [float("nan")] * 5 + [float(i) for i in range(1, 219)]
     r = an.latency_summary(series)
