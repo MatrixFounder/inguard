@@ -4743,7 +4743,8 @@ def test_005_cr1_minor3_unknown_source_raises_and_writes_nothing(ex, tmp_path):
 # --- Task 004-09: timing.py (AT-4, AT-7, TC-E2E-02, TC-UNIT-02 to 04) ---------------------------------
 #
 # The fake sidecar answers 500 to a score call whose windows hold FAIL (or to every call) and keeps the
-# window texts it was asked to score, in order. No test asserts a latency value: `ms > 0` at most.
+# window texts it was asked to score, in order. No test asserts a latency value against a bar:
+# `ms > 0` at most; the round-1 section pins `ms` exactly (250.0, 500.0) with a stand-in clock.
 
 FAIL_MARK = "FAIL"
 
@@ -4941,9 +4942,15 @@ def test_r1_minor1_timing_reads_only_wi18_source_files(tm, spike, tmp_path, capf
     _write_windows(spike, work, "a", "aaa-notes", [("a-aaa-0-w0", "NOTES")])
     _write_windows(spike, work, "a", "wi18-a-ru", [("a-ru-0-w0", "r0")])
     _write_windows(spike, work, "b", "wi18-b-ru", [("b-ru-0-w0", "other source")])
+    # other names in windows/a/: another source, a longer source key, a suffix, a prefix
+    _write_windows(spike, work, "a", "wi18-b-ru", [("b-ru-0-w0", "STRAY-OTHER-SOURCE")])
+    _write_windows(spike, work, "a", "wi18-ab-ru", [("ab-ru-0-w0", "STRAY-LONGER-KEY")])
+    _write_windows(spike, work, "a", "old-a-ru", [("a-ru-0-w0", "STRAY-PREFIX")])
+    (spike.layout(work)["windows"] / "a" / "wi18-a-ru.jsonl.bak").write_text(
+        json.dumps({"id": "a-ru-0-w0", "text": "STRAY-SUFFIX"}) + "\n", encoding="utf-8")
     with _serve(_timing_handler(spike.HORIZON_MODEL_SHA256)) as fake:
         assert tm.main(_timing_argv(work, fake.url)) == 0
-        assert _score_texts(fake) == [["r0"], ["r0"]]  # the stray file gets no call, not even the warm-up
+        assert _score_texts(fake) == [["r0"], ["r0"]]  # the stray files get no call, not even the warm-up
     tdir = spike.layout(work)["timing"]
     assert sorted(p.name for p in tdir.iterdir()) == ["horizon-wi18-a-ru.jsonl"]
     sha = spike.sha256_file(tdir / "horizon-wi18-a-ru.jsonl")
