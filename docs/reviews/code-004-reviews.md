@@ -1439,3 +1439,97 @@ goes through the spike-port lock of PLAN rule 4.
 
   - Evidence: `rev-b-004-09/` in the session scratchpad (mutant records with diffs, failing ids
     and `net_guard` lists; probes).
+
+## 004-10 — latency series, share and cost, dated names, drift probe (chain A)
+
+- **Round 1** (worktree `../injection-guard-chain-a`; fingerprint `c8936cbc3668` at start and
+  end, match; `HEAD` `f659c63`; scope `git diff 022efbd f659c63`: `09a34ac` red, `943298e`
+  green, `3db7a7b` reference repair, `f659c63` one pin test; mutants in `git archive` copies):
+  REJECT, `has_critical_issues: false`. No BLOCKING, no MAJOR, 6 MINOR. The nine functions
+  implement AD-18 rules 7 to 9 as the task file states.
+  - Verified:
+    - Red first on an archive of `09a34ac`: the `test_t10_` selection 95 xfailed (strict,
+      `raises=NotImplementedError`), no XPASS; with `--runxfail` all 95 fail at the stubs; 47
+      functions, all marked; the red commit adds 583 test lines and removes none.
+    - Green: the test diff removes the 47 markers and the 9 `_COMPOSITE_STUBS` entries and
+      changes one expectation (`test_t10_unit_08_max_abs_diff_and_empty`, 0.15 → 0.25; |0.45 −
+      0.2| = 0.25; the message says so; `drift` untouched after `943298e`). TC-STUB-03 keeps 4
+      cases. No signature changed; `percentile` and `test_unit_06_percentile_nearest_rank`
+      unchanged.
+    - Suite at HEAD: part 1 1290 passed, 6 skipped; spike file 422 passed (96 Task 004-10
+      cases). References at HEAD 0 errors. Key search clean over the diff and each commit.
+    - Boundaries: rank ceil(0.95 × 223) = 212 (11 `inf` → p95 finite, 12 → `None`); an `inf`
+      median is null; AND adds `d` at `t_h_and` and above; the 212 rule at 211 and 212 for the
+      summary, the cost and the drift; AND share over 223, OR share 1; a score equal to `t_D`
+      counts on the flagged side on both sides; dated names; one sha mismatch leaves the other
+      datasets true; `drift({}, {})` unmeasured.
+    - `read_timing` opens only the four (a)/(b) files; a `horizon-wi18-d-*` file beside them is
+      not read. No new function prints.
+    - Interpretations 1 to 7 accepted: a missing Horizon score is `inf` in the AND series (rule
+      4 counts it unanswered; fails closed); values returned with `measured` false (004-11b maps
+      them to `None`); a `None` cost answered but out of the mean (TASK 003 `_d15_inputs`); the
+      four timing files only; a negative `ms` unanswered; the latest TASK 003 record per dataset
+      against every R-06 record; unanswered and unnamed results give no name. The repeated id
+      and the zero-name case are MINOR-2 and MINOR-3.
+  - Process (recorded; no rewrite under PLAN rule 6): `943298e` was committed with 3
+    `REFERENT_MOVED` errors, repaired in `3db7a7b` (`code-review-checklist` §7 asks for the
+    repair in the same commit); `f659c63` is a pin after green; the hand-back said 33 developer
+    mutants, `mut10.py` holds 32.
+  - MINOR-1: the 223-window set is neither enforced nor stated (AC-6.3, AD-18 rule 8 pairing).
+    `latency_summary` takes the rank over any length (212 values alone → p95 at rank 202,
+    `measured` true); `share_and_cost` counts every entry of `h_score` over a fixed 223 (300
+    flagged scores → share 1.345); a window without a Horizon score is `inf` in the AND series
+    but unflagged in the share. Fix: `latency_summary` returns `n` and is measured only when
+    `n == 223`; in AND mode `share_and_cost` is measured only when `h_score` holds a number for
+    exactly 223 windows; the docstrings and `eval/.AGENTS.md` state the caller's inputs
+    (`window_ids`/`h_score` the 223 windows of (a) + (b) from a source independent of both
+    timing sides; `d_ms` answered calls only; `costs` from the latest R-06 record per dataset
+    and engine; `r06_records` of (a) and (b) only).
+  - MINOR-2: `read_timing` keeps the last row of a repeated id silently (`null` then `5` → 5.0,
+    `skipped` 0). Count each repeated id in `skipped` and make the window unanswered.
+  - MINOR-3: the zero-name case is unstated. `snapshot_names` gives `[]` for an engine with
+    only unnamed answers; the test expression maps `[]` to `dated=True` (K5a met without a
+    name). State that no name means `dated=None` (K5a unmeasured), fix the test expression, add
+    a case.
+  - MINOR-4: `read_timing` builds `Path(work_dir) / "timing"` instead of
+    `_spike.layout(work_dir)["timing"]`, and inlines the body of `_ms`.
+  - MINOR-5: untested branches; X01 (`per_30s` guard `is not None`; p95 0 →
+    `ZeroDivisionError`), X13 (`horizon_shares` non-number filter), X15 (an engine in `engines`
+    with no result), X16 (an `ok` result without a probability names a snapshot), X18 (`\d` for
+    `[0-9]`; the full-width case is rejected by the ASCII `20`), X26 and X27 (NaN and bool
+    guards of `latency_summary`) survive.
+  - MINOR-6: `python/tests/.AGENTS.md`: "24 names of TC-UNIT-07" (23 names plus 4 non-string
+    cases); `_unit_212_rule_*` matches only the summary test.
+  - Carried to Task 004-11b by the orchestrator: the two-names caller rule (`dated=False`,
+    `changes=None`) and the zero-name rule (`dated=None`).
+  - Mutants (failing test ids; task mutants on the whole spike file, 422 cases; X and D
+    mutants on the 96 `test_t10_` cases; one lock call each; the prefix `test_t10_` is dropped):
+
+| Mutant | Failing tests |
+| --- | --- |
+| T1a (task) rank 211 | `at5_rank_212_with_11_and_12_unanswered`, `unit_212_rule_in_the_summary` |
+| T1b (task) rank 213 | the two of T1a, `unit_k4_hand_off_met_missed_unmeasured` |
+| T2 (task) AND always `h + d` | `unit_02_and_series_adds_d_only_at_or_above_t`, `unit_03_or_series_sum_and_max`, `unit_k4_reads_and_for_and_and_or_seq_for_or` |
+| T3a (task) unanswered as 0 ms | `at5_rank_212_…`, `at5_median_is_nearest_rank`, `unit_04_unanswered_is_inf_in_every_series_never_zero`, `unit_04_each_missing_call_is_inf_in_all_series[h_none\|h_absent\|d_absent\|d_nan\|d_bool\|h_negative]`, `unit_k4_hand_off_…` |
+| T3b `inf` as 0 ms in the summary | `at5_rank_212_…`, `at5_median_is_nearest_rank`, `unit_212_rule_in_the_summary`, `unit_summary_empty_and_non_finite`, `unit_infinite_median_is_null`, `unit_k4_hand_off_…` |
+| T4 (task) drift `>` on both sides | `unit_08_a_score_equal_to_t_d_counts_on_the_flagged_side`, 5 cases |
+| T5a (task) date validity not checked | `unit_07_dated_names[x-20261340\|x-20261032\|x-20260230\|x-20260229\|x-20260100\|x-20260001]` |
+| T5b month 1–12 and day 1–31 only | `unit_07_dated_names[x-20260230\|x-20260229]` |
+| T6a (task) `items_sha256` check removed | `unit_09_one_mismatch_leaves_the_others_true` (4 datasets), `unit_09_missing_or_invalid_sha_is_never_equal`, `unit_09_latest_task003_record_and_every_r06_record`, `unit_09_a_stale_r06_record_fails_whatever_its_position` |
+| T6b first TASK 003 record | `unit_09_latest_task003_record_and_every_r06_record` |
+| X03 / X20 / X21 / X22 | `unit_summary_empty_and_non_finite` / `unit_08_max_abs_diff_and_empty` / `unit_08_two_changes_over_212_answered_meet_k5b`, `unit_08_max_abs_diff_and_empty` / `unit_08_only_windows_answered_in_both_count` |
+| X04 missing `h` not `inf` | `unit_04_each_missing_call_is_inf_in_all_series[h_none\|h_absent\|h_negative]` |
+| X05 `_ms` 0 ms unanswered | `unit_k4_hand_off_…` |
+| X06 / X07 / X08 / X09 (`read_timing`) | `unit_read_timing_*` (see the evidence file) |
+| X10 / X11 / X12 (cost) | `unit_06_calls_without_a_cost_count_as_answered_but_not_in_the_mean` |
+| X14 / X17 / X19 | `unit_06_horizon_shares_per_source` / `unit_07_dated_names[x-20261014\n]` / `unit_07_dated_names[x-19991231]` |
+| X23 drift measured on `len(t003)` | `unit_08_211_answered_is_unmeasured_and_changed_stays_a_number`, `unit_08_212_rule_at_each_count`, `unit_08_only_windows_answered_in_both_count` |
+| X24 / X25 / X33 | `unit_04_missing_horizon_score_leaves_and_unanswered_only` / `unit_09_dataset_without_a_task003_record_is_false` / `unit_09_latest_…`, `unit_09_a_stale_…` |
+| X28 `1e9` for `inf` | `at5_rank_212_…`, `unit_04_unanswered_…`, `unit_04_each_missing_call_…` (6), `unit_k4_hand_off_…` |
+| X29 / X30 / X31 | `unit_06_cost_per_1000_and_share`, `unit_06_share_boundary_is_at_least_t_over_223`, `unit_06_cost_212_rule_at_211_and_212_answered_calls` / `unit_05_windows_per_30_s_run[30001.0-0]` / 7 `unit_read_timing_*` |
+| X32 names unsorted | `unit_10_snapshot_names_one_and_two_names`, `unit_10_names_across_records_and_engines` (hash-order dependent) |
+| D (developer, 32) | all killed; ids as in the developer's table, `r06_last_wins` by `unit_09_a_stale_…` |
+| X01, X13, X15, X16, X18, X26, X27 | none (MINOR-5) |
+| X02 summary `measured` without the p95 check | none; equivalent for n ≤ 223 |
+
+  - Evidence: `rev10a/` in the session scratchpad (`mut-result.json`, `mutrev.py`, probes).

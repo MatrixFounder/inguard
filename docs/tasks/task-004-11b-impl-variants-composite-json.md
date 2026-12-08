@@ -210,8 +210,8 @@ review round 1, MINOR-12).
 
 ### Carried from code reviews
 
-Routed to this task by the code reviews of Tasks 004-07b (round 2) and 004-08 (round 1)
-(`docs/reviews/code-004-reviews.md`):
+Routed to this task by the code reviews of Tasks 004-07b (round 2), 004-08 (round 1) and
+004-10 (round 1) (`docs/reviews/code-004-reviews.md`):
 
 - **`bars` input (Task 004-08 docstring).** Build the mapping per variant.
   - Map each `measured: false` of Task 004-10 to `None`: `latency_summary` p95,
@@ -227,3 +227,12 @@ Routed to this task by the code reviews of Tasks 004-07b (round 2) and 004-08 (r
   checks keys only.
 - **`insample_rates`** has no fold filter. Pass exactly the fold-table items, so that the
   AC-3.4 difference compares the same items.
+- **Snapshot names (Task 004-10).** Map `snapshot_names` per engine to the `bars` inputs:
+  - two or more names → `dated=False` and `changes=None` (K5a missed, K5b unmeasured, `no-go`);
+  - no name (only unnamed or unanswered results) → `dated=None` (K5a unmeasured, `no-go`);
+  - one name → `dated=is_dated(name)`.
+- **Latency and cost inputs (Task 004-10).** `window_ids` and `h_score` are the 223 windows of
+  (a) + (b) of the export, a source independent of both timing sides, never the ids found in
+  the timing rows or the R-06 records; `d_ms` holds
+  the times of answered calls only; `costs` come from the latest R-06 record per dataset and
+  engine; `check_r06_datasets` gets the R-06 records of (a) and (b) only.
