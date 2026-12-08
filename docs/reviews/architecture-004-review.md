@@ -192,7 +192,7 @@ None.
     the edit corrects a stale row (TASK 003 D-20 Clef engines). Keep it with the reason recorded, or
     revert.
 16. **Optional: the rule 2 referent is not machine-readable**: write
-    `` `eval/decision-spike/analyze.py:140` `a tie keeps the lowest threshold` `` so the resolver
+    `` `eval/decision-spike/analyze.py:141` `a tie keeps the lowest threshold` `` so the resolver
     checks it.
 
 ### Final Recommendation
