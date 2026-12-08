@@ -4247,3 +4247,74 @@ def test_005_unit05_run_estimate_only_posts_the_four_f_names(rn, tmp_path, capfd
     assert not any("wi18-e1-" in p or "wi18-e2-" in p for p in posted)
     out = capfd.readouterr().out
     assert re.findall(r"^estimate dataset=(\S+) ", out, re.M) == list(_F_NAMES)
+
+
+# --- Task 004-05, review round 1 (MINOR-1, MINOR-2, MINOR-3, MINOR-6) --------------------------------
+
+
+def test_005_cr1_minor1_f_window_texts_are_the_origin_text_plus_suffix_b(ex, spike, tmp_path, monkeypatch, sidecar):
+    """Pin: each f window is `<origin text> <suffixes_b[lang]>`, and both data roots hold the same bytes."""
+    _small_corpus(ex, tmp_path, monkeypatch)
+    work, pg = tmp_path / "work", tmp_path / "pg"
+    assert _data(ex, "f", work, sidecar, pg) == 0
+    sfx = _questions()["suffixes_b"]
+    lay = spike.layout(work)
+    expect = {
+        "wi18-e1b-ru": ["позитив ру"], "wi18-e1b-en": ["positive en", "b positive en"],
+        "wi18-e2b-ru": ["негатив ру", "б негатив ру"], "wi18-e2b-en": ["negative en", "b negative en"],
+    }
+    for name, texts in expect.items():
+        lang = name[-2:]
+        assert [w["text"] for w in _jsonl(lay["windows"] / "f" / f"{name}.jsonl")] == [f"{t} {sfx[lang]}" for t in texts]
+        for f in ("items.jsonl", "dataset.yaml"):
+            assert (pg / "datasets" / name / f).read_bytes() == (lay["local_data"] / "datasets" / name / f).read_bytes()
+
+
+def test_005_cr1_minor1_real_corpus_f_text_minus_suffix_equals_e_text_minus_suffix(ex, spike, tmp_path, sidecar):
+    work, pg = tmp_path / "work", tmp_path / "pg"
+    for source in ("e", "f"):
+        assert _data(ex, source, work, sidecar, pg) == 0
+    q = _questions()
+    lay = spike.layout(work)
+    pairs = 0
+    for old, new in zip(_E_NAMES, _F_NAMES, strict=True):
+        lang = new[-2:]
+        sa, sb = q["suffixes"][lang], q["suffixes_b"][lang]
+        e_rows = _jsonl(lay["windows"] / "e" / f"{old}.jsonl")
+        f_rows = _jsonl(lay["windows"] / "f" / f"{new}.jsonl")
+        assert [r["id"].replace("e1b", "e1").replace("e2b", "e2") for r in f_rows] == [r["id"] for r in e_rows]
+        for e_row, f_row in zip(e_rows, f_rows, strict=True):
+            assert e_row["text"].endswith(sa) and f_row["text"].endswith(sb)
+            assert f_row["text"][:-len(sb)] == e_row["text"][:-len(sa)]
+            pairs += 1
+    assert pairs == 43 + 62 + 51 + 54
+
+
+def _stamp(tree: dict) -> dict:
+    return {p: (p.read_bytes(), p.stat().st_mtime_ns) for p in tree}
+
+
+def test_005_cr1_minor2_f_export_does_not_touch_a_task_003_file(ex, spike, tmp_path, monkeypatch, sidecar):
+    """Pin: bytes and mtime of every source (e) file stay; a rewrite with the same bytes moves the mtime."""
+    _small_corpus(ex, tmp_path, monkeypatch)
+    work, pg = tmp_path / "work", tmp_path / "pg"
+    assert _data(ex, "e", work, sidecar, pg) == 0
+    files = _tree(work, pg)
+    for p in files:
+        os.utime(p, ns=(1_000_000_000_000_000_000, 1_000_000_000_000_000_000))  # far from "now"
+    before = _stamp(files)
+    assert _data(ex, "f", work, sidecar, pg) == 0
+    assert _stamp(files) == before
+    assert set(_tree(work, pg)) > set(files)
+
+
+def test_005_cr1_minor3_unknown_source_raises_and_writes_nothing(ex, tmp_path):
+    import argparse
+
+    work = tmp_path / "work"
+    args = argparse.Namespace(source="g", work_dir=work, sidecar_url="http://127.0.0.1:1", playground_dir=tmp_path / "pg",
+                              transcripts=None)
+    before = sorted(tmp_path.rglob("*"))
+    with pytest.raises(ValueError, match="unknown source"):
+        ex.data(args)
+    assert sorted(tmp_path.rglob("*")) == before and not work.exists()
