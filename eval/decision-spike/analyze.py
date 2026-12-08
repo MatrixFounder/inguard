@@ -1381,7 +1381,7 @@ def drift(t003: Mapping[str, float | None], r06: Mapping[str, float | None], t_d
     raise NotImplementedError
 
 
-COMPOSITE_SCHEMA = "wi18-composite-and-or/1"
+COMPOSITE_SCHEMA = "wi18-composite/1"
 _ORIGIN_SOURCES = ("e1", "e2", "e1b", "e2b")  # their label rows name an origin item of (a) or (b)
 _FOLD_CHECK_SOURCES = (*FOLD_SOURCES, *_ORIGIN_SOURCES)
 _ANCHOR_ENGINES = ("or-jev-1.14", "or-d1-latest", "or-clef", "or-clef-flash", "mlx-d1-2b")
@@ -1415,16 +1415,16 @@ def check_folds(folds_path: Path, labels: Mapping) -> dict[str, int] | None:
     """The id-to-fold map of the fold file, or `None` on a difference from `labels`. AD-18 rule 1.
 
     `labels` is `{dataset: {item id: {"label", "origin"}}}`. The table is recomputed with
-    `fold_table` from the rows of (a) and (b) in `FOLD_LANGS` and compared with the file as a
-    whole. `None` also when a row of `e1`, `e2`, `e1b` or `e2b` has an origin that is not in the
-    table.
+    `fold_table` from the rows of (a) and (b) (it builds the `ru` and `en` strata only) and
+    compared with the file as a whole. `None` also when a row of `e1`, `e2`, `e1b` or `e2b` has
+    an origin that is not in the table.
     """
     with open(folds_path, encoding="utf-8") as fh:
         committed = json.load(fh)
     rows = []
     for dataset, items in labels.items():
         split = _split_dataset(dataset, _COMPOSITE_DATASET_RE)
-        if split is not None and split[0] in FOLD_SOURCES and split[1] in FOLD_LANGS:
+        if split is not None and split[0] in FOLD_SOURCES:
             rows += [{"id": i, "label": info["label"], "lang": split[1]} for i, info in items.items()]
     if committed != fold_table(rows):
         return None
@@ -1450,7 +1450,8 @@ def _print4(t: float | None) -> str | None:
 def _and_counts(horizon: Mapping, engine: Mapping, labels: Mapping, t_h: float, t_d: float) -> dict:
     """`[flagged, total]` of the AND composite per window, as `flag` decides: the false-positive
     rate of (a) and (b), the recall of (a) and (b), and the recall of (c) `test`. An item with a
-    window that lacks a score is left out of the total."""
+    window that lacks a score, and an item with no window at all, is left out of the total, so
+    the anchor then differs from the report and the mode stops."""
     out = {"fpr_ab": [0, 0], "recall_ab": [0, 0], "recall_c_test": [0, 0]}
     for dataset, items in labels.items():
         split = _split_dataset(dataset)
@@ -1476,7 +1477,8 @@ def check_anchors(parts: Mapping, t_h_and: float) -> list[dict]:
     """Anchor checks of the partitions against the TASK 003 numbers. AD-18 rule 12.
 
     One `{name, expected, computed}` entry per name of `ANCHORS`, in its order, over the partition
-    `wi18-spike`. A name that the code does not compute has `computed` None.
+    `wi18-spike`. A name that the code does not compute has `computed` None. The windows of all
+    snapshots of one engine id are merged (a window id occurs in one snapshot only).
     """
     part = parts[_spike.SPIKE_TAG]
     snaps, engines, _meta, _runs = _collect(part["records"], {})
@@ -1515,7 +1517,8 @@ def composite_main(args: argparse.Namespace) -> int:
 
     Order: the fold check reads the label files only; then both partitions; `t_h_and` once from the
     (c) `train` Horizon scores; the anchors. A fold or anchor difference exits 1 (an anchor stop
-    writes `--out` with `schema` and `anchors`; a fold stop writes nothing). Else `build_composite`.
+    writes `--out` with `schema` and `anchors`; a fold stop writes nothing). Else
+    `build_composite`.
     """
     printer = _spike.DPrint()
     io_stats: dict = {}

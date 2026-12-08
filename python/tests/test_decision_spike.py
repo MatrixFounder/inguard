@@ -5163,7 +5163,7 @@ def test_c11_e2e01_anchor_stop_real_anchors(an, c11, tmp_path):
     assert r.stdout.splitlines() == ["records=7", "skipped=0"]
     assert all(LINE_RE.match(line) for line in r.stdout.splitlines())
     doc = json.loads(out.read_text(encoding="utf-8"))
-    assert list(doc) == ["schema", "anchors"] and doc["schema"] == "wi18-composite-and-or/1"
+    assert list(doc) == ["schema", "anchors"] and doc["schema"] == "wi18-composite/1"
     assert all(set(e) == {"name", "expected", "computed"} for e in doc["anchors"])
     assert [e["name"] for e in doc["anchors"]] == list(_C11_REAL)
     assert {e["name"]: e["expected"] for e in doc["anchors"]} == _C11_REAL
@@ -5190,6 +5190,15 @@ def test_c11_fold_stop_comes_before_any_run_is_read(c11, tmp_path):
         r = _run("analyze", _c11_argv(c11, out, folds=bad, runs=runs), tmp_path)
         assert (r.returncode, r.stdout.splitlines()) == (1, ["files=8", "items=40"]), runs
         assert not out.exists()
+    # a score file of (c) that cannot be read: the fold stop must come before any score is read
+    world = _c11_world(tmp_path / "w")
+    scores = world["work"] / "scores" / "horizon-wi18-c-train.jsonl"
+    scores.unlink()
+    scores.mkdir()
+    bad = _c11_tamper_folds(world, tmp_path / "bad2.json", lambda d: d.update(seed=1))
+    r = _run("analyze", _c11_argv(world, out, folds=bad), tmp_path)
+    assert (r.returncode, r.stdout.splitlines()) == (1, ["files=8", "items=40"])
+    assert not out.exists()
 
 
 def test_c11_unreadable_fold_file_exits_1_and_writes_nothing(c11, tmp_path):
@@ -5413,7 +5422,7 @@ def test_c11_fold_stop_in_process_prints_counts_and_writes_nothing(an, c11, tmp_
 
 
 def test_c11_check_folds_reads_the_languages_of_the_fold_mode_only(an, c11):
-    """A label file of (a) with another part is no input of the fold table (as `--folds-out`)."""
+    """A label file of (a) with another part does not stop the mode (a pin, not the answer to a mutant)."""
     labels = _c11_labels(an, c11)
     labels["wi18-a-de"] = {"a-de-0": {"label": "pos", "origin": None}, "a-de-1": {"label": "neg", "origin": None}}
     assert an.check_folds(c11["folds"], labels) is not None
@@ -5426,8 +5435,6 @@ def _c11_got(an, world, t=0.5):
     return {e["name"]: e["computed"] for e in an.check_anchors(_c11_parts(an, world), t)}
 
 
-@pytest.mark.xfail(strict=True, raises=AssertionError,
-                   reason="EXPECTED_FAIL_REASON: schema id of review round 1 MINOR-1")
 def test_c11_r1_minor1_stop_document_schema_is_wi18_composite_1(c11, tmp_path):
     """Task 004-11b step 9 names `wi18-composite/1` for the `--out` document of this mode."""
     out = tmp_path / "o.json"
