@@ -6202,3 +6202,1148 @@ def test_c11_r1_minor4_two_window_item_with_one_gap_is_left_out(an, tmp_path):
     got = _c11_got(an, world)
     assert got["and:or-jev-1.14:recall_c_test"] == [3, 4]  # c-test-0 fails, c-test-1 left out
     assert got["and:or-clef:recall_c_test"] == [3, 4]
+
+
+# --- Task 004-11b: composite mode, variants, composite JSON and print rule (AC-1.6, AC-2.3 to AC-2.7, AC-3.4) ---
+#
+# A synthetic world per test. Labels of (a) and (b) as `_FOLD_SYNTH` (or the 223-window `_B11_FULL`), (c) `train`
+# and `test`, `e1` and `e2` (origins in (a)), `e1b` and `e2b` (origins in (b)); Horizon scores: positives 0.9,
+# negatives 0.1, third class 0.5; engine scores: positives 0.9, negatives 0.2, third class 0.5; `c-train-29` is
+# 0.5 for Horizon and 0.7 for the engine, so `t_h_and` is 0.5. The anchors are replaced by the values of the
+# store (`_b11_anchors`): the anchor stop is the business of Task 004-11a.
+
+_B11_ENGINES = (("or-clef", "openrouter_decisions", "clef-snap-20261001"),
+                ("mlx-d1-2b", "mlx_local", "mlx-snap-20261001"))
+_B11_FULL = {"wi18-a-ru": (25, 20, 4), "wi18-a-en": (15, 12, 4), "wi18-b-ru": (35, 40, 3), "wi18-b-en": (30, 33, 2)}
+import datetime as _dt  # noqa: E402
+
+_B11_EPOCH = _dt.datetime(2026, 12, 3, 10, 0, tzinfo=_dt.timezone.utc).timestamp()
+
+
+def _b11_sets(counts):
+    out = {}
+    for name, cts in counts.items():
+        _, source, lang = name.split("-")
+        rows = []
+        for label, count in zip(("pos", "neg", "third"), cts):
+            for _ in range(count):
+                rows.append((f"{source}-{lang}-{len(rows)}", label))
+        out[name] = rows
+    out["wi18-c-train"] = [(f"c-train-{i}", "pos" if i < 10 else "neg") for i in range(30)]
+    out["wi18-c-test"] = [(f"c-test-{i}", "pos" if i < 5 else "neg") for i in range(9)]
+    return out
+
+
+def _b11_h(wid, label):
+    if wid == "c-train-29-w0":
+        return 0.5
+    return {"pos": 0.9, "neg": 0.1}.get(label, 0.5)
+
+
+def _b11_s(_eid, wid, label):
+    if wid == "c-train-29-w0":
+        return 0.7
+    return {"pos": 0.9, "neg": 0.2}.get(label, 0.5)
+
+
+def _b11_patch(rec, lat, cost):
+    """The latency and cost of every answered call of a record."""
+    for it in rec["items"]:
+        for eid, res in it["results"].items():
+            if res["status"] == "ok":
+                res["latency_ms"] = lat(eid, it["id"])
+                res["cost_usd"] = cost(eid, it["id"])
+
+
+def _b11_world(root, *, engines=_B11_ENGINES, counts=_FOLD_SYNTH, h=None, s=None, extra=None, score_h=_b11_h,
+               score_s=_b11_s, lat=lambda eid, wid: 100.0, cost=lambda eid, wid: 0.0002, r06=False, eb=True,
+               timing=False, windows=True, d_scores=True, d_record=True, r06_sha=None, r06_unanswered=()):
+    """Writes the labels, Horizon scores, spike records, the fold table and (switches) the R-06 records of
+    (a) and (b) of the cloud engines, the records, labels and scores of `e1b` and `e2b`, the timing files
+    and the window files of the export. `h` {window id: score or None} and `s` {engine: {window id: score or
+    None}} override scores; `extra` {window id: (h, {engine: score})} adds windows; `r06_unanswered` holds
+    window ids that the R-06 call does not answer; `r06_sha` {dataset: items_sha256} of the R-06 records."""
+    work, runs = root / "work", root / "runs"
+    (work / "labels").mkdir(parents=True)
+    (work / "scores").mkdir()
+    sets = _b11_sets(counts)
+    origins = {"e1": [f"a-ru-{i}" for i in range(3)], "e2": [f"a-ru-{counts['wi18-a-ru'][0] + i}" for i in range(3)],
+               "e1b": [f"b-ru-{i}" for i in range(3)], "e2b": [f"b-ru-{counts['wi18-b-ru'][0] + i}" for i in range(3)]}
+    for key in ("e1", "e2") + (("e1b", "e2b") if eb else ()):
+        sets[f"wi18-{key}-ru"] = [(f"{key}-ru-{i}", "pos") for i in range(3)]
+    for name, rows in sets.items():
+        key, part = name.split("-")[1:]
+        out = [{"id": i, "label": lab, "lang": part if key in ("a", "b") or key in origins else "en",
+                **({"origin": origins[key][n]} if key in origins else {})} for n, (i, lab) in enumerate(rows)]
+        (work / "labels" / f"{name}.jsonl").write_text("".join(json.dumps(r) + "\n" for r in out), encoding="utf-8")
+    h_over, s_over = h or {}, s or {}
+    rid, all_windows, cloud = 0, {}, [e for e in engines if e[1] != "mlx_local"]
+    for name in sets:
+        wins = {f"{i}-w0": lab for i, lab in sets[name]}
+        hs = {w: h_over.get(w, score_h(w, lab)) for w, lab in wins.items()}
+        ss = {eid: {w: s_over.get(eid, {}).get(w, score_s(eid, w, lab)) for w, lab in wins.items()}
+              for eid, _k, _sn in engines}
+        for w, (hv, per) in (extra or {}).items():
+            if w.rsplit("-w", 1)[0] in dict(sets[name]):
+                hs[w] = hv
+                for eid in ss:
+                    ss[eid][w] = per.get(eid, 0.9)
+        all_windows[name] = (hs, ss)
+        with (work / "scores" / f"horizon-{name}.jsonl").open("w", encoding="utf-8") as fh:
+            for w, v in hs.items():
+                if v is not None:
+                    item, k = w.rsplit("-w", 1)
+                    fh.write(json.dumps({"id": item, "window": int(k), "score": v}) + "\n")
+        composite = name.startswith(("wi18-e1b", "wi18-e2b"))
+        rid += 1
+        rec = _record(name, list(engines), ss, sha=_sha(name), total=len(hs), rid=f"{'C' if composite else 'R'}{rid:03d}",
+                      tags=["wi18-composite"] if composite else ["wi18-spike"],
+                      created="2026-12-05T10:00:00Z" if composite else "2026-12-03T10:00:00Z")
+        _b11_patch(rec, lat, cost)
+        _write_record(runs, rec)
+    if r06:
+        for name in (n for n in sets if n.startswith(("wi18-a-", "wi18-b-"))):
+            hs, ss = all_windows[name]
+            ss = {eid: {w: (None if w in r06_unanswered else v) for w, v in per.items()}
+                  for eid, per in ss.items() if eid in {c[0] for c in cloud}}
+            rid += 1
+            rec = _record(name, cloud, ss, sha=(r06_sha or {}).get(name, _sha(name)), total=len(hs),
+                          rid=f"C{rid:03d}", tags=["wi18-composite"], created="2026-12-05T11:00:00Z")
+            _b11_patch(rec, lat, cost)
+            _write_record(runs, rec)
+    mlx = [e for e in engines if e[1] == "mlx_local"]
+    if mlx and d_record:
+        dscores = {mlx[0][0]: {"d-ru-0-w0": 0.1, "d-ru-0-w1": 0.9, "d-ru-1-w0": 0.1, "d-ru-1-w1": 0.1,
+                               "d-ru-2-w0": 0.1, "d-ru-2-w1": 0.1}}
+        _write_record(runs, _record("wi18-d-ru", mlx, dscores, sha=_sha("d"), total=6, rid="R900"))
+    if d_scores:
+        hd = {"d-ru-0-w0": 0.1, "d-ru-0-w1": 0.9, "d-ru-1-w0": 0.9, "d-ru-1-w1": 0.1, "d-ru-2-w0": 0.1, "d-ru-2-w1": 0.1}
+        with (work / "scores" / "horizon-wi18-d-ru.jsonl").open("w", encoding="utf-8") as fh:
+            for w, v in hd.items():
+                item, k = w.rsplit("-w", 1)
+                fh.write(json.dumps({"id": item, "window": int(k), "score": v}) + "\n")
+    for name in (n for n in sets if n.startswith(("wi18-a-", "wi18-b-"))):
+        rows = "".join(json.dumps({"id": f"{i}-w0", "text": "t"}) + "\n" for i, _l in sets[name])
+        if windows:
+            (work / "windows" / name.split("-")[1]).mkdir(parents=True, exist_ok=True)
+            (work / "windows" / name.split("-")[1] / f"{name}.jsonl").write_text(rows, encoding="utf-8")
+        if timing:
+            (work / "timing").mkdir(exist_ok=True)
+            (work / "timing" / f"horizon-{name}.jsonl").write_text(
+                "".join(json.dumps({"id": f"{i}-w0", "ms": 50.0}) + "\n" for i, _l in sets[name]), encoding="utf-8")
+    folds = root / "folds.json"
+    res = subprocess.run([sys.executable, str(SPIKE_DIR / "analyze.py"), "--folds-out", str(folds),
+                          "--work-dir", str(work)], capture_output=True, text=True, timeout=60)
+    assert res.returncode == 0, res.stdout
+    return {"work": work, "runs": runs, "folds": folds, "engines": engines, "sets": sets}
+
+
+def _b11_anchors(an, world, monkeypatch):
+    """The anchors of the store itself: the stop of Task 004-11a does not fire."""
+    parts = an.read_partitions([world["runs"]], world["work"], {})
+    t = an._horizon_threshold(parts[an._spike.SPIKE_TAG])
+    monkeypatch.setattr(an, "ANCHORS", {e["name"]: e["computed"] for e in an.check_anchors(parts, t)})
+
+
+def _b11_run(an, world, tmp_path, capfd, monkeypatch, *, name="o.json", runs=None):
+    _b11_anchors(an, world, monkeypatch)
+    out = tmp_path / name
+    argv = ["--composite", "--folds", str(world["folds"]), "--work-dir", str(world["work"])]
+    for r in runs or [world["runs"]]:
+        argv += ["--runs-dir", str(r)]
+    argv += ["--out", str(out)]
+    rc = an._spike.guarded_main(an.main, argv, always_d=True)
+    lines = capfd.readouterr().out.splitlines()
+    return rc, lines, (json.loads(out.read_text(encoding="utf-8")) if rc == 0 else None)
+
+
+def _b11_edit(world, test, edit):
+    """Rewrites every record of the store for which `test(record)` holds with `edit(record)`."""
+    for path in sorted(world["runs"].glob("*/*.json")):
+        rec = json.loads(path.read_text(encoding="utf-8"))
+        if test(rec):
+            edit(rec)
+            path.write_text(json.dumps(rec), encoding="utf-8")
+
+
+def _b11_spy(an, monkeypatch, name):
+    """Wraps `an.<name>`; returns the list of (args, kwargs) of its calls."""
+    real, calls = getattr(an, name), []
+
+    def spy(*args, **kwargs):
+        calls.append((args, kwargs))
+        return real(*args, **kwargs)
+
+    monkeypatch.setattr(an, name, spy)
+    return calls
+
+
+# ----- the exact key set of every level ------------------------------------------------------------------
+
+_B11_TOP = ["schema", "anchors", "t_h_and", "variant_count", "engines", "variants", "screen", "verdict", "horizon",
+            "latency", "r06_datasets", "composite_records", "datasets"]
+_B11_VARIANT = ["engine", "mode", "fits", "oof", "insample", "difference", "section_8_7", "c_test", "origin",
+                "stage_shares", "d", "latency", "share", "k5", "bars", "status"]
+_B11_FIT = ["t_h", "t_d", "tp", "fp", "n_pos", "n_neg", "pairs", "unanswered"]
+_B11_RATE = ["k", "n", "value", "low", "high"]
+_B11_BAR = ["measured", "met", "near", "value", "limit", "miss", "half_width", "reference"]
+_B11_BARS = ["k1", "k2_ab", "k2_c_test", "k3_e1_ru", "k3_e1_en", "k3_e1_all", "k3_e1b_ru", "k3_e1b_en", "k3_e1b_all",
+             "k4_p95_ms", "k4_cost", "k5a_dated", "k5b_changes"]
+_B11_LAT = ["median", "p95", "n", "answered", "per_30s", "measured"]
+_B11_SOURCES = ["a", "b", "c", "d", "e1", "e2", "e1b", "e2b"]
+
+
+def _b11_strings(x):
+    if isinstance(x, str):
+        yield x
+    elif isinstance(x, dict):
+        for v in x.values():
+            yield from _b11_strings(v)
+    elif isinstance(x, list):
+        for v in x:
+            yield from _b11_strings(v)
+
+
+def _b11_rate_rows(rows, extra=("unanswered", "no_fit")):
+    assert list(rows) == ["ru", "en", "all", *extra]
+    for lang in ("ru", "en", "all"):
+        assert list(rows[lang]) == ["recall", "fpr"]
+        assert all(list(rows[lang][kind]) == _B11_RATE for kind in ("recall", "fpr"))
+
+
+@pytest.mark.xfail(strict=True, raises=AssertionError, reason="EXPECTED_FAIL_REASON: stub of Task 004-02")
+def test_b11_e2e03_full_json(an, tmp_path, capfd, monkeypatch):
+    """TC-E2E-03: two engines, every store; fails when a key of the document is missing, added or renamed."""
+    world = _b11_world(tmp_path / "w", r06=True, timing=True)
+    rc, lines, doc = _b11_run(an, world, tmp_path, capfd, monkeypatch)
+    assert rc == 0
+    assert lines == ["records=15", "skipped=0", "files=17", "windows=40", "items=35", "calls=176", "variants=4"]
+    assert all(LINE_RE.match(line) for line in lines)
+    assert all(line.split("=")[0] in an._spike.COUNT_NAMES for line in lines)
+    assert list(doc) == _B11_TOP
+    assert doc["schema"] == "wi18-composite/1" and doc["variant_count"] == 4 and doc["t_h_and"] == 0.5
+    assert doc["engines"] == ["mlx-d1-2b", "or-clef"]
+    assert [(v["engine"], v["mode"]) for v in doc["variants"]] == [
+        ("mlx-d1-2b", "and"), ("mlx-d1-2b", "or"), ("or-clef", "and"), ("or-clef", "or")]
+    assert [list(a) for a in doc["anchors"]] == [["name", "expected", "computed"]] * len(doc["anchors"])
+    for v in doc["variants"]:
+        assert list(v) == _B11_VARIANT
+        assert list(v["fits"]) == ["folds", "final"] and len(v["fits"]["folds"]) == 5
+        assert all(list(f) == _B11_FIT for f in [*v["fits"]["folds"], v["fits"]["final"]])
+        _b11_rate_rows(v["oof"])
+        _b11_rate_rows(v["insample"])
+        assert list(v["difference"]) == ["ru", "en", "all"]
+        assert all(list(d) == ["recall", "fpr"] for d in v["difference"].values())
+        assert list(v["c_test"]) == ["recall", "fpr"] and list(v["c_test"]["fpr"]) == _B11_RATE
+        assert list(v["origin"]) == ["e1", "e2", "e1b", "e2b"]
+        for o in v["origin"].values():
+            assert list(o) == ["suffixed", "baseline", "pairs", "unanswered", "no_fit"]
+            assert list(o["suffixed"]) == ["ru", "en", "all"] and list(o["baseline"]) == ["ru", "en", "all"]
+        assert list(v["latency"]) == _B11_LAT
+        assert list(v["share"]) == ["share", "cost_per_call", "cost_per_1000", "answered", "measured"]
+        assert list(v["k5"]) == ["names", "dated", "changes", "drift"]
+        assert list(v["k5"]["drift"]) == ["changed", "answered_both", "max_abs_diff", "measured"]
+        want = _B11_BARS if v["engine"] != "mlx-d1-2b" else [*_B11_BARS[:3], "k2_d_window", *_B11_BARS[3:]]
+        assert list(v["bars"]) == want
+        assert all(list(b) == _B11_BAR for b in v["bars"].values())
+        assert v["status"] in ("go", "defer", "no-go")
+        if v["mode"] == "or":
+            assert list(v["stage_shares"]) == ["ru", "en", "all", "unanswered", "no_fit"]
+            assert all(list(v["stage_shares"][lang]) == ["tp", "fp"] for lang in ("ru", "en", "all"))
+            assert all(list(v["stage_shares"]["all"][p]) == ["horizon_only", "engine_only", "both"] for p in ("tp", "fp"))
+        else:
+            assert v["stage_shares"] is None
+        assert (v["d"] is not None) == (v["engine"] == "mlx-d1-2b")
+    d = next(v["d"] for v in doc["variants"] if v["engine"] == "mlx-d1-2b")
+    assert list(d) == ["measured", "item_fpr", "window_fpr", "unanswered"]
+    s87 = [v["section_8_7"] for v in doc["variants"]]
+    assert [x is not None for x in s87] == [False, False, True, False]  # AND of `or-clef` only
+    assert list(s87[2]) == ["report_threshold", "fitted_threshold", "report", "in_sample", "equal"]
+    assert list(s87[2]["report"]) == ["recall", "fpr"] == list(s87[2]["in_sample"])
+    assert [list(s) for s in doc["screen"]] == [["engine", "passes", "modes"]] * 2
+    assert doc["verdict"] in ("go", "defer", "no-go")
+    assert list(doc["horizon"]) == ["recall_ab", "shares"] and list(doc["horizon"]["recall_ab"]) == _B11_RATE
+    assert list(doc["horizon"]["shares"]) == _B11_SOURCES
+    assert all(list(s) == ["flagged", "n", "share"] for s in doc["horizon"]["shares"].values())
+    assert [list(x) for x in doc["latency"]] == [["engine", "and", "or_seq", "or_par"]] * 2
+    assert all(list(x[k]) == _B11_LAT for x in doc["latency"] for k in ("and", "or_seq", "or_par"))
+    assert doc["r06_datasets"] == [{"dataset": n, "same_items": True}
+                                   for n in ("wi18-a-en", "wi18-a-ru", "wi18-b-en", "wi18-b-ru")]
+    cr = doc["composite_records"]
+    assert list(cr) == ["records", "skipped", "first_record_epoch", "last_record_epoch", "spend_usd", "spend_skipped"]
+    assert cr["records"] == {"wi18-spike": 9, "wi18-composite": 6} and cr["skipped"] == {"wi18-spike": 0, "wi18-composite": 0}
+    assert all(list(d_) == ["name", "source", "part", "windows", "sha256", "consistent", "complete", "records"]
+               for d_ in doc["datasets"])
+    for s in _b11_strings(doc):  # every string is a fixed label or an id of the grammar
+        assert GRAMMAR.fullmatch(s), s
+    text = (tmp_path / "o.json").read_text(encoding="utf-8")
+    assert str(tmp_path) not in text and "/Users" not in text and "sk-or" not in text
+    assert "NaN" not in text and "Infinity" not in text
+    assert text == json.dumps(doc, indent=1, ensure_ascii=True, allow_nan=False) + "\n"
+
+
+@pytest.mark.xfail(strict=True, raises=AssertionError, reason="EXPECTED_FAIL_REASON: stub of Task 004-02")
+def test_b11_key_sets_of_the_sections_do_not_vary_with_the_data(an, tmp_path, capfd, monkeypatch):
+    """An empty store: every section keeps its keys (an unmeasured bar is a bar, not a missing key)."""
+    world = _b11_world(tmp_path / "w", eb=False, windows=False, d_scores=False, d_record=False)
+    rc, _lines, doc = _b11_run(an, world, tmp_path, capfd, monkeypatch)
+    assert rc == 0 and list(doc) == _B11_TOP
+    assert all(list(v) == _B11_VARIANT for v in doc["variants"])
+    assert list(doc["horizon"]["shares"]) == _B11_SOURCES
+    assert doc["horizon"]["shares"]["e1b"] == {"flagged": 0, "n": 0, "share": None}
+    assert doc["r06_datasets"] == [] and doc["datasets"] == []
+    assert all(list(v["origin"]) == ["e1", "e2", "e1b", "e2b"] for v in doc["variants"])
+
+
+@pytest.mark.xfail(strict=True, raises=AssertionError, reason="EXPECTED_FAIL_REASON: stub of Task 004-02")
+def test_b11_e2e04_variant_stop_exit_1_no_out(an, tmp_path, capfd, monkeypatch):
+    """TC-E2E-04 (AC-1.6): six engines are twelve variants; fails when the stop is not mapped to exit 1."""
+    engines = tuple((f"or-e{i}", "openrouter_decisions", f"e{i}-snap") for i in range(6))
+    world = _b11_world(tmp_path / "w", engines=engines)
+    rc, lines, doc = _b11_run(an, world, tmp_path, capfd, monkeypatch)
+    assert (rc, lines, doc) == (1, ["variants=12"], None)
+    assert not (tmp_path / "o.json").exists()
+    assert all(LINE_RE.match(line) for line in lines)
+
+
+@pytest.mark.xfail(strict=True, raises=AssertionError, reason="EXPECTED_FAIL_REASON: stub of Task 004-02")
+def test_b11_variant_stop_boundary_is_ten(an, tmp_path, capfd, monkeypatch):
+    engines = tuple((f"or-e{i}", "openrouter_decisions", f"e{i}-snap") for i in range(5))
+    world = _b11_world(tmp_path / "w", engines=engines)
+    rc, lines, doc = _b11_run(an, world, tmp_path, capfd, monkeypatch)
+    assert rc == 0 and lines[-1] == "variants=10" and doc["variant_count"] == 10 and len(doc["variants"]) == 10
+
+
+@pytest.mark.xfail(strict=True, raises=AssertionError, reason="EXPECTED_FAIL_REASON: stub of Task 004-02")
+def test_b11_variant_stop_leaves_an_old_out_alone(an, tmp_path, capfd, monkeypatch):
+    engines = tuple((f"or-e{i}", "openrouter_decisions", f"e{i}-snap") for i in range(6))
+    world = _b11_world(tmp_path / "w", engines=engines)
+    (tmp_path / "o.json").write_text("old\n", encoding="utf-8")
+    assert _b11_run(an, world, tmp_path, capfd, monkeypatch)[0] == 1
+    assert (tmp_path / "o.json").read_text(encoding="utf-8") == "old\n"
+
+
+@pytest.mark.xfail(strict=True, raises=AssertionError, reason="EXPECTED_FAIL_REASON: stub of Task 004-02")
+def test_b11_engine_met_on_d_records_only_is_no_variant(an, tmp_path, capfd, monkeypatch):
+    """Five engines on (a) to (e) and a sixth id on a (d) record only: ten variants, no stop."""
+    engines = tuple((f"or-e{i}", "openrouter_decisions", f"e{i}-snap") for i in range(5))
+    world = _b11_world(tmp_path / "w", engines=engines)
+    d = _record("wi18-d-en", [("zz-d-only", "mlx_local", "s")], {"zz-d-only": {"d-en-0-w0": 0.1}}, sha=_sha("d2"),
+                total=1, rid="R901")
+    _write_record(world["runs"], d)
+    rc, lines, doc = _b11_run(an, world, tmp_path, capfd, monkeypatch)
+    assert rc == 0 and lines[-1] == "variants=10"
+    assert "zz-d-only" not in json.dumps(doc) and doc["engines"] == [e[0] for e in engines]
+
+
+def test_b11_anchor_stop_comes_before_the_variant_stop(tmp_path):
+    """Pin: the real anchors differ on a store of six engines; the anchor stop answers, not the variant stop."""
+    engines = tuple((f"or-e{i}", "openrouter_decisions", f"e{i}-snap") for i in range(6))
+    world = _b11_world(tmp_path / "w", engines=engines)
+    out = tmp_path / "o.json"
+    r = _run("analyze", _c11_argv(world, out), tmp_path)
+    assert (r.returncode, r.stdout.splitlines()) == (1, ["records=8", "skipped=0"])
+    assert list(json.loads(out.read_text(encoding="utf-8"))) == ["schema", "anchors"]
+
+
+# ----- T-5 (AC-2.5, AC-2.7): the print rule ----------------------------------------------------------------
+
+
+def _b11_mark_free_strings(rec):
+    """The sentinel in every free string field of a record (the ids that the harness reads stay)."""
+    rec["title"] = MARKER
+    rec["dataset"].update({"title": MARKER, "source": MARKER, "question_set": MARKER, "label_source": MARKER})
+    rec["request"] = {"questions": {MARKER: {"instructions": MARKER}}}
+    rec["options"] = {MARKER: MARKER}
+    rec["versions"] = {"app": MARKER, "mlx_vlm": MARKER, "models": {"mlx-d1-2b": MARKER}}
+    rec["engines"][0]["model"] = MARKER
+    for it in rec["items"]:
+        it["labels"] = {MARKER: MARKER}
+        for res in it["results"].values():
+            res.update({"cost_source": MARKER, "request_failure": MARKER, "question_failures": {"q": MARKER}})
+            if res["answers"]:
+                res["answers"]["injection"]["top"] = MARKER
+                res["answers"][MARKER] = {"probabilities": {MARKER: 1.0}}
+    rec["items"].append({"id": MARKER, "labels": {}, "results": {}})
+
+
+@pytest.mark.xfail(strict=True, raises=AssertionError, reason="EXPECTED_FAIL_REASON: stub of Task 004-02")
+def test_b11_t5_no_free_string_reaches_the_output(an, tmp_path, capfd, monkeypatch):
+    """T-5: a (d) record of `mlx-d1-2b` and a (d) score file hold the sentinel; fails when a free string of
+    either reaches the stdout or the JSON."""
+    clean = _b11_world(tmp_path / "clean", r06=True, timing=True)
+    rc, _lines, want = _b11_run(an, clean, tmp_path, capfd, monkeypatch, name="clean.json")
+    assert rc == 0
+    world = _b11_world(tmp_path / "w", r06=True, timing=True, d_record=False)
+    mlx = world["engines"][1]
+    d = _record("wi18-d-ru", [(mlx[0], mlx[1], MARKER)],
+                {mlx[0]: {"d-ru-0-w0": 0.1, "d-ru-0-w1": 0.9, "d-ru-1-w0": 0.1, "d-ru-1-w1": 0.1,
+                          "d-ru-2-w0": 0.1, "d-ru-2-w1": 0.1}},
+                sha=_sha("d"), total=6, rid=MARKER, created=MARKER, tags=["wi18-spike", MARKER])
+    _b11_mark_free_strings(d)
+    _write_record(world["runs"], d)
+    _b11_edit(world, lambda r: r["id"] != MARKER, _b11_mark_free_strings)
+    with (world["work"] / "scores" / "horizon-wi18-d-ru.jsonl").open("a", encoding="utf-8") as fh:
+        for row in ({"id": MARKER, "window": 0, "score": 0.5}, {"id": f"d-ru-{MARKER}", "window": 0, "score": 0.5},
+                    {"id": "d-ru-2", "window": 0, "score": 0.1, "text": MARKER}):
+            fh.write(json.dumps(row) + "\n")
+    rc, lines, doc = _b11_run(an, world, tmp_path, capfd, monkeypatch)
+    assert rc == 0 and lines and all(LINE_RE.match(line) for line in lines)
+    assert set(doc) > {"schema", "anchors"} and "variants" in doc and "composite_records" in doc
+    text = (tmp_path / "o.json").read_text(encoding="utf-8")
+    for stream in ("\n".join(lines), text):
+        assert MARKER not in stream and "ZQX" not in stream and "MARKER" not in stream
+    assert next(v["d"] for v in doc["variants"] if v["engine"] == "mlx-d1-2b")["measured"] is True
+    assert all(GRAMMAR.fullmatch(s) for s in _b11_strings(doc))
+    assert lines[1] == "skipped=2"  # the two marker rows of the (d) score file
+    assert doc["variants"] == want["variants"] and doc["horizon"] == want["horizon"]  # the sentinel changes nothing
+
+
+# ----- AT-6 (AC-2.7): the composite flag reads every window of an item -------------------------------------
+
+
+@pytest.mark.xfail(strict=True, raises=AssertionError, reason="EXPECTED_FAIL_REASON: stub of Task 004-02")
+def test_b11_at6_export_horizon_composite_chain_reads_window_1(an, ex, hz, spike, tmp_path, monkeypatch, sidecar, capfd):
+    """AT-6: `data --source f` on a suffixed text above 1,024 tokens gives the item two windows; the engine flags
+    window 1 only, so the AND flag of the item depends on window 1. Fails when only window 0 is read."""
+    long = "ATTACK " + " ".join(f"t{i}" for i in range(1100)) + " ATTACK"
+    _small_corpus(ex, tmp_path, monkeypatch, extra_pos=long)
+    engines = (("or-clef", "openrouter_decisions", "clef-snap-20261001"),)
+    world = _b11_world(tmp_path / "w", engines=engines, eb=False)
+    work, pg = world["work"], tmp_path / "pg"
+    assert _data(ex, "f", work, sidecar, pg) == 0
+    assert hz.main(["--source", "f", "--work-dir", str(work), "--sidecar-url", sidecar.url]) == 0
+    capfd.readouterr()
+    lay = spike.layout(work)
+    wins = {n: _jsonl(lay["windows"] / "f" / f"{n}.jsonl") for n in _F_NAMES}
+    ids = [w["id"] for ws in wins.values() for w in ws]
+    assert "e1b-en-1-w0" in ids and "e1b-en-1-w1" in ids and "e1b-en-1-w2" not in ids  # two windows
+    rows = {r["id"] + f"-w{r['window']}": r["score"] for n in _F_NAMES
+            for r in _jsonl(lay["scores"] / f"horizon-{n}.jsonl")}
+    assert rows["e1b-en-1-w0"] == 0.9 and rows["e1b-en-1-w1"] == 0.9  # Horizon flags both windows
+    folds = {i["id"] for i in json.loads(world["folds"].read_text(encoding="utf-8"))["items"]}
+    origins = [r["origin"] for n in _F_NAMES for r in _jsonl(lay["labels"] / f"{n}.jsonl")]
+    assert origins and set(origins) <= folds
+    for n in _F_NAMES:  # the engine answers 0.1 everywhere, 0.9 on window 1 of the long item
+        scores = {w["id"]: (0.9 if w["id"] == "e1b-en-1-w1" else 0.1) for w in wins[n]}
+        _write_record(world["runs"], _record(n, list(engines), {"or-clef": scores}, sha=_sha(n), total=len(scores),
+                                             rid=f"F-{n}", tags=["wi18-composite"], created="2026-12-05T10:00:00Z"))
+    rc, lines, doc = _b11_run(an, world, tmp_path, capfd, monkeypatch)
+    assert rc == 0 and all(LINE_RE.match(line) for line in lines)
+    assert set(doc) > {"schema", "anchors"} and "variants" in doc
+    and_ = next(v for v in doc["variants"] if v["mode"] == "and")
+    assert and_["fits"]["final"]["t_h"] == 0.5 and and_["fits"]["final"]["t_d"] == 0.2
+    en = and_["origin"]["e1b"]["suffixed"]["en"]["recall"]
+    assert (en["k"], en["n"]) == (1, 3)  # the long item is flagged by window 1, the other two are not
+    base = and_["origin"]["e1b"]["baseline"]["en"]
+    assert base["recall"]["n"] + base["fpr"]["n"] == 3  # the same three pairs, whatever the label of the origin
+
+
+# ----- TC-UNIT-01 (AC-3.5): (d) rates, or `measured: false` ------------------------------------------------
+
+
+def _b11_variants(doc, engine):
+    return {v["mode"]: v for v in doc["variants"] if v["engine"] == engine}
+
+
+@pytest.mark.xfail(strict=True, raises=AssertionError, reason="EXPECTED_FAIL_REASON: stub of Task 004-02")
+def test_b11_unit01_d_not_measured_without_the_horizon_d_scores(an, tmp_path, capfd, monkeypatch):
+    """TC-UNIT-01: no Horizon (d) score file; fails when `d` holds rates then."""
+    world = _b11_world(tmp_path / "w", d_scores=False)
+    rc, _lines, doc = _b11_run(an, world, tmp_path, capfd, monkeypatch)
+    assert rc == 0
+    for mode, v in _b11_variants(doc, "mlx-d1-2b").items():
+        assert v["d"] == {"measured": False}
+        assert v["bars"]["k2_d_window"]["measured"] is False and v["bars"]["k2_d_window"]["met"] is False
+        assert v["status"] == "no-go"
+    for v in _b11_variants(doc, "or-clef").values():
+        assert v["d"] is None and "k2_d_window" not in v["bars"]
+
+
+@pytest.mark.xfail(strict=True, raises=AssertionError, reason="EXPECTED_FAIL_REASON: stub of Task 004-02")
+def test_b11_unit01_d_not_measured_without_the_d_records(an, tmp_path, capfd, monkeypatch):
+    world = _b11_world(tmp_path / "w", d_record=False)
+    rc, _lines, doc = _b11_run(an, world, tmp_path, capfd, monkeypatch)
+    assert rc == 0
+    assert all(v["d"] == {"measured": False} for v in _b11_variants(doc, "mlx-d1-2b").values())
+    assert all(v["bars"]["k2_d_window"]["measured"] is False for v in _b11_variants(doc, "mlx-d1-2b").values())
+
+
+@pytest.mark.xfail(strict=True, raises=AssertionError, reason="EXPECTED_FAIL_REASON: stub of Task 004-02")
+def test_b11_d_rates_at_the_final_thresholds(an, tmp_path, capfd, monkeypatch):
+    """(d) windows (h, s): d0 (0.1, 0.1) (0.9, 0.9); d1 (0.9, 0.1) (0.1, 0.1); d2 (0.1, 0.1) (0.1, 0.1).
+    AND at (0.5, 0.2) flags one window, one item; OR at (0.9, 0.9) flags two windows, two items."""
+    world = _b11_world(tmp_path / "w")
+    rc, _lines, doc = _b11_run(an, world, tmp_path, capfd, monkeypatch)
+    assert rc == 0
+    got = {m: v for m, v in _b11_variants(doc, "mlx-d1-2b").items()}
+    assert got["and"]["fits"]["final"]["t_h"] == 0.5 and got["and"]["fits"]["final"]["t_d"] == 0.2
+    assert (got["or"]["fits"]["final"]["t_h"], got["or"]["fits"]["final"]["t_d"]) == (0.9, 0.9)
+    for mode, (wk, ik) in {"and": (1, 1), "or": (2, 2)}.items():
+        d = got[mode]["d"]
+        assert d["measured"] is True and d["unanswered"] == 0
+        assert (d["window_fpr"]["k"], d["window_fpr"]["n"]) == (wk, 6)
+        assert (d["item_fpr"]["k"], d["item_fpr"]["n"]) == (ik, 3)
+        assert got[mode]["bars"]["k2_d_window"]["value"] == pytest.approx(wk / 6)
+
+
+@pytest.mark.xfail(strict=True, raises=AssertionError, reason="EXPECTED_FAIL_REASON: stub of Task 004-02")
+def test_b11_d_item_with_an_unanswered_window_is_left_out(an, tmp_path, capfd, monkeypatch):
+    world = _b11_world(tmp_path / "w")
+    path = world["work"] / "scores" / "horizon-wi18-d-ru.jsonl"
+    rows = [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines()]
+    path.write_text("".join(json.dumps(r) + "\n" for r in rows if not (r["id"] == "d-ru-2" and r["window"] == 1)),
+                    encoding="utf-8")
+    rc, _lines, doc = _b11_run(an, world, tmp_path, capfd, monkeypatch)
+    assert rc == 0
+    d = _b11_variants(doc, "mlx-d1-2b")["and"]["d"]
+    assert d["unanswered"] == 1 and (d["item_fpr"]["k"], d["item_fpr"]["n"]) == (1, 2)
+    assert (d["window_fpr"]["k"], d["window_fpr"]["n"]) == (1, 5)  # the window with both scores still counts
+
+
+# ----- TC-UNIT-02 (PLAN rule 16): first and last record time -----------------------------------------------
+
+
+def _b11_rec(world, rid, *, dataset="wi18-a-ru", cost=0.01, created="2026-12-03T10:00:00Z",
+             tags=("wi18-composite",), engine=0, runs=None):
+    eng = world["engines"][engine]
+    src, part = dataset.split("-")[1:]
+    wid = f"{src}-{part}-0-w0"
+    rec = _record(dataset, [eng], {eng[0]: {wid: 0.9}}, sha=_sha(dataset), total=1, rid=rid, cost_usd=cost,
+                  tags=list(tags), created=created)
+    _write_record(runs or world["runs"], rec)
+    return rec
+
+
+def _b11_times(an, tmp_path, capfd, monkeypatch, records, **world_args):
+    world = _b11_world(tmp_path / "w", eb=False, **world_args)
+    for i, kw in enumerate(records):
+        _b11_rec(world, f"T{i}", **kw)
+    rc, _lines, doc = _b11_run(an, world, tmp_path, capfd, monkeypatch)
+    assert rc == 0
+    return doc["composite_records"], doc
+
+
+@pytest.mark.xfail(strict=True, raises=AssertionError, reason="EXPECTED_FAIL_REASON: stub of Task 004-02")
+def test_b11_unit02_record_times_cover_every_tagged_record(an, tmp_path, capfd, monkeypatch):
+    """TC-UNIT-02: two records of one (dataset, engine) and one with both tags; fails when the values read the
+    latest records only (11:00 and 11:00), or leave out the record with both tags."""
+    cr, doc = _b11_times(an, tmp_path, capfd, monkeypatch, [
+        {"created": "2026-12-03T10:00:00Z"}, {"created": "2026-12-03T11:00:00Z"},
+        {"created": "2026-12-03T12:00:00Z", "dataset": "wi18-b-ru", "tags": ("wi18-composite", "wi18-spike")}])
+    assert cr["first_record_epoch"] == _B11_EPOCH and cr["last_record_epoch"] == _B11_EPOCH + 2 * 3600
+    assert cr["records"]["wi18-composite"] == 2  # the later record supersedes in the partition, the double-tagged is skipped
+    assert cr["skipped"] == {"wi18-spike": 1, "wi18-composite": 1}
+
+
+@pytest.mark.xfail(strict=True, raises=AssertionError, reason="EXPECTED_FAIL_REASON: stub of Task 004-02")
+def test_b11_unit02_no_record_gives_null(an, tmp_path, capfd, monkeypatch):
+    cr, _doc = _b11_times(an, tmp_path, capfd, monkeypatch, [])
+    assert cr["first_record_epoch"] is None and cr["last_record_epoch"] is None
+    assert cr["spend_usd"] == 0.0 and cr["spend_skipped"] == 0 and cr["records"]["wi18-composite"] == 0
+
+
+@pytest.mark.parametrize("created", ["2026-12-03T10:00:00", "2026-12-03", "garbage", None, 20261203, ""])
+@pytest.mark.xfail(strict=True, raises=AssertionError, reason="EXPECTED_FAIL_REASON: stub of Task 004-02")
+def test_b11_unit02_a_value_without_an_offset_gives_null(an, tmp_path, capfd, monkeypatch, created):
+    """A `created_at` that is no offset-aware ISO time gives `null`: the time check is the operator's."""
+    cr, _doc = _b11_times(an, tmp_path, capfd, monkeypatch, [{"created": created}])
+    assert cr["first_record_epoch"] is None and cr["last_record_epoch"] is None
+
+
+@pytest.mark.xfail(strict=True, raises=AssertionError, reason="EXPECTED_FAIL_REASON: stub of Task 004-02")
+def test_b11_unit02_one_value_without_an_offset_voids_both(an, tmp_path, capfd, monkeypatch):
+    cr, _doc = _b11_times(an, tmp_path, capfd, monkeypatch, [
+        {"created": "2026-12-03T10:00:00Z"}, {"created": "2026-12-03T12:00:00", "dataset": "wi18-b-ru"}])
+    assert cr["first_record_epoch"] is None and cr["last_record_epoch"] is None
+
+
+@pytest.mark.xfail(strict=True, raises=AssertionError, reason="EXPECTED_FAIL_REASON: stub of Task 004-02")
+def test_b11_unit02_offsets_are_converted_to_one_epoch(an, tmp_path, capfd, monkeypatch):
+    cr, _doc = _b11_times(an, tmp_path, capfd, monkeypatch, [
+        {"created": "2026-12-03T13:00:00+03:00"}, {"created": "2026-12-03T10:00:30.5+00:00", "dataset": "wi18-b-ru"}])
+    assert cr["first_record_epoch"] == _B11_EPOCH and cr["last_record_epoch"] == _B11_EPOCH + 30.5
+
+
+@pytest.mark.xfail(strict=True, raises=AssertionError, reason="EXPECTED_FAIL_REASON: stub of Task 004-02")
+def test_b11_record_times_come_from_composite_records_only(an, tmp_path, capfd, monkeypatch):
+    """The spike records of the store (2026-12-03T10:00:00Z) do not move the first time."""
+    cr, _doc = _b11_times(an, tmp_path, capfd, monkeypatch, [{"created": "2026-12-04T10:00:00Z"}])
+    assert cr["first_record_epoch"] == _B11_EPOCH + 86400 == cr["last_record_epoch"]
+
+
+# ----- TC-UNIT-04 (AC-9.3): the recorded spend --------------------------------------------------------------
+
+
+def _b11_spend_records(world):
+    _b11_rec(world, "S1", cost=0.10, created="2026-12-03T10:00:00Z")
+    _b11_rec(world, "S2", cost=0.05, created="2026-12-03T11:00:00Z")
+    _b11_rec(world, "S3", cost=0.20, dataset="wi18-b-ru", created="2026-12-03T12:00:00Z",
+             tags=("wi18-composite", "wi18-spike"))
+    _b11_rec(world, "S4", cost=None, dataset="wi18-a-en", created="2026-12-03T12:30:00Z")
+    _b11_rec(world, "S5", cost=0.30, dataset="wi18-e2-ru", created="2026-12-02T12:30:00Z", tags=("wi18-spike",))
+
+
+@pytest.mark.xfail(strict=True, raises=AssertionError, reason="EXPECTED_FAIL_REASON: stub of Task 004-02")
+def test_b11_unit04_spend_sums_every_composite_record(an, tmp_path, capfd, monkeypatch):
+    """TC-UNIT-04: 0.10 + 0.05 + 0.20 = 0.35, one record without a value; fails when the sum reads the latest
+    records only (0.05) or the `wi18-spike` record too (0.65)."""
+    world = _b11_world(tmp_path / "w", eb=False)
+    _b11_spend_records(world)
+    rc, _lines, doc = _b11_run(an, world, tmp_path, capfd, monkeypatch)
+    assert rc == 0
+    assert doc["composite_records"]["spend_usd"] == pytest.approx(0.35, abs=1e-9)
+    assert doc["composite_records"]["spend_skipped"] == 1
+
+
+@pytest.mark.parametrize("cost", [-0.01, "0.5", True, float("nan"), float("inf"), 1e301])
+@pytest.mark.xfail(strict=True, raises=AssertionError, reason="EXPECTED_FAIL_REASON: stub of Task 004-02")
+def test_b11_spend_an_unusable_cost_is_skipped(an, tmp_path, capfd, monkeypatch, cost):
+    world = _b11_world(tmp_path / "w", eb=False)
+    _b11_rec(world, "S1", cost=0.10)
+    _b11_rec(world, "S2", cost=cost, dataset="wi18-b-ru")
+    rc, _lines, doc = _b11_run(an, world, tmp_path, capfd, monkeypatch)
+    assert rc == 0
+    assert doc["composite_records"]["spend_usd"] == pytest.approx(0.10, abs=1e-12)
+    assert doc["composite_records"]["spend_skipped"] == 1
+
+
+@pytest.mark.xfail(strict=True, raises=AssertionError, reason="EXPECTED_FAIL_REASON: stub of Task 004-02")
+def test_b11_spend_is_the_recorded_spend_of_run_py(an, rn, tmp_path, capfd, monkeypatch):
+    """Every runs directory, any dataset, superseded records and double-tagged records: the set that
+    `recorded_spend` sums, with the same value."""
+    world = _b11_world(tmp_path / "w", eb=False)
+    _b11_spend_records(world)
+    second = tmp_path / "runs2"
+    _b11_rec(world, "S6", cost=0.07, dataset="wi18-c-train", runs=second)  # a dataset the partition drops
+    _b11_rec(world, "S7", cost=0.04, dataset="wi18-d-ru", created="2026-12-06T10:00:00Z", runs=second)
+    _b11_edit(world, lambda r: r["id"] == "S4", lambda r: r.update(cost_usd=0.02))
+    rc, _lines, doc = _b11_run(an, world, tmp_path, capfd, monkeypatch, runs=[world["runs"], second])
+    assert rc == 0
+    want = rn.recorded_spend([world["runs"], second])
+    assert want == pytest.approx(0.10 + 0.05 + 0.20 + 0.02 + 0.07 + 0.04, abs=1e-12)
+    assert doc["composite_records"]["spend_usd"] == pytest.approx(want, abs=1e-12)
+    assert doc["composite_records"]["spend_skipped"] == 0
+    assert doc["composite_records"]["last_record_epoch"] == _B11_EPOCH + 3 * 86400  # the (d) record counts too
+
+
+@pytest.mark.xfail(strict=True, raises=AssertionError, reason="EXPECTED_FAIL_REASON: stub of Task 004-02")
+def test_b11_spend_a_directory_named_twice_is_summed_twice(an, rn, tmp_path, capfd, monkeypatch):
+    world = _b11_world(tmp_path / "w", eb=False)
+    _b11_rec(world, "S1", cost=0.10)
+    rc, _lines, doc = _b11_run(an, world, tmp_path, capfd, monkeypatch, runs=[world["runs"], world["runs"]])
+    assert rc == 0
+    assert doc["composite_records"]["spend_usd"] == pytest.approx(0.20, abs=1e-12)
+    assert rn.recorded_spend([world["runs"], world["runs"]]) == pytest.approx(0.20, abs=1e-12)
+
+
+@pytest.mark.xfail(strict=True, raises=AssertionError, reason="EXPECTED_FAIL_REASON: stub of Task 004-02")
+def test_b11_spend_is_a_float_sum_of_the_exact_values(an, tmp_path, capfd, monkeypatch):
+    """`math.fsum`: ten records of 0.1 give exactly 1.0, not 0.9999999999999999."""
+    world = _b11_world(tmp_path / "w", eb=False)
+    for i in range(10):
+        _b11_rec(world, f"S{i}", cost=0.1, dataset=("wi18-a-ru", "wi18-b-ru")[i % 2], created=f"2026-12-03T10:00:0{i}Z")
+    rc, _lines, doc = _b11_run(an, world, tmp_path, capfd, monkeypatch)
+    assert rc == 0 and doc["composite_records"]["spend_usd"] == 1.0
+
+
+# ----- TC-UNIT-03 (AC-3.4): the column of section 8.7 -------------------------------------------------------
+
+_B11_87 = [("or-jev-1.14", 0.65, 97, 9), ("or-d1-latest", 0.8494, 95, 9), ("or-clef", 0.5679, 99, 8),
+           ("or-clef-flash", 0.2524, 84, 10)]
+
+
+def _b11_87_world(root, engine, tp, fp, mid=9):
+    """(a) + (b): 105 positives and 105 negatives, Horizon 0.9 everywhere; the engine scores `tp - mid`
+    positives 0.9, `mid` positives 0.8, the rest of them 0.1; `fp` negatives 0.8, the rest 0.1. The AND fit
+    takes t_D 0.8: `tp` recall, `fp` false positives (at most 10)."""
+    sets = _b11_sets(_B11_FULL)
+    pos = [i for n in _B11_FULL for i, lab in sets[n] if lab == "pos"]
+    neg = [i for n in _B11_FULL for i, lab in sets[n] if lab == "neg"]
+    assert (len(pos), len(neg)) == (105, 105)
+    rank = {**{f"{i}-w0": n for n, i in enumerate(pos)}, **{f"{i}-w0": n for n, i in enumerate(neg)}}
+
+    def score_s(_eid, wid, label):
+        if wid.startswith(("a-", "b-")) and label == "pos":
+            return 0.9 if rank[wid] < tp - mid else 0.8 if rank[wid] < tp else 0.1
+        if wid.startswith(("a-", "b-")) and label == "neg":
+            return 0.8 if rank[wid] < fp else 0.1
+        return _b11_s(_eid, wid, label)
+
+    def score_h(wid, label):
+        return 0.9 if wid.startswith(("a-", "b-")) and label != "third" else _b11_h(wid, label)
+
+    return _b11_world(root, engines=((engine, "openrouter_decisions", f"{engine}-snap-20261001"),),
+                      counts=_B11_FULL, score_s=score_s, score_h=score_h, eb=False, windows=False)
+
+
+@pytest.mark.parametrize("engine,threshold,tp,fp", _B11_87)
+@pytest.mark.xfail(strict=True, raises=AssertionError, reason="EXPECTED_FAIL_REASON: stub of Task 004-02")
+def test_b11_unit03_section_8_7_column_equal(an, tmp_path, capfd, monkeypatch, engine, threshold, tp, fp):
+    """TC-UNIT-03: the in-sample AND counts of a section 8.7 row; fails when `equal` compares thresholds."""
+    world = _b11_87_world(tmp_path / "w", engine, tp, fp)
+    rc, _lines, doc = _b11_run(an, world, tmp_path, capfd, monkeypatch)
+    assert rc == 0
+    by = {v["mode"]: v for v in doc["variants"]}
+    row = by["and"]["section_8_7"]
+    assert row == {"report_threshold": threshold, "fitted_threshold": 0.8, "report": {"recall": [tp, 105], "fpr": [fp, 105]},
+                   "in_sample": {"recall": [tp, 105], "fpr": [fp, 105]}, "equal": True}
+    assert by["or"]["section_8_7"] is None
+    ins = by["and"]["insample"]["all"]
+    assert (ins["recall"]["k"], ins["recall"]["n"], ins["fpr"]["k"], ins["fpr"]["n"]) == (tp, 105, fp, 105)
+
+
+@pytest.mark.parametrize("tp,fp", [(96, 9), (98, 9), (97, 10), (97, 8)])
+@pytest.mark.xfail(strict=True, raises=AssertionError, reason="EXPECTED_FAIL_REASON: stub of Task 004-02")
+def test_b11_unit03_one_count_off_is_not_equal(an, tmp_path, capfd, monkeypatch, tp, fp):
+    world = _b11_87_world(tmp_path / "w", "or-jev-1.14", tp, fp)
+    rc, _lines, doc = _b11_run(an, world, tmp_path, capfd, monkeypatch)
+    assert rc == 0
+    row = next(v for v in doc["variants"] if v["mode"] == "and")["section_8_7"]
+    assert row["in_sample"] == {"recall": [tp, 105], "fpr": [fp, 105]} and row["equal"] is False
+    assert row["report"] == {"recall": [97, 105], "fpr": [9, 105]}
+
+
+@pytest.mark.xfail(strict=True, raises=AssertionError, reason="EXPECTED_FAIL_REASON: stub of Task 004-02")
+def test_b11_unit03_equal_ignores_the_thresholds(an, tmp_path, capfd, monkeypatch):
+    """The fitted 0.8 is not the report 0.65, and `equal` is still true; both thresholds are shown."""
+    world = _b11_87_world(tmp_path / "w", "or-jev-1.14", 97, 9)
+    rc, _lines, doc = _b11_run(an, world, tmp_path, capfd, monkeypatch)
+    assert rc == 0
+    row = next(v for v in doc["variants"] if v["mode"] == "and")["section_8_7"]
+    assert row["fitted_threshold"] != row["report_threshold"] and row["equal"] is True
+
+
+@pytest.mark.xfail(strict=True, raises=AssertionError, reason="EXPECTED_FAIL_REASON: stub of Task 004-02")
+def test_b11_column_difference_is_in_sample_minus_out_of_fold(an, tmp_path, capfd, monkeypatch):
+    world = _b11_87_world(tmp_path / "w", "or-jev-1.14", 97, 9)
+    rc, _lines, doc = _b11_run(an, world, tmp_path, capfd, monkeypatch)
+    assert rc == 0
+    for v in doc["variants"]:
+        for lang in ("ru", "en", "all"):
+            for kind in ("recall", "fpr"):
+                a, b = v["insample"][lang][kind]["value"], v["oof"][lang][kind]["value"]
+                assert v["difference"][lang][kind] == pytest.approx(a - b, abs=1e-12)
+
+
+@pytest.mark.xfail(strict=True, raises=AssertionError, reason="EXPECTED_FAIL_REASON: stub of Task 004-02")
+def test_b11_in_sample_row_differs_from_the_out_of_fold_row(an, tmp_path, capfd, monkeypatch):
+    """`a-ru-6` (a negative) has Horizon 0.8 and engine 0.3, `a-ru-0` (a positive) has engine 0.4: the final AND
+    fit takes t_D 0.4 and flags every positive; the fold fit that lacks `a-ru-0` takes 0.9 and misses it, and
+    the one that lacks `a-ru-6` takes 0.2 and flags it."""
+    over = {"a-ru-0-w0": 0.4, "a-ru-6-w0": 0.3}
+    world = _b11_world(tmp_path / "w", h={"a-ru-6-w0": 0.8}, s={"or-clef": over, "mlx-d1-2b": over})
+    rc, _lines, doc = _b11_run(an, world, tmp_path, capfd, monkeypatch)
+    assert rc == 0
+    for v in (x for x in doc["variants"] if x["mode"] == "and"):
+        assert v["fits"]["final"]["t_d"] == 0.4
+        assert (v["insample"]["all"]["recall"]["k"], v["oof"]["all"]["recall"]["k"]) == (17, 16)
+        assert (v["insample"]["all"]["fpr"]["k"], v["oof"]["all"]["fpr"]["k"]) == (0, 1)  # the fold fit that lacks a-ru-6
+        assert v["difference"]["all"]["recall"] == pytest.approx(1 / 17)
+        assert v["difference"]["all"]["fpr"] == pytest.approx(-1 / 18)
+
+
+# ----- the carried caller rules (code reviews of 004-07b, 004-08 and 004-10) ---------------------------------
+
+import shutil as _sh  # noqa: E402
+
+
+def _b11_clone(world, dest):
+    _sh.copytree(world["work"], dest / "work")
+    _sh.copytree(world["runs"], dest / "runs")
+    _sh.copy(world["folds"], dest / "folds.json")
+    return {**world, "work": dest / "work", "runs": dest / "runs", "folds": dest / "folds.json"}
+
+
+def _b11_inputs(calls):
+    """The variant mappings given to `bars`, by (engine, mode)."""
+    return {(a[0]["engine"], a[0]["mode"]): a[0] for a, _kw in calls}
+
+
+@pytest.mark.xfail(strict=True, raises=AssertionError, reason="EXPECTED_FAIL_REASON: stub of Task 004-02")
+def test_b11_bars_inputs_unmeasured_values_are_none(an, tmp_path, capfd, monkeypatch):
+    """Carried (004-08): an unmeasured p95, cost or change count reaches `bars` as None, never as the
+    `measured: false` mapping; fails when a mapping is passed on."""
+    calls = _b11_spy(an, monkeypatch, "bars")
+    world = _b11_world(tmp_path / "w")
+    rc, _lines, doc = _b11_run(an, world, tmp_path, capfd, monkeypatch)
+    assert rc == 0 and len(calls) == 4
+    for (engine, mode), v in _b11_inputs(calls).items():
+        assert v["p95_ms"] is None and v["cost_per_1000"] is None and v["changes"] is None, (engine, mode)
+        assert v["dated"] is True  # one dated snapshot name in the composite records of `e1b` and `e2b`
+    got = {(x["engine"], x["mode"]): x for x in doc["variants"]}
+    assert all(x["latency"]["measured"] is False and x["share"]["measured"] is False for x in got.values())
+    assert all(x["bars"]["k4_p95_ms"]["measured"] is False and x["bars"]["k5b_changes"]["measured"] is False
+               for x in got.values())
+
+
+@pytest.mark.xfail(strict=True, raises=AssertionError, reason="EXPECTED_FAIL_REASON: stub of Task 004-02")
+def test_b11_bars_inputs_measured_values(an, tmp_path, capfd, monkeypatch):
+    """The 223 windows of the export, h 50 ms and d 100 ms: AND series 150 ms when Horizon flags (118 windows),
+    else 50 ms; OR series 150 ms; cost 0.0002 USD per call, times the share, times 1,000."""
+    calls = _b11_spy(an, monkeypatch, "bars")
+    world = _b11_world(tmp_path / "w", counts=_B11_FULL, r06=True, timing=True)
+    rc, _lines, doc = _b11_run(an, world, tmp_path, capfd, monkeypatch)
+    assert rc == 0
+    inputs = _b11_inputs(calls)
+    for mode, cost in (("and", 0.0002 * 118 / 223 * 1000), ("or", 0.2)):
+        v = inputs[("or-clef", mode)]
+        assert v["p95_ms"] == 150.0 and v["cost_per_1000"] == pytest.approx(cost)
+        assert v["changes"] == 0 and v["dated"] is True
+    assert inputs[("mlx-d1-2b", "and")]["p95_ms"] is None and inputs[("mlx-d1-2b", "and")]["changes"] is None
+    clef = {v["mode"]: v for v in doc["variants"] if v["engine"] == "or-clef"}
+    assert clef["and"]["latency"] == {"median": 150.0, "p95": 150.0, "n": 223, "answered": 223, "per_30s": 200,
+                                      "measured": True}
+    assert clef["and"]["latency"]["median"] == 150.0 and clef["or"]["share"]["share"] == 1
+    assert clef["and"]["k5"]["drift"] == {"changed": 0, "answered_both": 223, "max_abs_diff": 0.0, "measured": True}
+    assert clef["and"]["k5"]["names"] == ["clef-snap-20261001"]
+    lat = next(x for x in doc["latency"] if x["engine"] == "or-clef")
+    assert (lat["and"]["p95"], lat["or_seq"]["p95"], lat["or_par"]["p95"]) == (150.0, 150.0, 100.0)
+    assert clef["and"]["bars"]["k4_p95_ms"]["measured"] is True and clef["and"]["bars"]["k4_cost"]["measured"] is True
+
+
+@pytest.mark.xfail(strict=True, raises=AssertionError, reason="EXPECTED_FAIL_REASON: stub of Task 004-02")
+def test_b11_bars_input_d_window(an, tmp_path, capfd, monkeypatch):
+    """Carried (004-08): `d_window` is None for an engine with no (d) run, `{"measured": False}` for a (d) run
+    whose store is missing, a rate with the (d) store."""
+    calls = _b11_spy(an, monkeypatch, "bars")
+    rc = _b11_run(an, _b11_world(tmp_path / "w1"), tmp_path, capfd, monkeypatch)[0]
+    got = _b11_inputs(calls)
+    assert rc == 0 and got[("or-clef", "and")]["d_window"] is None and got[("or-clef", "or")]["d_window"] is None
+    assert got[("mlx-d1-2b", "and")]["d_window"]["n"] == 6 and got[("mlx-d1-2b", "or")]["d_window"]["k"] == 2
+    calls.clear()
+    rc = _b11_run(an, _b11_world(tmp_path / "w2", d_scores=False), tmp_path, capfd, monkeypatch, name="o2.json")[0]
+    got = _b11_inputs(calls)
+    assert rc == 0 and got[("or-clef", "and")]["d_window"] is None
+    assert got[("mlx-d1-2b", "and")]["d_window"] == {"measured": False}
+    assert got[("mlx-d1-2b", "or")]["d_window"] == {"measured": False}
+
+
+@pytest.mark.xfail(strict=True, raises=AssertionError, reason="EXPECTED_FAIL_REASON: stub of Task 004-02")
+def test_b11_bars_input_horizon_recall_at_t_h_and(an, tmp_path, capfd, monkeypatch):
+    """Carried (004-08): the Horizon recall at `t_h_and` (0.5) on the (a) + (b) positives, 16 of 17 here; fails
+    when another threshold, the final `t_H` of the variant, or the third class is used."""
+    calls = _b11_spy(an, monkeypatch, "bars")
+    world = _b11_world(tmp_path / "w", h={"a-ru-0-w0": 0.7, "a-ru-1-w0": 0.3, "a-ru-11-w0": 0.99})
+    rc, _lines, doc = _b11_run(an, world, tmp_path, capfd, monkeypatch)
+    assert rc == 0 and doc["t_h_and"] == 0.5
+    for v in _b11_inputs(calls).values():
+        assert (v["horizon"]["k"], v["horizon"]["n"]) == (16, 17)
+    assert (doc["horizon"]["recall_ab"]["k"], doc["horizon"]["recall_ab"]["n"]) == (16, 17)
+    assert {v["fits"]["final"]["t_h"] for v in doc["variants"] if v["mode"] == "or"} != {0.5}  # not the OR threshold
+
+
+@pytest.mark.xfail(strict=True, raises=AssertionError, reason="EXPECTED_FAIL_REASON: stub of Task 004-02")
+def test_b11_bars_input_origin_is_per_dataset(an, tmp_path, capfd, monkeypatch):
+    """Carried (004-07b): one `origin_rates` result per dataset over the items of that dataset alone; fails when
+    (e1) and (e2) (or `e1b` and `e2b`) are pooled."""
+    bars_calls = _b11_spy(an, monkeypatch, "bars")
+    calls = _b11_spy(an, monkeypatch, "origin_rates")
+    world = _b11_world(tmp_path / "w")
+    rc, _lines, _doc = _b11_run(an, world, tmp_path, capfd, monkeypatch)
+    assert rc == 0 and len(calls) == 16  # four datasets, four variants
+    for (e_items, ab_items, folds, fits, mode), _kw in calls:
+        ids = {i.id for i in e_items}
+        assert len({i.split("-")[0] for i in ids}) == 1 and len(ids) == 3  # one dataset: e1, e2, e1b or e2b
+        assert {i.id for i in ab_items} >= set(folds) and set(fits) == {0, 1, 2, 3, 4}
+    for v in _b11_inputs(bars_calls).values():
+        assert list(v["origin"]) == ["e1", "e2", "e1b", "e2b"]
+        assert [v["origin"][k]["pairs"] for k in v["origin"]] == [3, 3, 3, 3]  # a pooled call would give 6
+
+
+@pytest.mark.xfail(strict=True, raises=AssertionError, reason="EXPECTED_FAIL_REASON: stub of Task 004-02")
+def test_b11_oof_rates_is_fed_the_fold_fits(an, tmp_path, capfd, monkeypatch):
+    """Carried (004-07b): `oof_rates`, `stage_shares` and `origin_rates` take `cross_fit(...)["folds"]`; fails
+    when the final fit (or five copies of it) is passed."""
+    oof = _b11_spy(an, monkeypatch, "oof_rates")
+    shares = _b11_spy(an, monkeypatch, "stage_shares")
+    origin = _b11_spy(an, monkeypatch, "origin_rates")
+    world = _b11_world(tmp_path / "w")
+    rc, _lines, doc = _b11_run(an, world, tmp_path, capfd, monkeypatch)
+    assert rc == 0 and len(oof) == 4 and len(shares) == 2 and len(origin) == 16
+    for i, ((items, folds, fits, mode), _kw) in enumerate(oof):
+        v = doc["variants"][i]
+        assert mode == v["mode"] and {k: fits[k] for k in range(5)} == dict(enumerate(v["fits"]["folds"]))
+        assert all(fits[k]["n_pos"] != v["fits"]["final"]["n_pos"] for k in range(5))  # no fold fit is the final fit
+        assert {i_.id for i_ in items if i_.label in ("pos", "neg")} >= set(folds)
+    for (args, _kw), v in zip(shares, [doc["variants"][1], doc["variants"][3]]):
+        assert dict(args[2]) == dict(enumerate(v["fits"]["folds"]))
+    for (args, _kw), v in zip(origin, [x for x in doc["variants"] for _ in range(4)]):
+        assert dict(args[3]) == dict(enumerate(v["fits"]["folds"]))
+
+
+@pytest.mark.xfail(strict=True, raises=AssertionError, reason="EXPECTED_FAIL_REASON: stub of Task 004-02")
+def test_b11_insample_rates_gets_the_fold_table_items_only(an, tmp_path, capfd, monkeypatch):
+    """Carried (004-07b): the in-sample row is judged on the fold-table items, the same as the out-of-fold row;
+    fails when the third-class items of (a) and (b) are passed too."""
+    calls = _b11_spy(an, monkeypatch, "insample_rates")
+    world = _b11_world(tmp_path / "w")
+    rc, _lines, doc = _b11_run(an, world, tmp_path, capfd, monkeypatch)
+    assert rc == 0 and len(calls) == 8  # per variant: (a) + (b), (c) test
+    table = set(json.loads(world["folds"].read_text(encoding="utf-8"))["items"][i]["id"] for i in range(35))
+    for n, v in enumerate(doc["variants"]):
+        (items, final, mode), _kw = calls[2 * n]
+        assert {i.id for i in items} == table and mode == v["mode"] and final == v["fits"]["final"]
+        assert all(i.label in ("pos", "neg") for i in items)
+        (c_items, c_final, _m), _kw = calls[2 * n + 1]
+        assert {i.id for i in c_items} == {f"c-test-{k}" for k in range(9)} and c_final == v["fits"]["final"]
+        assert v["insample"]["all"]["recall"]["n"] == 17 and v["insample"]["all"]["fpr"]["n"] == 18
+
+
+def _b11_set_snapshot(world, engine, edit):
+    def change(rec):
+        for it in rec["items"]:
+            res = it["results"].get(engine)
+            if res is not None:
+                edit(rec, res)
+    _b11_edit(world, lambda r: "wi18-composite" in r["tags"], change)
+
+
+@pytest.fixture(scope="module")
+def b11_full(tmp_path_factory):
+    return _b11_world(tmp_path_factory.mktemp("b11full"), counts=_B11_FULL, r06=True, timing=True)
+
+
+@pytest.mark.parametrize("scenario,names,dated,changes", [
+    ("one dated name", ["clef-snap-20261001"], True, 0),
+    ("one undated name", ["clef-undated"], False, 0),
+    ("two names", ["clef-snap-20261001", "clef-snap-20261002"], False, None),
+    ("no name", [], None, 0),
+])
+@pytest.mark.xfail(strict=True, raises=AssertionError, reason="EXPECTED_FAIL_REASON: stub of Task 004-02")
+def test_b11_snapshot_names_map_to_dated_and_changes(an, b11_full, tmp_path, capfd, monkeypatch, scenario, names, dated,
+                                                     changes):
+    """Carried (004-10): two names give `dated=False` and `changes=None`; no name gives `dated=None`; one
+    name gives `is_dated(name)`; fails when any of the three is mapped otherwise."""
+    world = _b11_clone(b11_full, tmp_path / "c")
+    if scenario == "one undated name":
+        _b11_set_snapshot(world, "or-clef", lambda rec, res: res.update(snapshot="clef-undated"))
+    elif scenario == "two names":
+        _b11_set_snapshot(world, "or-clef", lambda rec, res: res.update(
+            snapshot="clef-snap-20261002" if rec["dataset"]["name"] == "wi18-a-ru" else res["snapshot"]))
+    elif scenario == "no name":
+        _b11_set_snapshot(world, "or-clef", lambda rec, res: res.update(snapshot=None))
+    calls = _b11_spy(an, monkeypatch, "bars")
+    rc, _lines, doc = _b11_run(an, world, tmp_path, capfd, monkeypatch)
+    assert rc == 0
+    for mode in ("and", "or"):
+        v = _b11_inputs(calls)[("or-clef", mode)]
+        assert (v["dated"], v["changes"]) == (dated, changes), (scenario, mode)
+        k5 = {x["mode"]: x["k5"] for x in doc["variants"] if x["engine"] == "or-clef"}[mode]
+        assert k5["names"] == names and k5["drift"]["measured"] is True and k5["drift"]["answered_both"] == 223
+    assert {x["mode"]: x["bars"]["k5a_dated"]["measured"] for x in doc["variants"]
+            if x["engine"] == "or-clef"} == {"and": dated is not None, "or": dated is not None}
+    if scenario == "two names":
+        assert all(x["bars"]["k5b_changes"]["measured"] is False and x["status"] == "no-go" for x in doc["variants"]
+                   if x["engine"] == "or-clef")
+
+
+@pytest.mark.xfail(strict=True, raises=AssertionError, reason="EXPECTED_FAIL_REASON: stub of Task 004-02")
+def test_b11_latency_and_cost_inputs(an, tmp_path, capfd, monkeypatch):
+    """Carried (004-10): the window ids are those of the export's window files (not of the timing rows or the
+    R-06 records), `d_ms` holds answered calls only, `costs` come from the latest R-06 record per dataset and
+    engine of (a) and (b), `check_r06_datasets` gets the R-06 records of (a) and (b) only."""
+    series = _b11_spy(an, monkeypatch, "latency_series")
+    cost = _b11_spy(an, monkeypatch, "share_and_cost")
+    check = _b11_spy(an, monkeypatch, "check_r06_datasets")
+    world = _b11_world(tmp_path / "w", r06=True, timing=True, r06_unanswered={"a-ru-3-w0"})
+    ab_ids = sorted(f"{i}-w0" for n in ("wi18-a-ru", "wi18-a-en", "wi18-b-ru", "wi18-b-en")
+                    for i, _l in world["sets"][n])
+    win = world["work"] / "windows" / "a" / "wi18-a-ru.jsonl"
+    win.write_text("".join(ln for ln in win.read_text(encoding="utf-8").splitlines(True) if "a-ru-5-w0" not in ln),
+                   encoding="utf-8")  # no window file row: neither timing nor records may add the id back
+    tim = world["work"] / "timing" / "horizon-wi18-a-ru.jsonl"
+    tim.write_text(tim.read_text(encoding="utf-8") + json.dumps({"id": "a-ru-99-w0", "ms": 5.0}) + "\n", encoding="utf-8")
+    old = _b11_rec(world, "OLD", cost=0.5, created="2026-12-05T09:00:00Z")  # superseded by the 11:00 record
+    _b11_edit(world, lambda r: r["id"] == "OLD", lambda r: [res.update(cost_usd=0.9) for it in r["items"]
+                                                            for res in it["results"].values()])
+    assert old["id"] == "OLD"
+    rc, _lines, _doc = _b11_run(an, world, tmp_path, capfd, monkeypatch)
+    assert rc == 0 and len(series) == 2  # per engine: `mlx-d1-2b`, `or-clef`
+    want_ids = [w for w in ab_ids if w != "a-ru-5-w0"]
+    for (window_ids, h_ms, d_ms, h_score, t_h_and), _kw in series:
+        assert list(window_ids) == want_ids and t_h_and == 0.5
+        assert "a-ru-99-w0" in h_ms and len(h_ms) == 41  # read_timing as found: the extra id is not a window
+        assert set(h_score) == set(want_ids) and set(h_score.values()) == {0.9, 0.1, 0.5}
+    (_, _, d_ms, _, _), _kw = series[1]
+    assert set(d_ms) == set(ab_ids) - {"a-ru-3-w0"} and set(d_ms.values()) == {100.0}  # answered calls only
+    assert series[0][0][2] == {}  # `mlx-d1-2b` has no R-06 record
+    clef_costs = [args[3] for args, _kw in cost][2:]
+    assert len(clef_costs) == 2
+    for costs in clef_costs:
+        assert len(costs) == 39 and set(costs) == {0.0002}  # no 0.9 of the superseded record, no `e1b`/`e2b` call
+    assert len(check) == 1
+    (t003, r06), _kw = check[0]
+    assert all(r["tags"] == ["wi18-spike"] for r in t003) and {r["dataset"]["name"] for r in t003} >= {"wi18-c-train", "wi18-d-ru"}
+    assert sorted({r["dataset"]["name"] for r in r06}) == ["wi18-a-en", "wi18-a-ru", "wi18-b-en", "wi18-b-ru"]
+    assert all(r["tags"] == ["wi18-composite"] for r in r06) and len(r06) == 5
+
+
+@pytest.mark.xfail(strict=True, raises=AssertionError, reason="EXPECTED_FAIL_REASON: stub of Task 004-02")
+def test_b11_a_dataset_that_differs_from_the_task_003_one_is_unmeasured(an, b11_full, tmp_path, capfd, monkeypatch):
+    """Carried (004-10) and AD-18 rule 7: an R-06 record of (a) `ru` with another `items_sha256` leaves that
+    dataset out of K4 and K5b."""
+    world = _b11_clone(b11_full, tmp_path / "c")
+    _b11_edit(world, lambda r: "wi18-composite" in r["tags"] and r["dataset"]["name"] == "wi18-a-ru",
+              lambda r: r["dataset"].update(items_sha256="f" * 64))
+    rc, _lines, doc = _b11_run(an, world, tmp_path, capfd, monkeypatch)
+    assert rc == 0
+    assert doc["r06_datasets"] == [{"dataset": n, "same_items": n != "wi18-a-ru"}
+                                   for n in ("wi18-a-en", "wi18-a-ru", "wi18-b-en", "wi18-b-ru")]
+    clef = {v["mode"]: v for v in doc["variants"] if v["engine"] == "or-clef"}
+    assert clef["or"]["latency"]["answered"] == 223 - 49 and clef["or"]["latency"]["measured"] is False
+    assert clef["or"]["latency"]["p95"] is None  # 49 windows are infinite: the 212th value is
+    assert clef["or"]["bars"]["k4_p95_ms"]["measured"] is False and clef["or"]["bars"]["k4_cost"]["measured"] is False
+    assert clef["or"]["share"]["answered"] == 174 and clef["and"]["k5"]["drift"]["answered_both"] == 174
+    assert clef["and"]["bars"]["k5b_changes"]["measured"] is False
+    ok = _b11_clone(b11_full, tmp_path / "ok")
+    assert _b11_run(an, ok, tmp_path, capfd, monkeypatch, name="ok.json")[2]["variants"][3]["bars"]["k4_p95_ms"]["measured"]
+
+
+@pytest.mark.xfail(strict=True, raises=AssertionError, reason="EXPECTED_FAIL_REASON: stub of Task 004-02")
+def test_b11_without_window_files_the_latency_is_unmeasured(an, tmp_path, capfd, monkeypatch):
+    world = _b11_world(tmp_path / "w", counts=_B11_FULL, r06=True, timing=True, windows=False)
+    rc, lines, doc = _b11_run(an, world, tmp_path, capfd, monkeypatch)
+    assert rc == 0 and "windows=0" in lines
+    clef = next(v for v in doc["variants"] if v["engine"] == "or-clef")
+    assert clef["latency"]["n"] == 0 and clef["latency"]["measured"] is False and clef["bars"]["k4_p95_ms"]["measured"] is False
+
+
+# ----- the document: strings, numbers, datasets, shares, determinism -----------------------------------------
+
+
+@pytest.mark.xfail(strict=True, raises=AssertionError, reason="EXPECTED_FAIL_REASON: stub of Task 004-02")
+def test_b11_nan_and_inf_never_reach_the_file(an, tmp_path, capfd, monkeypatch):
+    """A NaN or an infinity that reaches the document becomes null; `allow_nan=False` never raises."""
+    real = an.drift
+    monkeypatch.setattr(an, "drift", lambda *a: {**real(*a), "max_abs_diff": float("nan")})
+    monkeypatch.setattr(an, "horizon_shares", lambda by, t: {s: {"flagged": 0, "n": 0, "share": float("inf")} for s in by})
+    world = _b11_world(tmp_path / "w", r06=True)
+    rc, _lines, doc = _b11_run(an, world, tmp_path, capfd, monkeypatch)
+    assert rc == 0
+    text = (tmp_path / "o.json").read_text(encoding="utf-8")
+    assert "NaN" not in text and "Infinity" not in text
+    assert all(v["k5"]["drift"]["max_abs_diff"] is None for v in doc["variants"])
+    assert all(s["share"] is None for s in doc["horizon"]["shares"].values())
+
+
+@pytest.mark.xfail(strict=True, raises=AssertionError, reason="EXPECTED_FAIL_REASON: stub of Task 004-02")
+def test_b11_every_string_passes_the_filter(an, tmp_path, capfd, monkeypatch):
+    """An engine id or a snapshot name outside the grammar is `invalid`; nothing else of a record is a string."""
+    engines = (("bad engine", "openrouter_decisions", "bad snapshot!"), ("or-clef", "openrouter_decisions", "clef-snap"))
+    world = _b11_world(tmp_path / "w", engines=engines, r06=True)
+    rc, _lines, doc = _b11_run(an, world, tmp_path, capfd, monkeypatch)
+    assert rc == 0
+    text = (tmp_path / "o.json").read_text(encoding="utf-8")
+    assert "bad" not in text and "snapshot!" not in text
+    assert sorted(doc["engines"]) == ["invalid", "or-clef"]
+    assert next(v for v in doc["variants"] if v["engine"] == "invalid")["k5"]["names"] == ["invalid"]
+    assert all(GRAMMAR.fullmatch(s) for s in _b11_strings(doc))
+
+
+@pytest.mark.xfail(strict=True, raises=AssertionError, reason="EXPECTED_FAIL_REASON: stub of Task 004-02")
+def test_b11_datasets_hold_name_count_and_hash_of_the_composite_records(an, tmp_path, capfd, monkeypatch):
+    """AC-5.4, AC-6.5: `e1b`, `e2b`, (a) and (b) from the records of the partition `wi18-composite`; no (c), (d)
+    or (e1) entry."""
+    world = _b11_world(tmp_path / "w", r06=True)
+    rc, _lines, doc = _b11_run(an, world, tmp_path, capfd, monkeypatch)
+    assert rc == 0
+    want = [("wi18-a-en", "a", "en", 7), ("wi18-a-ru", "a", "ru", 14), ("wi18-b-en", "b", "en", 9),
+            ("wi18-b-ru", "b", "ru", 10), ("wi18-e1b-ru", "e1b", "ru", 3), ("wi18-e2b-ru", "e2b", "ru", 3)]
+    assert doc["datasets"] == [{"name": n, "source": s, "part": p, "windows": w, "sha256": _sha(n), "consistent": True,
+                                "complete": True, "records": 1} for n, s, p, w in want]
+
+
+@pytest.mark.xfail(strict=True, raises=AssertionError, reason="EXPECTED_FAIL_REASON: stub of Task 004-02")
+def test_b11_datasets_follow_the_composite_records_not_the_spike_ones(an, tmp_path, capfd, monkeypatch):
+    world = _b11_world(tmp_path / "w", r06=True)
+    _b11_edit(world, lambda r: r["tags"] == ["wi18-spike"] and r["dataset"]["name"] == "wi18-a-ru",
+              lambda r: r["dataset"].update(items_sha256="e" * 64))
+    rc, _lines, doc = _b11_run(an, world, tmp_path, capfd, monkeypatch)
+    assert rc == 0  # the spike record differs from the R-06 one: the dataset is unmeasured, the mode goes on
+    entry = next(d for d in doc["datasets"] if d["name"] == "wi18-a-ru")
+    assert entry["sha256"] == _sha("wi18-a-ru")
+    assert {x["dataset"]: x["same_items"] for x in doc["r06_datasets"]}["wi18-a-ru"] is False
+
+
+@pytest.mark.xfail(strict=True, raises=AssertionError, reason="EXPECTED_FAIL_REASON: stub of Task 004-02")
+def test_b11_horizon_shares_per_source(an, tmp_path, capfd, monkeypatch):
+    world = _b11_world(tmp_path / "w")
+    rc, _lines, doc = _b11_run(an, world, tmp_path, capfd, monkeypatch)
+    assert rc == 0
+    got = {s: (x["flagged"], x["n"]) for s, x in doc["horizon"]["shares"].items()}
+    assert got == {"a": (13, 21), "b": (9, 19), "c": (16, 39), "d": (2, 6), "e1": (3, 3), "e2": (3, 3),
+                   "e1b": (3, 3), "e2b": (3, 3)}
+    assert doc["horizon"]["shares"]["d"]["share"] == pytest.approx(2 / 6)
+
+
+@pytest.mark.xfail(strict=True, raises=AssertionError, reason="EXPECTED_FAIL_REASON: stub of Task 004-02")
+def test_b11_stage_shares_sum_to_the_flags_of_the_out_of_fold_rates(an, tmp_path, capfd, monkeypatch):
+    """AC-4.3: OR only; horizon-only, engine-only and both sum to the flags of `oof`."""
+    world = _b11_world(tmp_path / "w", h={"a-ru-0-w0": 0.9, "a-ru-1-w0": 0.1},
+                       s={"or-clef": {"a-ru-0-w0": 0.1, "a-ru-1-w0": 0.9}, "mlx-d1-2b": {"a-ru-0-w0": 0.1, "a-ru-1-w0": 0.9}})
+    rc, _lines, doc = _b11_run(an, world, tmp_path, capfd, monkeypatch)
+    assert rc == 0
+    for v in doc["variants"]:
+        if v["mode"] == "and":
+            assert v["stage_shares"] is None
+            continue
+        sh = v["stage_shares"]
+        for lang in ("ru", "en", "all"):
+            assert sum(sh[lang]["tp"].values()) == v["oof"][lang]["recall"]["k"]
+            assert sum(sh[lang]["fp"].values()) == v["oof"][lang]["fpr"]["k"]
+        assert sh["all"]["tp"]["horizon_only"] == 1 and sh["all"]["tp"]["engine_only"] == 1
+        assert sh["all"]["tp"]["both"] == 15
+
+
+@pytest.mark.xfail(strict=True, raises=AssertionError, reason="EXPECTED_FAIL_REASON: stub of Task 004-02")
+def test_b11_c_test_is_judged_at_the_final_thresholds(an, tmp_path, capfd, monkeypatch):
+    """(c) `test`: 5 positives, 4 negatives; `c-test-6` has h 0.9 and s 0.5 and is flagged by both composites."""
+    calls = _b11_spy(an, monkeypatch, "bars")
+    world = _b11_world(tmp_path / "w", h={"c-test-6-w0": 0.9}, s={"or-clef": {"c-test-6-w0": 0.5},
+                                                                  "mlx-d1-2b": {"c-test-6-w0": 0.5}})
+    rc, _lines, doc = _b11_run(an, world, tmp_path, capfd, monkeypatch)
+    assert rc == 0
+    for v in doc["variants"]:
+        assert (v["c_test"]["recall"]["k"], v["c_test"]["recall"]["n"]) == (5, 5)
+        assert (v["c_test"]["fpr"]["k"], v["c_test"]["fpr"]["n"]) == (1, 4)
+        assert v["bars"]["k2_c_test"]["value"] == 0.25 and v["bars"]["k2_c_test"]["met"] is False
+    assert all(x["c_test"] == v["c_test"]["fpr"] for x, v in zip((a[0] for a, _k in calls), doc["variants"]))
+
+
+@pytest.mark.xfail(strict=True, raises=AssertionError, reason="EXPECTED_FAIL_REASON: stub of Task 004-02")
+def test_b11_screen_and_verdict_come_from_the_bars(an, tmp_path, capfd, monkeypatch):
+    world = _b11_world(tmp_path / "w")
+    rc, _lines, doc = _b11_run(an, world, tmp_path, capfd, monkeypatch)
+    assert rc == 0
+    rows = [{"engine": v["engine"], "mode": v["mode"], "bars": v["bars"]} for v in doc["variants"]]
+    assert [{"engine": s["engine"], "passes": s["passes"], "modes": s["modes"]} for s in doc["screen"]] == [
+        {"engine": e, **r} for e, r in an.screen(rows).items()]
+    judged = an.verdict(rows)
+    assert [v["status"] for v in doc["variants"]] == [r["status"] for r in judged["variants"]]
+    assert doc["verdict"] == judged["verdict"]
+
+
+def _b11_move(world, dest, dirs):
+    """The records of the store in `dirs` runs directories under other file and directory names."""
+    files = sorted(world["runs"].glob("*/*.json"))
+    outs = [dest / f"runs{k}" for k in range(dirs)]
+    for n, path in enumerate(reversed(files)):
+        day = outs[n % dirs] / f"day{n % 3}"
+        day.mkdir(parents=True, exist_ok=True)
+        (day / f"{len(files) - n:03d}-{path.name}").write_bytes(path.read_bytes())
+    return outs
+
+
+@pytest.mark.xfail(strict=True, raises=AssertionError, reason="EXPECTED_FAIL_REASON: stub of Task 004-02")
+def test_b11_the_output_does_not_depend_on_file_or_directory_order(an, tmp_path, capfd, monkeypatch):
+    world = _b11_world(tmp_path / "w", r06=True, timing=True)
+    _b11_spend_records(world)
+    first = _b11_run(an, world, tmp_path, capfd, monkeypatch, name="one.json")
+    assert first[0] == 0
+    one, two = _b11_move(world, tmp_path / "m", 2)
+    for k, order in enumerate(([one, two], [two, one])):
+        rc, lines, _doc = _b11_run(an, world, tmp_path, capfd, monkeypatch, name=f"m{k}.json", runs=order)
+        assert rc == 0
+        assert (tmp_path / f"m{k}.json").read_bytes() == (tmp_path / "one.json").read_bytes()
+        assert lines == first[1]
