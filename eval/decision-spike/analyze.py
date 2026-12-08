@@ -1294,8 +1294,8 @@ def read_partitions(runs_dirs: Sequence[Path], work_dir: Path, stats: dict) -> d
 
     Each runs directory is read once per tag. Per partition the result holds `records` (the
     kept records), `latest` ({(dataset, engine id): the record latest by `created_at` and `id`}),
-    `scores`, `labels` and `skipped`. `wi18-spike` takes the datasets of the TASK 003 pattern,
-    `wi18-composite` those of sources a, b, e1b and e2b. A record of another dataset, a record
+    `scores`, `labels`, `skipped` and `files` (files read). `wi18-spike` takes the datasets of the
+    TASK 003 pattern, `wi18-composite` those of sources a, b, e1b and e2b. A record of another dataset, a record
     with both tags, an unreadable file, a directory that cannot be listed and a bad line of a
     score or label file that the partition keeps are skipped and counted in `skipped` of the
     partition. A bad line of a file of a dataset the partition drops (source c or d in the
@@ -1327,6 +1327,7 @@ def read_partitions(runs_dirs: Sequence[Path], work_dir: Path, stats: dict) -> d
                     scores=_read_scores(work_dir, io_stats, pattern, sources),
                     labels=_read_labels(work_dir, io_stats, pattern, sources))
         part["skipped"] += io_stats.get("skipped", 0)
+        part["files"] = io_stats.get("files", 0)
         out[tag] = part
         stats["skipped"] = stats.get("skipped", 0) + part["skipped"]
     return out
@@ -1759,34 +1760,38 @@ def _epoch(created) -> float | None:
     return seconds if math.isfinite(seconds) else None
 
 
-def _tagged_records(runs_dirs: Sequence[Path]) -> list[dict]:
-    """Every record of `<runs-dir>/*/*.json` of every directory (one named twice is read twice)
-    whose `tags` hold `wi18-composite`: the set that `run.py` `recorded_spend` sums. Any dataset,
-    superseded records and records with both tags are in; an unreadable file is out (the
-    partition count has it)."""
+def _tagged_records(runs_dirs: Sequence[Path]) -> tuple[list[dict], int]:
+    """`(records, failed)`: every record of `<runs-dir>/*/*.json` of every directory (one named twice
+    is read twice) whose `tags` hold `wi18-composite`: the set that `run.py` `recorded_spend` sums.
+    Any dataset, superseded records and records with both tags are in. A file that cannot be read
+    or parsed, and a directory that cannot be listed, add to `failed`: their records may be tagged."""
     out: list[dict] = []
+    failed = 0
     for runs_dir in runs_dirs:
-        paths, _unlisted = _record_files(Path(runs_dir))
+        paths, unlisted = _record_files(Path(runs_dir))
+        failed += unlisted
         for path in paths:
             try:
                 with open(path, encoding="utf-8") as fh:
                     rec = json.load(fh)
             except (OSError, ValueError):
+                failed += 1
                 continue
             tags = rec.get("tags") if isinstance(rec, dict) else None
             if isinstance(tags, list) and _spike.COMPOSITE_TAG in tags:
                 out.append(rec)
-    return out
+    return out, failed
 
 
-def composite_records(tagged: Sequence[Mapping], parts: Mapping) -> dict:
+def composite_records(tagged: Sequence[Mapping], failed: int, parts: Mapping) -> dict:
     """The `composite_records` section. PLAN rule 16, AC-9.3.
 
     `records` and `skipped` per partition; over every record of `tagged` (see `_tagged_records`):
     `first_record_epoch` and `last_record_epoch` (the earliest and latest offset-aware
     `created_at`; None for no record, and None for both when one `created_at` has no offset or
     does not parse: the time check of AC-1.1 is then the operator's), `spend_usd` (`_fsum` of
-    the usable `cost_usd`) and `spend_skipped` (records without a usable value)."""
+    the usable `cost_usd`) and `spend_skipped` (records without a usable value, plus `failed`:
+    the files and directories of `_tagged_records` that could not be read)."""
     epochs = [_epoch(r.get("created_at")) for r in tagged]
     usable = [c for r in tagged if (c := _number(r.get("cost_usd"))) is not None and c >= 0]
     timed = bool(epochs) and None not in epochs
@@ -1797,35 +1802,18 @@ def composite_records(tagged: Sequence[Mapping], parts: Mapping) -> dict:
         "first_record_epoch": min(epochs) if timed else None,
         "last_record_epoch": max(epochs) if timed else None,
         "spend_usd": _fsum(usable),
-        "spend_skipped": len(tagged) - len(usable),
+        "spend_skipped": len(tagged) - len(usable) + failed,
     }
 
 
-def read_window_ids(work_dir: Path, stats: dict) -> list[str]:
-    """The window ids of (a) + (b) of the export, `windows/<s>/wi18-<s>-<lang>.jsonl`, sorted and
-    without repeats: the 223 windows that R-06 scores, independent of the timing files and of the
-    records. A missing file adds nothing; a bad line, a repeated id and an unreadable file count in
-    `stats["skipped"]`. Only the `id` of a row is read."""
-    seen: set[str] = set()
-    for source in _AB:
-        for lang in FOLD_LANGS:
-            path = _spike.layout(work_dir)["windows"] / source / f"wi18-{source}-{lang}.jsonl"
-            try:
-                for row in _jsonl(path, stats):
-                    wid = row.get("id")
-                    try:
-                        ok = _spike.parse_item_id(wid)[0] == source and wid not in seen
-                    except ValueError:
-                        ok = False
-                    if ok:
-                        seen.add(wid)
-                    else:
-                        stats["skipped"] = stats.get("skipped", 0) + 1
-            except FileNotFoundError:
-                continue
-            except (OSError, ValueError):  # unreadable, or not UTF-8
-                stats["skipped"] = stats.get("skipped", 0) + 1
-    return sorted(seen)
+def export_window_ids(labels: Mapping) -> list[str]:
+    """The window ids of (a) + (b): `<item>-w0` of every row of the label files of the sources `a`
+    and `b`, all classes, sorted and without repeats. Every item of (a) and (b) is one window (AD-18
+    rule 1), so these are the 223 windows that R-06 scores, independent of the timing files and of
+    the records. No window file is opened (AD-15); a missing label file leaves its ids out (the
+    latency is then unmeasured), and a bad label line is counted by the partition."""
+    return sorted({f"{item}-w0" for ds, items in labels.items()
+                   if (_split_dataset(ds, _COMPOSITE_DATASET_RE) or ("",))[0] in _AB for item in items})
 
 
 def composite_engines(parts: Mapping) -> list[str]:
@@ -1937,14 +1925,28 @@ def _ab_windows(windows: Mapping, names: Sequence[str]) -> dict[str, float]:
     return {wid: score for ds in names for wid, score in windows.get(ds, {}).items()}
 
 
+def _snapshot_names_of(parts: Mapping) -> dict[str, list[str]]:
+    """Snapshot names by engine from the latest record per (dataset, engine) of both partitions,
+    datasets other than (d) only (AC-7.1: the names of this task or of TASK 003). A record that is
+    latest for one engine gives the names of that engine only, so a superseded record gives none."""
+    names: dict[str, set[str]] = {}
+    for tag in (_spike.SPIKE_TAG, _spike.COMPOSITE_TAG):
+        for (name, eid), rec in sorted(parts[tag]["latest"].items()):
+            if _split_dataset(name, _COMPOSITE_DATASET_RE)[0] == "d":
+                continue
+            names.setdefault(eid, set()).update(snapshot_names([rec]).get(eid, []))
+    return {eid: sorted(v) for eid, v in sorted(names.items())}
+
+
 def build_composite(
-    parts: Mapping, folds: Mapping[str, int], t_h_and: float, anchors: Sequence[Mapping], stats: dict
+    parts: Mapping, folds: Mapping[str, int], t_h_and: float, anchors: Sequence[Mapping], stats: dict,
+    *, timing: Mapping[str, float | None], window_ids: Sequence[str], tagged: Sequence[Mapping], tagged_failed: int,
 ) -> dict:
     """The composite report document. AD-18 rule 12.
 
-    `stats` holds the counters and, under `inputs`, what `composite_main` read besides the
-    partitions: `timing` (`read_timing`), `window_ids` (`read_window_ids`) and `tagged`
-    (`_tagged_records`); a missing input is empty, so the bars that need it are unmeasured.
+    The keyword-only inputs are what `composite_main` read besides the partitions, none of them
+    optional: `timing` (`read_timing`), `window_ids` (`export_window_ids`), `tagged` and
+    `tagged_failed` (`_tagged_records`). `stats` holds the counters.
 
     Top level: `schema`, `anchors`, `t_h_and`, `variant_count`, `engines`, `variants`, `screen`,
     `verdict`, `horizon`, `latency`, `r06_datasets`, `composite_records`, `datasets`. A variant
@@ -1953,8 +1955,7 @@ def build_composite(
     `share`, `k5`, `bars`, `status`. Keys are fixed here; strings are `_clean`ed by the caller.
     Raises `ValueError` for more variants than `MAX_VARIANTS`."""
     spike, comp = parts[_spike.SPIKE_TAG], parts[_spike.COMPOSITE_TAG]
-    inputs = stats.get("inputs") or {}
-    window_ids, h_ms, tagged = inputs.get("window_ids", []), inputs.get("timing", {}), inputs.get("tagged", [])
+    h_ms = timing
     engine_ids = composite_engines(parts)
     pairs = variants(engine_ids)
     s_windows, _engines = _merged_windows(spike)
@@ -1974,7 +1975,7 @@ def build_composite(
     r06_ok = check_r06_datasets(spike["records"], r06_records)
     r06 = _r06_calls(comp, r06_ok)
     r06_names = sorted(n for n, good in r06_ok.items() if good)
-    names_of = snapshot_names([comp["latest"][k] for k in sorted(comp["latest"])])
+    names_of = _snapshot_names_of(parts)
 
     per_engine: dict[str, dict] = {}
     for engine in engine_ids:
@@ -2063,7 +2064,7 @@ def build_composite(
         "horizon": {"recall_ab": horizon_recall, "shares": horizon_shares(by_source, t_h_and)},
         "latency": [{"engine": e, **per_engine[e]["summary"]} for e in engine_ids],
         "r06_datasets": [{"dataset": n, "same_items": good} for n, good in sorted(r06_ok.items())],
-        "composite_records": composite_records(tagged, parts),
+        "composite_records": composite_records(tagged, tagged_failed, parts),
         "datasets": _dataset_entries(meta, _COMPOSITE_DATASET_RE),
     }
 
@@ -2075,9 +2076,9 @@ def composite_main(args: argparse.Namespace) -> int:
     (c) `train` Horizon scores; the anchors. A fold or anchor difference exits 1 (an anchor stop
     writes `--out` with `schema` and `anchors`; a fold stop writes nothing). Then the variants:
     more than `MAX_VARIANTS` print `variants=<count>` and exit 1, with no `--out`. Else the timing
-    files, the window ids and the tagged records are read, `build_composite` builds the document,
-    and `--out` gets it through `_clean` with `allow_nan=False`. Prints counts only: `records`
-    (both partitions), `skipped`, `files` (score and label files of `wi18-spike`), `windows` (the
+    files and the tagged records are read (the window ids are the label rows: no window file),
+    `build_composite` builds the document, and `--out` gets it through `_clean` (`allow_nan=False`). Prints counts only: `records`
+    (both partitions), `skipped`, `files` (score and label files of `wi18-spike` read), `windows` (the
     window ids of (a) + (b)), `items` (the fold table), `calls` (answered and unanswered calls of
     `wi18-spike`) and `variants`.
     """
@@ -2107,10 +2108,11 @@ def composite_main(args: argparse.Namespace) -> int:
     except ValueError:
         printer.count("variants", 2 * len(engines))
         return 1
-    window_ids = read_window_ids(args.work_dir, stats)
-    stats["inputs"] = {"timing": read_timing(args.work_dir, stats), "window_ids": window_ids,
-                       "tagged": _tagged_records(args.runs_dir)}
-    doc = _clean(build_composite(parts, folds, t_h_and, anchors, stats))
+    window_ids = export_window_ids(parts[_spike.SPIKE_TAG]["labels"])
+    timing = read_timing(args.work_dir, stats)
+    tagged, tagged_failed = _tagged_records(args.runs_dir)
+    doc = _clean(build_composite(parts, folds, t_h_and, anchors, stats, timing=timing, window_ids=window_ids,
+                                 tagged=tagged, tagged_failed=tagged_failed))
     text = json.dumps(doc, indent=1, ensure_ascii=True, allow_nan=False) + "\n"
     args.out.parent.mkdir(parents=True, exist_ok=True)
     with open(args.out, "w", encoding="utf-8") as fh:
@@ -2119,7 +2121,7 @@ def composite_main(args: argparse.Namespace) -> int:
     _snaps, call_stats, _meta, _runs = _collect(spike["records"], {})
     printer.count("records", sum(len(parts[t]["records"]) for t in parts))
     printer.count("skipped", stats.get("skipped", 0))
-    printer.count("files", len(spike["scores"]) + len(spike["labels"]))
+    printer.count("files", spike["files"])
     printer.count("windows", len(window_ids))
     printer.count("items", len(folds))
     printer.count("calls", sum(e["answered"] + e["unanswered"] for e in call_stats.values()))

@@ -6046,8 +6046,8 @@ def test_c11_all_equal_reaches_build_composite(an, c11, tmp_path, capfd, monkeyp
     _c11_equal(an, c11, monkeypatch)
     seen = []
 
-    def spy(*args):
-        seen.append(args)
+    def spy(*args, **kwargs):
+        seen.append((args, kwargs))
         raise NotImplementedError
 
     monkeypatch.setattr(an, "build_composite", spy)
@@ -6056,7 +6056,8 @@ def test_c11_all_equal_reaches_build_composite(an, c11, tmp_path, capfd, monkeyp
     assert (rc, lines) == (3, ["error=NotImplementedError"])
     assert not out.exists()
     assert len(seen) == 1
-    parts, folds, t_h_and, anchors, _stats = seen[0]
+    (parts, folds, t_h_and, anchors, _stats), kwargs = seen[0]
+    assert set(kwargs) == {"timing", "window_ids", "tagged", "tagged_failed"}
     assert set(parts) == {"wi18-spike", "wi18-composite"} and len(folds) == 35 and t_h_and == 0.5
     assert [a["name"] for a in anchors] == list(_C11_COMPUTED)
     assert all(a["expected"] == a["computed"] for a in anchors)
@@ -6107,7 +6108,7 @@ def test_c11_rate_is_an_exact_count_not_a_rounded_ratio(an, c11, tmp_path, capfd
 def test_c11_threshold_compares_as_a_four_digit_print(an, tmp_path, capfd, monkeypatch):
     world = _c11_world(tmp_path / "w", s={"or-jev-1.14": {"c-train-29-w0": 0.70004}})
     monkeypatch.setattr(an, "ANCHORS", dict(_C11_COMPUTED))
-    monkeypatch.setattr(an, "build_composite", lambda *a: (_ for _ in ()).throw(NotImplementedError()))
+    monkeypatch.setattr(an, "build_composite", lambda *a, **kw: (_ for _ in ()).throw(NotImplementedError()))
     assert _c11_main(an, _c11_argv(world, tmp_path / "o.json"), capfd)[0] == 3  # 0.70004 prints 0.7000
     world = _c11_world(tmp_path / "w2", s={"or-jev-1.14": {"c-train-29-w0": 0.70006}})
     assert _c11_main(an, _c11_argv(world, tmp_path / "o2.json"), capfd)[0] == 1  # prints 0.7001
@@ -6464,6 +6465,7 @@ def test_b11_e2e03_full_json(an, tmp_path, capfd, monkeypatch):
                for d_ in doc["datasets"])
     for s in _b11_strings(doc):  # every string is a fixed label or an id of the grammar
         assert GRAMMAR.fullmatch(s), s
+        assert not any(bad in s for bad in ("wi18-d-", "d-ru-", "d-en-")), s  # no (d) dataset or window id
     text = (tmp_path / "o.json").read_text(encoding="utf-8")
     assert str(tmp_path) not in text and "/Users" not in text and "sk-or" not in text
     assert "NaN" not in text and "Infinity" not in text
@@ -6579,6 +6581,7 @@ def test_b11_t5_no_free_string_reaches_the_output(an, tmp_path, capfd, monkeypat
     assert all(GRAMMAR.fullmatch(s) for s in _b11_strings(doc))
     assert lines[1] == "skipped=2"  # the two marker rows of the (d) score file
     assert doc["variants"] == want["variants"] and doc["horizon"] == want["horizon"]  # the sentinel changes nothing
+    assert not any(bad in x for x in _b11_strings(doc) for bad in ("wi18-d-", "d-ru-", "d-en-"))  # no (d) id either
 
 
 # ----- AT-6 (AC-2.7): the composite flag reads every window of an item -------------------------------------
@@ -7050,7 +7053,7 @@ def _b11_set_snapshot(world, engine, edit):
             res = it["results"].get(engine)
             if res is not None:
                 edit(rec, res)
-    _b11_edit(world, lambda r: "wi18-composite" in r["tags"], change)
+    _b11_edit(world, lambda r: r["dataset"]["name"] != "wi18-d-ru", change)  # both partitions name snapshots
 
 
 @pytest.fixture(scope="module")
@@ -7092,8 +7095,8 @@ def test_b11_snapshot_names_map_to_dated_and_changes(an, b11_full, tmp_path, cap
 
 
 def test_b11_latency_and_cost_inputs(an, tmp_path, capfd, monkeypatch):
-    """Carried (004-10): the window ids are those of the export's window files (not of the timing rows or the
-    R-06 records), `d_ms` holds answered calls only, `costs` come from the latest R-06 record per dataset and
+    """Carried (004-10): the window ids are `<item>-w0` of the (a)/(b) label rows (not of the timing rows, the
+    R-06 records or a window file), `d_ms` holds answered calls only, `costs` come from the latest R-06 record per dataset and
     engine of (a) and (b), `check_r06_datasets` gets the R-06 records of (a) and (b) only."""
     series = _b11_spy(an, monkeypatch, "latency_series")
     cost = _b11_spy(an, monkeypatch, "share_and_cost")
@@ -7102,8 +7105,8 @@ def test_b11_latency_and_cost_inputs(an, tmp_path, capfd, monkeypatch):
     ab_ids = sorted(f"{i}-w0" for n in ("wi18-a-ru", "wi18-a-en", "wi18-b-ru", "wi18-b-en")
                     for i, _l in world["sets"][n])
     win = world["work"] / "windows" / "a" / "wi18-a-ru.jsonl"
-    win.write_text("".join(ln for ln in win.read_text(encoding="utf-8").splitlines(True) if "a-ru-5-w0" not in ln),
-                   encoding="utf-8")  # no window file row: neither timing nor records may add the id back
+    win.write_text(win.read_text(encoding="utf-8") + json.dumps({"id": "a-ru-98-w0", "text": "t"}) + "\n",
+                   encoding="utf-8")  # a window file row is no window of the export
     tim = world["work"] / "timing" / "horizon-wi18-a-ru.jsonl"
     tim.write_text(tim.read_text(encoding="utf-8") + json.dumps({"id": "a-ru-99-w0", "ms": 5.0}) + "\n", encoding="utf-8")
     old = _b11_rec(world, "OLD", cost=0.5, created="2026-12-05T09:00:00Z")  # superseded by the 11:00 record
@@ -7112,7 +7115,7 @@ def test_b11_latency_and_cost_inputs(an, tmp_path, capfd, monkeypatch):
     assert old["id"] == "OLD"
     rc, _lines, _doc = _b11_run(an, world, tmp_path, capfd, monkeypatch)
     assert rc == 0 and len(series) == 2  # per engine: `mlx-d1-2b`, `or-clef`
-    want_ids = [w for w in ab_ids if w != "a-ru-5-w0"]
+    want_ids = ab_ids
     for (window_ids, h_ms, d_ms, h_score, t_h_and), _kw in series:
         assert list(window_ids) == want_ids and t_h_and == 0.5
         assert "a-ru-99-w0" in h_ms and len(h_ms) == 41  # read_timing as found: the extra id is not a window
@@ -7151,12 +7154,15 @@ def test_b11_a_dataset_that_differs_from_the_task_003_one_is_unmeasured(an, b11_
     assert _b11_run(an, ok, tmp_path, capfd, monkeypatch, name="ok.json")[2]["variants"][3]["bars"]["k4_p95_ms"]["measured"]
 
 
-def test_b11_without_window_files_the_latency_is_unmeasured(an, tmp_path, capfd, monkeypatch):
-    world = _b11_world(tmp_path / "w", counts=_B11_FULL, r06=True, timing=True, windows=False)
+def test_b11_a_window_file_is_never_read(an, tmp_path, capfd, monkeypatch):
+    """AD-15 (review round 1, MAJOR-1): the window files may hold anything; the windows are the label rows."""
+    world = _b11_world(tmp_path / "w", counts=_B11_FULL, r06=True, timing=True)
+    for path in (world["work"] / "windows").glob("*/*.jsonl"):
+        path.write_bytes(b"\xff\xfe not json\n")
     rc, lines, doc = _b11_run(an, world, tmp_path, capfd, monkeypatch)
-    assert rc == 0 and "windows=0" in lines
+    assert rc == 0 and "windows=223" in lines and "skipped=0" in lines
     clef = next(v for v in doc["variants"] if v["engine"] == "or-clef")
-    assert clef["latency"]["n"] == 0 and clef["latency"]["measured"] is False and clef["bars"]["k4_p95_ms"]["measured"] is False
+    assert clef["latency"]["n"] == 223 and clef["latency"]["measured"] is True
 
 
 # ----- the document: strings, numbers, datasets, shares, determinism -----------------------------------------
@@ -7363,7 +7369,6 @@ def _b11r1_ab_ids(world):
     return sorted(f"{i}-w0" for n in _B11R1_AB for i, _lab in world["sets"][n])
 
 
-@pytest.mark.xfail(strict=True, raises=AssertionError, reason="EXPECTED_FAIL_REASON: review round 1 MAJOR-1 window ids")
 def test_b11r1_window_ids_are_the_label_rows_and_no_window_file(an, tmp_path, capfd, monkeypatch):
     """MAJOR-1: `<item>-w0` of the (a)/(b) label rows, the third class included. A window file with an extra row
     adds no id; a store with no window file loses none."""
@@ -7375,11 +7380,10 @@ def test_b11r1_window_ids_are_the_label_rows_and_no_window_file(an, tmp_path, ca
     rc, lines, _doc = _b11_run(an, world, tmp_path, capfd, monkeypatch)
     assert rc == 0 and "windows=40" in lines
     want = _b11r1_ab_ids(world)
-    assert len(want) == 40 and any(i.endswith("-w0") and lab == "third" for n in _B11R1_AB for i, lab in world["sets"][n])
+    assert len(want) == 40 and any(lab == "third" for n in _B11R1_AB for i, lab in world["sets"][n])
     assert all(list(args[0]) == want for args, _kw in series) and len(series) == 2
 
 
-@pytest.mark.xfail(strict=True, raises=AssertionError, reason="EXPECTED_FAIL_REASON: review round 1 MAJOR-1 window ids")
 def test_b11r1_a_store_with_no_window_file_still_has_223_windows(an, tmp_path, capfd, monkeypatch):
     world = _b11_world(tmp_path / "w", counts=_B11_FULL, r06=True, timing=True, windows=False)
     rc, lines, doc = _b11_run(an, world, tmp_path, capfd, monkeypatch)
@@ -7389,7 +7393,6 @@ def test_b11r1_a_store_with_no_window_file_still_has_223_windows(an, tmp_path, c
     assert clef["bars"]["k4_p95_ms"]["measured"] is True
 
 
-@pytest.mark.xfail(strict=True, raises=AssertionError, reason="EXPECTED_FAIL_REASON: review round 1 MAJOR-1 window ids")
 def test_b11r1_analyze_opens_no_window_file(an, tmp_path, capfd, monkeypatch):
     """AD-15: a full composite run opens nothing under `windows/` (an `open` spy, as the reviewer's P3)."""
     import builtins
@@ -7410,7 +7413,6 @@ def test_b11r1_analyze_opens_no_window_file(an, tmp_path, capfd, monkeypatch):
     assert rc == 0 and opened == []
 
 
-@pytest.mark.xfail(strict=True, raises=AttributeError, reason="EXPECTED_FAIL_REASON: review round 1 MAJOR-1 window ids")
 def test_b11r1_export_window_ids_rules(an, tmp_path):
     """Counterparts of X06 to X08: a repeated item is one id; a missing label file leaves its ids out; (c), (e)
     files give none; a bad line is counted by the partition, not here."""
@@ -7449,7 +7451,6 @@ def test_b11r1_a_repeated_label_row_is_one_window(an, tmp_path, capfd, monkeypat
     assert rc == 0 and "windows=40" in lines and "items=35" in lines
 
 
-@pytest.mark.xfail(strict=True, raises=AssertionError, reason="EXPECTED_FAIL_REASON: review round 1 MINOR-1 keyword inputs")
 def test_b11r1_build_composite_inputs_are_keyword_only(an, tmp_path, capfd, monkeypatch):
     """MINOR-1: `timing`, `window_ids`, `tagged` and `tagged_failed` are required keyword-only parameters, and
     `composite_main` passes them by keyword (no `stats["inputs"]`)."""
@@ -7466,7 +7467,7 @@ def test_b11r1_build_composite_inputs_are_keyword_only(an, tmp_path, capfd, monk
     assert len(args) == 5 and "inputs" not in args[4]
     assert set(kwargs) == {"timing", "window_ids", "tagged", "tagged_failed"}
     assert len(kwargs["timing"]) == 40 and len(kwargs["window_ids"]) == 40 and kwargs["tagged_failed"] == 0
-    assert len(kwargs["tagged"]) == 6 + 4
+    assert len(kwargs["tagged"]) == 6  # e1b, e2b and four R-06 records
 
 
 def _b11r1_set_snapshot(world, engine, tag, name):
@@ -7479,7 +7480,6 @@ def _b11r1_set_snapshot(world, engine, tag, name):
     _b11_edit(world, lambda r: tag in r["tags"] and r["dataset"]["name"] != "wi18-d-ru", change)
 
 
-@pytest.mark.xfail(strict=True, raises=AssertionError, reason="EXPECTED_FAIL_REASON: review round 1 MINOR-2 names")
 def test_b11r1_a_rename_between_task_003_and_r06_gives_both_names(an, b11_full, tmp_path, capfd, monkeypatch):
     """MINOR-2 (AC-7.1, PLAN rule 16): the TASK 003 records say `-20261001`, the composite ones `-20261002`;
     K5a and K5b are not met."""
@@ -7494,7 +7494,6 @@ def test_b11r1_a_rename_between_task_003_and_r06_gives_both_names(an, b11_full, 
         assert v["status"] == "no-go"
 
 
-@pytest.mark.xfail(strict=True, raises=AssertionError, reason="EXPECTED_FAIL_REASON: review round 1 MINOR-2 names")
 def test_b11r1_an_engine_without_composite_records_keeps_its_task_003_name(an, tmp_path, capfd, monkeypatch):
     world = _b11_world(tmp_path / "w", eb=False)
     rc, _lines, doc = _b11_run(an, world, tmp_path, capfd, monkeypatch)
@@ -7502,7 +7501,7 @@ def test_b11r1_an_engine_without_composite_records_keeps_its_task_003_name(an, t
     assert not any(r["tags"] == ["wi18-composite"] for r in
                    (json.loads(p.read_text(encoding="utf-8")) for p in world["runs"].glob("*/*.json")))
     got = {(v["engine"], v["mode"]): v["k5"] for v in doc["variants"]}
-    assert all(k["names"] == [f"{e.split('-')[0]}-snap-20261001"] for (e, _m), k in got.items())
+    assert all(k["names"] == [{"or-clef": "clef", "mlx-d1-2b": "mlx"}[e] + "-snap-20261001"] for (e, _m), k in got.items())
     assert all(k["dated"] is True for k in got.values())
 
 
@@ -7519,7 +7518,6 @@ def test_b11r1_a_superseded_record_gives_no_name(an, tmp_path, capfd, monkeypatc
     assert all(v["k5"]["names"] == ["clef-snap-20261001"] for v in doc["variants"] if v["engine"] == "or-clef")
 
 
-@pytest.mark.xfail(strict=True, raises=AssertionError, reason="EXPECTED_FAIL_REASON: review round 1 MINOR-3 spend")
 def test_b11r1_an_unreadable_tagged_file_counts_in_spend_skipped(an, tmp_path, capfd, monkeypatch):
     """MINOR-3: a tagged-run file that is no JSON (or no UTF-8) may hold a composite record: counted."""
     world = _b11_world(tmp_path / "w", r06=True)
@@ -7531,7 +7529,6 @@ def test_b11r1_an_unreadable_tagged_file_counts_in_spend_skipped(an, tmp_path, c
     assert doc["composite_records"]["spend_usd"] > 0
 
 
-@pytest.mark.xfail(strict=True, raises=AssertionError, reason="EXPECTED_FAIL_REASON: review round 1 MINOR-3 spend")
 def test_b11r1_an_unlistable_tagged_directory_counts_in_spend_skipped(an, tmp_path, capfd, monkeypatch):
     import os
     if os.geteuid() == 0:
@@ -7547,7 +7544,6 @@ def test_b11r1_an_unlistable_tagged_directory_counts_in_spend_skipped(an, tmp_pa
     assert rc == 0 and doc["composite_records"]["spend_skipped"] == 1
 
 
-@pytest.mark.xfail(strict=True, raises=AssertionError, reason="EXPECTED_FAIL_REASON: review round 1 MINOR-4 files count")
 def test_b11r1_printed_files_counts_the_files_read(an, tmp_path, capfd, monkeypatch):
     """MINOR-4: an unparseable score file and an empty label file are files read (the TASK 003 meaning), though
     neither makes a dataset."""
