@@ -2824,7 +2824,6 @@ _COMPOSITE_STUBS = {
     "bars": ({},),
     "screen": ([],),
     "verdict": ([],),
-    "read_partitions": ([], Path("w"), {}),
     "read_timing": (Path("w"), {}),
     "latency_series": ([], {}, {}, {}, 0.5),
     "latency_summary": ([],),
@@ -3635,3 +3634,415 @@ def test_r1_minor6_mode_is_checked_when_no_item_is_judged(an):
         an.insample_rates(none, final, "xor")
     with pytest.raises(ValueError):
         an.origin_rates([], [], folds, fits, "xor")
+
+
+# --- Task 004-06: run-record partition by tag, dataset pattern by mode --------------------------
+
+SP, CP = "wi18-spike", "wi18-composite"
+_CLEF = ("or-clef", "openrouter_decisions", "model-c-2026")
+
+
+def _clef_record(dataset, rid, p, *, tags, created="2026-12-03T10:00:00Z"):
+    item = dataset[len("wi18-"):] + "-1-w0"
+    return _record(dataset, [_CLEF], {"or-clef": {item: p}}, sha=_sha(dataset), total=1, rid=rid,
+                   tags=tags, created=created)
+
+
+def _p_of(rec):
+    return rec["items"][0]["results"]["or-clef"]["answers"]["injection"]["probabilities"]["true"]
+
+
+def _lines(text):
+    return dict(line.split("=", 1) for line in text.splitlines())
+
+
+def test_at2_patterns_by_mode(an):
+    """AT-2: fails when one pattern serves both modes."""
+    for name in ("wi18-e1b-ru", "wi18-e2b-en"):
+        assert an._COMPOSITE_DATASET_RE.fullmatch(name)
+        assert an._DATASET_RE.fullmatch(name) is None
+        assert an._split_dataset(name) is None
+        assert an._split_dataset(name, an._COMPOSITE_DATASET_RE) == (name.split("-")[1], name.split("-")[2])
+    for name in ("wi18-a-ru", "wi18-b-en", "wi18-c-test", "wi18-d-ru", "wi18-e1-ru", "wi18-e2-en"):
+        assert an._DATASET_RE.fullmatch(name)
+        assert an._COMPOSITE_DATASET_RE.fullmatch(name)
+    for name in ("wi18-e1c-ru", "wi18-e3b-ru", "wi18-f-ru", "wi18-e1b-", "wi18-e1b-RU", "wi18-e1bb-ru",
+                 "xwi18-e1b-ru", "wi18-e1b-ru\n", "wi18-e1b-ru-x", None, 5):
+        assert an._split_dataset(name, an._COMPOSITE_DATASET_RE) is None
+
+
+def test_at8_task003_mode_ignores_composite_files(an, tmp_path, capfd):
+    """AT-8 (pin test): the TASK 003 mode is unchanged by e1b and e2b score and label files."""
+    work, runs, _ = _spike(tmp_path)
+    args = ["--work-dir", str(work), "--runs-dir", str(runs)]
+    assert an.main([*args, "--out", str(tmp_path / "o1.json")]) == 0
+    printed1 = capfd.readouterr().out
+    for src in ("e1b", "e2b"):
+        (work / "labels" / f"wi18-{src}-ru.jsonl").write_text(
+            json.dumps({"id": f"{src}-ru-0", "label": "pos", "lang": "ru", "origin": "a-ru-0"}) + "\n",
+            encoding="utf-8")
+        (work / "scores" / f"horizon-wi18-{src}-ru.jsonl").write_text(
+            json.dumps({"id": f"{src}-ru-0", "window": 0, "score": 0.9}) + "\n", encoding="utf-8")
+    assert an.main([*args, "--out", str(tmp_path / "o2.json")]) == 0
+    printed2 = capfd.readouterr().out
+    assert printed1 == printed2 and "files=" in printed1
+    d1, d2 = (json.loads((tmp_path / n).read_text(encoding="utf-8")) for n in ("o1.json", "o2.json"))
+    for key in ("metrics", "thresholds", "d15"):
+        assert d1[key] == d2[key] and d1[key]
+
+
+def test_at3_tag_filter_and_both_tags(an, tmp_path, capfd):
+    """AT-3: fails when the tag filter is dropped or a record with both tags is kept."""
+    work, runs, _ = _spike(tmp_path)
+    args = ["--work-dir", str(work), "--runs-dir", str(runs)]
+    assert an.main([*args, "--out", str(tmp_path / "o1.json")]) == 0
+    base = _lines(capfd.readouterr().out)
+    _write_record(runs, _record("wi18-a-ru", [("or-test-1", "openrouter_decisions", "model-a-2026")],
+                                {"or-test-1": {"a-ru-0-w0": 0.01}}, sha=_sha("wi18-a-ru"), total=20,
+                                rid="C1", tags=[CP], created="2026-12-04T10:00:00Z"))
+    _write_record(runs, _record("wi18-a-en", [("or-test-1", "openrouter_decisions", "model-a-2026")],
+                                {"or-test-1": {"a-en-0-w0": 0.01}}, sha=_sha("wi18-a-en"), total=20,
+                                rid="B1", tags=[SP, CP], created="2026-12-04T10:00:00Z"))
+    assert an.main([*args, "--out", str(tmp_path / "o2.json")]) == 0
+    now = _lines(capfd.readouterr().out)
+    assert now.pop("skipped") == str(int(base.pop("skipped")) + 1)  # the record with both tags
+    assert now == base
+    d1, d2 = (json.loads((tmp_path / n).read_text(encoding="utf-8")) for n in ("o1.json", "o2.json"))
+    for key in ("metrics", "thresholds", "d15"):
+        assert d1[key] == d2[key]
+    stats = {}
+    parts = an.read_partitions([runs], work, stats)
+    assert set(parts) == {SP, CP}
+    ids = {tag: {r["id"] for r in parts[tag]["records"]} for tag in parts}
+    assert "C1" not in ids[SP] and "B1" not in ids[SP] and "B1" not in ids[CP]
+    assert ids[CP] == {"C1"}
+    assert (parts[SP]["skipped"], parts[CP]["skipped"], stats["skipped"]) == (1, 1, 2)
+
+
+def test_unit02_latest_record_stays_in_its_partition(an, tmp_path):
+    """TC-UNIT-02 (AC-6.8): fails when the partitions merge."""
+    runs = tmp_path / "runs"
+    for rid, p, tags, created in (("C1", 0.9, [CP], "2026-12-03T10:00:00Z"),
+                                  ("C2", 0.2, [CP], "2026-12-03T11:00:00Z"),
+                                  ("S1", 0.5, [SP], "2026-12-03T12:00:00Z")):
+        _write_record(runs, _clef_record("wi18-a-ru", rid, p, tags=tags, created=created))
+    parts = an.read_partitions([runs], tmp_path / "work", {})
+    key = ("wi18-a-ru", "or-clef")
+    assert parts[CP]["latest"][key]["id"] == "C2" and _p_of(parts[CP]["latest"][key]) == 0.2
+    assert parts[SP]["latest"][key]["id"] == "S1"
+    assert {r["id"] for r in parts[CP]["records"]} == {"C1", "C2"}
+    assert {r["id"] for r in parts[SP]["records"]} == {"S1"}
+
+
+def test_unit02_equal_created_at_orders_by_id(an, tmp_path):
+    runs = tmp_path / "runs"
+    for rid in ("R2", "R1", "R3"):
+        _write_record(runs, _clef_record("wi18-a-ru", rid, 0.5, tags=[CP]))
+    parts = an.read_partitions([runs], tmp_path / "work", {})
+    assert parts[CP]["latest"][("wi18-a-ru", "or-clef")]["id"] == "R3"
+
+
+def test_unit03_composite_datasets_only(an, tmp_path):
+    """TC-UNIT-03: fails when the composite dataset filter is dropped."""
+    runs = tmp_path / "runs"
+    for ds, rid in (("wi18-c-test", "X1"), ("wi18-e1-ru", "X2"), ("wi18-d-ru", "X3"), ("wi18-a-ru", "K1"),
+                    ("wi18-b-en", "K2"), ("wi18-e1b-ru", "K3"), ("wi18-e2b-en", "K4")):
+        _write_record(runs, _clef_record(ds, rid, 0.5, tags=[CP]))
+    stats = {}
+    parts = an.read_partitions([runs], tmp_path / "work", stats)
+    assert {r["id"] for r in parts[CP]["records"]} == {"K1", "K2", "K3", "K4"}
+    assert {k[0] for k in parts[CP]["latest"]} == {"wi18-a-ru", "wi18-b-en", "wi18-e1b-ru", "wi18-e2b-en"}
+    assert parts[CP]["skipped"] == 3 and parts[SP]["records"] == [] and parts[SP]["skipped"] == 0
+    assert stats["skipped"] == 3
+
+
+def test_unit03_spike_partition_rejects_composite_only_datasets(an, tmp_path):
+    runs = tmp_path / "runs"
+    for ds, rid in (("wi18-e1b-ru", "X1"), ("wi18-e2b-ru", "X2"), ("wi18-c-test", "K1")):
+        _write_record(runs, _clef_record(ds, rid, 0.5, tags=[SP]))
+    parts = an.read_partitions([runs], tmp_path / "work", {})
+    assert [r["id"] for r in parts[SP]["records"]] == ["K1"] and parts[SP]["skipped"] == 2
+
+
+def test_unit04_loader_drops_a_record_with_both_tags(an, tmp_path):
+    """TC-UNIT-04: fails when a record with both tags is kept."""
+    runs = tmp_path / "runs"
+    _write_record(runs, _clef_record("wi18-a-ru", "S1", 0.5, tags=[SP]))
+    _write_record(runs, _clef_record("wi18-a-ru", "C1", 0.5, tags=[CP]))
+    _write_record(runs, _clef_record("wi18-a-ru", "B1", 0.5, tags=[SP, CP]))
+    assert [r["id"] for r in an.load_runs([runs])] == ["S1"]
+    recs, skipped = an._read_runs([runs])
+    assert [r["id"] for r in recs] == ["S1"] and skipped == 1
+    recs, skipped = an._read_runs([runs], CP)
+    assert [r["id"] for r in recs] == ["C1"] and skipped == 1
+
+
+def test_read_runs_unreadable_and_unknown_tag_fail_closed(an, tmp_path):
+    runs = tmp_path / "runs"
+    _write_record(runs, _clef_record("wi18-a-ru", "S1", 0.5, tags=[SP]))
+    (runs / "2026-12-03" / "broken.json").write_text("{not json", encoding="utf-8")
+    (runs / "2026-12-03" / "foreign.json").write_text(json.dumps({"tags": ["other"]}), encoding="utf-8")
+    for tag in (SP, CP):
+        assert an._read_runs([runs], tag)[1] == 1  # the unreadable file counts in each pass
+    for bad in ("other", "", None, SP.upper()):
+        with pytest.raises(ValueError):
+            an._read_runs([runs], bad)
+    stats = {}
+    parts = an.read_partitions([runs], tmp_path / "work", stats)
+    assert parts[SP]["skipped"] == parts[CP]["skipped"] == 1 and stats["skipped"] == 2
+
+
+def test_partition_malformed_record_is_skipped_and_counted(an, tmp_path):
+    runs = tmp_path / "runs"
+    for rid, ds in (("M1", None), ("M2", {"name": 5}), ("M3", "wi18-a-ru")):
+        rec = _clef_record("wi18-a-ru", rid, 0.5, tags=[CP])
+        rec["dataset"] = ds
+        _write_record(runs, rec)
+    _write_record(runs, _clef_record("wi18-a-ru", "K1", 0.5, tags=[CP]))
+    parts = an.read_partitions([runs], tmp_path / "work", {})
+    assert [r["id"] for r in parts[CP]["records"]] == ["K1"] and parts[CP]["skipped"] == 3
+
+
+def test_partition_scores_and_labels_by_pattern(an, tmp_path):
+    work = tmp_path / "work"
+    (work / "scores").mkdir(parents=True)
+    (work / "labels").mkdir()
+    for name in ("a-ru", "c-train", "e1-ru", "e1b-ru", "e2b-en"):
+        (work / "scores" / f"horizon-wi18-{name}.jsonl").write_text(
+            json.dumps({"id": f"{name}-1", "window": 0, "score": 0.4}) + "\n", encoding="utf-8")
+        (work / "labels" / f"wi18-{name}.jsonl").write_text(
+            json.dumps({"id": f"{name}-1", "label": "pos", "lang": "ru"}) + "\n", encoding="utf-8")
+    parts = an.read_partitions([tmp_path / "runs"], work, {})
+    assert set(parts[SP]["scores"]) == {"wi18-a-ru", "wi18-c-train", "wi18-e1-ru"}
+    assert set(parts[SP]["labels"]) == {"wi18-a-ru", "wi18-c-train", "wi18-e1-ru"}
+    assert set(parts[CP]["scores"]) == {"wi18-a-ru", "wi18-e1b-ru", "wi18-e2b-en"}
+    assert set(parts[CP]["labels"]) == {"wi18-a-ru", "wi18-e1b-ru", "wi18-e2b-en"}
+
+
+def test_partition_empty_runs_dir_gives_empty_partitions(an, tmp_path):
+    stats = {}
+    parts = an.read_partitions([tmp_path / "none"], tmp_path / "work", stats)
+    assert set(parts) == {SP, CP}
+    assert all(p["records"] == [] and p["latest"] == {} and p["scores"] == {} for p in parts.values())
+    assert stats.get("skipped", 0) == 0
+
+
+def test_read_runs_record_without_a_tag_list_is_in_no_partition(an, tmp_path):
+    """A record with no `tags`, a string `tags` or a null `tags` is foreign: no partition keeps it."""
+    runs = tmp_path / "runs"
+    for rid, tags in (("N1", None), ("N2", SP), ("N3", CP), ("N4", {SP: 1}), ("N5", [])):
+        rec = _clef_record("wi18-a-ru", rid, 0.5, tags=[SP])
+        if tags is None:
+            del rec["tags"]
+        else:
+            rec["tags"] = tags
+        _write_record(runs, rec)
+    for tag in (SP, CP):
+        assert an._read_runs([runs], tag) == ([], 0)
+    parts = an.read_partitions([runs], tmp_path / "work", {})
+    assert parts[SP]["records"] == [] and parts[CP]["records"] == []
+
+
+def test_collect_takes_the_pattern_as_a_parameter(an):
+    rec = _clef_record("wi18-e1b-ru", "C1", 0.5, tags=[CP])
+    stats = {}
+    _snaps, _eng, meta, n = an._collect([rec], stats)
+    assert (meta, n, stats["skipped"]) == ({}, 0, 1)
+    stats = {}
+    snaps, _eng, meta, n = an._collect([rec], stats, an._COMPOSITE_DATASET_RE)
+    assert list(meta) == ["wi18-e1b-ru"] and n == 1 and stats.get("skipped", 0) == 0
+    assert list(snaps) == [("or-clef", "model-c-2026")]
+
+
+# --- Task 004-06, review round 1 -------------------------------------------------------------------
+
+def _latest_id(an, runs_dirs, work_dir, tag=CP, dataset="wi18-a-ru"):
+    parts = an.read_partitions(runs_dirs, work_dir, {})
+    return parts[tag]["latest"][(dataset, "or-clef")]["id"]
+
+
+def test_cr1_major1_created_at_beats_id_and_file_order(an, tmp_path):
+    """AD-18 rule 5: `created_at` first. Fails on last-file-wins and on id-only order."""
+    runs = tmp_path / "runs"
+    _write_record(runs, _clef_record("wi18-a-ru", "A1", 0.5, tags=[CP], created="2026-12-03T11:00:00Z"))
+    _write_record(runs, _clef_record("wi18-a-ru", "Z1", 0.5, tags=[CP], created="2026-12-03T09:00:00Z"))
+    assert _latest_id(an, [runs], tmp_path / "work") == "A1"
+
+
+def test_cr1_major1_equal_created_at_orders_by_id_across_date_dirs(an, tmp_path):
+    """Equal `created_at`: the larger `id` is the latest, whichever date directory holds it. Fails on
+    last-file-wins and on `created_at`-only order."""
+    runs = tmp_path / "runs"
+    for rid, day in (("R3", "2026-12-01"), ("R1", "2026-12-05")):
+        rec = _clef_record("wi18-a-ru", rid, 0.5, tags=[CP])
+        rec["day"] = day
+        _write_record(runs, rec)
+    assert _latest_id(an, [runs], tmp_path / "work") == "R3"
+
+
+def test_cr1_major1_newer_record_in_the_first_runs_dir_wins(an, tmp_path):
+    """Fails on last-file-wins across runs directories."""
+    r1, r2 = tmp_path / "r1", tmp_path / "r2"
+    _write_record(r1, _clef_record("wi18-a-ru", "N1", 0.5, tags=[CP], created="2026-12-04T10:00:00Z"))
+    _write_record(r2, _clef_record("wi18-a-ru", "O1", 0.5, tags=[CP], created="2026-12-03T10:00:00Z"))
+    assert _latest_id(an, [r1, r2], tmp_path / "work") == "N1"
+    assert _latest_id(an, [r2, r1], tmp_path / "work") == "N1"
+
+
+def _bad_work(tmp_path, with_c=True):
+    work = tmp_path / "work"
+    (work / "scores").mkdir(parents=True)
+    (work / "labels").mkdir()
+    ok_s = json.dumps({"id": "a-ru-1", "window": 0, "score": 0.4}) + "\n"
+    for name in ("a-ru", "e1b-ru") + (("c-test",) if with_c else ()):
+        (work / "scores" / f"horizon-wi18-{name}.jsonl").write_text(ok_s + "{bad\n", encoding="utf-8")
+    ok_l = json.dumps({"id": "e1b-ru-1", "label": "pos", "lang": "ru"}) + "\n"
+    (work / "labels" / "wi18-e1b-ru.jsonl").write_text(ok_l + '{"id": 5}\n', encoding="utf-8")
+    return work
+
+
+def test_cr1_minor2_bad_lines_of_a_kept_file_count(an, tmp_path):
+    """A bad line of an a file counts once in each partition. Fails when the lines are not counted."""
+    work = tmp_path / "work"
+    (work / "scores").mkdir(parents=True)
+    (work / "scores" / "horizon-wi18-a-ru.jsonl").write_text("{bad\n", encoding="utf-8")
+    stats = {}
+    parts = an.read_partitions([tmp_path / "runs"], work, stats)
+    assert (parts[SP]["skipped"], parts[CP]["skipped"], stats["skipped"]) == (1, 1, 2)
+
+
+def test_cr1_minor1_bad_lines_count_only_in_the_partition_that_keeps_the_file(an, tmp_path):
+    work = _bad_work(tmp_path)  # bad lines: scores a, e1b, c-test; labels e1b
+    stats = {}
+    parts = an.read_partitions([tmp_path / "runs"], work, stats)
+    # spike pattern reads a and c (2); the composite partition reads a, e1b scores and e1b labels (3)
+    assert (parts[SP]["skipped"], parts[CP]["skipped"], stats["skipped"]) == (2, 3, 5)
+    assert set(parts[CP]["scores"]) == {"wi18-a-ru", "wi18-e1b-ru"}
+
+
+def test_cr1_minor3_file_set_equals_glob(an, tmp_path):
+    runs = tmp_path / "runs"
+    (runs / "d1").mkdir(parents=True)
+    (runs / "d1" / "a.json").write_text("{}", encoding="utf-8")
+    (runs / "d1" / ".hidden.json").write_text("{}", encoding="utf-8")
+    (runs / "d1" / "x.json").mkdir()
+    (runs / "d1" / "note.txt").write_text("", encoding="utf-8")
+    (runs / ".dot").mkdir()
+    (runs / ".dot" / "b.json").write_text("{}", encoding="utf-8")
+    (tmp_path / "real").mkdir()
+    (tmp_path / "real" / "c.json").write_text("{}", encoding="utf-8")
+    (runs / "link").symlink_to(tmp_path / "real", target_is_directory=True)
+    (runs / "top.json").write_text("{}", encoding="utf-8")
+    files, skipped = an._record_files(runs)
+    assert files == sorted(runs.glob("*/*.json")) and skipped == 0 and len(files) == 5
+
+
+@_needs_user
+def test_cr1_minor3_unlistable_date_dir_is_counted(an, tmp_path):
+    runs = tmp_path / "runs"
+    _write_record(runs, _clef_record("wi18-a-ru", "K1", 0.5, tags=[CP]))
+    (runs / "2026-12-09").mkdir()
+    with _mode_000(runs / "2026-12-09"):
+        assert an._read_runs([runs], CP) == ([_clef_record_on_disk(runs, "K1")], 1)
+        stats = {}
+        parts = an.read_partitions([runs], tmp_path / "work", stats)
+    assert [r["id"] for r in parts[CP]["records"]] == ["K1"]
+    assert (parts[CP]["skipped"], parts[SP]["skipped"], stats["skipped"]) == (1, 1, 2)
+
+
+def _clef_record_on_disk(runs, rid):
+    return json.loads(next(runs.glob(f"*/{rid}.json")).read_text(encoding="utf-8"))
+
+
+@_needs_user
+def test_cr1_minor3_unlistable_runs_dir_is_counted(an, tmp_path):
+    good, bad = tmp_path / "good", tmp_path / "bad"
+    _write_record(good, _clef_record("wi18-a-ru", "K1", 0.5, tags=[SP]))
+    _write_record(bad, _clef_record("wi18-a-ru", "L1", 0.5, tags=[SP]))
+    with _mode_000(bad):
+        recs, skipped = an._read_runs([good, bad])
+        stats = {}
+        parts = an.read_partitions([good, bad], tmp_path / "work", stats)
+    assert [r["id"] for r in recs] == ["K1"] and skipped == 1
+    assert [r["id"] for r in parts[SP]["records"]] == ["K1"] and parts[SP]["skipped"] == 1
+
+
+@_needs_user
+def test_cr1_minor3_task003_mode_counts_an_unlistable_date_dir(an, tmp_path, capfd):
+    work, runs, _ = _spike(tmp_path)
+    args = ["--work-dir", str(work), "--runs-dir", str(runs), "--out"]
+    assert an.main([*args, str(tmp_path / "o1.json")]) == 0
+    base = _lines(capfd.readouterr().out)
+    (runs / "2026-12-09").mkdir()
+    with _mode_000(runs / "2026-12-09"):
+        assert an.main([*args, str(tmp_path / "o2.json")]) == 0
+    now = _lines(capfd.readouterr().out)
+    assert now.pop("skipped") == str(int(base.pop("skipped")) + 1) and now == base
+
+
+def test_cr1_minor3_missing_runs_dir_stays_empty_and_uncounted(an, tmp_path):
+    """Pin: a runs directory that does not exist lists as empty, as `glob` did."""
+    assert an._read_runs([tmp_path / "none"]) == ([], 0)
+
+
+# --- Task 004-06, review round 2 -------------------------------------------------------------------
+
+
+def _two_records_and_a_loop(tmp_path):
+    runs = tmp_path / "runs"
+    for rid in ("K1", "K2"):
+        _write_record(runs, _clef_record("wi18-a-ru", rid, 0.5, tags=[CP] if rid == "K1" else [SP]))
+    os.symlink("loop", runs / "loop")  # a symlink loop: DirEntry.is_dir() raises ELOOP
+    return runs
+
+
+def test_cr2_minor5_symlink_loop_costs_one_entry_not_the_runs_dir(an, tmp_path):
+    runs = _two_records_and_a_loop(tmp_path)
+    files, unlisted = an._record_files(runs)
+    assert files == sorted(runs.glob("*/*.json")) and len(files) == 2 and unlisted == 1
+    recs, skipped = an._read_runs([runs])
+    assert [r["id"] for r in recs] == ["K2"] and skipped == 1
+    stats = {}
+    parts = an.read_partitions([runs], tmp_path / "work", stats)
+    assert [r["id"] for r in parts[SP]["records"]] == ["K2"]
+    assert [r["id"] for r in parts[CP]["records"]] == ["K1"]
+    assert (parts[SP]["skipped"], parts[CP]["skipped"], stats["skipped"]) == (1, 1, 2)
+
+
+@_needs_user
+def test_cr2_minor5_symlink_into_a_locked_dir_costs_one_entry(an, tmp_path):
+    runs = tmp_path / "runs"
+    _write_record(runs, _clef_record("wi18-a-ru", "K1", 0.5, tags=[SP]))
+    (tmp_path / "locked" / "inner").mkdir(parents=True)
+    (runs / "link").symlink_to(tmp_path / "locked" / "inner", target_is_directory=True)
+    with _mode_000(tmp_path / "locked"):
+        files, unlisted = an._record_files(runs)
+        recs, skipped = an._read_runs([runs])
+    assert [p.name for p in files] == ["K1.json"] and unlisted == 1
+    assert [r["id"] for r in recs] == ["K1"] and skipped == 1
+
+
+def test_cr2_minor6_bad_label_lines_of_a_dropped_dataset_count_only_where_read(an, tmp_path):
+    """Pin: a bad line in a c or e1 label file counts in the spike partition, not in the composite."""
+    work = tmp_path / "work"
+    (work / "labels").mkdir(parents=True)
+    ok = json.dumps({"id": "c-test-1", "label": "neg", "lang": "ru"}) + "\n"
+    for name in ("wi18-c-test", "wi18-e1-ru"):
+        (work / "labels" / f"{name}.jsonl").write_text(ok + "{bad\n", encoding="utf-8")
+    stats = {}
+    parts = an.read_partitions([tmp_path / "runs"], work, stats)
+    assert (parts[SP]["skipped"], parts[CP]["skipped"], stats["skipped"]) == (2, 0, 2)
+    assert parts[CP]["labels"] == {} and set(parts[SP]["labels"]) == {"wi18-c-test", "wi18-e1-ru"}
+
+
+def test_cr2_minor8_two_bad_entries_cost_two_and_keep_the_rest(an, tmp_path):
+    """Pin: each unreadable top-level entry counts one, whatever its place in the listing."""
+    runs = tmp_path / "runs"
+    _write_record(runs, _clef_record("wi18-a-ru", "K1", 0.5, tags=[SP]))
+    for name in ("aaa", "zzz"):
+        os.symlink(name, runs / name)  # self-loops: `is_dir()` raises ELOOP
+    files, unlisted = an._record_files(runs)
+    assert [p.name for p in files] == ["K1.json"] and unlisted == 2
+    stats = {}
+    parts = an.read_partitions([runs], tmp_path / "work", stats)
+    assert parts[SP]["skipped"] == parts[CP]["skipped"] == 2 and stats["skipped"] == 4
