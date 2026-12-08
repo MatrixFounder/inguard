@@ -862,3 +862,101 @@ goes through the spike-port lock of PLAN rule 4.
 
   - Dispositions: MAJOR-1 and MINOR-1 to MINOR-4 go to the developer (round 2). MINOR-3 is fixed
     in this wave (close-new-issues rule); a healthy store keeps the TASK 003 JSON byte-identical.
+- **Round 2** (fingerprint `1ec0c17b5ad0` at start and end, match; `HEAD` `8f390d6`; scope
+  `git diff 90474ba 8f390d6`, `c9a0e55` red, `a88548b` fix, `8f390d6` reference repair): REJECT,
+  `has_critical_issues: false`. No BLOCKING, no MAJOR, 3 new MINOR. Round 1 MAJOR-1 and MINOR-1
+  to MINOR-4 are fixed.
+  - Verified:
+    - Red first on an archive of `c9a0e55`: 235 passed, 5 xfailed (strict), no XPASS; the `cr1`
+      tests alone 5 passed, 5 xfailed (the developer's "9 passed" matches neither selection);
+      each `--runxfail` failure matches its reason; one appended hunk, no removed line (PLAN rule
+      2); markers removed with the code (PLAN rule 3); no amend (PLAN rule 6).
+    - MINOR-1: a bad line in a c-test, d-ru or e1-ru score file or a c-test label file counts
+      spike 1, composite 0; a-ru counts 1 and 1 (accepted rule); e1b-ru 0 and 1. MINOR-3: a
+      mode-000 date or runs directory counts 1 in each partition.
+    - `_record_files` gives the `glob("*/*.json")` file set on dot entries, symlinked and
+      dangling entries, `x.json` and `d.json` directories, top-level files, a mode-000 date
+      directory and a missing runs directory; it differs only in the MINOR-5 case. `run.py` is
+      neither imported nor changed (AC-2.5).
+    - `sources` replaces `keep`: partition dumps of `90474ba` and `8f390d6` identical on four
+      stores. TASK 003 mode and fold mode against `8ddaf3b`: byte-identical on `plain`, `extras`
+      and a store with dot, symlinked and `x.json` directories; on `both` only the intended
+      both-tags difference; on a mode-000 date directory only the printed `skipped` 0→1.
+    - A missing runs directory stays uncounted (developer's question; orchestrator's position):
+      UC-2 A1 covers an unreadable file; AD-18 rule 7 creates the directory and `run.py` exits 2
+      on a non-directory `--runs-dir`; mutant L9 (count it) fails 4 tests, so the choice is pinned.
+    - The `8f390d6` edits are line numbers only (140→141 twice, 286→287); the refs were off by
+      one at `a88548b` alone, not rewritten (PLAN rule 6).
+    - Spike file 240 passed; part 1 1290 passed, 6 skipped. References: 0 errors. Key search
+      clean. 69 lock calls, one pytest invocation each.
+  - MINOR-5: one top-level entry whose `DirEntry.is_dir()` raises (symlink loop `ELOOP`, symlink
+    into a mode-000 directory `EACCES`) drops the whole runs directory with a count of 1; `glob`
+    keeps the other date directories. Visible (TASK 003 mode exits 1 with `records=0`), but the
+    loss exceeds the count and breaks the docstring's `glob` promise.
+  - MINOR-6: nothing checks the label half of round 1 MINOR-1; N1b (composite labels read without
+    `sources`, filtered afterwards) survives.
+  - MINOR-7: the `cr1` section re-imports `contextlib` and `os`, copies `_mode_000` and
+    `_needs_user` as `_mode000` and `_needs_perms`, and `_latest_id` passes the relative
+    `Path("none")` as the work directory (PLAN rule 8: tests use a temporary directory).
+  - Mutants (failing test ids; "full" = whole spike file, "new" = the 24 tests of Task 004-06; one
+    lock call each):
+
+| Mutant | Failing tests |
+| --- | --- |
+| TF1 (task) tag filter dropped [full] | `test_unit_10_loaders`, `test_at3_tag_filter_and_both_tags`, `test_unit03_composite_datasets_only`, `test_unit04_loader_drops_a_record_with_both_tags`, `test_read_runs_unreadable_and_unknown_tag_fail_closed`, `test_read_runs_record_without_a_tag_list_is_in_no_partition`, `test_cr1_minor3_unlistable_date_dir_is_counted` |
+| TF2 (task) record with both tags accepted | `test_at3_…`, `test_unit04_…` |
+| TF3 (task) TASK 003 mode on the composite pattern | `test_at2_patterns_by_mode`, `test_at8_task003_mode_ignores_composite_files`, `test_unit03_spike_partition_rejects_composite_only_datasets`, `test_partition_scores_and_labels_by_pattern`, `test_collect_takes_the_pattern_as_a_parameter`, `test_cr1_minor1_bad_lines_count_only_in_the_partition_that_keeps_the_file` |
+| TF3b `main` reads with the composite pattern | `test_at8_…` |
+| TF4 (task) composite dataset filter dropped [new] | `test_unit03_composite_datasets_only`, `test_partition_scores_and_labels_by_pattern`, `test_cr1_minor1_…` |
+| TF5 (task) one `latest` for both partitions [new] | `test_unit02_latest_record_stays_in_its_partition` |
+| M1, M1b, M2, M2b missing / empty or null / string / dict `tags` | `test_read_runs_record_without_a_tag_list_is_in_no_partition` (each) |
+| M3 both tags skipped, not counted | `test_at3_…`, `test_unit04_…` |
+| M4 unreadable file not counted | `test_read_runs_unreadable_and_unknown_tag_fail_closed` |
+| M5 unknown tag accepted | `test_read_runs_unreadable_and_unknown_tag_fail_closed` |
+| M6 `other = tag` | 18 failed, 10 errors: `test_e2e_01_*`, `test_e2e_02_*`, `test_unit_10_loaders`, `test_at8_*`, `test_at3_*`, `test_unit02_*` (2), `test_unit03_*` (2), `test_unit04_*`, `test_read_runs_unreadable_*`, `test_partition_malformed_*`, `test_cr1_major1_*` (3), `test_cr1_minor3_unlistable_date_dir_is_counted`, `_runs_dir_is_counted`, `_task003_mode_*`; errors `test_t2_*` (7), `test_c1_*`, `test_b1_*`, `test_n2_*` |
+| M7 / M7b both tags kept, composite / spike pass | `test_at3_…`, `test_unit04_…` |
+| M8 default tag `wi18-composite` | `test_e2e_01_*`, `test_e2e_02_*`, `test_unit_10_loaders`, `test_at8_*`, `test_at3_*`, `test_unit04_*`, `test_cr1_minor3_unlistable_runs_dir_is_counted`, `test_cr1_minor3_task003_mode_*`; the same 10 errors |
+| M9 `main` reads the composite tag | `test_e2e_01_*`, `test_e2e_02_*`, `test_at8_*`, `test_at3_*`, `test_cr1_minor3_task003_mode_*`; the same 10 errors |
+| M10 `load_runs` reads the composite tag | `test_unit_10_loaders`, `test_unit04_…` |
+| M11 valid non-object JSON counted | none: survives (orchestrator's decision; not a finding) |
+| M12 composite pattern without `e2b` | `test_at2_…`, `test_unit03_composite_datasets_only`, `test_partition_scores_and_labels_by_pattern` |
+| M13 composite pattern accepts any `e<digit><letter>` | `test_at2_…` |
+| M14 / M15 composite pattern = TASK 003 / `_split_dataset` ignores `pattern` | `test_at2_*`, `test_unit03_composite_datasets_only`, `test_partition_scores_and_labels_by_pattern`, `test_collect_takes_the_pattern_as_a_parameter`, `test_cr1_minor1_*` |
+| M16 / M17 `_read_scores` / `_read_labels` default to the composite pattern | `test_at8_…` |
+| M18 / M19 `_read_scores` / `_read_labels` ignore `pattern` | `test_partition_scores_and_labels_by_pattern`, `test_cr1_minor1_*` |
+| M20, M20b, M21 `_collect` pattern | `test_collect_takes_the_pattern_as_a_parameter` (each) |
+| M22 / M23 partition scores / labels on the default pattern [new] | `test_partition_scores_and_labels_by_pattern`, `test_cr1_minor1_*` |
+| M24 / M26a `sources` ignored for scores [new] | `test_partition_scores_and_labels_by_pattern`, `test_cr1_minor1_*` |
+| M25 / M26b `sources` ignored for labels [new] | `test_partition_scores_and_labels_by_pattern` |
+| N1a bad lines of a dropped dataset counted, scores [new] | `test_cr1_minor1_…` |
+| N1b bad lines of a dropped dataset counted, labels [new] | none: survives (MINOR-6) |
+| M27 `latest`: the last file wins [new] | `test_cr1_major1_created_at_beats_id_and_file_order`, `test_cr1_major1_equal_created_at_orders_by_id_across_date_dirs`, `test_cr1_major1_newer_record_in_the_first_runs_dir_wins` |
+| M28 `latest` by id only [new] | `test_cr1_major1_created_at_beats_id_and_file_order`, `test_cr1_major1_newer_record_in_the_first_runs_dir_wins` |
+| M29 `latest` by `created_at` only [new] | `test_cr1_major1_equal_created_at_orders_by_id_across_date_dirs` |
+| M30 `latest`: the earliest wins [new] | `test_unit02_*` (2), `test_cr1_major1_*` (3) |
+| M31 `>=` to `>` in `latest` [new] | none: equivalent for distinct (`created_at`, `id`) |
+| M32 bad score and label lines not counted [new] | `test_cr1_minor2_bad_lines_of_a_kept_file_count`, `test_cr1_minor1_*` |
+| M33 `stats` from the last partition only [new] | `test_at3_*`, `test_read_runs_unreadable_*`, `test_cr1_minor2_*`, `test_cr1_minor1_*`, `test_cr1_minor3_unlistable_date_dir_is_counted` |
+| M34 `stats` not updated [new] | `test_at3_*`, `test_unit03_composite_datasets_only`, `test_read_runs_unreadable_*`, `test_cr1_minor2_*`, `test_cr1_minor1_*`, `test_cr1_minor3_unlistable_date_dir_is_counted` |
+| M35 record of another dataset not counted [new] | `test_unit03_composite_datasets_only`, `test_unit03_spike_partition_rejects_composite_only_datasets`, `test_partition_malformed_record_is_skipped_and_counted` |
+| M36 composite partition reads `wi18-spike` [new] | `test_at3_*`, `test_unit02_latest_record_stays_in_its_partition` |
+| M37 spike partition on the composite pattern [new] | `test_unit03_spike_partition_rejects_composite_only_datasets`, `test_partition_scores_and_labels_by_pattern`, `test_cr1_minor1_*` |
+| M38 `_COMPOSITE_SOURCES` without `e2b` [new] | `test_unit03_composite_datasets_only`, `test_partition_scores_and_labels_by_pattern` |
+| M39 `_COMPOSITE_SOURCES` with `c` [new] | `test_unit03_composite_datasets_only`, `test_partition_scores_and_labels_by_pattern`, `test_cr1_minor1_*` |
+| M40 partition keys swapped [new] | 13: `test_at3_*`, `test_unit02_*` (2), `test_unit03_*` (2), `test_partition_malformed_*`, `test_partition_scores_*`, `test_cr1_major1_*` (3), `test_cr1_minor1_*`, `test_cr1_minor3_unlistable_date_dir_is_counted`, `_runs_dir_is_counted` |
+| L1 date-directory listing error swallowed | `test_cr1_minor3_unlistable_date_dir_is_counted`, `test_cr1_minor3_task003_mode_counts_an_unlistable_date_dir` |
+| L2 runs-directory listing error swallowed | `test_cr1_minor3_unlistable_runs_dir_is_counted` |
+| L3 `is_dir` does not follow symlinks | `test_cr1_minor3_file_set_equals_glob` |
+| L4a / L4b dot date directories / dot files dropped | `test_cr1_minor3_file_set_equals_glob` |
+| L5 back to `glob` | `test_cr1_minor3_unlistable_date_dir_is_counted`, `_runs_dir_is_counted`, `test_cr1_minor3_task003_mode_*` |
+| L6 / L7 / L8 `.json` filter dropped / regular files only / sort dropped | `test_cr1_minor3_file_set_equals_glob` |
+| L9 missing runs directory counted | `test_partition_empty_runs_dir_gives_empty_partitions`, `test_cr1_minor2_*`, `test_cr1_minor1_*`, `test_cr1_minor3_missing_runs_dir_stays_empty_and_uncounted` |
+| L10 vanished date directory counted | none: differs only in a race between the two listings; not a finding |
+| L11 `unlisted` not added in `_read_runs` | `test_cr1_minor3_unlistable_date_dir_is_counted`, `_runs_dir_is_counted`, `test_cr1_minor3_task003_mode_*` |
+| L12 a date-directory error drops the runs directory | `test_cr1_minor3_unlistable_date_dir_is_counted`, `test_cr1_minor3_task003_mode_*` |
+
+  - Dispositions (past the round limit; all fixed in this wave): MINOR-6 and MINOR-7 change no
+    behaviour and weaken no test, so they go to a bounded follow-up without re-review. MINOR-5:
+    orchestrator's call, option (a), count and skip the one entry, red test first; it changes
+    behaviour in that error case only, so the reviewer checks the follow-up's new tests and
+    mutants.
