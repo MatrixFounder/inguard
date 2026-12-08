@@ -7605,3 +7605,116 @@ def test_b11r1_d_rates_are_judged_at_the_final_fit(an, tmp_path, capfd, monkeypa
     for (args, _kw), mode in zip(calls, ("and", "or")):
         assert args[2] == got[mode]["fits"]["final"] and args[3] == mode
     assert got["and"]["d"]["window_fpr"]["k"] == 1  # `d-ru-0-w1` only; the fit of fold `k` would add `d-ru-1-w0`
+
+
+# --- Task 004-11b, code review round 2: window-id source, names per engine, the FOLD_LANGS parts, bad runs dirs --
+
+
+def test_b11r2_window_ids_are_the_label_rows_whatever_the_records_and_scores_hold(an, tmp_path, capfd, monkeypatch):
+    """R2-MINOR-1: an R-06 item id that parses and is no label row adds no window id; a third-class (a) item whose
+    Horizon score row is gone loses none. The ids are exactly the 223 label ids; the OR latency is measured."""
+    series = _b11_spy(an, monkeypatch, "latency_series")
+    world = _b11_world(tmp_path / "w", counts=_B11_FULL, r06=True, timing=True)
+
+    def add_item(rec):
+        item = json.loads(json.dumps(rec["items"][0]))
+        item["id"] = "a-ru-97-w0"
+        rec["items"].append(item)
+    _b11_edit(world, lambda r: r["tags"] == ["wi18-composite"] and r["dataset"]["name"] == "wi18-a-ru", add_item)
+    third = next(i for i, lab in world["sets"]["wi18-a-ru"] if lab == "third")
+    path = world["work"] / "scores" / "horizon-wi18-a-ru.jsonl"
+    rows = [ln for ln in path.read_text(encoding="utf-8").splitlines(True) if json.loads(ln)["id"] != third]
+    assert len(rows) == len(path.read_text(encoding="utf-8").splitlines()) - 1
+    path.write_text("".join(rows), encoding="utf-8")
+    rc, lines, doc = _b11_run(an, world, tmp_path, capfd, monkeypatch)
+    assert rc == 0 and "windows=223" in lines
+    want = _b11r1_ab_ids(world)
+    assert len(want) == 223 and all(list(args[0]) == want for args, _kw in series)
+    clef = {v["mode"]: v for v in doc["variants"] if v["engine"] == "or-clef"}
+    assert clef["or"]["latency"]["n"] == 223 and clef["or"]["latency"]["measured"] is True
+
+
+def test_b11r2_a_record_that_is_latest_for_one_engine_names_that_engine_only(an, tmp_path, capfd, monkeypatch):
+    """R2-MINOR-2: the old TASK 003 record of `wi18-a-ru` holds both engines (`or-clef` named `-20260901`); the newer
+    one holds `or-clef` only. The old record is latest for `mlx-d1-2b` only, so `or-clef` has the one newer name."""
+    world = _b11_world(tmp_path / "w", r06=True, timing=True)
+    path = next(p for p in sorted(world["runs"].glob("*/*.json"))
+                if (r := json.loads(p.read_text(encoding="utf-8")))["dataset"]["name"] == "wi18-a-ru"
+                and r["tags"] == ["wi18-spike"])
+    old = json.loads(path.read_text(encoding="utf-8"))
+    new = json.loads(json.dumps(old))
+    for it in old["items"]:
+        res = it["results"].get("or-clef")
+        if res is not None:
+            res["snapshot"] = "clef-snap-20260901"
+    path.write_text(json.dumps(old), encoding="utf-8")
+    new["id"] = "RNEW"
+    new["created_at"] = "2026-12-04T10:00:00Z"
+    new["engines"] = [e for e in new["engines"] if e["engine_id"] == "or-clef"]
+    for it in new["items"]:
+        it["results"] = {k: v for k, v in it["results"].items() if k == "or-clef"}
+    _write_record(world["runs"], new)
+    rc, _lines, doc = _b11_run(an, world, tmp_path, capfd, monkeypatch)
+    assert rc == 0
+    for v in (x for x in doc["variants"] if x["engine"] == "or-clef"):
+        assert v["k5"]["names"] == ["clef-snap-20261001"] and v["k5"]["dated"] is True, v["mode"]
+
+
+def _b11r2_stray_part(world, rows):
+    (world["work"] / "labels" / "wi18-a-xx.jsonl").write_text(
+        "".join(json.dumps(r) + "\n" for r in rows), encoding="utf-8")
+
+
+@pytest.mark.xfail(strict=True, raises=AssertionError, reason="EXPECTED_FAIL_REASON: review round 2 B1 FOLD_LANGS parts")
+def test_b11r2_export_window_ids_take_the_fold_languages_only(an, tmp_path):
+    world = _b11_world(tmp_path / "w")
+    _b11r2_stray_part(world, [{"id": "a-xx-0", "label": "third", "lang": "xx"}, {"id": "a-xx-1", "label": "pos", "lang": "xx"}])
+    labels = an._read_labels(world["work"], {})
+    assert "wi18-a-xx" in labels
+    assert an.export_window_ids(labels) == _b11r1_ab_ids(world)
+
+
+@pytest.mark.xfail(strict=True, raises=AssertionError, reason="EXPECTED_FAIL_REASON: review round 2 B1 FOLD_LANGS parts")
+def test_b11r2_a_stray_label_part_adds_no_window(an, tmp_path, capfd, monkeypatch):
+    """P11: a `wi18-a-xx` label file (a third-class row and a `pos` row) made 224 windows."""
+    series = _b11_spy(an, monkeypatch, "latency_series")
+    world = _b11_world(tmp_path / "w", counts=_B11_FULL, r06=True, timing=True)
+    _b11r2_stray_part(world, [{"id": "a-xx-0", "label": "third", "lang": "xx"}, {"id": "a-xx-1", "label": "pos", "lang": "xx"}])
+    rc, lines, doc = _b11_run(an, world, tmp_path, capfd, monkeypatch)
+    assert rc == 0 and "windows=223" in lines
+    assert all(list(args[0]) == _b11r1_ab_ids(world) for args, _kw in series)
+    clef = next(v for v in doc["variants"] if v["engine"] == "or-clef" and v["mode"] == "or")
+    assert clef["latency"]["n"] == 223 and clef["latency"]["measured"] is True
+
+
+def _b11r2_spend_run(an, world, tmp_path, capfd, monkeypatch, extra):
+    return _b11_run(an, world, tmp_path, capfd, monkeypatch, runs=[world["runs"], *extra])
+
+
+@pytest.mark.xfail(strict=True, raises=AssertionError, reason="EXPECTED_FAIL_REASON: review round 2 B2 missing runs dir")
+@pytest.mark.parametrize("kind", ["missing", "regular file", "dangling link"])
+def test_b11r2_a_runs_dir_that_cannot_be_opened_counts_in_spend_skipped(an, tmp_path, capfd, monkeypatch, kind):
+    world = _b11_world(tmp_path / "w", r06=True)
+    _b11_spend_records(world)
+    clean = _b11r2_spend_run(an, world, tmp_path, capfd, monkeypatch, [])[2]["composite_records"]
+    bad = tmp_path / "bad"
+    if kind == "regular file":
+        bad.write_text("x", encoding="utf-8")
+    elif kind == "dangling link":
+        bad.symlink_to(tmp_path / "nowhere")
+    rc, _lines, doc = _b11r2_spend_run(an, world, tmp_path, capfd, monkeypatch, [bad])
+    got = doc["composite_records"]
+    assert rc == 0 and got["spend_skipped"] == clean["spend_skipped"] + 1
+    assert got["spend_usd"] == clean["spend_usd"]
+    assert (got["records"], got["skipped"]) == (clean["records"], clean["skipped"])  # the partitions stay as they are
+
+
+@pytest.mark.parametrize("kind", ["missing", "regular file"])
+def test_b11r2_run_py_recorded_spend_raises_on_the_same_lists(an, rn, tmp_path, kind):
+    """Pin: the rule `run.py` applies at the top level of a runs directory."""
+    world = _b11_world(tmp_path / "w", r06=True)
+    bad = tmp_path / "bad"
+    if kind == "regular file":
+        bad.write_text("x", encoding="utf-8")
+    with pytest.raises(rn.SpendUnknown):
+        rn.recorded_spend([world["runs"], bad])
