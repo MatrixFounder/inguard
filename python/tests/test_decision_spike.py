@@ -5128,3 +5128,63 @@ def test_r1_minor5_summary_bool_is_unanswered_among_distinct_values(an):
     series = [True] * 5 + [float(i) for i in range(1, 219)]
     r = an.latency_summary(series)
     assert (r["answered"], r["median"], r["p95"]) == (218, 112.0, 212.0)
+
+
+# --- Task 004-10, review round 2 ----------------------------------------------------------------------
+
+def test_r2_minor1_names_are_sorted_whatever_the_arrival_order(an):
+    """Five names arrive in reverse order across items, and two engines: each list is sorted."""
+    names = [f"m-2026110{i}" for i in (5, 4, 3, 2, 1)]
+    rec = _named10(names)
+    assert an.snapshot_names([rec]) == {"e": sorted(names)}
+    other = _named10(list(reversed(names)), engine="f", rid="r-9", dataset="wi18-b-ru")
+    assert an.snapshot_names([rec, other])["f"] == sorted(names)
+
+
+def test_r2_minor2_a_bool_among_223_scores_is_no_score(an):
+    """AND: a `True` entry is no number, so 223 entries hold 222 scores and the cost is unmeasured."""
+    costs = [0.0004] * 212
+    h = _h_score10(173, n=223)
+    assert an.share_and_cost(h, 0.5, "and", costs)["measured"] is True
+    h["a-ru-5-w0"] = True
+    r = an.share_and_cost(h, 0.5, "and", costs)
+    assert r["measured"] is False
+    assert r["share"] == 172 / 223  # the bool is no score and is not counted flagged either
+
+
+@pytest.mark.xfail(strict=True, raises=AssertionError, reason="EXPECTED_FAIL_REASON: review round 2 item 3")
+def test_r2_item3_negative_times_are_unanswered(an):
+    r = an.latency_summary([-5.0] * 223)
+    assert (r["answered"], r["p95"], r["median"], r["per_30s"], r["measured"]) == (0, None, None, None, False)
+
+
+@pytest.mark.xfail(strict=True, raises=AssertionError, reason="EXPECTED_FAIL_REASON: review round 2 item 3")
+def test_r2_item3_negative_times_among_distinct_values(an):
+    series = [-1.0] * 5 + [float(i) for i in range(1, 219)]
+    r = an.latency_summary(series)
+    assert (r["answered"], r["median"], r["p95"], r["measured"]) == (218, 112.0, 212.0, True)
+
+
+@pytest.mark.xfail(strict=True, raises=AssertionError, reason="EXPECTED_FAIL_REASON: review round 2 item 3")
+def test_r2_item3_minus_inf_ranks_above_every_time(an):
+    """A misplaced `-inf` moves the rank: it is unanswered, as `+inf` is, so p95 is the 212th of the
+    211 + 1 answered times and not the 211th."""
+    series = [-INF] + [float(i) for i in range(1, 213)] + [INF] * 10
+    r = an.latency_summary(series)
+    assert (r["answered"], r["p95"], r["median"], r["measured"]) == (212, 212.0, 112.0, True)
+
+
+@pytest.mark.xfail(strict=True, raises=AssertionError, reason="EXPECTED_FAIL_REASON: review round 2 item 3")
+def test_r2_item3_minus_inf_with_211_times_is_unmeasured(an):
+    r = an.latency_summary([-INF] + [10.0] * 211 + [INF] * 11)
+    assert (r["answered"], r["p95"], r["measured"]) == (211, None, False)
+
+
+def test_r2_item3_minus_inf_alone_is_no_time(an):
+    r = an.latency_summary([-INF] * 223)
+    assert (r["answered"], r["median"], r["p95"], r["per_30s"], r["measured"]) == (0, None, None, None, False)
+
+
+def test_r2_item3_per_30s_needs_a_finite_positive_p95(an):
+    assert an.latency_summary([0.0] * 223)["per_30s"] is None
+    assert an.latency_summary([0.5] * 223)["per_30s"] == 60000
