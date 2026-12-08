@@ -580,3 +580,105 @@ goes through the spike-port lock of PLAN rule 4.
   pytest 1291 passed, 5 skipped (no lock) and 217 passed (spike file, under the lock); parity
   1658 vectors compared, 0 diffs.
   004-07a `done`.
+
+## 004-07b — out-of-fold, in-sample, origin and stage-share rates (chain A)
+
+- **Round 1** (worktree `../injection-guard-chain-a`; fingerprint `020bf2d8ce44` at start and
+  end, match; `HEAD` `8a75c5b`; scope `git diff 8ddaf3b 8a75c5b`, `e4857d6` red and `8a75c5b`
+  green; mutants in `git archive` copies): REJECT, `has_critical_issues: false`. No BLOCKING,
+  2 MAJOR, 7 MINOR. The code matches AD-18 rules 3 and 4 against a hand-written reference on 150
+  random sets in both modes; the findings are tests and docs.
+  - Verified:
+    - Red first on an archive of `e4857d6`: 217 passed, 20 xfailed (`raises=NotImplementedError`),
+      no XPASS; the red commit adds test lines only.
+    - Each item judged at its own fold's fit; in-sample at the final fit; pooled rows are sums with
+      Wilson rows on the sums; third class and items outside the table stay out; unanswered items
+      counted, never judged; `>=` holds; stage shares sum to the OR flags; the K3 pairs are the
+      same for the suffixed row and the baseline; order-independent; inputs not changed.
+    - Signatures unchanged; `_COMPOSITE_STUBS` holds 18 entries. Spike file 234 passed; part 1
+      1290 passed, 6 skipped. References: 0 errors. Key search clean.
+    - Interpretations accepted: `no_fit` counted beside the rates; an origin that is None or
+      outside `folds` raises `ValueError` (AD-18 rule 3 trace); a stage passes when any window
+      passes it; pairs need both items answered; `fits` holds only the fold fits.
+  - MAJOR-1: no test checks that the K3 baseline is judged out of fold (AC-1.7, AC-5.6); E11b,
+    E11d, E11e survive.
+  - MAJOR-2: the `ru` and `en` rows of `origin_rates` have no test (AC-1.2); E10, E10b, E10c
+    survive.
+  - MINOR-1: the `no_fit` branch of `origin_rates` is untested (E12, E12b, E12c).
+  - MINOR-2: an origin in `folds` but missing from `ab_items` counts as unanswered, untested (E9,
+    E9b).
+  - MINOR-3: the (e2) baseline lands in `baseline.fpr` (the origin is a negative), undocumented
+    and untested (E21).
+  - MINOR-4: a fold missing from `fits` is counted in `no_fit` instead of raising; passing the
+    whole `cross_fit` result gives all-zero rows and no error.
+  - MINOR-5: `stage_shares` compares the thresholds itself instead of calling the one flag
+    function (AD-18 rule 4).
+  - MINOR-6: the mode check of `oof_rates` and `insample_rates` with no judged item is untested
+    (E13, E13b).
+  - MINOR-7: the docstring and `eval/.AGENTS.md` cite Task 004-11b for the exit 1 on a bad
+    origin; it is Task 004-11a (TC-UNIT-01) and the harness.
+  - Process: the green commit was amended (`d18a162` → `8a75c5b`) to add `test_unit13` (PLAN
+    rule 6; no merged history affected; no rewrite requested). `test_unit13` had no red phase;
+    after the fact, all 21 new tests fail with `NotImplementedError` on the `e4857d6` stubs.
+  - Carried to Task 004-11b: its tests cannot see `oof_rates` fed the final fit (TC-E2E-03 checks
+    keys only); `insample_rates` has no fold filter, so 004-11b must pass exactly the fold-table
+    items for the AC-3.4 difference to compare the same items.
+  - Mutants (failing test ids; the 21 tests of Task 004-07b, one lock call each):
+
+| Mutant | Failing tests |
+| --- | --- |
+| T1a (task: final fit; stand-in fold 1's fit) | `test_t4_each_item_is_judged_at_the_fit_of_the_other_folds`, `test_t4b_oof_rates_of_a_real_cross_fit_equal_a_manual_judgement`, `test_unit09_a_fold_without_a_fit_is_counted_not_judged`, `test_unit13_score_equal_to_threshold_flags_in_every_rate` |
+| T1b refit of the final inside `oof_rates` | `test_t4_…`, `test_t4b_…`, `test_unit05_stage_shares_sum_to_the_union`, `test_unit06_pooled_counts_are_sums_with_wilson_rows`, `test_unit09_…`, `test_unit13_…` |
+| T1c item joins its own fit | `test_t4_…`, `test_t4b_…`, `test_unit09_…`, `test_unit13_…` |
+| T2a (task) unanswered as unflagged, `oof_rates` | `test_t6_unanswered_items_are_counted_and_absent_from_the_rates`, `test_t6b_engine_absent_every_item_is_unanswered` |
+| T2b same, `insample_rates` | `test_unit11_insample_rows_use_the_final_fit_only` |
+| T2c only the answered windows judged | `test_t6_…` |
+| T2d unanswered suffixed item as unflagged | `test_unit04b_k3_pairs_suffixed_item_unanswered` |
+| T3a (task) (e) items at fold 1's fit | `test_t8_origin_items_use_the_fit_of_their_origins_fold`, `test_unit13_…` |
+| T3b (e) items at a refit of the final | `test_t8_…` |
+| T3c (e) items at fold 1's fit, fallback to their own | `test_t8_…` |
+| T4c (task) baseline over all 105 origins | `test_unit04_k3_pairs_one_origin_unanswered`, `test_unit04b_…` |
+| T4a baseline over every answered origin | `test_unit04b_…` |
+| T4b baseline = OOF rates over `ab_items` | `test_unit04b_…` |
+| T5a (task) every union flag as `both` | `test_unit05_…`, `test_unit05b_stage_shares_use_the_fold_thresholds`, `test_unit05d_stage_shares_leave_out_unanswered_and_unfitted`, `test_unit13_…` |
+| T5b no `both` | `test_unit05_…`, `test_unit05c_stage_shares_across_the_windows_of_an_item` |
+| T5d stage shares at fold 0's thresholds | `test_unit05b_…`, `test_unit05d_…` |
+| T6a (task) pooled = mean of fold rates | `test_unit06_…` |
+| T6b pooled = mean of the languages | `test_unit06_…` |
+| T6c pooled interval = mean of the languages | `test_unit06_…` |
+| E1 / E2 stage `h >` / `s >` | `test_unit13_…` |
+| E3 third class in `insample_rates` | `test_unit08_third_class_changes_no_rate`, `test_unit11_…` |
+| E4 / E5 third-class (e) item / origin | `test_unit08_…` |
+| E6 third class in `stage_shares` | `test_unit05d_…`, `test_unit08_…` |
+| E7 outside-table items in `stage_shares` | `test_unit08b_items_outside_the_fold_table_enter_no_oof_rate` |
+| E8 origin outside `folds` as unanswered | `test_t8b_origin_outside_the_fold_table_stops` |
+| E9 / E9b origin missing from `ab_items` skipped / raises | none: survive (MINOR-2) |
+| E10 / E10b / E10c `origin_rates` language rows | none: survive (MAJOR-2) |
+| E11 baseline at `fits[1]` | `test_unit13_…` (KeyError only) |
+| E11b / E11d / E11e baseline at lowest `t_D` / refit final / fold 1's fit | none: survive (MAJOR-1) |
+| E11c baseline at fold k+1 | `test_t8_…`, `test_unit13_…` |
+| E12 / E12b / E12c `origin_rates` `no_fit` | none: survive (MINOR-1) |
+| E13 / E13b mode check dropped, `oof_rates` / `insample_rates` | none: survive (MINOR-6) |
+| E13c mode check dropped, `origin_rates` | `test_unit12_mode_other_than_and_or_is_a_value_error` |
+| E14 `_usable` reads `t_h` | `test_unit05d_…`, `test_unit09_…`, `test_unit11_…` |
+| E14b / E15 / E16 `no_fit` as unanswered (oof / in-sample / stage) | `test_unit09_…` / `test_unit11_…` / `test_unit05d_…` |
+| E17 stage shares pooled only | `test_unit05_…` |
+| E18 union check dropped | `test_unit05_…` |
+| E19 negative flags counted as recall | `test_t4_…`, `test_t4b_…`, `test_t6_…`, `test_unit05_…`, `test_unit08_…`, `test_unit09_…`, `test_unit11_…`, `test_unit13_…` |
+| E20 missing fold key raises (MINOR-4 fix) | `test_unit09_…` |
+| E21 baseline takes the suffixed item's label | none: survives (MINOR-3) |
+| E22 stage checks through `item_flagged` (MINOR-5 fix) | none: passes all 21 tests, as intended |
+| dev m1 / m1b | `test_t4_…`, `test_t4b_…`, `test_unit09_…`, `test_unit13_…` |
+| dev m2 | `test_t6_…`, `test_t6b_…` |
+| dev m3 | `test_t8_…`, `test_unit13_…` |
+| dev m4 | `test_unit04b_…` |
+| dev m5 | `test_unit05_…`, `test_unit05c_…` |
+| dev m6 | `test_unit06_…` |
+| dev m7 third class as negative | `test_unit08_…` |
+| dev m8 in-sample `>` | `test_unit13_…` |
+| dev m9 outside-table items judged | `test_unit08b_…` |
+| dev m10 origin None skipped | `test_t8b_…` |
+| dev m11 unanswered item in stage shares | `test_unit05d_…` |
+| dev m12 language from the wrong id part | `test_t4_…`, `test_unit05_…`, `test_unit06_…`, `test_unit09_…` |
+
+  - Dispositions: MAJOR-1, MAJOR-2 and MINOR-1 to MINOR-7 go to the developer (round 2).
