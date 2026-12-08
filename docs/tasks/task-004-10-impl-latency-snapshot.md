@@ -168,3 +168,16 @@ The review runs each and records the ids of the failing tests:
 - **Risk** — the answers of an engine in R-06 may name a snapshot other than its TASK 003
   name. The default of TC-UNIT-10 holds. X raises the case to the operator and routes the rule
   to the architect when it occurs.
+
+### Carried from code reviews
+
+Routed to this task by the code review of Task 004-08 round 1 (`docs/reviews/code-004-reviews.md`):
+
+- **Cost and the 212 rule (D-15).** `share_and_cost` also returns `measured`, true only when
+  the answered R-06 calls of the engine number at least `MIN_ANSWERED` (212). Below that the
+  cost is unmeasured, as p95 is. Add a unit test at 211 and 212 answered calls.
+- **Two snapshot names (TC-UNIT-10).** `bars` (Task 004-08) has no input for the names. The
+  caller passes `dated=False` and `changes=None`: K5a reads missed and K5b unmeasured, both
+  not met, and the verdict is `no-go`. TC-UNIT-10 asserts `met` False for both bars.
+- **`drift["changed"]`** is a number even when `measured` is false. Task 004-11b maps it to
+  `None` before it calls `bars`.

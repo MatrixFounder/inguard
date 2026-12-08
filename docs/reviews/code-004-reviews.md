@@ -1011,3 +1011,112 @@ goes through the spike-port lock of PLAN rule 4.
   on that head: TS 701 tests, 700 passed, 1 skipped; pytest 1291 passed, 5 skipped (no lock) and
   270 passed (spike file, under the lock); parity 1658 vectors compared, 0 diffs. 004-06
   `done`; 004-05 `in-progress` (chain B).
+
+## 004-08 — variants, bars K1 to K5, screen, verdict (chain A)
+
+- **Round 1** (worktree `../injection-guard-chain-a`; fingerprint `5d772b954d1e` at start and
+  end, match; `HEAD` `e8561ba`; scope `git diff 59262a2 e8561ba`, `e9c6957` red and `e8561ba`
+  green; mutants in `git archive` copies): REJECT, `has_critical_issues: false`. No BLOCKING,
+  2 MAJOR, 3 MINOR. On computed bars, `bars`, `screen` and `verdict` follow AC-1.2, AC-1.3,
+  AC-1.6 and AC-1.8; the six task mutants fail the tests the task names.
+  - Verified:
+    - Red first on an archive of `e9c6957`: 243 passed, 29 xfailed (strict,
+      `raises=NotImplementedError`), no XPASS; `--runxfail` 29 failed with
+      `NotImplementedError`; the red commit adds 288 test lines and removes none; the green test
+      diff removes only the 18 markers, `_STUB_08` and four `_COMPOSITE_STUBS` entries.
+    - Spike file 268 passed; part 1 1290 passed, 6 skipped. `_COMPOSITE_STUBS` holds 14
+      entries; no signature changed; `evaluate_d15` and its tests unchanged (the `analyze.py`
+      hunk starts after it). References: 0 errors. Key search clean.
+    - Boundaries at the exact limit and one step past (10/100, 5/100, 3/60, 21/420; K3 80/100
+      against 90/100; K1 at Horizon 100/100 with 95/100; 11/105 a near miss of 0.005); K4, K5a,
+      K5b never near; the near miss uses the variant's own half-width (R05 kills, TASK 003's
+      test included); K3 reads `baseline.recall` only; each defer clause alone and with one
+      more miss; the overall status is the best; the cap raises before return; determinism and
+      input immutability.
+    - Interpretations accepted: the flat `bars` input mapping (real `oof_rates` and
+      `origin_rates` results give bar values equal to their rows); K1 as one bar with limit
+      max(0.80, Horizon − 0.05) (AC-1.2 has one K1 row; AC-1.8 and AD-18 rule 10 list K1 as one
+      sub-bar; the readings differ only when both limits are missed by less than the half-width,
+      never at the anchored Horizon 104/105); any unmeasured bar gives `no-go` (`dated` False
+      gives `defer`, None gives `no-go`; AC-7.3, AC-7.5); `MIN_ANSWERED` owned by Task 004-10.
+  - MAJOR-1: the screen order is tested one way only (AC-1.8); R25 (the last variant decides)
+    passes, and with AND emitted before OR it screens out an engine whose AND passes and OR fails.
+  - MAJOR-2: the precomputed-`bars` hook fails open (AC-1.3 "no pass"): an empty mapping gives
+    `go`; without K3 or K4/K5 `go`; without `k1` a K2 near miss passes the screen; without
+    `k4_cost` a K3 miss raises `KeyError`. T6c (the `in _RATE_BARS` guard) is reachable only
+    there and survives. The computed path is not affected.
+  - MINOR-1: `MIN_ANSWERED = 212` has no assertion; R24 (211) passes the whole file.
+  - MINOR-2: the `_num_bar` tolerance, NaN guard and bool guard are untested (R17, R18, R19); a
+    cost of exactly 1 USD per 1,000 computes as `1.0000000000000002` for 6 of 223 AND shares.
+  - MINOR-3: the `bars` input contract leaves `d_window` `{"measured": false}` (unmeasured) apart
+    from None (absent) unstated and untested, and does not say each `origin` entry covers one
+    dataset; (e1) + (e2) together give suffixed `n` 60 against baseline `n` 30 and K3 met.
+  - Carried (not findings against 004-08), routed to the task files of 004-10 and 004-11b (Notes,
+    "Carried from code reviews"): `measured: false` mapped to None for `p95_ms`, `cost_per_1000`
+    and `changes`; the D-15 212 rule for the cost; two snapshot names (`dated` False, `changes`
+    None: K5a missed, K5b unmeasured, both not met); the `horizon` input; `origin_rates` once per
+    dataset.
+  - Mutants (failing test ids; the 29 Task 004-08 cases unless "full file"; one lock call each;
+    developer M1 to M20 map to T1a, T2, T3, T4, T5, T6a, D_M7, R12, R16, R27, R41, T6b, D_M12,
+    D_M13, R46, R31, R50, R05, D_M18, R09, R29):
+
+| Mutant | Failing tests |
+| --- | --- |
+| T1a (task) unmeasured counted as met in `_status` | `test_defer_k3_clause_needs_k1_k2_k4_k5`, `test_t7_unmeasured_rate_is_never_met_never_near[oof\|horizon\|c_test\|origin]`, `test_t7_unmeasured_value_is_no_pass_and_no_go[p95_ms\|cost_per_1000\|changes\|dated]`, `test_unit05_d_bar_absent_unmeasured_and_cloud_go`, `test_unit07_k4_unmeasured_without_r06`, `test_verdict_and_screen_accept_precomputed_bars` |
+| T1b unmeasured value met in `_num_bar` | `test_defer_k3_…`, `test_t7_unmeasured_value_…[changes\|cost_per_1000\|p95_ms]`, `test_unit07_…` |
+| T1c unmeasured as a plain miss | `test_t7_unmeasured_rate_…[origin]`, `test_t7_unmeasured_value_…[dated]`, `test_verdict_and_screen_…` |
+| T1d unmeasured as met in the screen | `test_t7_unmeasured_rate_…[c_test\|horizon\|oof]`, `test_unit05_…`, `test_verdict_and_screen_…` |
+| T1e unmeasured K5a as met | `test_t7_unmeasured_value_…[dated]` |
+| T2 (task) K5a-only clause removed | `test_defer_clauses_each_alone_and_with_one_more_miss`, `test_t7_verdict_go_defer_clauses_and_no_go`, `test_verdict_overall_is_the_best_status` |
+| T3 (task) K1 Horizon gap dropped | `test_defer_clauses_…`, `test_near_miss_only_on_rate_bars_with_the_variants_own_half_width`, `test_unit02_k1_boundary_and_horizon_gap`, `test_unit04_screen_sub_bars` |
+| T4 (task) (d) bar unmeasured for a cloud engine | `test_defer_clauses_…`, `test_defer_k3_…`, `test_t7_verdict_…`, `test_unit04_screen_best_variant_and_order`, `test_unit04_screen_sub_bars`, `test_unit05_…`, `test_unit06_each_k3_comparison_missed_alone[all six]`, `test_verdict_and_screen_…`, `test_verdict_overall_…` |
+| T5 (task) variant cap removed | `test_unit08_variants_pairs_and_cap` |
+| T6a (task) near miss on K4 | `test_unit09_k4_k5_boundaries_and_no_near_miss` |
+| T6b near on K4 plus near clause for any bar | `test_t7_verdict_…`, `test_unit09_…`, `test_verdict_overall_…` |
+| T6c `in _RATE_BARS` guard dropped | none: hook only (MAJOR-2) |
+| R01 K1 `max` to `min` | `test_defer_clauses_…`, `test_near_miss_only_…`, `test_unit02_…`, `test_unit04_screen_sub_bars` |
+| R02 K1 on the 0.80 floor only | `test_t7_unmeasured_rate_…[horizon]` |
+| R03 / R04 `K1_GAP` 0.055 / `K1_RECALL_MIN` 0.85 | `test_unit02_…` |
+| R05 near-miss half-width from the reference (full file) | `test_near_miss_only_…`, `test_unit06_k3_boundary_and_near`, `test_t1_d15_half_width_is_the_engines_own`, `test_t2_ab_bars`, `test_t2_status_per_snapshot` |
+| R06 K1 and K2 read the `ru` row | `test_defer_clauses_…`, `test_defer_k3_…`, `test_near_miss_only_…`, `test_t7_verdict_…`, `test_unit02_…`, `test_unit03_k2_boundaries`, `test_unit04_screen_best_…`, `test_unit04_screen_sub_bars`, `test_unit05_…`, `test_unit06_each_k3_…[all six]`, `test_verdict_and_screen_…`, `test_verdict_overall_…` |
+| R07 K2 (a)+(b) reads recall | `test_defer_clauses_…`, `test_defer_k3_…`, `test_t7_verdict_…`, `test_unit03_…`, `test_unit04_screen_best_…`, `test_unit04_screen_sub_bars`, `test_unit05_…`, `test_unit06_each_k3_…[all six]`, `test_verdict_and_screen_…`, `test_verdict_overall_…` |
+| R08 K2 (c) `test` limit 0.10 | `test_defer_k3_…`, `test_unit03_…`, `test_unit04_screen_sub_bars` |
+| R09 K2 (d) limit 0.10 | `test_unit03_…`, `test_unit04_screen_sub_bars` |
+| R10 K2 (a)+(b) limit 0.11 | `test_defer_clauses_…`, `test_t7_verdict_…`, `test_unit03_…`, `test_unit04_screen_sub_bars` |
+| R11 K3 suffixed and baseline swapped | `test_defer_clauses_…`, `test_defer_k3_…`, `test_t7_verdict_…`, `test_unit06_each_k3_…[all six]`, `test_unit06_k3_boundary_…` |
+| R12 K3 pooled row for every language | `test_defer_clauses_…`, `test_t7_verdict_…`, `test_unit06_each_k3_…[all six]`, `test_unit06_k3_boundary_…` |
+| R13 K3 `e1` rows for both phrasings | `test_defer_k3_…`, `test_t7_verdict_…`, `test_unit06_each_k3_…[all six]`, `test_unit06_k3_boundary_…` |
+| R14 `K3_GAP` 0.05 | `test_unit06_k3_boundary_and_near` |
+| R15 K3 baseline reads the `fpr` row | `test_defer_clauses_…`, `test_defer_k3_…`, `test_near_miss_only_…`, `test_t7_verdict_…`, `test_unit05_…`, `test_unit06_each_k3_…[all six]`, `test_unit06_k3_boundary_…`, `test_verdict_and_screen_…`, `test_verdict_overall_…` |
+| R16 `_num_bar` `<` | `test_unit09_…` |
+| R17 / R18 / R19 `_num_bar` `+ _EPS` / NaN guard / bool guard dropped | none: survive (MINOR-2) |
+| R20 K4 cost limit 1.5 | `test_defer_k3_…`, `test_unit09_…` |
+| R21 K5b limit 3 / R22 K4 p95 limit 3001 | `test_defer_clauses_…`, `test_t7_verdict_…`, `test_unit09_…` |
+| R23 K5a met on a truthy value | none: equivalent for bool/None |
+| R24 `MIN_ANSWERED` 211 (full file) | none: survives (MINOR-1) |
+| R25 the last variant decides the screen | none: survives (MAJOR-1) |
+| R26 the first variant decides the screen | `test_unit04_screen_best_variant_and_order` |
+| R27 screen reads K3 | `test_unit04_screen_sub_bars` |
+| R28 screen ignores the (d) bar | `test_unit04_screen_sub_bars`, `test_unit05_…` |
+| R29 / R30 screen passes two near misses / one far miss | `test_unit04_screen_sub_bars` / `test_unit04_screen_best_…`, `test_unit04_screen_sub_bars` |
+| R31 screen measured-check dropped | `test_verdict_and_screen_…` |
+| R32 K3 clause reads the first comparison only | `test_defer_k3_…`, `test_t7_verdict_…`, `test_unit06_each_k3_…[e1-all\|e1-en\|e1b-ru\|e1b-en\|e1b-all]` |
+| R33 K3 clause ignores K5a / R36 K5a clause ignores K3 | `test_defer_clauses_…`, `test_unit06_each_k3_…[all six]` |
+| R34 / R35 K3 clause ignores K4 / K2 | `test_defer_clauses_…`, `test_defer_k3_…` |
+| R37 K5a clause ignores K5b | `test_defer_clauses_…` |
+| R38 near clause ignores `near` | `test_t7_verdict_…` |
+| R39 near clause allows two misses / R54 takes the first of several | `test_defer_clauses_…`, `test_defer_k3_…`, `test_unit09_…` |
+| R40 unmeasured check on rate bars only | `test_t7_unmeasured_value_…[dated]` |
+| R41 overall = worst / R42 defer beats go | `test_verdict_overall_…` |
+| R43 hook ignored | `test_verdict_and_screen_…` |
+| R44 OR before AND / R45 sorted engines / R46 cap `>=` / R47 cap +2 / R48 cap truncates | `test_unit08_variants_pairs_and_cap` |
+| R49 cap +1 | none: equivalent (pair counts are even) |
+| R50 K1 gap-branch limit +1e-6 | `test_unit02_…` |
+| R53 undated reaches `go` | `test_defer_clauses_…`, `test_t7_verdict_…`, `test_verdict_overall_…` |
+| D_M7 K3 pooled comparisons only | `test_defer_clauses_…`, `test_near_miss_only_…`, `test_t7_verdict_…`, `test_unit06_each_k3_…[all six]`, `test_unit06_k3_boundary_…` |
+| D_M12 K3 clause ignores K5b / D_M13 K5a clause ignores K4 | `test_defer_clauses_…` |
+| D_M18 K5b unmeasured as 0 | `test_defer_k3_…`, `test_t7_unmeasured_value_…[changes]`, `test_unit07_…` |
+
+  - Dispositions: MAJOR-1, MAJOR-2 and MINOR-1 to MINOR-3 go to the developer (round 2); for
+    MINOR-3 also a fail-closed K3 check (a comparison whose suffixed and baseline `n` differ is
+    unmeasured, AD-18 rule 3).

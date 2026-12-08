@@ -207,3 +207,23 @@ review round 1, MINOR-12).
 
 - Reading: the JSON gains `composite_records.spend_usd` and `spend_skipped` (plan review round 1,
   MINOR-11; PLAN rule 16).
+
+### Carried from code reviews
+
+Routed to this task by the code reviews of Tasks 004-07b (round 2) and 004-08 (round 1)
+(`docs/reviews/code-004-reviews.md`):
+
+- **`bars` input (Task 004-08 docstring).** Build the mapping per variant.
+  - Map each `measured: false` of Task 004-10 to `None`: `latency_summary` p95,
+    `share_and_cost` cost, `drift` `changed`.
+  - `d_window` is `None` only for an engine with no (d) run. A (d) run whose store is missing
+    gives `{"measured": false}` (step 4), which makes the (d) bar unmeasured.
+  - `horizon` is the Horizon recall at `t_h_and` on the (a) + (b) positives. Compute it in step
+    2; the step list does not name it.
+  - `origin` holds one `origin_rates` result per dataset (`e1`, `e1b`), each over that dataset's
+    items alone, never over (e1) + (e2) together.
+- **`oof_rates` and `origin_rates`** take `cross_fit(...)["folds"]` as `fits`; a wrong shape
+  raises `KeyError`. Add a test that fails when `oof_rates` is fed the final fit; TC-E2E-03
+  checks keys only.
+- **`insample_rates`** has no fold filter. Pass exactly the fold-table items, so that the
+  AC-3.4 difference compares the same items.
