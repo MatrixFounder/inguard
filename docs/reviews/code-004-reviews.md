@@ -2158,3 +2158,23 @@ goes through the spike-port lock of PLAN rule 4.
     `UNRECORDED_USD` 0, below 0.60.
   - Step 5: commit `57a2410` (`docs(task-004-16): composite report and recommendation`).
 - **Close**: regression of `57a2410` with ports 8790, 8792 and 8093 free and no run active: TS 701 tests, 700 passed, 1 skipped; pytest 1291 passed, 5 skipped (no lock) and 656 passed (spike file, under the lock); parity 1658 vectors compared, 0 diffs. 004-16 `done`.
+
+## 004-17 — The operator's decision, WI-18 record, AD-16 status line (main checkout)
+
+- **Decision** (research task, no code change, so no code review):
+  - Step 1: the orchestrator gave the operator the verdict of the report (defer), its numbers,
+    and the lists of AC-8.3 and AC-8.4, then a detailed reading on the operator's request.
+  - Operator's words, 2026-12-08: "defer, локально clef много занимает - не хватит памяти".
+  - Step 2: TASK §4 D-17 (the next free D-number); the WI-18 status block "TASK 004 outcome,
+    2026-12-08: defer (TASK 004 D-17)"; AD-16 status line "Outcome: defer (TASK 004 D-17,
+    2026-12-08)"; the closing line of the report. The report's section 11.3 no longer states a
+    local Clef run in TASK 005.
+  - TC-E2E-01 (AC-8.6): TASK §4 and WI-18 name defer and D-17.
+  - TC-E2E-02 (AC-10.4): the commit touches `docs/backlog/` in the WI-18 record only. The index
+    line of `docs/BACKLOG.md` is unchanged, because the status stays `open` (TASK §7).
+  - TC-E2E-03 (AC-10.2): the AD-16 status line names TASK 004 and the outcome.
+  - Step 3: commit `2c843e6`; the key search of the staged diff printed nothing.
+  - O-1, retention (TASK D-8), after the report commit `57a2410`: the operator ran the two `rm -rf`
+    lines with the literal work-directory path (on request, in place of `${SPIKE_WORK_DIR:?}`)
+    and confirmed ("удалил"). The (d) run records and the (d) score file stay.
+- **Close**: regression of `2c843e6` with ports 8790, 8792 and 8093 free and no run active: TS 701 tests, 700 passed, 1 skipped; pytest 1291 passed, 5 skipped (no lock) and 656 passed (spike file, under the lock); parity 1658 vectors compared, 0 diffs. 004-17 `done`.

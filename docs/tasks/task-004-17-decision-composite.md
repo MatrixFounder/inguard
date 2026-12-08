@@ -106,12 +106,12 @@ None: no code changes.
 
 ## Acceptance Criteria
 
-- [ ] AC-8.6: the decision is in TASK §4 in the Decision form, with the next free D-number, and
+- [x] AC-8.6: the decision is in TASK §4 in the Decision form, with the next free D-number, and
   in WI-18.
-- [ ] AC-8.3 or AC-8.5: the WI-18 block follows the outcome.
-- [ ] AC-10.2: the AD-16 status line names this task and its outcome.
-- [ ] AC-10.4: WI-18 changes only as TASK §7 states.
-- [ ] O confirmed the retention commands.
+- [x] AC-8.3 or AC-8.5: the WI-18 block follows the outcome.
+- [x] AC-10.2: the AD-16 status line names this task and its outcome.
+- [x] AC-10.4: WI-18 changes only as TASK §7 states.
+- [x] O confirmed the retention commands.
 
 ## Hand-back Evidence
 
