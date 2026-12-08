@@ -1582,3 +1582,160 @@ goes through the spike-port lock of PLAN rule 4.
 | X02 summary `measured` without the p95 check | none; equivalent for n ≤ 223 |
 
   - Evidence: `rev10a/` in the session scratchpad (`mut-result.json`, `mutrev.py`, probes).
+- **Round 2** (fingerprint `7c5b03bff696` at start and end, match; `HEAD` `627cb6c`; scope `git
+  diff f659c63 627cb6c`: `f723e85` red, 18 appended cases, 8 strict xfail, 10 pins; `627cb6c`
+  fix): REJECT, `has_critical_issues: false`. Round 1 MINOR-1 to MINOR-6 resolved; 2 new
+  test-only MINOR.
+  - Verified:
+    - Red first on an archive of `f723e85`: 432 passed, 8 xfailed (strict), no XPASS; with
+      `--runxfail` 7 fail with `AssertionError` and 1 with `KeyError: 'n'`; the red commit adds
+      122 lines and removes none (PLAN rule 2).
+    - The fix commit's test diff holds the three expectation changes the round 1 findings
+      required (212 values unmeasured; a repeated id unanswered and counted; `[]` maps to
+      `dated=None`) and the marker removals, nothing else.
+    - Spike file 440 passed; part 1 1290 passed, 6 skipped. References 0 errors at `f723e85`
+      and at HEAD. Key search clean.
+    - The docstrings and `eval/.AGENTS.md` state the caller's inputs; they match the "Latency
+      and cost inputs" and "Snapshot names" notes of the 004-11b task file. An `open()` spy shows
+      `read_timing` opens only the four `horizon-wi18-{a,b}-{ru,en}.jsonl` files.
+    - A1 (`measured` without the p95 check) is equivalent once `n == 223` (20,000 random series,
+      0 differences). A5 (the 212 rule at 211) is equivalent on every `latency_series` output,
+      not on a direct input with `-inf`; both guards stay (dropping both, X02c, fails 5 tests).
+  - MINOR-1: the sorted order of `snapshot_names` has no deterministic test. R07 (insertion
+    order) survives; X32 (set order) is killed under `PYTHONHASHSEED` 0 and 1 only.
+  - MINOR-2: the bool case of the AND-share score check is untested; R03 (a bool counts as a
+    score) survives. The code is right (a probe with one `True` gives `measured` false).
+  - Observations outside the documented domain (direct calls only; `latency_series` never
+    emits them): `latency_summary([-5.0] * 223)` gives `per_30s` −6000 with `measured` true,
+    against the docstring "`None` without a finite, positive p95"; `-inf` counts as unanswered
+    but sorts below every time. The orchestrator routes both to the follow-up (red test first).
+  - Mutants (126 cases of the Task 004-10 and round-1 selection; one lock call each):
+
+| Mutant | Failing tests |
+| --- | --- |
+| T1a / T1b / T2 / T3a / T3b / T4 / T5a / T5b / T6a / T6b (task) | as in round 1, plus the new `test_r1_minor1_summary_keeps_the_211_212_rule_over_223_values` and `test_r1_minor5_summary_{nan,bool}_…` for T1a, T1b and T3b |
+| X01 / X13 / X15 / X16 / X18 / X26 / X27 (round 1 survivors) | `test_r1_minor5_zero_p95_gives_no_per_30s` / `…_horizon_shares_counts_numbers_only` / `…_engine_listed_without_a_result_has_no_names` / `…_ok_result_without_a_probability_names_no_snapshot` / `…_fullwidth_digits_after_ascii_20_are_undated` / `…_summary_nan_is_unanswered_among_distinct_values` / `…_summary_bool_is_unanswered_among_distinct_values` |
+| N1 / N6 (`n == 223` removed, `<=`) | `test_t10_unit_few_windows_are_unmeasured_whatever_the_values`, `test_r1_minor1_summary_needs_the_223_windows` |
+| N2 / N7 / N8 (AND 223-score check) | `test_r1_minor1_and_share_needs_a_score_for_each_of_223_windows` |
+| N3 / N4 / N5 (repeated ids) | `test_t10_unit_read_timing_repeated_id_is_unanswered_and_counted`, `test_r1_minor2_repeated_id_is_unanswered_and_counted` (3 or 4 cases), `test_r1_minor2_repeat_across_two_files_is_unanswered` |
+| N9 / X31b (timing directory) | the seven `test_t10_unit_read_timing_*` tests and the `test_r1_minor2_*` cases |
+| X02c both 212 guards dropped | `test_t10_at5_rank_212_with_11_and_12_unanswered`, `test_t10_unit_212_rule_in_the_summary`, `test_t10_unit_summary_empty_and_non_finite`, `test_t10_unit_infinite_median_is_null`, `test_r1_minor1_summary_keeps_the_211_212_rule_over_223_values` |
+| R01 `n >= 223` / R02 AND check counts entries | `test_r1_minor1_summary_needs_the_223_windows` / `test_r1_minor1_and_share_needs_a_score_for_each_of_223_windows` |
+| R04 `seen` reset per file / R05 repeat counted once per id | `test_r1_minor2_repeat_across_two_files_is_unanswered` / `test_r1_minor2_repeated_id_is_unanswered_and_counted[rows1\|rows3]` |
+| R06 OR needs 223 scores / R08 `per_30s` dropped / R09 `n` = answered | `test_r1_minor1_or_share_does_not_read_the_scores` / `test_t10_unit_05_windows_per_30_s_run` (7) / `test_r1_minor5_summary_nan_is_unanswered_among_distinct_values` |
+| A1 (X02b), A5 | none; equivalent (see above) |
+| X32 seeds 2 to 5, R07 | none (MINOR-1) |
+| R03 | none (MINOR-2) |
+
+  - Evidence: `rev10a/r2/` in the session scratchpad.
+  - Follow-up (bounded; `a72deef` red, 12 appended cases, 4 strict xfail for item 3; `d3ade37`
+    fix): MINOR-1 and MINOR-2 add tests only; item 3 (the observations) makes `latency_summary`
+    treat a value that is not a finite number ≥ 0 as unanswered, ranked as `+inf`. Spike file
+    448 passed; part 1 1290 passed, 6 skipped. The orchestrator ran the reviewer's definitions
+    on an archive of `d3ade37` (one lock call each): R07 fails
+    `test_r2_minor1_names_are_sorted_whatever_the_arrival_order`; X32 fails it under
+    `PYTHONHASHSEED` 0 to 5 (seeds 0 and 1 also the two `test_t10_unit_10_*` name tests); R03
+    fails `test_r2_minor2_a_bool_among_223_scores_is_no_score`. Item 3 goes to a bounded
+    reviewer check.
+  - Item 3 check (bounded; fingerprint `4856106228c3` at start and end, match; `HEAD` `d3ade37`):
+    APPROVED, no finding. Red first on an archive of `a72deef`: 444 passed, 4 xfailed (strict),
+    the 4 item-3 tests fail with `AssertionError` under `--runxfail`; the red commit adds 60
+    lines and removes none (8 new cases: 4 xfail, 4 pins; the "12" of the message counted 4
+    older `test_r2_*` tests). The fix's test diff removes the four markers only. 27,000 random
+    `latency_series` outputs give the same `latency_summary` at `627cb6c` and `d3ade37`; A1 and
+    A5 are now equivalent on direct inputs too (30,000 series, 0 differences). Spike file 448
+    passed; part 1 1290 passed, 6 skipped; references 0 errors; key search clean. Mutants: Y1
+    and Y5 fail `test_r2_item3_negative_times_are_unanswered` and
+    `test_r2_item3_negative_times_among_distinct_values`; Y2 fails
+    `test_r2_item3_minus_inf_ranks_above_every_time` and
+    `test_r2_item3_minus_inf_with_211_times_is_unmeasured`; Y4 fails
+    `test_r1_minor5_zero_p95_gives_no_per_30s` and
+    `test_r2_item3_per_30s_needs_a_finite_positive_p95`; Y6 (NaN kept) fails
+    `test_r1_minor5_summary_nan_is_unanswered_among_distinct_values`; Y7 (0 ms unanswered)
+    fails `test_r1_minor5_zero_p95_gives_no_per_30s`; A1 and A5 dropped together fail 8 tests;
+    Y3 and Y3b equivalent (p95 is `None` or finite ≥ 0); T1a, T1b, T3a, T3b still fail their
+    tests. Evidence: `rev10a/r3/`.
+- **Close**: chain A merged into the task branch (`7c35105`; the conflict at the appended test
+  sections keeps both, 004-05 and 004-09 from the task branch and 004-10 from chain A; the stub
+  table merged without a conflict and keeps the 004-11a and 004-11b entries; spike file 481
+  passed on the merged tree); full regression on that head: TS 701 tests, 700 passed, 1
+  skipped; pytest 1291 passed, 5 skipped (no lock) and 481 passed (spike file, under the lock);
+  parity 1658 vectors compared, 0 diffs. 004-10 `done`; 004-11b waits for 004-11a (chain B,
+  round 2).
+
+## 004-11a — composite mode: fold check and reproduction anchors (chain B)
+
+- **Round 1** (worktree `../injection-guard-chain-b`; the plan lists 004-11a under chain A, it
+  ran on chain B, which was free; fingerprint `4762a2e1384f` at start, after the operator's
+  pause and at end, match; `HEAD` `f478e97`; scope `git diff f2f04d8 f478e97`: `664737b` red,
+  `9cae2ec` green, `f478e97` pin after green; mutants in `git archive` copies): REJECT,
+  `has_critical_issues: false`. No BLOCKING, no MAJOR, 5 MINOR. The code checks the fold table,
+  reads the partitions, computes `t_h_and` once and checks the anchors, in that order.
+  - Verified:
+    - Red first on an archive of `664737b`: 368 passed, 69 xfailed (strict), no XPASS; with
+      `--runxfail` 33 fail with `AttributeError`, 23 with `AssertionError`, 13 with
+      `NotImplementedError` (the hand-back said 20 and 16); 428 lines added, 0 deleted.
+    - Process (recorded): 32 of the 33 `AttributeError` cases fail on the missing `ANCHORS`
+      name before any code under test runs (`tdd-strict` step 2.3, a missing-name crash). A
+      compensating run of the `f478e97` tests on the `f2f04d8` stub with only `ANCHORS` added
+      gives 69 failed at the stub and 1 passed (the constant pin): the tests are sound.
+    - Green: the test diff removes the 24 markers, the 3 `_COMPOSITE_STUBS` entries and
+      TC-STUB-02; no red expectation changed. Spike file 433 (`9cae2ec`) and 434 (`f478e97`)
+      passed; part 1 1290 passed, 6 skipped. References 0 errors per commit. Key search clean.
+    - `ANCHORS` equal report sections 8.1, 8.3 and 8.7 in every value. On 150 random stores
+      `check_anchors` gives the threshold prints and calls of `build_report`; `_and_counts`
+      equals an AD-18 rule 4 reference on 3,000 random sets; the committed
+      `wi-18-composite-folds.json` passes `check_folds`.
+    - Reading 8 (an item without a usable window is left out of the AND totals) is accepted: on
+      the stores every (a), (b) and (c) `test` item is one window with both scores (totals 105,
+      105, 60); any item left out lowers the total, the anchor differs and the mode exits 1
+      (fail closed, UC-1 A5).
+    - Order (in-process `open` spy): a fold stop opens the 8 label files of (a), (b), `e1`, `e2`,
+      `e1b`, `e2b` and `--folds` only; an anchor stop opens labels, `--folds`, records and scores,
+      `--out` last; no (d) label. No `--out` and no parent directory on a fold stop. All anchors
+      equal → exit 3, `error=NotImplementedError`. No 0.0557 or 0.14 literal. AT-8 passes;
+      `--out` is byte-identical over three runs-dir orders.
+  - MINOR-1: `COMPOSITE_SCHEMA = "wi18-composite-and-or/1"` disagrees with Task 004-11b step 9
+    (`schema: "wi18-composite/1"`); one mode would write two schema ids. Use `wi18-composite/1`.
+  - MINOR-2: M21 (the `FOLD_LANGS` filter of `check_folds` dropped) is equivalent: `fold_table`
+    builds `ru`/`en` strata only. The `f478e97` message and the `python/tests/.AGENTS.md` note
+    present the pin as the answer to M21. Drop the redundant condition; state in the pin's
+    docstring and the note what it pins (an (a) file of another part does not stop the mode).
+  - MINOR-3: `test_c11_fold_stop_comes_before_any_run_is_read` passes under D_M6 (partitions
+    read before the fold check): a missing runs directory lists as empty. Make it see the order
+    (probe P3: a directory in place of `scores/horizon-wi18-c-train.jsonl` and a tampered fold
+    table → exit 1 with `files=8`, `items=40`; under D_M6 `error=IsADirectoryError`).
+  - MINOR-4: four readings of the anchor computation and one stop path are untested; N1 (an
+    item with no window counted), N2 (`any` → `all` over the window gaps), N3 ((e1)/(e2) items
+    in the (a) + (b) totals), N4 (the last snapshot of an engine replaces the others) each pass
+    the task tests and fail one reviewer probe (P8, P10, P9, P7); a malformed `--folds` (exit 1,
+    `error=JSONDecodeError`, no `--out`; probe P1) has no test.
+  - MINOR-5: `python/tests/.AGENTS.md` says "11 after Task `004-11a`" (10 at `f478e97`); the
+    snapshot merge per engine id is stated nowhere; the `_and_counts` docstring and
+    `eval/.AGENTS.md` do not state that an item with no window is left out; the 004-02 bullet
+    of `eval/.AGENTS.md` says exit `3` for every valid call ("when every check passes").
+  - Mutants (failing test ids; prefix `test_c11_` dropped; T mutants on the whole spike file and
+    the probes, 446 cases; the others on 100 cases, 12 of them probes; one lock call each):
+
+| Mutant | Failing tests |
+| --- | --- |
+| T1a (task) anchor comparison removed | `e2e01_anchor_stop_real_anchors`, `origin_present_goes_on_to_the_anchors`, `unit02_t_h_and_follows_the_c_train_scores`, `one_differing_anchor_stops_the_mode` (28), `rate_is_an_exact_count_not_a_rounded_ratio`, `threshold_compares_as_a_four_digit_print` |
+| T1b anchor check call removed | as T1a, plus `all_equal_reaches_build_composite` |
+| T2 (task) fold comparison removed | `e2e02_fold_stop_writes_nothing`, `fold_stop_comes_before_any_run_is_read`, `check_folds_differences_return_none` |
+| T3 (task) origin check removed | `unit01_origin_absent_stops` (16), `check_folds_origin_rows` (4) |
+| T4 (task) `t_h_and = 0.0557` | `e2e01_…`, `all_equal_…`, `unit02_…`, `one_differing_…` (28), `threshold_compares_…` |
+| T5 (task) jev `t_D` 0.14 | `e2e01_…`, `unit03_anchors_computed_from_the_stores`, `t_d_of_the_rows`, `item_with_a_missing_score_is_left_out`, `per_window_and_rule`, `anchors_read_the_spike_partition_only`, `all_equal_…`, `one_differing_…` (28), `threshold_compares_…` |
+| N5 / N16 (c) `train` positives in the `test` recall / AND Horizon scores from the composite partition | `e2e01_…`, `unit03_…`, `per_window_…`, `anchors_read_the_spike_…`, `all_equal_…`, `one_differing_…` (28), `threshold_compares_…` |
+| N6 AND counted as OR | the N5 set plus `and_rows_use_the_passed_t_h_and`, `t_d_of_the_rows`, `item_with_a_missing_score_…` |
+| N7 `t_H`/`t_D` swapped | `t_d_of_the_rows` |
+| N8 fold-check labels read with the TASK 003 pattern | `e2e02_…`, `fold_stop_comes_before_…`, `unit01_…` (16), `fold_stop_in_process_prints_counts_and_writes_nothing` |
+| N11 origin check `is None` only / N18 a missing origin passes | `unit01_…` (12), `check_folds_origin_rows` (4) / `unit01_…[None-e1\|None-e2\|None-e1b\|None-e2b]` |
+| N17 fold table compared on `items` only | `fold_stop_comes_before_…`, `check_folds_differences_return_none` |
+| D_M7 … D_M20 (developer) | as the developer's table; the reviewer's failure counts equal `mutants.out` for every mutant |
+| D_M6 fold check after the partitions | `fold_stop_in_process_prints_counts_and_writes_nothing` only (MINOR-3) |
+| N1, N2, N3, N4 | none (MINOR-4) |
+| D_M21 `FOLD_LANGS` filter dropped | none; equivalent (MINOR-2) |
+| N10 trailing `raise NotImplementedError` → `return 0` | none; unreachable while `build_composite` is the stub |
+
+  - Evidence: `rev-b-004-11a/` in the session scratchpad (`mut.py`, `mut-result.jsonl`,
+    `probes/test_rev_probe.py` P1 to P10).

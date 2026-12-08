@@ -444,7 +444,7 @@ R-01 to R-08; X checks R-09 and R-10 with the Release Gate.
   - Description File: [004-09](tasks/task-004-09-impl-timing-script.md)
   - Priority: High
   - Dependencies: Task 004-03
-- [ ] [R-06] [R-07] **Task 004-10** — Latency series, share and cost, dated name, drift probe
+- [x] [R-06] [R-07] **Task 004-10** — Latency series, share and cost, dated name, drift probe
   (`[LOGIC IMPLEMENTATION]`)
   - Use Cases: UC-2, UC-3
   - Description File: [004-10](tasks/task-004-10-impl-latency-snapshot.md)
@@ -558,7 +558,7 @@ release: the version stays `0.3.0` (OQ-9).
     {"id": "004-09", "title": "Timing script", "stage": "Stage 3 Logic",
      "est": 3, "deps": ["004-03"], "status": "done"},
     {"id": "004-10", "title": "Latency, cost, drift", "stage": "Stage 3 Logic",
-     "est": 4, "deps": ["004-06", "004-07b", "004-08"], "status": "in-progress"},
+     "est": 4, "deps": ["004-06", "004-07b", "004-08"], "status": "done"},
     {"id": "004-11a", "title": "Fold check, anchors", "stage": "Stage 3 Logic",
      "est": 2, "deps": ["004-06", "004-07a"], "status": "in-progress"},
     {"id": "004-11b", "title": "Variants stop, JSON", "stage": "Stage 3 Logic",
@@ -608,7 +608,7 @@ gantt
     004-07b OOF, origin, stage rates:done, crit, t004x07b, 10, 3ms
     004-11a Fold check, anchors:active, t004x11a, 10, 2ms
     004-08 Variants, bars, verdict:done, crit, t004x08, 13, 3ms
-    004-10 Latency, cost, drift:active, crit, t004x10, 16, 4ms
+    004-10 Latency, cost, drift:done, crit, t004x10, 16, 4ms
     004-11b Variants stop, JSON:crit, t004x11b, 20, 4ms
   section Stage 4 Runs
     004-12 Dry run of commands:crit, t004x12, 24, 4ms
@@ -625,10 +625,9 @@ Legend: green fill — done · amber fill — in progress · white fill — not 
 
 Ready to start — every dependency done:
 
-- **004-10** Latency, cost, drift — 4 h, critical path, in progress
 - **004-11a** Fold check, anchors — 2 h, slack 8 h, in progress
 
-Critical path — 46 h by estimates, 5 of 14 tasks done, 30 h remaining: 004-01 → 004-02 → 004-07a → 004-07b → 004-08 → 004-10 → 004-11b → 004-12 → 004-13 → 004-14 → 004-15 → 004-16 → 004-17 → 004-18.
+Critical path — 46 h by estimates, 6 of 14 tasks done, 28 h remaining: 004-01 → 004-02 → 004-07a → 004-07b → 004-08 → 004-10 → 004-11b → 004-12 → 004-13 → 004-14 → 004-15 → 004-16 → 004-17 → 004-18.
 
 <!-- generated:plan-gantt-end -->
 

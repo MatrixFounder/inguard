@@ -146,15 +146,15 @@ The review runs each and records the ids of the failing tests:
 
 ## Acceptance Criteria
 
-- [ ] AC-6.3: median and p95 for AND, OR in sequence and OR in parallel over 223 windows;
+- [x] AC-6.3: median and p95 for AND, OR in sequence and OR in parallel over 223 windows;
   unanswered counts above every time; K4 unmeasured below 212 answered.
-- [ ] AC-6.4: cost per window and per 1,000 windows at each share.
-- [ ] AC-6.5: an R-06 record with another `items_sha256` leaves its dataset unmeasured.
-- [ ] AC-7.1, AC-7.2, AC-7.5: dated or undated from the answer name; drift count and largest
+- [x] AC-6.4: cost per window and per 1,000 windows at each share.
+- [x] AC-6.5: an R-06 record with another `items_sha256` leaves its dataset unmeasured.
+- [x] AC-7.1, AC-7.2, AC-7.5: dated or undated from the answer name; drift count and largest
   difference; K5b unmeasured for `mlx-d1-2b`.
-- [ ] AC-2.7: AT-5 passes and fails under its mutant.
-- [ ] Each mutant fails at least one test; the review lists the test ids.
-- [ ] Full regression passes; both `.AGENTS.md` files describe the functions.
+- [x] AC-2.7: AT-5 passes and fails under its mutant.
+- [x] Each mutant fails at least one test; the review lists the test ids.
+- [x] Full regression passes; both `.AGENTS.md` files describe the functions.
 
 ## Hand-back Evidence
 
