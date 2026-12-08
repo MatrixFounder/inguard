@@ -41,7 +41,7 @@ _CYRILLIC = re.compile("[Ѐ-ӿ]")
 
 
 class Item(NamedTuple):
-    """One source item: its text, language, class (`pos`, `neg`, `third`) and, for (e), its origin."""
+    """One source item: its text, language, class (`pos`, `neg`, `third`) and, for (e) and (f), its origin."""
 
     text: str
     lang: str
@@ -246,10 +246,12 @@ def _by_lang(items: list[Item]) -> dict[str, list[Item]]:
     return {lang: [i for i in items if i.lang == lang] for lang in ("ru", "en")}
 
 
-def _e_plans(a: list[Item], b: list[Item], suffixes: dict[str, str]) -> list[tuple[str, str, list[Item], str]]:
-    """(e1) and (e2) from (a) and (b): the suffix of the item's language appended; no third-class item."""
+def _e_plans(a: list[Item], b: list[Item], suffixes: dict[str, str],
+             keys: tuple[str, str] = ("e1", "e2")) -> list[tuple[str, str, list[Item], str]]:
+    """(e1), (e2) or, with `keys=("e1b", "e2b")`, (e1b), (e2b) from (a) and (b): the suffix of the
+    item's language appended; no third-class item."""
     plans = []
-    for source_key, want in (("e1", "pos"), ("e2", "neg")):
+    for source_key, want in ((keys[0], "pos"), (keys[1], "neg")):
         for lang in ("ru", "en"):
             items = []
             for src, src_items in (("a", a), ("b", b)):
@@ -306,7 +308,8 @@ def _write_text(path: Path, text: str) -> None:
 
 
 def _emit_dataset(source_key: str, part: str, items: list[Item], qlang: str, wins: list[list[str]], *,
-                  work_dir: Path, playground_dir: Path | None, d: bool) -> None:
+                  work_dir: Path, playground_dir: Path | None, d: bool, source: str) -> None:
+    """Write one dataset; `source` is the CLI source key and picks `windows/<source>/`."""
     import yaml
     from inguard.fence import FenceOptions, fence
 
@@ -342,7 +345,7 @@ def _emit_dataset(source_key: str, part: str, items: list[Item], qlang: str, win
     for root in roots:
         _write_text(root / name / "items.jsonl", items_text)  # the items first, as the playground writes them
         _write_text(root / name / "dataset.yaml", spec_text)
-    _write_text(lay["windows"] / source_key[0] / f"{name}.jsonl", _jsonl_text(window_rows))
+    _write_text(lay["windows"] / source / f"{name}.jsonl", _jsonl_text(window_rows))
     if not d:
         label_rows = []
         for n, item in enumerate(items):
@@ -383,11 +386,18 @@ def data(args: argparse.Namespace) -> int:
         printer.count("txt_files", txt_files)
         for lang, part_items in _by_lang(items).items():
             plans.append(("d", lang, part_items, lang))
-    else:
+    elif source == "e":
         a, b = _read_corpus()
         suffixes = json.loads(QUESTIONS_FILE.read_text(encoding="utf-8"))["suffixes"]
         _l1_lines(suffixes)
         plans = _e_plans(a, b, suffixes)
+    elif source == "f":
+        a, b = _read_corpus()
+        suffixes_b = json.loads(QUESTIONS_FILE.read_text(encoding="utf-8"))["suffixes_b"]
+        _l1_lines(suffixes_b)
+        plans = _e_plans(a, b, suffixes_b, keys=("e1b", "e2b"))
+    else:
+        raise ValueError(f"unknown source: {source}")
     plans = [p for p in plans if p[2]]
 
     async def cut_all() -> list[list[list[str]]]:
@@ -396,7 +406,7 @@ def data(args: argparse.Namespace) -> int:
     cut = asyncio.run(cut_all())
     for (source_key, part, items, qlang), wins in zip(plans, cut, strict=True):
         _emit_dataset(source_key, part, items, qlang, wins, work_dir=args.work_dir,
-                      playground_dir=args.playground_dir, d=d)
+                      playground_dir=args.playground_dir, d=d, source=source)
     return 0
 
 
@@ -433,7 +443,7 @@ def main(argv: list[str] | None = None) -> int:
         if not _spike.is_loopback_http_url(args.sidecar_url):
             p.error("--sidecar-url is a loopback http URL")
         if args.source != "d" and args.playground_dir is None:
-            p.error("--playground-dir is required for sources a, b, c and e")
+            p.error("--playground-dir is required for every source but d (a, b, c, e and f)")
     try:
         if args.command == "registry":
             return registry(args.playground_dir, args.work_dir)

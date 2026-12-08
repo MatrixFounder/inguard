@@ -21,6 +21,7 @@ from collections.abc import Callable
 from pathlib import Path
 
 SPIKE_TAG = "wi18-spike"
+COMPOSITE_TAG = "wi18-composite"
 PLAYGROUND_COMMIT = "4f88868"
 
 CLOUD_PORT = 8790
@@ -37,12 +38,12 @@ C_REPO = "deepset/prompt-injections"
 C_REVISION = "4f61ecb038e9c3fb77e21034b22511b523772cdd"
 C_ROWS = {"train": 546, "test": 116}
 
-BUDGET_USD = 1.0
+BUDGET_USD = 0.60
 BUDGET_MARGIN_USD = 0.10
 FPR_CEILING = 0.05
 MAX_TOKENS = 1024
 
-SOURCES = ("a", "b", "c", "d", "e")
+SOURCES = ("a", "b", "c", "d", "e", "f")
 D_ENGINE = "mlx-d1-2b"
 D_API = f"http://127.0.0.1:{LOCAL_PORT}"
 
@@ -62,9 +63,11 @@ COUNT_NAMES = frozenset(
         "skipped",
         "runs",
         "calls",
+        "timed",
+        "variants",
     }
 )
-SHA256_NAMES = frozenset({"dataset_sha256", "scores_sha256"})
+SHA256_NAMES = frozenset({"dataset_sha256", "scores_sha256", "timing_sha256"})
 STATUS_NAMES = frozenset({"http_status", "run_status", "sidecar_status", "playground_status"})
 PRINT_NAMES = COUNT_NAMES | SHA256_NAMES | STATUS_NAMES
 
@@ -112,6 +115,9 @@ def layout(work_dir: Path) -> dict[str, Path]:
         "scores": work_dir / "scores",  # scores/horizon-<dataset>.jsonl
         "horizon": work_dir / "horizon-678a931",
         "registry": work_dir / "registry.local.yaml",
+        "timing": work_dir / "timing",
+        "composite_data": work_dir / "composite-data",
+        "registry_composite": work_dir / "registry.composite.yaml",
     }
 
 

@@ -71,6 +71,23 @@
     read no output of that process. Those steps print counts, the whole-file sha256, status codes,
     engine ids and exception class names only;
   - the report holds aggregates only, plus the whole-file sha256 of the sample.
+
+  TASK 004 (AD-18) keeps these rules and adds:
+  - OpenRouter receives the datasets of (a) and (b) and the new datasets `e1b`, `e2b`, with ZDR
+    on. No cloud engine runs on (d); that is TASK 005;
+  - the R-06 process has a `DATA_DIR` of its own that holds the four datasets of (a) and (b) and
+    no other. It never points at `local-data/`, which holds the (d) datasets;
+  - the OpenRouter key stays in the environment of the cloud process. `registry.composite.yaml`
+    (mode `0600`) and every committed file hold no key;
+  - the composite computation reads the (d) run records of `mlx-d1-2b` and the (d) Horizon scores
+    inside `analyze.py` under the print rule. Its JSON holds counts, rates and thresholds of (d)
+    and no id;
+  - `run.py` sums `cost_usd` of the `wi18-composite` records over every `--runs-dir` given (the
+    three runs directories of AD-18, rule 11, `local-data/runs/` among them). It reads the fields
+    `tags` and `cost_usd` only, and prints only numbers derived from the sum: the `--print-budget`
+    value or a `stop:` line;
+  - `timing.py` and `run.py` accept loopback URLs only, and `timing.py` accepts no source but
+    (a) and (b).
 - **Decision-model prefilter (conditional on the follow-up task of TASK 003 D-18, AD-16):** the model reads the
   untrusted window it judges and follows instructions (OWASP LLM01). A payload can lower its
   score, and the judge then does not see the window. The adapter fences each window like

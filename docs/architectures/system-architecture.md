@@ -82,13 +82,15 @@ injection-guard/
   eval/                        # offline promptfoo 0.126.0 config, provider, baseline.json,
                                # stop-eval-policy.yaml, deny-proxy.mjs (loopback deny proxy),
                                # pf-sandbox.sh (gate 7 sandbox script, no `eval` in workflows)
-    decision-spike/            # WI-18 spike harness, maintainer-run (AD-15): _spike.py,
-                               # export.py, horizon.py, run.py, analyze.py; not in any package or CI job
+    decision-spike/            # WI-18 spike harness, maintainer-run (AD-15, AD-18): _spike.py,
+                               # export.py, horizon.py, run.py, analyze.py, timing.py;
+                               # not in any package or CI job
   scripts/                     # run-parity.mjs, parity-env.mjs, smoke-install-ts.sh,
                                # smoke-install-py.sh, check_wheel_metadata.py,
                                # requirements-pip.lock, install-trivy.sh, install-cosign.sh,
                                # redos_sweep.py + redos-verdicts.mjs (AD-14 evidence tool)
-  docs/research/               # wi-18-decision-model-spike.{md,json}: aggregate results only
+  docs/research/               # wi-18-decision-model-spike.{md,json}, wi-18-composite-and-or.{md,json},
+                               # wi-18-composite-folds.json: aggregate results and the fold table only
   ci/
     locks/                     # hash-locked CI closures (AD-11): dev-cp312, dev-cp314,
                                # core-cp312, core-cp314, pip-audit, checkov
@@ -181,28 +183,41 @@ injection-guard/
   - Inbound: CI workflow trigger.
   - Outbound: in-process calls to `inguard` TS and Python packages only.
 
-### System Component: Decision-Model Spike Harness (`eval/decision-spike/`, TASK 003)
+### System Component: Decision-Model Spike Harness (`eval/decision-spike/`, TASK 003 and TASK 004)
 
 - **Type:** maintainer-run research harness. No CI job runs it; no package ships it.
 - **Purpose:** measure decision models as an L2 prefilter against the Horizon classifier on the
-  five data sources of TASK R-06 (AD-15).
+  five data sources of TASK 003 R-06 (AD-15). TASK 004 adds the AND and OR composites with
+  held-out thresholds, a second suffix, and latency per window on the local host (AD-18).
 - **Implemented Functions:**
-  - `export.py` — builds the windows of sources (a) to (e), fences them for the decision engines,
-    and writes playground datasets (`dataset.yaml` with inline `noul` questions, `items.jsonl`), one
-    dataset per source, split and language. It writes the local-only engine registry of AC-6.9.
+  - `export.py` — builds the windows of sources (a) to (e) and the source key `f`. It fences them
+    for the decision engines and writes playground datasets (`dataset.yaml` with inline `noul`
+    questions, `items.jsonl`), one dataset per source, split and language. It writes the
+    local-only engine registry of AC-6.9.
     The operator runs it for source (d); with `--source d` it prints counts, the whole-file sha256
-    and exception class names only (AC-6.9).
+    and exception class names only (AC-6.9). Source `f` (TASK 004) builds the datasets `e1b` and
+    `e2b` with the second suffix and writes to `windows/f/` (AD-18, rule 6).
   - `horizon.py` — scores the same windows with a local `inguard.sidecar` and `HttpDetector`. Its
     score file holds item id, window index and score only.
   - `run.py` — drives the two playground processes over their loopback API and enforces the
     spend cap of AC-6.11. It prints no response body and no `run_error` text. The operator starts
-    the local-only process; the orchestrator reads none of its output (AD-15).
+    the local-only process; the orchestrator reads none of its output (AD-15). Since TASK 004 it
+    takes `--runs-dir` once per runs directory, sums the tag `wi18-composite` over all of them,
+    and holds the cap at 0.60 USD (AD-18, rule 11).
   - `analyze.py` — reads the run records and the Horizon score files, computes the AC-6.7 metrics,
     picks the AC-6.8 thresholds, and writes `docs/research/wi-18-decision-model-spike.json`. It
-    opens no `items.jsonl` and no window file, and follows the `--source d` print rule.
-  - `_spike.py` — the shared helper of the four scripts, standard library only: constants (ports,
-    pins, budget), the work-directory layout, the item id format, the file hash, the print rule and
-    the guarded entry point.
+    opens no `items.jsonl` and no window file, and follows the `--source d` print rule. Two modes
+    join it in TASK 004: the fold table (`--folds-out`) and the composite computation
+    (`--composite`), which writes `docs/research/wi-18-composite-and-or.json` (AD-18, rules 1 to
+    5, 8 to 10 and 12).
+  - `timing.py` (TASK 004) — times one window per call through `HttpDetector` against the local
+    sidecar for the 223 windows of (a) and (b), and writes `timing/horizon-<dataset>.jsonl` in the
+    work directory. It refuses a non-loopback URL and any source other than `a` and `b` (AD-18,
+    rule 8).
+  - `_spike.py` — the shared helper of the five scripts, standard library only. It holds:
+    - constants: ports, pins, budget and both run tags;
+    - the work-directory layout (TASK 004 adds `timing`, `composite_data`, `registry_composite`);
+    - the item id format, the file hash, the print rule and the guarded entry point.
 - **Technologies:** Python standard library plus the project `.venv` (`inguard`, `tokenizers`,
   `onnxruntime`); decision-models-playground at commit `4f88868` with its own `.venv`.
 - **Interfaces:**
@@ -210,10 +225,14 @@ injection-guard/
   - Outbound, cloud process: `POST /api/datasets/{name}/estimate` and `/run` on
     `127.0.0.1:8790`.
   - Outbound, local-only process: the same API on `127.0.0.1:8792`.
+  - Outbound, R-06 start of the cloud process (TASK 004): the same API on `127.0.0.1:8790`, with
+    its own data directory `composite-data/`.
+  - Outbound, `timing.py`: the sidecar on `127.0.0.1:8093` through `HttpDetector`.
   - Outbound, network: the Hugging Face API (dataset `sha`, rows, the pinned Horizon files) during
     export only.
 - **Dependencies:** `corpus/smoke_dataset.jsonl`, `corpus/rules.json`, the transcript sample of
-  TASK D-16, a work directory outside both repositories (AD-15).
+  TASK D-16, a work directory outside both repositories (AD-15). TASK 004 also reads the stored
+  scores and run records of TASK 003 (TASK 004 D-8) and the committed fold table.
 
 ### System Component: ReDoS Sweep Tool (`scripts/redos_sweep.py`, TASK 003)
 

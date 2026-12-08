@@ -70,7 +70,7 @@ to the tested minor version.
 | Component | Version (checked 2026-12-03) | Justification |
 | --- | --- | --- |
 | decision-models-playground | commit `4f88868` | Runs the decision-model engines and stores per-item answers (AD-15) |
-| OpenRouter decisions API | alpha, `POST /api/alpha/decisions` | Cloud engines `or-jev-1.14`, `or-d1.1`, `or-d1-latest`; ZDR on |
+| OpenRouter decisions API | alpha, `POST /api/alpha/decisions` | Cloud engines `or-jev-1.14`, `or-d1.1`, `or-d1-latest`, `or-clef`, `or-clef-flash` (TASK 003 D-20); ZDR on |
 | `LiquidAI/d1-2B-MLX-8bit` | local Hugging Face cache, arm64 macOS | Local engine `mlx-d1-2b`; LFM Open License v1.0 |
 | `deepset/prompt-injections` | revision `4f61ecb038e9c3fb77e21034b22511b523772cdd`, `apache-2.0` | Public labelled set, source (c) |
 | Horizon classifier | revision `678a931`, TASK 002 D-7 digests | Baseline, served by a local `inguard.sidecar` |
