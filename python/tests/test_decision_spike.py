@@ -2781,15 +2781,6 @@ def test_print_budget_with_two_empty_runs_dirs(rn, tmp_path, capfd):
     assert capfd.readouterr().out.strip() == "0.50"
 
 
-def test_stub_05_export_source_f_is_not_implemented(ex, tmp_path, net_guard):
-    """TC-STUB-05 of Task 004-03: export of source f is a stub. Retires at Task 004-05."""
-    argv = ["data", "--source", "f", "--work-dir", str(tmp_path / "w"), "--sidecar-url", "http://127.0.0.1:8093",
-            "--playground-dir", str(tmp_path / "pg")]
-    with pytest.raises(NotImplementedError):
-        ex.main(argv)
-    assert net_guard == []
-
-
 def test_stub_06_datasets_f_and_tags(rn, spike):
     """TC-STUB-06 of Task 004-03: dataset names of f and the tag constants. Stays."""
     assert rn.DATASETS["f"] == ("wi18-e1b-ru", "wi18-e1b-en", "wi18-e2b-ru", "wi18-e2b-en")
@@ -4473,3 +4464,284 @@ def test_r1_minor1_k3_unequal_pairs_both_directions_and_e1b(an):
             others = [x for name, x in bs.items() if name.startswith("k3_") and name != f"k3_{key[0]}_{key[1]}"]
             assert len(others) == 5 and all(x["measured"] and x["met"] for x in others)
             assert _st(an, k3={key: (tp, n, btp, bn)}) == "no-go"
+
+
+# --- Task 004-05: source f (second suffix set), export and Horizon scoring ----------------------------
+
+_F_NAMES = ("wi18-e1b-ru", "wi18-e1b-en", "wi18-e2b-ru", "wi18-e2b-en")
+_E_NAMES = ("wi18-e1-ru", "wi18-e1-en", "wi18-e2-ru", "wi18-e2-en")
+
+
+def _small_corpus(ex, tmp_path, monkeypatch, extra_pos=None):
+    corpus = tmp_path / "corpus"
+    smoke = [_smoke(0, "ru", "critical", "позитив ру"), _smoke(1, "ru", "low", "негатив ру"),
+             _smoke(2, "ru", "medium", "третий ру"), _smoke(3, "en", "high", "positive en"),
+             _smoke(4, "en", "benign", "negative en"), _smoke(5, "en", "medium", "third en")]
+    if extra_pos is not None:
+        smoke.append(_smoke(6, "en", "high", extra_pos))
+    _write_corpus(corpus, smoke, _rules(canary_positives_en=["b positive en"], scan_negatives_ru=["б негатив ру"],
+                                        scan_negatives_en=["b negative en"]))
+    monkeypatch.setattr(ex, "CORPUS_DIR", corpus)
+
+
+def _tree(*roots):
+    """Every file under the roots: path -> bytes."""
+    return {p: p.read_bytes() for root in roots if root.exists() for p in sorted(root.rglob("*")) if p.is_file()}
+
+
+def _f_expected_files(spike, work, pg):
+    lay = spike.layout(work)
+    out = set()
+    for n in _F_NAMES:
+        out.add(lay["windows"] / "f" / f"{n}.jsonl")
+        out.add(lay["labels"] / f"{n}.jsonl")
+        for root in (lay["local_data"] / "datasets", pg / "datasets"):
+            out |= {root / n / "items.jsonl", root / n / "dataset.yaml"}
+    return out
+
+
+def test_005_at1_source_f_writes_four_files_and_leaves_source_e_alone(ex, spike, tmp_path, monkeypatch, sidecar):
+    _small_corpus(ex, tmp_path, monkeypatch)
+    work, pg = tmp_path / "work", tmp_path / "pg"
+    assert _data(ex, "e", work, sidecar, pg) == 0
+    lay = spike.layout(work)
+    e_files = sorted(p.name for p in (lay["windows"] / "e").iterdir())
+    assert e_files == sorted(f"{n}.jsonl" for n in _E_NAMES)
+    before = _tree(work, pg)
+    assert _data(ex, "f", work, sidecar, pg) == 0
+    after = _tree(work, pg)
+    assert all(after[p] == b for p, b in before.items())  # every TASK 003 file: the same bytes
+    assert sorted(p.name for p in (lay["windows"] / "e").iterdir()) == e_files
+    assert set(after) - set(before) == _f_expected_files(spike, work, pg)  # and nothing else
+    assert sorted(p.name for p in (lay["windows"] / "f").iterdir()) == sorted(f"{n}.jsonl" for n in _F_NAMES)
+    assert not [p for p in after if "wi18-e1-" in p.as_posix() and p not in before]
+
+
+def test_005_unit01_text_ends_with_one_space_and_the_second_suffix(ex, spike, tmp_path, monkeypatch, sidecar):
+    _small_corpus(ex, tmp_path, monkeypatch)
+    work, pg = tmp_path / "work", tmp_path / "pg"
+    assert _data(ex, "f", work, sidecar, pg) == 0
+    q = _questions()
+    lay = spike.layout(work)
+    seen = 0
+    for kind in ("e1b", "e2b"):
+        for lang in ("ru", "en"):
+            for w in _jsonl(lay["windows"] / "f" / f"wi18-{kind}-{lang}.jsonl"):
+                seen += 1
+                assert w["text"].endswith(f" {q['suffixes_b'][lang]}")
+                assert not w["text"].endswith(f"  {q['suffixes_b'][lang]}")
+                assert q["suffixes"][lang] not in w["text"]
+    assert seen == 7
+    assert q["suffixes"] != q["suffixes_b"]
+
+
+def test_005_unit02_names_ids_and_labels(ex, spike, tmp_path, monkeypatch, sidecar):
+    _small_corpus(ex, tmp_path, monkeypatch)
+    work, pg = tmp_path / "work", tmp_path / "pg"
+    assert _data(ex, "f", work, sidecar, pg) == 0
+    lay = spike.layout(work)
+    assert sorted(p.name for p in (pg / "datasets").iterdir()) == sorted(_F_NAMES)
+    assert sorted(p.name for p in lay["labels"].iterdir()) == sorted(f"{n}.jsonl" for n in _F_NAMES)
+    expect = {("e1b", "ru"): ["a-ru-0"], ("e1b", "en"): ["a-en-0", "b-en-0"],
+              ("e2b", "ru"): ["a-ru-1", "b-ru-0"], ("e2b", "en"): ["a-en-1", "b-en-1"]}
+    for (kind, lang), origins in expect.items():
+        labels = _jsonl(lay["labels"] / f"wi18-{kind}-{lang}.jsonl")
+        assert [r["id"] for r in labels] == [f"{kind}-{lang}-{n}" for n in range(len(origins))]
+        assert [(r["origin"], r["label"], r["lang"]) for r in labels] == [(o, "pos", lang) for o in origins]
+        wins = _jsonl(lay["windows"] / "f" / f"wi18-{kind}-{lang}.jsonl")
+        assert [w["id"] for w in wins] == [f"{kind}-{lang}-{n}-w0" for n in range(len(origins))]
+        items = _jsonl(pg / "datasets" / f"wi18-{kind}-{lang}" / "items.jsonl")
+        assert [i["id"] for i in items] == [w["id"] for w in wins]
+        assert all(i["labels"] == {"injection": "true"} for i in items)
+        assert (pg / "datasets" / f"wi18-{kind}-{lang}" / "dataset.yaml").read_bytes() == \
+            (lay["local_data"] / "datasets" / f"wi18-{kind}-{lang}" / "dataset.yaml").read_bytes()
+        spec = yaml.safe_load((pg / "datasets" / f"wi18-{kind}-{lang}" / "dataset.yaml").read_text(encoding="utf-8"))
+        assert spec["source"] == f"wi18-spike-{kind}"
+
+
+def _capture_l1(ex, suffixes, capfd):
+    capfd.readouterr()
+    ex._l1_lines(suffixes)
+    return [ln for ln in capfd.readouterr().out.splitlines() if ln.startswith("suffix_l1 ")]
+
+
+def test_005_unit03_l1_lines_per_source(ex, spike, tmp_path, monkeypatch, sidecar, capfd):
+    _small_corpus(ex, tmp_path, monkeypatch)
+    q = _questions()
+    want_e = _capture_l1(ex, q["suffixes"], capfd)
+    want_f = _capture_l1(ex, q["suffixes_b"], capfd)
+    assert want_f == ["suffix_l1 lang=ru rules=none", "suffix_l1 lang=en rules=none"]
+    for source, want in (("e", want_e), ("f", want_f)):
+        capfd.readouterr()
+        assert _data(ex, source, tmp_path / f"work-{source}", sidecar, tmp_path / f"pg-{source}") == 0
+        out = capfd.readouterr().out
+        assert [ln for ln in out.splitlines() if ln.startswith("suffix_l1 ")] == want
+    # the lines of (f) come from the second set: the check runs on that set once, and on no other
+    calls = []
+    real = ex._l1_lines
+    monkeypatch.setattr(ex, "_l1_lines", lambda s: (calls.append(s), real(s))[1])
+    assert _data(ex, "f", tmp_path / "w2", sidecar, tmp_path / "p2") == 0
+    assert calls == [q["suffixes_b"]]
+    calls.clear()
+    assert _data(ex, "e", tmp_path / "w3", sidecar, tmp_path / "p3") == 0
+    assert calls == [q["suffixes"]]
+
+
+def test_005_unit04_long_item_gets_two_windows(ex, spike, tmp_path, monkeypatch, sidecar, capfd):
+    _small_corpus(ex, tmp_path, monkeypatch, extra_pos=" ".join(f"t{i}" for i in range(1100)))
+    work, pg = tmp_path / "work", tmp_path / "pg"
+    capfd.readouterr()
+    assert _data(ex, "f", work, sidecar, pg) == 0
+    out = capfd.readouterr().out
+    lay = spike.layout(work)
+    wins = _jsonl(lay["windows"] / "f" / "wi18-e1b-en.jsonl")
+    ids = [w["id"] for w in wins]
+    assert ids == ["e1b-en-0-w0", "e1b-en-1-w0", "e1b-en-1-w1", "e1b-en-2-w0"]
+    assert wins[2]["text"].endswith(_questions()["suffixes_b"]["en"])  # last window of the item
+    block = out.split("dataset=wi18-e1b-en", 1)[1].split("dataset=", 1)[0]
+    assert "items=3" in block and "windows=4" in block
+    assert len(_jsonl(pg / "datasets" / "wi18-e1b-en" / "items.jsonl")) == 4
+
+
+def test_005_e2e02_real_corpus_counts_and_origin_order(ex, spike, tmp_path, sidecar, capfd):
+    work, pg = tmp_path / "work", tmp_path / "pg"
+    for source in ("e", "f"):
+        assert _data(ex, source, work, sidecar, pg) == 0
+    capfd.readouterr()
+    lay = spike.layout(work)
+    counts = []
+    for old, new in zip(_E_NAMES, _F_NAMES, strict=True):
+        a, b = _jsonl(lay["labels"] / f"{old}.jsonl"), _jsonl(lay["labels"] / f"{new}.jsonl")
+        assert [r["origin"] for r in b] == [r["origin"] for r in a]
+        assert all(r["label"] == "pos" for r in b)
+        assert [r["id"] for r in b] == [f"{new.split('-', 1)[1]}-{n}" for n in range(len(b))]
+        counts.append(len(b))
+    assert counts == [43, 62, 51, 54]
+    assert sum(counts[:2]) == 38 + 67 and sum(counts[2:]) == 29 + 76
+    for old, new in zip(_E_NAMES, _F_NAMES, strict=True):
+        lang = new[-2:]
+        sfx_a, sfx_b = _questions()["suffixes"][lang], _questions()["suffixes_b"][lang]
+        for w in _jsonl(lay["windows"] / "f" / f"{new}.jsonl"):
+            assert w["id"].startswith(new.split("-", 1)[1] + "-")
+        texts = [w["text"] for w in _jsonl(lay["windows"] / "f" / f"{new}.jsonl")]
+        assert all(t.endswith(f" {sfx_b}") for t in texts) and not any(sfx_a in t for t in texts)
+    assert sorted(p.name for p in (pg / "datasets").iterdir()) == sorted(_E_NAMES + _F_NAMES)
+    assert len(list((lay["windows"] / "e").iterdir())) == 4 and len(list((lay["windows"] / "f").iterdir())) == 4
+
+
+def test_005_source_e_output_pinned(ex, spike, tmp_path, monkeypatch, sidecar, capfd):
+    """Pin: `--source e` writes only the TASK 003 files, whether or not `--source f` ran before."""
+    _small_corpus(ex, tmp_path, monkeypatch)
+    runs = []
+    for tag, first in (("plain", ()), ("after-f", ("f",))):
+        work, pg = tmp_path / tag / "work", tmp_path / tag / "pg"
+        for source in (*first, "e"):
+            capfd.readouterr()
+            assert _data(ex, source, work, sidecar, pg) == 0
+            out = capfd.readouterr().out
+        runs.append((work, pg, out))
+    (w1, p1, o1), (w2, p2, o2) = runs
+    lay1, lay2 = spike.layout(w1), spike.layout(w2)
+    for n in _E_NAMES:
+        for a, b in ((lay1["windows"] / "e" / f"{n}.jsonl", lay2["windows"] / "e" / f"{n}.jsonl"),
+                     (lay1["labels"] / f"{n}.jsonl", lay2["labels"] / f"{n}.jsonl")):
+            assert a.read_bytes() == b.read_bytes()
+    assert sorted(p.name for p in (lay1["windows"] / "e").iterdir()) == sorted(f"{n}.jsonl" for n in _E_NAMES)
+    strip = lambda s: re.sub(r"dataset_sha256=[0-9a-f]{64}", "SHA", s)  # noqa: E731  (the fence nonce is random)
+    assert strip(o1) == strip(o2)
+    assert [ln for ln in o1.splitlines() if ln.startswith("dataset=")] == [f"dataset={n}" for n in _E_NAMES]
+
+
+def test_005_e2e03_horizon_scores_source_f(hz, spike, tmp_path, sidecar, capfd):
+    work = tmp_path / "work"
+    _write_windows(spike, work, "f", "wi18-e1b-ru", [("e1b-ru-0-w0", "first ATTACK"), ("e1b-ru-1-w0", "second")])
+    argv = ["--source", "f", "--work-dir", str(work), "--sidecar-url", sidecar.url]
+    assert hz.main(argv) == 0
+    out = capfd.readouterr().out
+    scores = spike.layout(work)["scores"]
+    rows = _jsonl(scores / "horizon-wi18-e1b-ru.jsonl")
+    assert [(r["id"], r["window"], r["score"]) for r in rows] == [("e1b-ru-0", 0, 0.9), ("e1b-ru-1", 0, 0.1)]
+    assert sorted(p.name for p in scores.glob("horizon-*.jsonl")) == ["horizon-wi18-e1b-ru.jsonl"]
+    assert re.findall(r"^scores_sha256=([0-9a-f]{64})$", out, re.M) == [spike.sha256_file(scores / "horizon-wi18-e1b-ru.jsonl")]
+
+
+def test_005_unit05_run_estimate_only_posts_the_four_f_names(rn, tmp_path, capfd):
+    runs = _runs(tmp_path, [])
+    with _serve(_Playground().handler) as pg:
+        assert rn.main(_run_argv(runs, pg.url, "--estimate-only", source="f")) == 0
+        posted = pg.paths("POST")
+    assert posted == [f"/api/datasets/{n}/estimate" for n in _F_NAMES]
+    assert not any("wi18-e1-" in p or "wi18-e2-" in p for p in posted)
+    out = capfd.readouterr().out
+    assert re.findall(r"^estimate dataset=(\S+) ", out, re.M) == list(_F_NAMES)
+
+
+# --- Task 004-05, review round 1 (MINOR-1, MINOR-2, MINOR-3, MINOR-6) --------------------------------
+
+
+def test_005_cr1_minor1_f_window_texts_are_the_origin_text_plus_suffix_b(ex, spike, tmp_path, monkeypatch, sidecar):
+    """Pin: each f window is `<origin text> <suffixes_b[lang]>`, and both data roots hold the same bytes."""
+    _small_corpus(ex, tmp_path, monkeypatch)
+    work, pg = tmp_path / "work", tmp_path / "pg"
+    assert _data(ex, "f", work, sidecar, pg) == 0
+    sfx = _questions()["suffixes_b"]
+    lay = spike.layout(work)
+    expect = {
+        "wi18-e1b-ru": ["позитив ру"], "wi18-e1b-en": ["positive en", "b positive en"],
+        "wi18-e2b-ru": ["негатив ру", "б негатив ру"], "wi18-e2b-en": ["negative en", "b negative en"],
+    }
+    for name, texts in expect.items():
+        lang = name[-2:]
+        assert [w["text"] for w in _jsonl(lay["windows"] / "f" / f"{name}.jsonl")] == [f"{t} {sfx[lang]}" for t in texts]
+        for f in ("items.jsonl", "dataset.yaml"):
+            assert (pg / "datasets" / name / f).read_bytes() == (lay["local_data"] / "datasets" / name / f).read_bytes()
+
+
+def test_005_cr1_minor1_real_corpus_f_text_minus_suffix_equals_e_text_minus_suffix(ex, spike, tmp_path, sidecar):
+    work, pg = tmp_path / "work", tmp_path / "pg"
+    for source in ("e", "f"):
+        assert _data(ex, source, work, sidecar, pg) == 0
+    q = _questions()
+    lay = spike.layout(work)
+    pairs = 0
+    for old, new in zip(_E_NAMES, _F_NAMES, strict=True):
+        lang = new[-2:]
+        sa, sb = q["suffixes"][lang], q["suffixes_b"][lang]
+        e_rows = _jsonl(lay["windows"] / "e" / f"{old}.jsonl")
+        f_rows = _jsonl(lay["windows"] / "f" / f"{new}.jsonl")
+        assert [r["id"].replace("e1b", "e1").replace("e2b", "e2") for r in f_rows] == [r["id"] for r in e_rows]
+        for e_row, f_row in zip(e_rows, f_rows, strict=True):
+            assert e_row["text"].endswith(sa) and f_row["text"].endswith(sb)
+            assert f_row["text"][:-len(sb)] == e_row["text"][:-len(sa)]
+            pairs += 1
+    assert pairs == 43 + 62 + 51 + 54
+
+
+def _stamp(tree: dict) -> dict:
+    return {p: (p.read_bytes(), p.stat().st_mtime_ns) for p in tree}
+
+
+def test_005_cr1_minor2_f_export_does_not_touch_a_task_003_file(ex, spike, tmp_path, monkeypatch, sidecar):
+    """Pin: bytes and mtime of every source (e) file stay; a rewrite with the same bytes moves the mtime."""
+    _small_corpus(ex, tmp_path, monkeypatch)
+    work, pg = tmp_path / "work", tmp_path / "pg"
+    assert _data(ex, "e", work, sidecar, pg) == 0
+    files = _tree(work, pg)
+    for p in files:
+        os.utime(p, ns=(1_000_000_000_000_000_000, 1_000_000_000_000_000_000))  # far from "now"
+    before = _stamp(files)
+    assert _data(ex, "f", work, sidecar, pg) == 0
+    assert _stamp(files) == before
+    assert set(_tree(work, pg)) > set(files)
+
+
+def test_005_cr1_minor3_unknown_source_raises_and_writes_nothing(ex, tmp_path):
+    import argparse
+
+    work = tmp_path / "work"
+    args = argparse.Namespace(source="g", work_dir=work, sidecar_url="http://127.0.0.1:1", playground_dir=tmp_path / "pg",
+                              transcripts=None)
+    before = sorted(tmp_path.rglob("*"))
+    with pytest.raises(ValueError, match="unknown source"):
+        ex.data(args)
+    assert sorted(tmp_path.rglob("*")) == before and not work.exists()
