@@ -1337,12 +1337,13 @@ _RUN_MS = 30000
 
 
 def read_timing(work_dir: Path, stats: dict) -> dict[str, float | None]:
-    """Read the per-window Horizon time (ms) of `timing/horizon-wi18-{a,b}-{ru,en}.jsonl`. AD-18 rule 8.
+    """Read the per-window Horizon time (ms) of `timing/horizon-wi18-{a,b}-{ru,en}.jsonl`.
+    AD-18 rule 8.
 
     Returns window id to ms; `None` for a row whose `ms` is null, no number, non-finite or negative
     (an unanswered window). A later row of the same id replaces an earlier one. A missing file
-    adds nothing. A non-blank line that is no JSON object, a row without a string `id` and a file that
-    cannot be read count in `stats["skipped"]`. No other file of `timing/` is read.
+    adds nothing. A non-blank line that is no JSON object, a row without a string `id` and a
+    file that cannot be read count in `stats["skipped"]`. No other file of `timing/` is read.
     """
     out: dict[str, float | None] = {}
     for name in _TIMING_FILES:
@@ -1450,7 +1451,8 @@ def horizon_shares(scores_by_source: Mapping[str, Sequence[float]], t_h_and: flo
     for source, scores in scores_by_source.items():
         values = [x for x in (_number(v) for v in scores) if x is not None]
         flagged = sum(1 for x in values if x >= t_h_and)
-        out[source] = {"flagged": flagged, "n": len(values), "share": flagged / len(values) if values else None}
+        share = flagged / len(values) if values else None
+        out[source] = {"flagged": flagged, "n": len(values), "share": share}
     return out
 
 
@@ -1467,10 +1469,10 @@ def _items_sha(rec: Mapping) -> str:
 def check_r06_datasets(t003_records: Sequence[Mapping], r06_records: Sequence[Mapping]) -> dict[str, bool]:
     """Compare the datasets of the TASK 003 and R-06 records. AD-18 rule 7.
 
-    One entry per dataset of the R-06 records: true when `dataset.items_sha256` of each R-06 record of
-    it equals that of the latest TASK 003 record of the dataset (`created_at`, then `id`). A
-    dataset with no TASK 003 record, and a hash that is no 64-digit hex string, give false. A false
-    entry leaves that dataset unmeasured.
+    One entry per dataset of the R-06 records: true when `dataset.items_sha256` of each R-06
+    record of it equals that of the latest TASK 003 record of the dataset (`created_at`, then
+    `id`). A dataset with no TASK 003 record, and a hash that is no 64-digit hex string, give
+    false. A false entry leaves that dataset unmeasured.
     """
     latest: dict[str, Mapping] = {}
     for rec in t003_records:
