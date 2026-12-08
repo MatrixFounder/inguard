@@ -4931,3 +4931,87 @@ def test_unit_02_timing_sidecar_url_is_loopback_only(tm, spike, tmp_path, net_gu
         tm.main(_timing_argv(work, url))
     assert e.value.code == 2
     assert not spike.layout(work)["timing"].exists()
+
+
+# --- Task 004-09, review round 1 ----------------------------------------------------------------------
+
+
+@pytest.mark.xfail(strict=True, raises=AssertionError,
+                   reason="EXPECTED_FAIL_REASON: windows glob of review round 1 MINOR-1")
+def test_r1_minor1_timing_reads_only_wi18_source_files(tm, spike, tmp_path, capfd):
+    work = tmp_path / "work"
+    _write_windows(spike, work, "a", "aaa-notes", [("a-aaa-0-w0", "NOTES")])
+    _write_windows(spike, work, "a", "wi18-a-ru", [("a-ru-0-w0", "r0")])
+    _write_windows(spike, work, "b", "wi18-b-ru", [("b-ru-0-w0", "other source")])
+    with _serve(_timing_handler(spike.HORIZON_MODEL_SHA256)) as fake:
+        assert tm.main(_timing_argv(work, fake.url)) == 0
+        assert _score_texts(fake) == [["r0"], ["r0"]]  # the stray file gets no call, not even the warm-up
+    tdir = spike.layout(work)["timing"]
+    assert sorted(p.name for p in tdir.iterdir()) == ["horizon-wi18-a-ru.jsonl"]
+    sha = spike.sha256_file(tdir / "horizon-wi18-a-ru.jsonl")
+    assert capfd.readouterr().out.splitlines() == ["timed=1", f"timing_sha256={sha}", "files=1", "windows=1"]
+
+
+def test_r1_minor2_ms_is_the_call_round_trip_in_milliseconds(tm, spike, tmp_path, monkeypatch, capfd):
+    import types
+
+    ticks = iter([0.0, 1.0, 10.0, 10.25, 20.0, 20.5])  # warm-up, window 1, window 2: (start, end) each
+    monkeypatch.setattr(tm, "time", types.SimpleNamespace(perf_counter=lambda: next(ticks)))
+    work = tmp_path / "work"
+    _write_windows(spike, work, "a", "wi18-a-ru", [("a-ru-0-w0", "r0"), ("a-ru-1-w0", "r1")])
+    with _serve(_timing_handler(spike.HORIZON_MODEL_SHA256)) as fake:
+        assert tm.main(_timing_argv(work, fake.url)) == 0
+    rows = _jsonl(spike.layout(work)["timing"] / "horizon-wi18-a-ru.jsonl")
+    assert [(r["id"], r["ms"]) for r in rows] == [("a-ru-0-w0", 250.0), ("a-ru-1-w0", 500.0)]
+    assert next(ticks, None) is None  # exactly one start and one end per call
+
+
+def test_r1_minor3_two_files_and_a_second_run(tm, spike, tmp_path, capfd):
+    work = tmp_path / "work"
+    _write_windows(spike, work, "a", "wi18-a-en", [("a-en-0-w0", "ok"), ("a-en-1-w0", FAIL_MARK),
+                                                   ("a-en-2-w0", FAIL_MARK)])
+    _write_windows(spike, work, "a", "wi18-a-ru", [("a-ru-0-w0", "ru")])
+    tdir = spike.layout(work)["timing"]
+    en, ru = tdir / "horizon-wi18-a-en.jsonl", tdir / "horizon-wi18-a-ru.jsonl"
+    with _serve(_timing_handler(spike.HORIZON_MODEL_SHA256)) as fake:
+        for _run_no in range(2):
+            assert tm.main(_timing_argv(work, fake.url)) == 1  # a failure in the first file counts
+            assert capfd.readouterr().out.splitlines() == [
+                "timed=1", f"timing_sha256={spike.sha256_file(en)}", "error=sidecar_5xx",
+                "timed=1", f"timing_sha256={spike.sha256_file(ru)}", "files=2", "windows=4"]
+            assert [r["id"] for r in _jsonl(en)] == ["a-en-0-w0", "a-en-1-w0", "a-en-2-w0"]  # one row per id
+            assert [r["id"] for r in _jsonl(ru)] == ["a-ru-0-w0"]
+        assert len(_score_texts(fake)) == 2 * (1 + 4)
+
+
+@pytest.mark.parametrize("sha", ["0" * 64])
+def test_r1_minor4_wrong_model_digest_stops_at_the_warm_up(tm, spike, tmp_path, capfd, sha):
+    work = tmp_path / "work"
+    _write_windows(spike, work, "a", "wi18-a-ru", [("a-ru-0-w0", "r0"), ("a-ru-1-w0", "r1")])
+    with _serve(_timing_handler(sha)) as fake:
+        assert tm.main(_timing_argv(work, fake.url)) == 1
+        assert _score_texts(fake) == [["r0"]]
+    assert capfd.readouterr().out.splitlines() == ["error=sidecar_error"]
+    assert not spike.layout(work)["timing"].exists()
+
+
+def test_r1_minor4_one_detector_with_the_pinned_arguments(tm, spike, tmp_path, monkeypatch, capfd):
+    import inguard.detectors as det
+
+    built = []
+    real = det.HttpDetector
+
+    class Recording(real):
+        def __init__(self, *args, **kwargs):
+            built.append((args, kwargs))
+            super().__init__(*args, **kwargs)
+
+    monkeypatch.setattr(det, "HttpDetector", Recording)
+    work = tmp_path / "work"
+    _write_windows(spike, work, "a", "wi18-a-ru", [("a-ru-0-w0", "r0"), ("a-ru-1-w0", "r1")])
+    with _serve(_timing_handler(spike.HORIZON_MODEL_SHA256)) as fake:
+        assert tm.main(_timing_argv(work, fake.url)) == 0
+        url = fake.url
+    assert built == [((url, tm.MODEL), {"timeout_ms": 120000,
+                                         "expected_model_sha256": spike.HORIZON_MODEL_SHA256})]
+    assert tm.MODEL == "horizon-678a931"
