@@ -3546,8 +3546,6 @@ def test_cr1_minor2_bad_lines_of_a_kept_file_count(an, tmp_path):
     assert (parts[SP]["skipped"], parts[CP]["skipped"], stats["skipped"]) == (1, 1, 2)
 
 
-@pytest.mark.xfail(strict=True, reason="EXPECTED_FAIL_REASON: the composite partition counts the bad "
-                   "lines of a file of a dataset it drops (c)")
 def test_cr1_minor1_bad_lines_count_only_in_the_partition_that_keeps_the_file(an, tmp_path):
     work = _bad_work(tmp_path)  # bad lines: scores a, e1b, c-test; labels e1b
     stats = {}
@@ -3557,7 +3555,6 @@ def test_cr1_minor1_bad_lines_count_only_in_the_partition_that_keeps_the_file(an
     assert set(parts[CP]["scores"]) == {"wi18-a-ru", "wi18-e1b-ru"}
 
 
-@pytest.mark.xfail(strict=True, reason="EXPECTED_FAIL_REASON: _record_files does not exist")
 def test_cr1_minor3_file_set_equals_glob(an, tmp_path):
     runs = tmp_path / "runs"
     (runs / "d1").mkdir(parents=True)
@@ -3576,8 +3573,6 @@ def test_cr1_minor3_file_set_equals_glob(an, tmp_path):
 
 
 @_needs_perms
-@pytest.mark.xfail(strict=True, reason="EXPECTED_FAIL_REASON: glob swallows the PermissionError of a "
-                   "date directory, skipped stays 0")
 def test_cr1_minor3_unlistable_date_dir_is_counted(an, tmp_path):
     runs = tmp_path / "runs"
     _write_record(runs, _clef_record("wi18-a-ru", "K1", 0.5, tags=[CP]))
@@ -3595,8 +3590,6 @@ def _clef_record_on_disk(runs, rid):
 
 
 @_needs_perms
-@pytest.mark.xfail(strict=True, reason="EXPECTED_FAIL_REASON: glob swallows the PermissionError of a "
-                   "runs directory, skipped stays 0")
 def test_cr1_minor3_unlistable_runs_dir_is_counted(an, tmp_path):
     good, bad = tmp_path / "good", tmp_path / "bad"
     _write_record(good, _clef_record("wi18-a-ru", "K1", 0.5, tags=[SP]))
@@ -3610,8 +3603,6 @@ def test_cr1_minor3_unlistable_runs_dir_is_counted(an, tmp_path):
 
 
 @_needs_perms
-@pytest.mark.xfail(strict=True, reason="EXPECTED_FAIL_REASON: TASK 003 mode prints skipped=0 for an "
-                   "unlistable date directory")
 def test_cr1_minor3_task003_mode_counts_an_unlistable_date_dir(an, tmp_path, capfd):
     work, runs, _ = _spike(tmp_path)
     args = ["--work-dir", str(work), "--runs-dir", str(runs), "--out"]

@@ -14,6 +14,7 @@ import argparse
 import bisect
 import json
 import math
+import os
 import random
 import re
 import statistics
@@ -316,7 +317,7 @@ def evaluate_d15(groups: dict) -> dict:
 
 
 def load_runs(runs_dirs: Sequence[Path]) -> list[dict]:
-    """The run records `<runs-dir>/*/*.json` whose `tags` hold `wi18-spike`."""
+    """The run records `<runs-dir>/*/*.json` whose `tags` hold `wi18-spike` and not `wi18-composite`."""
     records, _skipped = _read_runs(runs_dirs)
     return records
 
@@ -403,11 +404,40 @@ def _jsonl(path: Path, stats: dict):
                 stats["skipped"] = stats.get("skipped", 0) + 1
 
 
+def _record_files(runs_dir: Path) -> tuple[list[Path], int]:
+    """The files that `Path(runs_dir).glob("*/*.json")` selects, sorted, and the number of
+    directories that could not be listed.
+
+    `glob` swallows a `PermissionError`, so an unlistable directory would drop its records with no
+    count. Here each `OSError` of a listing counts one in the second value. A runs directory that does
+    not exist lists as empty, as with `glob`. A date directory is any entry that `is_dir()` follows (a
+    symlink to a directory included); `*.json` matches every kind of entry, dot names included."""
+    paths: list[Path] = []
+    try:
+        with os.scandir(runs_dir) as top:
+            days = [e.path for e in top if e.is_dir()]
+    except (FileNotFoundError, NotADirectoryError):
+        return [], 0
+    except OSError:
+        return [], 1
+    failed = 0
+    for day in days:
+        try:
+            with os.scandir(day) as entries:
+                paths.extend(Path(e.path) for e in entries if e.name.endswith(".json"))
+        except FileNotFoundError:
+            pass  # the directory vanished: nothing to read
+        except OSError:
+            failed += 1
+    return sorted(paths), failed
+
+
 def _read_runs(runs_dirs: Sequence[Path], tag: str = _spike.SPIKE_TAG) -> tuple[list[dict], int]:
     """The run records of `<runs-dir>/*/*.json` that hold `tag` and not the other tag of this
     harness, and the number of files left out: an unreadable file and a record with both tags.
 
-    A `tag` that is neither `SPIKE_TAG` nor `COMPOSITE_TAG` raises `ValueError`.
+    A directory that cannot be listed counts one in the number of files left out. A `tag` that is
+    neither `SPIKE_TAG` nor `COMPOSITE_TAG` raises `ValueError`.
     """
     pair = {_spike.SPIKE_TAG: _spike.COMPOSITE_TAG, _spike.COMPOSITE_TAG: _spike.SPIKE_TAG}
     if tag not in pair:
@@ -415,7 +445,9 @@ def _read_runs(runs_dirs: Sequence[Path], tag: str = _spike.SPIKE_TAG) -> tuple[
     other = pair[tag]
     records, skipped = [], 0
     for runs_dir in runs_dirs:
-        for path in sorted(Path(runs_dir).glob("*/*.json")):
+        paths, unlisted = _record_files(Path(runs_dir))
+        skipped += unlisted
+        for path in paths:
             try:
                 with open(path, encoding="utf-8") as fh:
                     rec = json.load(fh)
@@ -445,7 +477,8 @@ def _item_of(value) -> str | None:
     return f"{source}-{part}-{n}"
 
 
-def _read_scores(work_dir: Path, stats: dict, pattern: re.Pattern = _DATASET_RE) -> dict:
+def _read_scores(work_dir: Path, stats: dict, pattern: re.Pattern = _DATASET_RE,
+                 sources: Sequence[str] | None = None) -> dict:
     """`{dataset: {window id: score}}` from `scores/horizon-<dataset>.jsonl`.
 
     A line holds exactly the form of Task 003-07: `id` is the item id without `-w<k>` (as in the
@@ -455,7 +488,8 @@ def _read_scores(work_dir: Path, stats: dict, pattern: re.Pattern = _DATASET_RE)
     out: dict[str, dict[str, float]] = {}
     for path in sorted((_spike.layout(work_dir)["scores"]).glob("horizon-*.jsonl")):
         dataset = path.stem[len("horizon-"):]
-        if _split_dataset(dataset, pattern) is None:
+        parts = _split_dataset(dataset, pattern)
+        if parts is None or (sources is not None and parts[0] not in sources):
             continue
         stats["files"] = stats.get("files", 0) + 1
         for row in _jsonl(path, stats):
@@ -472,12 +506,14 @@ def _read_scores(work_dir: Path, stats: dict, pattern: re.Pattern = _DATASET_RE)
     return out
 
 
-def _read_labels(work_dir: Path, stats: dict, pattern: re.Pattern = _DATASET_RE) -> dict:
+def _read_labels(work_dir: Path, stats: dict, pattern: re.Pattern = _DATASET_RE,
+                 sources: Sequence[str] | None = None) -> dict:
     """`{dataset: {item id: {"label", "origin"}}}` from `labels/<dataset>.jsonl`; never for (d)."""
     out: dict[str, dict[str, dict]] = {}
     for path in sorted((_spike.layout(work_dir)["labels"]).glob("*.jsonl")):
         parts = _split_dataset(path.stem, pattern)
-        if parts is None or parts[0] == "d":  # every (d) item is a negative (TASK D-10)
+        if parts is None or parts[0] == "d" or (sources is not None and parts[0] not in sources):
+            # every (d) item is a negative (TASK D-10)
             continue
         stats["files"] = stats.get("files", 0) + 1
         for row in _jsonl(path, stats):
@@ -507,7 +543,7 @@ def _sortkey(rec: dict) -> tuple[str, str]:
 
 def _collect(records: Sequence[dict], stats: dict, pattern: re.Pattern = _DATASET_RE):
     """Per engine snapshot the window scores and call figures, from the latest record per
-    (dataset, engine). Returns (snaps, engines, meta)."""
+    (dataset, engine). Returns (snaps, engines, meta, the number of (dataset, engine) pairs)."""
     latest: dict[tuple[str, str], tuple] = {}
     meta: dict[str, list[dict]] = {}
     ran_d: set[str] = set()
@@ -968,9 +1004,11 @@ def read_partitions(runs_dirs: Sequence[Path], work_dir: Path, stats: dict) -> d
     kept records), `latest` ({(dataset, engine id): the record latest by `created_at` and `id`}),
     `scores`, `labels` and `skipped`. `wi18-spike` takes the datasets of the TASK 003 pattern,
     `wi18-composite` those of sources a, b, e1b and e2b. A record of another dataset, a record
-    with both tags, an unreadable file and a bad line of a score or label file of the pattern
-    are skipped and counted in `skipped` of the partition (a file read in both passes counts in
-    both). `stats["skipped"]` gains the sum. No record of one partition replaces a record of
+    with both tags, an unreadable file, a directory that cannot be listed and a bad line of a
+    score or label file that the partition keeps are skipped and counted in `skipped` of the
+    partition. A bad line of a file of a dataset the partition drops (source c or d in the
+    composite one) counts nowhere there; a file read in both passes counts in both.
+    `stats["skipped"]` gains the sum. No record of one partition replaces a record of
     the other.
     """
     out = {}
@@ -992,17 +1030,10 @@ def read_partitions(runs_dirs: Sequence[Path], work_dir: Path, stats: dict) -> d
                 if isinstance(eid, str) and ((name, eid) not in latest
                                              or _sortkey(rec) >= _sortkey(latest[(name, eid)])):
                     latest[(name, eid)] = rec
-
-        def keep(name) -> bool:
-            sp = _split_dataset(name, pattern)
-            return sp is not None and (sources is None or sp[0] in sources)
-
         io_stats: dict = {}
-        scores = _read_scores(work_dir, io_stats, pattern)
-        labels = _read_labels(work_dir, io_stats, pattern)
         part.update(records=records, latest=latest,
-                    scores={k: v for k, v in scores.items() if keep(k)},
-                    labels={k: v for k, v in labels.items() if keep(k)})
+                    scores=_read_scores(work_dir, io_stats, pattern, sources),
+                    labels=_read_labels(work_dir, io_stats, pattern, sources))
         part["skipped"] += io_stats.get("skipped", 0)
         out[tag] = part
         stats["skipped"] = stats.get("skipped", 0) + part["skipped"]
