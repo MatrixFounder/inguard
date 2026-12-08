@@ -5410,3 +5410,10 @@ def test_c11_fold_stop_in_process_prints_counts_and_writes_nothing(an, c11, tmp_
     out = tmp_path / "o.json"
     assert _c11_main(an, _c11_argv(c11, out, folds=bad), capfd) == (1, ["files=8", "items=40"])
     assert not out.exists()
+
+
+def test_c11_check_folds_reads_the_languages_of_the_fold_mode_only(an, c11):
+    """A label file of (a) with another part is no input of the fold table (as `--folds-out`)."""
+    labels = _c11_labels(an, c11)
+    labels["wi18-a-de"] = {"a-de-0": {"label": "pos", "origin": None}, "a-de-1": {"label": "neg", "origin": None}}
+    assert an.check_folds(c11["folds"], labels) is not None
