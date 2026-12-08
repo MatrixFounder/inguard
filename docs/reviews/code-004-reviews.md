@@ -2091,3 +2091,44 @@ goes through the spike-port lock of PLAN rule 4.
     OpenRouter activity shows 0.042 USD for `or-clef` and 0.0153 USD for the other engines.
     `UNRECORDED_USD` stays 0.
 - **Close**: full regression on `445f851` after step 12, with the ports free and no run active: TS 701 tests, 700 passed, 1 skipped; pytest 1291 passed, 5 skipped (no lock) and 656 passed (spike file, under the lock); parity 1658 vectors compared, 0 diffs. 004-14 `done`.
+
+## 004-15 — R-06 runs: latency and cost per window on the local host (main checkout)
+
+- **Runs** (the orchestrator as X, the operator as O; research task, no code change, so no code
+  review; `HEAD` `3b34328`):
+  - Step 1: ports free; `config=2 clef=1 local=no`; `cloud=3`.
+  - O-1, host and load (AC-6.1): `26.6.2`, `Mac16,8`, `Apple M4 Pro`; 20:41, load averages 6.47
+    4.53 4.76; top: Code Helper (Renderer) 70.3, Comet Helper (Aperitif Renderer) 47.1,
+    prl_vm_app 40.7, WindowServer 40.5, Code Helper (Renderer) 38.8.
+  - Step 3 (TC-E2E-02): `engines=or-jev-1.14,or-d1-latest,or-clef`, `-rw-------`.
+  - Step 4 (TC-E2E-01, AC-6.5, AC-6.6): four `OK` lines against report section 6; `ls` lists
+    `wi18-a-en`, `wi18-a-ru`, `wi18-b-en`, `wi18-b-ru` only.
+  - O-2: the operator started the sidecar; one listener on 127.0.0.1:8093.
+  - Step 6 (AC-9.2): `DAILY_BUDGET_USD=0.44`; port 8790 listened (`registry.composite.yaml`,
+    `composite-data`).
+  - Step 7: `estimate_total usd=0.097438` for (a) and `0.167330` for (b); the recorded spend
+    0.057529 plus 0.264768 is 0.322297, below 0.60.
+  - Step 8 (TC-E2E-03, AC-6.2): one engine at a time, `concurrency: 1`. Each of `or-jev-1.14`,
+    `or-d1-latest` and `or-clef` printed `runs=2` for `--source a` and for `--source b`, `exit=0`,
+    an `engine=<id>:openrouter_decisions` line per run, and no `stop:` line. Load records
+    (load averages; the top process):
+    - before `or-jev-1.14`, 21:21: 5.53 4.15 3.78; WindowServer 46.3;
+    - after `or-jev-1.14` and before `or-d1-latest` (one record), 21:33: 4.36 4.00 3.81;
+      corespotlightd 110.2;
+    - after `or-d1-latest` and before `or-clef` (one record), 21:47: 4.24 4.50 4.39; node 103.2;
+    - after `or-clef`, 22:24: 8.28 3.75 3.16; prl_vm_app 56.7.
+  - Step 9: the R-06 process stopped; 8790 free.
+  - Step 10 (TC-E2E-04, AC-6.2): the operator stopped Comet; the Parallels VM (`prl_vm_app`)
+    kept running by the operator's decision. Load before timing, 22:25: 10.25 6.17 4.18;
+    WindowServer 31.6, prl_vm_app 15.5. `timing.py`: (a) `timed=20`, `timed=60`, `files=2`,
+    `windows=80`, `exit=0`; (b) `timed=100`, `timed=43`, `files=2`, `windows=143`, `exit=0`;
+    223 windows timed, no playground run active. Load after timing, 22:26: 5.71 5.63 4.13;
+    prl_vm_app 35.2. The report states these records next to the latency (AC-6.1).
+  - Step 11: the orchestrator stopped the sidecar; ports free.
+  - Step 12: `--print-budget` gives 0.38. The recorded spend of this task is 0.117020: 0.057529
+    in the playground `runs` (R-05), 0.059492 in `composite-data/runs` (R-06, AC-6.8), 0 in
+    `local-data/runs`.
+  - O-7 (AC-9.3): the OpenRouter activity shows 0.0855 USD for Clef and 0.0311 USD for the other
+    engines, 0.1166 in all, not above the recorded 0.117020; no charge without a run record.
+    `UNRECORDED_USD` stays 0.
+- **Close**: full regression on `3b34328` after step 12, with the ports free and no run active: TS 701 tests, 700 passed, 1 skipped; pytest 1291 passed, 5 skipped (no lock) and 656 passed (spike file, under the lock); parity 1658 vectors compared, 0 diffs. 004-15 `done`.

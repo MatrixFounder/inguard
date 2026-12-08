@@ -244,15 +244,15 @@ None: no code changes.
 
 ## Acceptance Criteria
 
-- [ ] AC-6.1: the host and the load records are in the hand-back for the report.
-- [ ] AC-6.2: one engine at a time with `concurrency: 1`; the timing ran while no playground run
+- [x] AC-6.1: the host and the load records are in the hand-back for the report.
+- [x] AC-6.2: one engine at a time with `concurrency: 1`; the timing ran while no playground run
   was active.
-- [ ] AC-6.5, AC-6.6: the copies match report section 6; the R-06 data directory holds the four
+- [x] AC-6.5, AC-6.6: the copies match report section 6; the R-06 data directory holds the four
   datasets only.
-- [ ] AC-6.8: the R-06 records went to `composite-data/runs/` with the tag `wi18-composite`.
-- [ ] AC-9.2, AC-9.3: the start took `DAILY_BUDGET_USD` from `--print-budget`; unrecorded charges
+- [x] AC-6.8: the R-06 records went to `composite-data/runs/` with the tag `wi18-composite`.
+- [x] AC-9.2, AC-9.3: the start took `DAILY_BUDGET_USD` from `--print-budget`; unrecorded charges
   are in `UNRECORDED_USD`.
-- [ ] AC-9.4: no regression overlapped a run.
+- [x] AC-9.4: no regression overlapped a run.
 
 ## Hand-back Evidence
 
