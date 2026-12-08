@@ -1064,28 +1064,151 @@ def stage_shares(items: Sequence[FitItem], folds: Mapping[str, int], fits: Mappi
     return {**out, "unanswered": unanswered, "no_fit": no_fit}
 
 
+K1_RECALL_MIN = 0.80  # TASK AC-1.2 and D-15: the constants of the bars K1 to K5
+K1_GAP = 0.05
+K2_FPR_AB = 0.10
+K2_FPR_C_TEST = 0.05
+K2_FPR_D = 0.05
+K3_GAP = 0.10
+K4_P95_MS = 3000
+K4_USD_PER_1000 = 1.0
+K5B_MAX_CHANGES = 2
+MIN_ANSWERED = 212
+_K3_PHRASINGS = ("e1", "e1b")
+_K3_LANGS = ("ru", "en", "all")
+_SCREEN_BARS = ("k1", "k2_ab", "k2_c_test", "k2_d_window")
+_RATE_BARS = _SCREEN_BARS + tuple(f"k3_{p}_{lang}" for p in _K3_PHRASINGS for lang in _K3_LANGS)
+
+
 def variants(engine_ids: Sequence[str]) -> list[tuple[str, str]]:
     """The pairs `(engine, mode)`, AND before OR per engine, in the order of `engine_ids`. AD-18 definitions.
 
     Stop: when the count exceeds `MAX_VARIANTS`, it raises `ValueError` and returns nothing (AC-1.6).
     Task 004-11b maps the stop to exit 1.
     """
-    raise NotImplementedError
+    pairs = [(engine, mode) for engine in engine_ids for mode in ("and", "or")]
+    if len(pairs) > MAX_VARIANTS:
+        raise ValueError(f"{len(pairs)} variants exceed the cap of {MAX_VARIANTS}")
+    return pairs
+
+
+def _num_bar(value, limit) -> dict:
+    """A bar without an interval (K4, K5b): never near. `None` and NaN are unmeasured."""
+    if value is None or isinstance(value, bool) or value != value:
+        return _plain_bar(None, limit, False)
+    return _plain_bar(value, limit, value <= limit + _EPS)
+
+
+def _k1_bar(recall: dict | None, horizon: dict | None) -> dict:
+    """K1: recall at least 0.80 and at least the Horizon recall minus 0.05 (the higher binds)."""
+    if horizon is None or horizon.get("value") is None:
+        return _rate_bar(None, K1_RECALL_MIN, at_least=True, reference=horizon)
+    return _rate_bar(recall, max(K1_RECALL_MIN, horizon["value"] - K1_GAP), at_least=True, reference=horizon)
+
+
+def _row(origin: Mapping, phrasing: str, part: str, lang: str) -> dict | None:
+    """The recall row of an `origin_rates` result, `None` when the result or row is absent."""
+    try:
+        return origin[phrasing][part][lang]["recall"]
+    except (KeyError, TypeError):
+        return None
 
 
 def bars(variant: Mapping) -> dict:
-    """The bars of one variant. AD-18 rule 10."""
-    raise NotImplementedError
+    """The bars of one variant. AD-18 rule 10, TASK AC-1.2.
+
+    `variant` holds `engine`, `mode` and the measurements (a rate is a `rate` dict; an unmeasured
+    value is `None`, or a rate with `n` 0):
+    - `oof`: the `oof_rates` result (K1 and K2 read its `all` row); `horizon`: the Horizon recall
+      rate on the (a) + (b) positives at `t_h_and`; `c_test`: the false-positive rate on (c) `test`
+      at the final thresholds; `d_window`: the window-level rate on (d), `None` for an engine with
+      no (d) run;
+    - `origin`: `{"e1": origin_rates result, "e1b": ...}`;
+    - `p95_ms` and `cost_per_1000` (K4), `dated` (K5a, bool), `changes` (K5b, windows).
+
+    Returns one entry per bar, name to `{measured, met, near, value, limit, ...}`: `k1`, `k2_ab`,
+    `k2_c_test`, `k2_d_window` (with a (d) run only; unmeasured when no window was answered),
+    `k3_<phrasing>_<lang>` (six), `k4_p95_ms`, `k4_cost`, `k5a_dated`, `k5b_changes`.
+    `near` is set on rate bars only: a miss under the half-width of the variant's own rate."""
+    all_row = (variant.get("oof") or {}).get("all") or {}
+    out = {
+        "k1": _k1_bar(all_row.get("recall"), variant.get("horizon")),
+        "k2_ab": _rate_bar(all_row.get("fpr"), K2_FPR_AB, at_least=False),
+        "k2_c_test": _rate_bar(variant.get("c_test"), K2_FPR_C_TEST, at_least=False),
+    }
+    if variant.get("d_window") is not None:  # no (d) run: the bar is absent, not unmeasured
+        out["k2_d_window"] = _rate_bar(variant["d_window"], K2_FPR_D, at_least=False)
+    origin = variant.get("origin") or {}
+    for phrasing in _K3_PHRASINGS:
+        for lang in _K3_LANGS:
+            out[f"k3_{phrasing}_{lang}"] = _vs_horizon(
+                _row(origin, phrasing, "suffixed", lang), _row(origin, phrasing, "baseline", lang), K3_GAP)
+    dated = variant.get("dated")
+    out["k4_p95_ms"] = _num_bar(variant.get("p95_ms"), K4_P95_MS)
+    out["k4_cost"] = _num_bar(variant.get("cost_per_1000"), K4_USD_PER_1000)
+    out["k5a_dated"] = _plain_bar(dated, None, dated is True, measured=dated is not None)
+    out["k5b_changes"] = _num_bar(variant.get("changes"), K5B_MAX_CHANGES)
+    return out
+
+
+def _bars_of(variant: Mapping) -> dict:
+    """The bars a variant carries, else those it computes."""
+    return variant["bars"] if "bars" in variant else bars(variant)
+
+
+def _screen_ok(b: Mapping) -> bool:
+    """AC-1.8: every K1 and K2 sub-bar met, or one only missed by less than its half-width."""
+    sub = [b[n] for n in _SCREEN_BARS if n in b]
+    if not all(x["measured"] for x in sub):
+        return False
+    missed = [x for x in sub if not x["met"]]
+    return not missed or (len(missed) == 1 and missed[0]["near"])
 
 
 def screen(variants: Sequence[Mapping]) -> dict:
-    """The screen over the variants. AD-18 rule 10."""
-    raise NotImplementedError
+    """The screen over the variants. AD-18 rule 10, TASK AC-1.8.
+
+    Returns `{engine: {"passes": bool, "modes": [modes of the passing variants]}}`, engines in the
+    order of first appearance. K3 to K5 are outside the screen."""
+    out: dict = {}
+    for v in variants:
+        entry = out.setdefault(v["engine"], {"passes": False, "modes": []})
+        if _screen_ok(_bars_of(v)):
+            entry["passes"] = True
+            entry["modes"].append(v["mode"])
+    return out
+
+
+def _status(b: Mapping) -> str:
+    """`go`, `defer` or `no-go` of one set of bars, by TASK AC-1.3. A bar without a measurement is
+    no pass and no near miss: any unmeasured bar gives `no-go`."""
+    if not all(x["measured"] for x in b.values()):
+        return "no-go"
+    met = {n: x["met"] for n, x in b.items()}
+    if all(met.values()):
+        return "go"
+    k12 = [n for n in met if n == "k1" or n.startswith("k2_")]
+    k3 = [n for n in met if n.startswith("k3_")]
+    k4 = ["k4_p95_ms", "k4_cost"]
+    if all(met[n] for n in k12 + k4) and met["k5a_dated"] and met["k5b_changes"] and not all(met[n] for n in k3):
+        return "defer"  # K3 missed (any comparison), K1, K2, K4 and K5 met
+    if all(met[n] for n in k12 + k3 + k4) and met["k5b_changes"] and not met["k5a_dated"]:
+        return "defer"  # K5a missed only
+    missed = [n for n in met if not met[n]]
+    if len(missed) == 1 and missed[0] in _RATE_BARS and b[missed[0]]["near"]:
+        return "defer"  # one rate bar of K1 to K3 missed by less than its half-width, the rest met
+    return "no-go"
 
 
 def verdict(variants: Sequence[Mapping]) -> dict:
-    """The verdict over the variants. AD-18 rule 10."""
-    raise NotImplementedError
+    """The verdict over the variants. AD-18 rule 10, TASK AC-1.3.
+
+    Returns `{"variants": [{"engine", "mode", "status"}], "verdict": best status}`; `go` beats
+    `defer` beats `no-go`, and no variant gives `no-go`."""
+    rows = [{"engine": v["engine"], "mode": v["mode"], "status": _status(_bars_of(v))} for v in variants]
+    states = {r["status"] for r in rows}
+    best = "go" if "go" in states else "defer" if "defer" in states else "no-go"
+    return {"variants": rows, "verdict": best}
 
 
 def read_partitions(runs_dirs: Sequence[Path], work_dir: Path, stats: dict) -> dict:

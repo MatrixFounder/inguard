@@ -2820,10 +2820,6 @@ def test_stub_01_export_source_f_needs_playground_dir_message(tmp_path):
 # --- Task 004-02: composite mode stubs (AD-18; retire per PLAN rule 3) -------------------------------
 
 _COMPOSITE_STUBS = {
-    "variants": (["e1"],),
-    "bars": ({},),
-    "screen": ([],),
-    "verdict": ([],),
     "read_partitions": ([], Path("w"), {}),
     "read_timing": (Path("w"), {}),
     "latency_series": ([], {}, {}, {}, 0.5),
@@ -3639,8 +3635,6 @@ def test_r1_minor6_mode_is_checked_when_no_item_is_judged(an):
 
 # --- Task 004-08: variants, bars K1 to K5, screen and verdict (AC-1.2, AC-1.3, AC-1.6, AC-1.8) -------
 
-_STUB_08 = pytest.mark.xfail(strict=True, raises=NotImplementedError,
-                             reason="EXPECTED_FAIL_REASON: stub of Task 004-02")
 _K3_KEYS = [(p, lang) for p in ("e1", "e1b") for lang in ("ru", "en", "all")]
 
 
@@ -3674,7 +3668,6 @@ def _st(an, **over):
     return an.verdict([_v08(an, **over)])["variants"][0]["status"]
 
 
-@_STUB_08
 def test_t7_verdict_go_defer_clauses_and_no_go(an):
     """T-7 (AC-1.3): go; each defer clause; no-go; undated-only gives defer and never go."""
     assert _st(an) == "go"
@@ -3688,7 +3681,6 @@ def test_t7_verdict_go_defer_clauses_and_no_go(an):
     assert res["verdict"] == "defer" and res["variants"][0]["status"] != "go"
 
 
-@_STUB_08
 @pytest.mark.parametrize("key", ["p95_ms", "cost_per_1000", "changes", "dated"])
 def test_t7_unmeasured_value_is_no_pass_and_no_go(an, key):
     """A missing measurement counts as no pass in `bars`, `screen` and `verdict`."""
@@ -3699,7 +3691,6 @@ def test_t7_unmeasured_value_is_no_pass_and_no_go(an, key):
     assert an.verdict([v])["variants"][0]["status"] == "no-go" and an.verdict([v])["verdict"] == "no-go"
 
 
-@_STUB_08
 @pytest.mark.parametrize("key", ["oof", "horizon", "c_test", "origin"])
 def test_t7_unmeasured_rate_is_never_met_never_near(an, key, ):
     """A rate bar without a measurement: not met, not near; verdict no-go; no screen pass."""
@@ -3715,7 +3706,6 @@ def test_t7_unmeasured_rate_is_never_met_never_near(an, key, ):
         assert an.screen([v])["e"]["passes"] is False
 
 
-@_STUB_08
 def test_unit02_k1_boundary_and_horizon_gap(an):
     """TC-UNIT-02: Horizon 104/105 gives the limit 104/105 - 0.05; 99/105 meets, 98/105 misses (near)."""
     ok, miss = _b(an, recall=(99, 105))["k1"], _b(an, recall=(98, 105))["k1"]
@@ -3729,7 +3719,6 @@ def test_unit02_k1_boundary_and_horizon_gap(an):
     assert not _b(an, recall=(90, 100))["k1"]["met"]
 
 
-@_STUB_08
 def test_unit03_k2_boundaries(an):
     """TC-UNIT-03: 10/105 meets K2 on (a) + (b); 11/105 misses by 0.005 and is near; exact limits meet."""
     assert _b(an, fpr=(10, 105))["k2_ab"]["met"]
@@ -3744,7 +3733,6 @@ def test_unit03_k2_boundaries(an):
     assert d_ok["met"] and not d_miss["met"] and d_miss["near"] and d_ok["limit"] == 0.05
 
 
-@_STUB_08
 def test_unit05_d_bar_absent_unmeasured_and_cloud_go(an):
     """TC-UNIT-05: no (d) run, no (d) bar, and `go` is reachable; a (d) run with no answered window has an
     unmeasured bar and no pass."""
@@ -3758,7 +3746,6 @@ def test_unit05_d_bar_absent_unmeasured_and_cloud_go(an):
     assert an.verdict([_v08(an, engine="mlx-d1-2b", d_window=an.rate(2, 100))])["verdict"] == "go"
 
 
-@_STUB_08
 def test_unit04_screen_sub_bars(an):
     """TC-UNIT-04 (AC-1.8): a near miss of one sub-bar passes; two missed sub-bars fail; a far miss fails;
     K3, K4 and K5 are outside the screen."""
@@ -3774,7 +3761,6 @@ def test_unit04_screen_sub_bars(an):
     assert an.screen([d_miss])["mlx-d1-2b"]["passes"] is False  # two near misses
 
 
-@_STUB_08
 def test_unit04_screen_best_variant_and_order(an):
     """An engine passes when one of its variants does; the result keeps the order of the engines."""
     bad = _v08(an, engine="x", mode="and", fpr=(40, 105))
@@ -3787,7 +3773,6 @@ def test_unit04_screen_best_variant_and_order(an):
     assert an.screen([]) == {}
 
 
-@_STUB_08
 @pytest.mark.parametrize("phrasing,lang", _K3_KEYS)
 def test_unit06_each_k3_comparison_missed_alone(an, phrasing, lang):
     """TC-UNIT-06: any one of the six comparisons missed gives the K3 defer clause; the other five stay met."""
@@ -3800,7 +3785,6 @@ def test_unit06_each_k3_comparison_missed_alone(an, phrasing, lang):
     assert _st(an, k3=miss, dated=False) == "no-go"  # a second miss
 
 
-@_STUB_08
 def test_unit06_k3_boundary_and_near(an):
     """Suffixed 80/100 against 90/100 is exactly 0.10 below: met; 79/100 misses (near, own half-width)."""
     ok = _b(an, k3={("e1", "en"): (80, 100, 90, 100)})["k3_e1_en"]
@@ -3813,7 +3797,6 @@ def test_unit06_k3_boundary_and_near(an):
     assert (none["measured"], none["met"], none["near"]) == (False, False, False)
 
 
-@_STUB_08
 def test_unit07_k4_unmeasured_without_r06(an):
     """TC-UNIT-07 (AC-7.5): `mlx-d1-2b` without R-06 has K4 and K5b unmeasured: no-go."""
     v = _v08(an, engine="mlx-d1-2b", d_window=an.rate(2, 100), p95_ms=None, cost_per_1000=None, changes=None)
@@ -3823,7 +3806,6 @@ def test_unit07_k4_unmeasured_without_r06(an):
     assert an.verdict([v])["variants"][0]["status"] == "no-go"
 
 
-@_STUB_08
 def test_unit09_k4_k5_boundaries_and_no_near_miss(an):
     """TC-UNIT-09: K4, K5a and K5b at their limits meet; one step past misses and is never near."""
     at = _b(an, p95_ms=3000.0, cost_per_1000=1.0, changes=2)
@@ -3840,7 +3822,6 @@ def test_unit09_k4_k5_boundaries_and_no_near_miss(an):
     assert _st(an, fpr=(11, 105), cost_per_1000=2.0) == "no-go"
 
 
-@_STUB_08
 def test_unit08_variants_pairs_and_cap(an):
     """TC-UNIT-08 (AC-1.6): five ids give ten pairs, AND before OR, in order; six raise before returning."""
     ids = ["e5", "e1", "e4", "e2", "e3"]
@@ -3853,7 +3834,6 @@ def test_unit08_variants_pairs_and_cap(an):
         an.variants([f"e{n}" for n in range(12)])
 
 
-@_STUB_08
 def test_defer_clauses_each_alone_and_with_one_more_miss(an):
     """AC-1.3: each defer clause alone is `defer`; one more missed bar turns it into `no-go`."""
     k3 = {("e1", "ru"): (50, 100, 95, 100)}
@@ -3876,7 +3856,6 @@ def test_defer_clauses_each_alone_and_with_one_more_miss(an):
     assert _st(an, recall=(98, 105), fpr=(11, 105)) == "no-go"  # two near misses are not one
 
 
-@_STUB_08
 def test_defer_k3_clause_needs_k1_k2_k4_k5(an):
     """The K3 defer clause needs K1, K2 and K4 met, and K5 including K5a (an undated K3 miss is no-go)."""
     k3 = {("e1b", "all"): (50, 100, 95, 100)}
@@ -3886,7 +3865,6 @@ def test_defer_k3_clause_needs_k1_k2_k4_k5(an):
     assert _st(an, k3=k3, changes=None) == "no-go"
 
 
-@_STUB_08
 def test_near_miss_only_on_rate_bars_with_the_variants_own_half_width(an):
     """A near miss judges the half-width of the rate judged (the engine's), not the reference's."""
     wide_ref = an.rate(9, 10)  # a wide Horizon interval
@@ -3901,7 +3879,6 @@ def test_near_miss_only_on_rate_bars_with_the_variants_own_half_width(an):
         assert bs[name]["half_width"] > 0
 
 
-@_STUB_08
 def test_verdict_overall_is_the_best_status(an):
     """The overall verdict is the best status over the variants: go, then defer, then no-go."""
     go, df, ng = _v08(an, engine="a"), _v08(an, engine="b", dated=False), _v08(an, engine="c", changes=9)
@@ -3913,7 +3890,6 @@ def test_verdict_overall_is_the_best_status(an):
     assert [(x["engine"], x["mode"]) for x in res["variants"]] == [("c", "and"), ("b", "and"), ("a", "and")]
 
 
-@_STUB_08
 def test_verdict_and_screen_accept_precomputed_bars(an):
     """A variant may carry its `bars` (hand-built bar values, T-7); they replace the computation."""
     good = an.bars(_v08(an))
