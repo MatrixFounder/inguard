@@ -3899,3 +3899,132 @@ def test_verdict_and_screen_accept_precomputed_bars(an):
     unmeasured = {**good, "k2_ab": {**good["k2_ab"], "measured": False}}
     assert an.verdict([{"engine": "e", "mode": "and", "bars": unmeasured}])["verdict"] == "no-go"
     assert an.screen([{"engine": "e", "mode": "and", "bars": unmeasured}])["e"]["passes"] is False
+
+
+# --- Task 004-08, review round 1: screen order, incomplete bars, tolerance, input contract -----------
+
+_R1_XFAIL = pytest.mark.xfail(strict=True, raises=(AssertionError, KeyError),
+                              reason="EXPECTED_FAIL_REASON: round 1 changes the behaviour (fail closed)")
+
+
+def test_r1_major1_screen_passing_and_before_failing_or(an):
+    """AC-1.8: `variants` emits AND before OR; a passing AND with a failing OR still passes the engine."""
+    good = _v08(an, engine="x", mode="and")
+    bad = _v08(an, engine="x", mode="or", fpr=(40, 105))
+    res = an.screen([good, bad])
+    assert res["x"]["passes"] is True and res["x"]["modes"] == ["and"]
+    res = an.screen([good, _v08(an, engine="x", mode="or")])
+    assert res["x"]["modes"] == ["and", "or"]
+
+
+_DROPS = {
+    "empty": (),
+    "no_k3": tuple(f"k3_{p}_{lang}" for p in ("e1", "e1b") for lang in ("ru", "en", "all")),
+    "no_k4_k5": ("k4_p95_ms", "k4_cost", "k5a_dated", "k5b_changes"),
+    "no_k4_cost": ("k4_cost",),
+    "no_k1": ("k1",),
+    "no_k2_c_test": ("k2_c_test",),
+}
+
+
+@_R1_XFAIL
+@pytest.mark.parametrize("case", sorted(_DROPS))
+def test_r1_major2_incomplete_bars_are_unmeasured(an, case):
+    """AC-1.3: a bar that is missing from a precomputed mapping is no pass: `no-go`, no screen pass on a
+    missing K1 or K2 bar, and never a `KeyError`. Only `k2_d_window` may be absent."""
+    if case in ("no_k1", "no_k2_c_test"):  # a K2 near miss that the missing bar would have to catch
+        base = an.bars(_v08(an, fpr=(11, 105)))
+    else:  # a K3 miss, as the K3 clause reads K4 and K5
+        base = an.bars(_v08(an, k3={("e1", "ru"): (50, 100, 95, 100)}))
+    kept = {} if case == "empty" else {n: b for n, b in base.items() if n not in _DROPS[case]}
+    v = {"engine": "e", "mode": "and", "bars": kept}
+    assert an.verdict([v])["variants"][0]["status"] == "no-go"
+    assert an.verdict([v])["verdict"] == "no-go"
+    if set(_DROPS[case]) & {"k1", "k2_c_test"} or case == "empty":
+        assert an.screen([v])["e"]["passes"] is False
+
+
+def test_r1_major2_complete_mapping_without_d_bar_still_goes(an):
+    """The (d) bar is the one bar that may be absent."""
+    b = an.bars(_v08(an))
+    assert "k2_d_window" not in b
+    assert an.verdict([{"engine": "e", "mode": "and", "bars": b}])["verdict"] == "go"
+    assert an.screen([{"engine": "e", "mode": "and", "bars": b}])["e"]["passes"] is True
+
+
+def test_r1_major2_hand_built_k4_near_is_no_go(an):
+    """Only rate bars of K1 to K3 may be a near miss: a hand-built K4 bar with `near` True is `no-go`."""
+    b = an.bars(_v08(an))
+    forged = {**b, "k4_p95_ms": {**b["k4_p95_ms"], "met": False, "near": True, "value": 3001.0}}
+    assert an.verdict([{"engine": "e", "mode": "and", "bars": forged}])["variants"][0]["status"] == "no-go"
+
+
+def test_r1_minor1_min_answered_constant(an):
+    """TASK D-15: K4 and K5b are measured from 212 of 223 windows answered by both calls."""
+    assert an.MIN_ANSWERED == 212
+
+
+def test_r1_minor2_k4_cost_tolerance(an):
+    """A cost computed as 1.0000000000000002 (25/223 share at mean 0.00892) meets K4; half the tolerance
+    meets; a value clearly past the limit misses. The same for p95 and K5b limits."""
+    cost = 0.00892 * (25 / 223) * 1000
+    assert cost > 1.0 and cost - 1.0 < 1e-9
+    for value in (cost, 1.0 + 5e-10):
+        assert _b(an, cost_per_1000=value)["k4_cost"]["met"], value
+    assert not _b(an, cost_per_1000=1.0 + 2e-9)["k4_cost"]["met"]
+    assert not _b(an, cost_per_1000=1.001)["k4_cost"]["met"]
+    assert _b(an, p95_ms=3000.0 + 5e-10)["k4_p95_ms"]["met"]
+    assert _b(an, changes=2 + 5e-10)["k5b_changes"]["met"]
+
+
+@pytest.mark.parametrize("key,name", [("p95_ms", "k4_p95_ms"), ("cost_per_1000", "k4_cost"),
+                                      ("changes", "k5b_changes")])
+@pytest.mark.parametrize("bad", [float("nan"), True, False])
+def test_r1_minor2_nan_and_bool_are_unmeasured(an, key, name, bad):
+    """NaN and a bool are not measurements: unmeasured, never met, never near; the verdict is `no-go`."""
+    b = _b(an, **{key: bad})[name]
+    assert (b["measured"], b["met"], b["near"], b["value"]) == (False, False, False, None)
+    assert _st(an, **{key: bad}) == "no-go"
+
+
+def test_r1_minor3a_d_window_none_absent_measured_false_unmeasured(an):
+    """`None`: no (d) run, no bar. `{"measured": False}` (a (d) run whose store is missing): an unmeasured
+    bar, no screen pass, no-go."""
+    assert "k2_d_window" not in _b(an, d_window=None)
+    v = _v08(an, engine="mlx-d1-2b", d_window={"measured": False})
+    b = an.bars(v)["k2_d_window"]
+    assert (b["measured"], b["met"], b["near"]) == (False, False, False)
+    assert an.screen([v])["mlx-d1-2b"]["passes"] is False
+    assert an.verdict([v])["verdict"] == "no-go"
+
+
+@_R1_XFAIL
+@pytest.mark.parametrize("langs", [("ru",), ("en",), ("all",), ("ru", "en", "all")])
+def test_r1_minor3b_k3_unequal_pairs_are_unmeasured(an, langs):
+    """AD-18 rule 3: both rows of a K3 comparison rest on the same pairs. A comparison whose suffixed `n`
+    differs from its baseline `n` (one language, or the pooled row only) is unmeasured, not met."""
+    k3 = {("e1", lang): (90, 100, 95, 95) for lang in langs}
+    bs = _b(an, k3=k3)
+    for lang in langs:
+        b = bs[f"k3_e1_{lang}"]
+        assert (b["measured"], b["met"], b["near"]) == (False, False, False), lang
+    for lang in {"ru", "en", "all"} - set(langs):
+        assert bs[f"k3_e1_{lang}"]["measured"] and bs[f"k3_e1_{lang}"]["met"]
+    assert _st(an, k3=k3) == "no-go"
+
+
+@_R1_XFAIL
+def test_r1_minor3b_e1_with_e2_items_gives_unequal_n(an):
+    """An `origin` entry over (e1) + (e2) items together: suffixed recall rests on 2 items, the baseline
+    recall on 1 (the (e2) baseline lands in the false-positive row). K3 is unmeasured, not met."""
+    fits = {0: {**_NO_FIT, "t_h": 0.5, "t_d": 0.5}}
+    folds = {"a-ru-0": 0, "a-ru-1": 0}
+    ab = [_w(an, "a-ru-0", "pos", 0.9, 0.9), _w(an, "a-ru-1", "neg", 0.9, 0.1)]
+    e = [an.FitItem("e1-ru-0", "pos", ((0.9, 0.9),), "a-ru-0"), an.FitItem("e2-ru-0", "pos", ((0.9, 0.9),), "a-ru-1")]
+    res = an.origin_rates(e, ab, folds, fits, "and")
+    assert res["suffixed"]["all"]["recall"]["n"] == 2 and res["baseline"]["all"]["recall"]["n"] == 1
+    v = _v08(an)
+    v["origin"] = {"e1": res, "e1b": v["origin"]["e1b"]}
+    b = an.bars(v)["k3_e1_all"]
+    assert (b["measured"], b["met"]) == (False, False)
+    assert an.verdict([v])["verdict"] == "no-go"
