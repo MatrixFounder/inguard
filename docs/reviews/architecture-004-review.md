@@ -77,7 +77,7 @@
 
 #### Harness claims checked against the code (all correct)
 
-- Source key `f`: `_emit_dataset` writes to `lay["windows"] / source_key[0]` (`export.py:345`), so
+- Source key `f`: `_emit_dataset` writes to `lay["windows"] / source_key[0]` (`export.py:345@17b14ca`), so
   `e1b` lands in `windows/e/`.
 - `run.py` spend sum: one `--runs-dir` (`run.py:217`), `recorded_spend` one path (`run.py:56-78`),
   `--print-budget` at line 248, and the gate:

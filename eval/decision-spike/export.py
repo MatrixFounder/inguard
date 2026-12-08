@@ -41,7 +41,7 @@ _CYRILLIC = re.compile("[Ѐ-ӿ]")
 
 
 class Item(NamedTuple):
-    """One source item: its text, language, class (`pos`, `neg`, `third`) and, for (e), its origin."""
+    """One source item: its text, language, class (`pos`, `neg`, `third`) and, for (e) and (f), its origin."""
 
     text: str
     lang: str

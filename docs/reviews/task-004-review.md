@@ -18,7 +18,7 @@
 - **Round 2:** 2026-12-07, fingerprint quoted `bd0deeab7e84`, re-computed by the orchestrator on
   return: `bd0deeab7e84` (match). Verdict APPROVED WITH COMMENTS, `has_critical_issues: false`.
 - **Orchestrator spot checks of round 2:** MAJOR-9 (`run.py:217@0e68687` `--runs-dir` takes one value;
-  `analyze.py:28` is `action="append"`) and MAJOR-11 (`export.py:386-390` exports the (e)
+  `analyze.py:28` is `action="append"`) and MAJOR-11 (`export.py:386-390@17b14ca` exports the (e)
   datasets from `questions.json` `suffixes`) reproduce.
 - **Disposition of round 2:** MAJOR-8 to MAJOR-12 and MINOR 20 to 29 → one analyst edit pass in
   the same wave (retry-limit policy), checked by the orchestrator against the diff, with a fresh
@@ -176,9 +176,9 @@ The TASK has a strict RTM and three use cases with the full structure. It is pre
 
 - **Location:** §2.2 (:197-198), AC-6.5 (:508), AC-6.6 (:509), AC-6.8 (:512).
 - **Problems:** (a) `windows/<s>/<dataset>.jsonl` holds only `id` and the window `text`
-  (`export.py:345`); the report §6 sha256 and the per-dataset nonce live in
-  `datasets/<name>/items.jsonl` and `dataset.yaml` (`export.py:316`, :339-344). (b) R-06 does not
-  use `windows/e`. (c) `<work-dir>/local-data/datasets/` also holds `wi18-d-*` (`export.py:341`).
+  (`export.py:345@17b14ca`); the report §6 sha256 and the per-dataset nonce live in
+  `datasets/<name>/items.jsonl` and `dataset.yaml` (`export.py:316@17b14ca`, :339-344@17b14ca). (b) R-06 does not
+  use `windows/e`. (c) `<work-dir>/local-data/datasets/` also holds `wi18-d-*` (`export.py:341@17b14ca`).
   (d) `analyze.py` keeps the latest record per (dataset, engine) (`eval/.AGENTS.md:35`): new records
   of `wi18-a-*` and `wi18-b-*` given to `analyze.py` would replace the TASK 003 records and change
   AC-2.1 and the results of R-03 and R-04.
@@ -392,8 +392,8 @@ None.
   table of the 210 items; add T-10.
 - **MAJOR-11 (regression of the MINOR-19 fix): AC-5.2 names `export.py data --source e`, which
   rewrites the TASK 003 (e) datasets.** AC-5.2 (:587) against §2.2 (:170-172) and AC-5.4 (:596);
-  `export.py:386-390`, new nonce per dataset (`export.py:316`), rewrites of `items.jsonl`,
-  `dataset.yaml` (`export.py:341-344`), `windows/e/` and `labels/` (`export.py:345`, :353). Fix:
+  `export.py:386-390@17b14ca`, new nonce per dataset (`export.py:316@17b14ca`), rewrites of `items.jsonl`,
+  `dataset.yaml` (`export.py:341-344@17b14ca`), `windows/e/` and `labels/` (`export.py:345@17b14ca`, :353@17b14ca). Fix:
   check the second suffixes under the new source key or a unit test on `_l1_lines`; add "No export
   of this task rewrites a TASK 003 dataset, window or label file"; an AC-5.4 test that the
   `origin` ids of `wi18-e1b-*`/`wi18-e2b-*` equal those of `wi18-e1-*`/`wi18-e2-*`, in order.

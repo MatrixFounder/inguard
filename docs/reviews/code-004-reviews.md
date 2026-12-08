@@ -231,7 +231,7 @@ goes through the spike-port lock of PLAN rule 4.
     - Spike file 155 passed; full pytest 1445 passed, 6 skipped. The 6th skip is
       `test_tool_policy.py:678` (no `dist/` in the worktree).
   - MINOR-1: `--source f` keeps the `--playground-dir` requirement, but no test checks it;
-    `export.py:438` names sources a, b, c and e only. M26 survives.
+    `export.py:438@17b14ca` names sources a, b, c and e only. M26 survives.
   - MINOR-2: `--runs-dir required=True` is untested. M14 survives (exit 1 instead of 2).
   - MINOR-3: TC-STUB-01 case 2 does not assert the `error=UsageError` print. M31 survives.
   - MINOR-4: `recorded_spend([])` is untested. M8 survives (`IndexError`).

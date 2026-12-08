@@ -21,7 +21,7 @@
   `sentence_near_limit` info carries one claim.
 - Resolver `check_positional_refs.py --all`: `OK: 14 of 14 reference(s) in 19 document(s) resolve
   against the working tree.`; `note: path:line — 3 with a referent, 0 without (not examined)`.
-  The reviewer checked the three referents (`run.py:35`, `export.py:345`, `analyze.py:251`).
+  The reviewer checked the three referents (`run.py:35`, `export.py:345@17b14ca`, `analyze.py:251`).
 - `validate.py --mode plan`: `Success: All 10 requirements covered in PLAN.md.`
 - `plan_gantt.py docs/PLAN.md --check docs/PLAN.md`: `docs/PLAN.md: plan chart is current`, exit 0.
   Schedule valid; all 18 tasks `not-started`; chart current (18 tasks, chart required).
@@ -67,7 +67,7 @@ None.
 
 1. **The 004-12 dry run can write into the real spike work directory and run a destructive
    command against it.** `task-004-12…md:65-72`, `:105-106`; `task-004-17…md:74-75`;
-   `export.py:416`. Step 3 runs `export.py data --source a|b` without `--work-dir`, which then
+   `export.py:416@17b14ca`. Step 3 runs `export.py data --source a|b` without `--work-dir`, which then
    defaults to the real `~/.local/share/inguard-wi18-spike`. Step 2 overrides `SPIKE_WORK_DIR` in
    prose only; the dry run of 004-17 O-4 (`rm -rf "${SPIKE_WORK_DIR:?}/windows/d"`) could delete the
    real (d) copies before the 004-16 report commit. Fix: an `env.sh` in `$DRY_DIR` with
