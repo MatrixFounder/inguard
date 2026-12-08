@@ -152,15 +152,15 @@ None: no code changes.
 
 ## Acceptance Criteria
 
-- [ ] AC-1.1: the commit order and the time order hold; the report states the commit id, its time
+- [x] AC-1.1: the commit order and the time order hold; the report states the commit id, its time
   and the time of the first run record.
-- [ ] AC-1.2 to AC-1.4, AC-1.6: bars, verdict, reported recalls and variant count in the report.
-- [ ] AC-3.2 to AC-3.5, AC-4.2 to AC-4.4: the per-engine tables of both modes.
-- [ ] AC-5.1, AC-5.4, AC-5.6, AC-5.7: the suffix section.
-- [ ] AC-6.1, AC-6.3, AC-6.4, AC-6.9: the latency and cost section.
-- [ ] AC-7.1 to AC-7.5: the snapshot section with the weights digest.
-- [ ] AC-8.1 to AC-8.4: the recommendation section.
-- [ ] AC-9.3, AC-9.7, AC-9.8: spend stated from the JSON; greps empty.
+- [x] AC-1.2 to AC-1.4, AC-1.6: bars, verdict, reported recalls and variant count in the report.
+- [x] AC-3.2 to AC-3.5, AC-4.2 to AC-4.4: the per-engine tables of both modes.
+- [x] AC-5.1, AC-5.4, AC-5.6, AC-5.7: the suffix section.
+- [x] AC-6.1, AC-6.3, AC-6.4, AC-6.9: the latency and cost section.
+- [x] AC-7.1 to AC-7.5: the snapshot section with the weights digest.
+- [x] AC-8.1 to AC-8.4: the recommendation section.
+- [x] AC-9.3, AC-9.7, AC-9.8: spend stated from the JSON; greps empty.
 
 ## Hand-back Evidence
 

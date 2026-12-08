@@ -2132,3 +2132,29 @@ goes through the spike-port lock of PLAN rule 4.
     engines, 0.1166 in all, not above the recorded 0.117020; no charge without a run record.
     `UNRECORDED_USD` stays 0.
 - **Close**: full regression on `3b34328` after step 12, with the ports free and no run active: TS 701 tests, 700 passed, 1 skipped; pytest 1291 passed, 5 skipped (no lock) and 656 passed (spike file, under the lock); parity 1658 vectors compared, 0 diffs. 004-15 `done`.
+
+## 004-16 — Second composite run, weights digest, report and recommendation (main checkout)
+
+- **Runs** (the orchestrator as X, the operator as O; research task, no code change, so no code
+  review; `HEAD` `3bec39e` at the run):
+  - O-1, weights digest (AC-7.4): revision `3247d0483b11e5da31fa10e7979c23252fbe3580` of
+    `LiquidAI/d1-2B-MLX-8bit`; 11 digest lines with relative names; `./model.safetensors` is the
+    weight file. The report holds all 11 lines.
+  - Step 2: the commands of Task 004-13 steps 2 and 4, unchanged. Printed `records=52`
+    (`wi18-spike` 32, `wi18-composite` 20), `skipped=0`, `files=22`, `windows=223`, `items=210`,
+    `calls=5887`, `variants=10`, exit 0.
+  - TC-E2E-02: the 17 anchors equal those of Task 004-13. The parts computed from stored scores
+    (fold and final thresholds, out-of-fold and in-sample rows, (c) `test`, (d), stage shares,
+    K1, K2, K3 (e1), screen) equal the first run.
+  - Step 3, TC-E2E-01 (AC-1.1), with `C` = `87124c02ecbf12a2d092fa547747321e90653f6c`:
+    `first composite code after C` printed; no `before C` line; author time 1796666141, below
+    `composite_records.first_record_epoch` 1796749580; the diff of `docs/TASK.md` is empty.
+  - TC-E2E-04 (AC-9.7, AC-9.8): the three greps of step 3 printed nothing at step 3 and on the
+    final files before the commit; the key search of the staged diff printed nothing.
+  - Step 4, TC-E2E-03: the tables of sections 5 to 9 and 11.1 of the report are generated from the
+    JSON; the recommendation equals `verdict` `defer` (OR, `or-jev-1.14`; K2 (a) + (b) 11 / 105,
+    miss 0.0048, half-width 0.0592; K1, K3, K4, K5 met). No variant reaches `go`.
+  - TC-E2E-05 (AC-9.3): the report states `composite_records.spend_usd` 0.117020 plus
+    `UNRECORDED_USD` 0, below 0.60.
+  - Step 5: commit `57a2410` (`docs(task-004-16): composite report and recommendation`).
+- **Close**: regression of `57a2410` with ports 8790, 8792 and 8093 free and no run active: TS 701 tests, 700 passed, 1 skipped; pytest 1291 passed, 5 skipped (no lock) and 656 passed (spike file, under the lock); parity 1658 vectors compared, 0 diffs. 004-16 `done`.

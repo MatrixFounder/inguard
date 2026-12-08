@@ -489,7 +489,7 @@ R-01 to R-08; X checks R-09 and R-10 with the Release Gate.
   - Description File: [004-15](tasks/task-004-15-research-r06-latency-run.md)
   - Priority: High
   - Dependencies: Task 004-14
-- [ ] [R-01] [R-03] [R-04] [R-05] [R-06] [R-07] [R-08] [R-09] **Task 004-16** — Second
+- [x] [R-01] [R-03] [R-04] [R-05] [R-06] [R-07] [R-08] [R-09] **Task 004-16** — Second
   composite run, weights digest, report and recommendation (`[RESEARCH]`)
   - Use Cases: UC-1, UC-2
   - Description File: [004-16](tasks/task-004-16-research-report.md)
@@ -572,7 +572,7 @@ release: the version stays `0.3.0` (OQ-9).
     {"id": "004-15", "title": "R-06 latency runs", "stage": "Stage 4 Runs",
      "est": 4, "deps": ["004-14"], "status": "done"},
     {"id": "004-16", "title": "Second run, report", "stage": "Stage 4 Runs",
-     "est": 4, "deps": ["004-15"], "status": "not-started"},
+     "est": 4, "deps": ["004-15"], "status": "done"},
     {"id": "004-17", "title": "Operator decision", "stage": "Stage 5 Close-out",
      "est": 2, "deps": ["004-16"], "status": "not-started"},
     {"id": "004-18", "title": "Documents, PR text", "stage": "Stage 5 Close-out",
@@ -615,7 +615,7 @@ gantt
     004-13 Screen on stored scores:done, crit, t004x13, 28, 2ms
     004-14 R-05 suffix runs:done, crit, t004x14, 30, 3ms
     004-15 R-06 latency runs:done, crit, t004x15, 33, 4ms
-    004-16 Second run, report:crit, t004x16, 37, 4ms
+    004-16 Second run, report:done, crit, t004x16, 37, 4ms
   section Stage 5 Close-out
     004-17 Operator decision:crit, t004x17, 41, 2ms
     004-18 Documents, PR text:crit, t004x18, 43, 3ms
@@ -625,9 +625,9 @@ Legend: green fill — done · white fill — not started · red border — crit
 
 Ready to start — every dependency done:
 
-- **004-16** Second run, report — 4 h, critical path
+- **004-17** Operator decision — 2 h, critical path
 
-Critical path — 46 h by estimates, 11 of 14 tasks done, 9 h remaining: 004-01 → 004-02 → 004-07a → 004-07b → 004-08 → 004-10 → 004-11b → 004-12 → 004-13 → 004-14 → 004-15 → 004-16 → 004-17 → 004-18.
+Critical path — 46 h by estimates, 12 of 14 tasks done, 5 h remaining: 004-01 → 004-02 → 004-07a → 004-07b → 004-08 → 004-10 → 004-11b → 004-12 → 004-13 → 004-14 → 004-15 → 004-16 → 004-17 → 004-18.
 
 <!-- generated:plan-gantt-end -->
 
