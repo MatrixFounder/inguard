@@ -426,7 +426,7 @@ R-01 to R-08; X checks R-09 and R-10 with the Release Gate.
   - Description File: [004-07a](tasks/task-004-07a-impl-flag-fit-cross-fit.md)
   - Priority: Critical
   - Dependencies: Task 004-02
-- [ ] [R-02] [R-03] [R-04] **Task 004-07b** — Out-of-fold, in-sample, origin and stage-share
+- [x] [R-02] [R-03] [R-04] **Task 004-07b** — Out-of-fold, in-sample, origin and stage-share
   rates (`[LOGIC IMPLEMENTATION]`)
   - Use Cases: UC-2
   - Description File: [004-07b](tasks/task-004-07b-impl-oof-origin-stage-rates.md)
@@ -552,9 +552,9 @@ release: the version stays `0.3.0` (OQ-9).
     {"id": "004-07a", "title": "Flag, fit, cross-fit", "stage": "Stage 3 Logic",
      "est": 3, "deps": ["004-02"], "status": "done"},
     {"id": "004-07b", "title": "OOF, origin, stage rates", "stage": "Stage 3 Logic",
-     "est": 3, "deps": ["004-07a"], "status": "in-progress"},
+     "est": 3, "deps": ["004-07a"], "status": "done"},
     {"id": "004-08", "title": "Variants, bars, verdict", "stage": "Stage 3 Logic",
-     "est": 3, "deps": ["004-07b"], "status": "not-started"},
+     "est": 3, "deps": ["004-07b"], "status": "in-progress"},
     {"id": "004-09", "title": "Timing script", "stage": "Stage 3 Logic",
      "est": 3, "deps": ["004-03"], "status": "not-started"},
     {"id": "004-10", "title": "Latency, cost, drift", "stage": "Stage 3 Logic",
@@ -605,9 +605,9 @@ gantt
     004-06 Tag partition, pattern:active, t004x06, 7, 3ms
     004-07a Flag, fit, cross-fit:done, crit, t004x07a, 7, 3ms
     004-09 Timing script:t004x09, 7, 3ms
-    004-07b OOF, origin, stage rates:active, crit, t004x07b, 10, 3ms
+    004-07b OOF, origin, stage rates:done, crit, t004x07b, 10, 3ms
     004-11a Fold check, anchors:t004x11a, 10, 2ms
-    004-08 Variants, bars, verdict:crit, t004x08, 13, 3ms
+    004-08 Variants, bars, verdict:active, crit, t004x08, 13, 3ms
     004-10 Latency, cost, drift:crit, t004x10, 16, 4ms
     004-11b Variants stop, JSON:crit, t004x11b, 20, 4ms
   section Stage 4 Runs
@@ -625,12 +625,12 @@ Legend: green fill — done · amber fill — in progress · white fill — not 
 
 Ready to start — every dependency done:
 
-- **004-07b** OOF, origin, stage rates — 3 h, critical path, in progress
+- **004-08** Variants, bars, verdict — 3 h, critical path, in progress
 - **004-06** Tag partition, pattern — 3 h, slack 6 h, in progress
 - **004-05** Export source f — 3 h, slack 10 h
 - **004-09** Timing script — 3 h, slack 14 h
 
-Critical path — 46 h by estimates, 3 of 14 tasks done, 36 h remaining: 004-01 → 004-02 → 004-07a → 004-07b → 004-08 → 004-10 → 004-11b → 004-12 → 004-13 → 004-14 → 004-15 → 004-16 → 004-17 → 004-18.
+Critical path — 46 h by estimates, 4 of 14 tasks done, 33 h remaining: 004-01 → 004-02 → 004-07a → 004-07b → 004-08 → 004-10 → 004-11b → 004-12 → 004-13 → 004-14 → 004-15 → 004-16 → 004-17 → 004-18.
 
 <!-- generated:plan-gantt-end -->
 

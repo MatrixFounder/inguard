@@ -127,14 +127,14 @@ The review runs each and records the ids of the failing tests:
 
 ## Acceptance Criteria
 
-- [ ] AC-1.7, AC-2.4: K1 and K2 rates on (a) + (b) are out-of-fold and pooled; (e) items use
+- [x] AC-1.7, AC-2.4: K1 and K2 rates on (a) + (b) are out-of-fold and pooled; (e) items use
   their origin's fold fit.
-- [ ] AC-3.2, AC-3.4, AC-4.2, AC-4.3: per-language rows, in-sample rows and stage shares exist
+- [x] AC-3.2, AC-3.4, AC-4.2, AC-4.3: per-language rows, in-sample rows and stage shares exist
   in the function results.
-- [ ] AC-5.6: the suffixed items and their baseline use the same answered pairs.
-- [ ] AC-2.7: T-4, T-6 and T-8 pass and fail under their mutants.
-- [ ] Each mutant fails at least one test; the review lists the test ids.
-- [ ] Full regression passes; both `.AGENTS.md` files describe the rates.
+- [x] AC-5.6: the suffixed items and their baseline use the same answered pairs.
+- [x] AC-2.7: T-4, T-6 and T-8 pass and fail under their mutants.
+- [x] Each mutant fails at least one test; the review lists the test ids.
+- [x] Full regression passes; both `.AGENTS.md` files describe the rates.
 
 ## Hand-back Evidence
 
