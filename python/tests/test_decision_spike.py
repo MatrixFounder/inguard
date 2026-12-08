@@ -4866,8 +4866,8 @@ def test_unit_04_timing_no_retry_of_a_failing_window(tm, spike, tmp_path, capfd)
 
 
 def test_timing_a_file_with_no_window_gets_an_empty_file(tm, spike, tmp_path, capfd):
-    """Reading (the task file is silent): an empty window file is a dataset with no row: an empty timing file,
-    `timed=0`; the warm-up takes the first window of the first file that has one."""
+    """Reading (the task file is silent): an empty window file is a dataset with no row: an empty
+    timing file, `timed=0`; the warm-up takes the first window of the first file that has one."""
     work = tmp_path / "work"
     _write_windows(spike, work, "a", "wi18-a-en", [])
     _write_windows(spike, work, "a", "wi18-a-ru", [("a-ru-0-w0", "r0")])
@@ -4882,8 +4882,8 @@ def test_timing_a_file_with_no_window_gets_an_empty_file(tm, spike, tmp_path, ca
 
 
 def test_timing_no_window_at_all_calls_nothing_and_writes_nothing(tm, spike, tmp_path, capfd):
-    """Reading (the task file is silent): files with no window anywhere have nothing to time: no warm-up call,
-    no `timing/` directory, `files=<n>`, `windows=0`, exit 1."""
+    """Reading (the task file is silent): files with no window anywhere have nothing to time: no
+    warm-up call, no `timing/` directory, `files=<n>`, `windows=0`, exit 1."""
     work = tmp_path / "work"
     _write_windows(spike, work, "a", "wi18-a-en", [])
     with _serve(_timing_handler(spike.HORIZON_MODEL_SHA256)) as fake:
@@ -4936,8 +4936,6 @@ def test_unit_02_timing_sidecar_url_is_loopback_only(tm, spike, tmp_path, net_gu
 # --- Task 004-09, review round 1 ----------------------------------------------------------------------
 
 
-@pytest.mark.xfail(strict=True, raises=AssertionError,
-                   reason="EXPECTED_FAIL_REASON: windows glob of review round 1 MINOR-1")
 def test_r1_minor1_timing_reads_only_wi18_source_files(tm, spike, tmp_path, capfd):
     work = tmp_path / "work"
     _write_windows(spike, work, "a", "aaa-notes", [("a-aaa-0-w0", "NOTES")])

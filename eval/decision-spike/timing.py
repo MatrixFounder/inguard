@@ -1,7 +1,8 @@
 """Latency timing of the Horizon sidecar (Task 004-09, AD-18 rule 8).
 
-Reads `windows/<source>/*.jsonl` (`id`, `text`) in file name order. One warm-up call (the first
-window of the first file that has one) writes no row. Then one window per call in sequence, no retry.
+Reads `windows/<source>/wi18-<source>-*.jsonl` (`id`, `text`) in file name order. One warm-up call
+(the first window of the first file that has one) writes no row. Then one window per call in
+sequence, no retry.
 Writes `timing/horizon-<dataset>.jsonl`: rows `{id, ms}` in window order; `ms` is the client round
 trip of a call that returned a score with no error, else null. The sidecar URL is a loopback http
 URL, checked before `inguard` is imported; the sources are `a` and `b`. Prints go through `DPrint`.
@@ -32,7 +33,10 @@ def _parser() -> argparse.ArgumentParser:
 
 
 async def _measure(url: str, datasets: list[list[tuple[str, str]]]):
-    """Warm up, then time every window. Returns (warm-up error codes, per dataset (rows, error codes))."""
+    """Warm up, then time every window.
+
+    Returns (warm-up error codes, per dataset (rows, error codes)).
+    """
     from inguard.detectors import HttpDetector, Window
 
     detector = HttpDetector(url, MODEL, timeout_ms=120000, expected_model_sha256=_spike.HORIZON_MODEL_SHA256)
@@ -67,7 +71,7 @@ def main(argv: list[str] | None = None) -> int:
     lay = _spike.layout(args.work_dir)
     printer = _spike.DPrint()
     src = lay["windows"] / args.source
-    files = sorted(f for f in src.iterdir() if f.suffix == ".jsonl" and f.is_file()) if src.is_dir() else []
+    files = sorted(f for f in src.glob(f"wi18-{args.source}-*.jsonl") if f.is_file()) if src.is_dir() else []
     if not files:
         printer.count("files", 0)
         return 1
