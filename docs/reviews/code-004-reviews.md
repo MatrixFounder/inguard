@@ -1164,8 +1164,9 @@ goes through the spike-port lock of PLAN rule 4.
     `plan-004-review.md`, `task-004-review.md` and this file (004-03 section); pin them
     `@17b14ca`.
   - MINOR-6: the `Item` docstring ("for (e), its origin"); `eval/.AGENTS.md` (the `f` stub
-    note; `e1b`/`e2b` missing in the `run.py` candidate list); `python/tests/.AGENTS.md:75`
-    (wording "both data roots equal"; the entry sits under the parity heading).
+    note; `e1b`/`e2b` missing in the `run.py` candidate list);
+    `python/tests/.AGENTS.md:75@f0da848` (wording "both data roots equal"; the entry sits under
+    the parity heading).
   - Mutants (failing test ids; whole spike file, one lock call each):
 
 | Mutant | Failing tests |
