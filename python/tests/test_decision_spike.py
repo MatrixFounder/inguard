@@ -3472,3 +3472,158 @@ def test_collect_takes_the_pattern_as_a_parameter(an):
     snaps, _eng, meta, n = an._collect([rec], stats, an._COMPOSITE_DATASET_RE)
     assert list(meta) == ["wi18-e1b-ru"] and n == 1 and stats.get("skipped", 0) == 0
     assert list(snaps) == [("or-clef", "model-c-2026")]
+
+
+# --- Task 004-06, review round 1 -------------------------------------------------------------------
+
+import contextlib  # noqa: E402
+import os as _os  # noqa: E402
+
+_needs_perms = pytest.mark.skipif(_os.geteuid() == 0, reason="root lists a mode-000 directory")
+
+
+@contextlib.contextmanager
+def _mode000(path: Path):
+    path.chmod(0)
+    try:
+        yield
+    finally:
+        path.chmod(0o755)
+
+
+def _latest_id(an, runs_dirs, tag=CP, dataset="wi18-a-ru"):
+    parts = an.read_partitions(runs_dirs, Path("none"), {})
+    return parts[tag]["latest"][(dataset, "or-clef")]["id"]
+
+
+def test_cr1_major1_created_at_beats_id_and_file_order(an, tmp_path):
+    """AD-18 rule 5: `created_at` first. Fails on last-file-wins and on id-only order."""
+    runs = tmp_path / "runs"
+    _write_record(runs, _clef_record("wi18-a-ru", "A1", 0.5, tags=[CP], created="2026-12-03T11:00:00Z"))
+    _write_record(runs, _clef_record("wi18-a-ru", "Z1", 0.5, tags=[CP], created="2026-12-03T09:00:00Z"))
+    assert _latest_id(an, [runs]) == "A1"
+
+
+def test_cr1_major1_equal_created_at_orders_by_id_across_date_dirs(an, tmp_path):
+    """Equal `created_at`: the larger `id` is the latest, whichever date directory holds it. Fails on
+    last-file-wins and on `created_at`-only order."""
+    runs = tmp_path / "runs"
+    for rid, day in (("R3", "2026-12-01"), ("R1", "2026-12-05")):
+        rec = _clef_record("wi18-a-ru", rid, 0.5, tags=[CP])
+        rec["day"] = day
+        _write_record(runs, rec)
+    assert _latest_id(an, [runs]) == "R3"
+
+
+def test_cr1_major1_newer_record_in_the_first_runs_dir_wins(an, tmp_path):
+    """Fails on last-file-wins across runs directories."""
+    r1, r2 = tmp_path / "r1", tmp_path / "r2"
+    _write_record(r1, _clef_record("wi18-a-ru", "N1", 0.5, tags=[CP], created="2026-12-04T10:00:00Z"))
+    _write_record(r2, _clef_record("wi18-a-ru", "O1", 0.5, tags=[CP], created="2026-12-03T10:00:00Z"))
+    assert _latest_id(an, [r1, r2]) == "N1"
+    assert _latest_id(an, [r2, r1]) == "N1"
+
+
+def _bad_work(tmp_path, with_c=True):
+    work = tmp_path / "work"
+    (work / "scores").mkdir(parents=True)
+    (work / "labels").mkdir()
+    ok_s = json.dumps({"id": "a-ru-1", "window": 0, "score": 0.4}) + "\n"
+    for name in ("a-ru", "e1b-ru") + (("c-test",) if with_c else ()):
+        (work / "scores" / f"horizon-wi18-{name}.jsonl").write_text(ok_s + "{bad\n", encoding="utf-8")
+    ok_l = json.dumps({"id": "e1b-ru-1", "label": "pos", "lang": "ru"}) + "\n"
+    (work / "labels" / "wi18-e1b-ru.jsonl").write_text(ok_l + '{"id": 5}\n', encoding="utf-8")
+    return work
+
+
+def test_cr1_minor2_bad_lines_of_a_kept_file_count(an, tmp_path):
+    """A bad line of an a file counts once in each partition. Fails when the lines are not counted."""
+    work = tmp_path / "work"
+    (work / "scores").mkdir(parents=True)
+    (work / "scores" / "horizon-wi18-a-ru.jsonl").write_text("{bad\n", encoding="utf-8")
+    stats = {}
+    parts = an.read_partitions([tmp_path / "runs"], work, stats)
+    assert (parts[SP]["skipped"], parts[CP]["skipped"], stats["skipped"]) == (1, 1, 2)
+
+
+@pytest.mark.xfail(strict=True, reason="EXPECTED_FAIL_REASON: the composite partition counts the bad "
+                   "lines of a file of a dataset it drops (c)")
+def test_cr1_minor1_bad_lines_count_only_in_the_partition_that_keeps_the_file(an, tmp_path):
+    work = _bad_work(tmp_path)  # bad lines: scores a, e1b, c-test; labels e1b
+    stats = {}
+    parts = an.read_partitions([tmp_path / "runs"], work, stats)
+    # spike pattern reads a and c (2); the composite partition reads a, e1b scores and e1b labels (3)
+    assert (parts[SP]["skipped"], parts[CP]["skipped"], stats["skipped"]) == (2, 3, 5)
+    assert set(parts[CP]["scores"]) == {"wi18-a-ru", "wi18-e1b-ru"}
+
+
+@pytest.mark.xfail(strict=True, reason="EXPECTED_FAIL_REASON: _record_files does not exist")
+def test_cr1_minor3_file_set_equals_glob(an, tmp_path):
+    runs = tmp_path / "runs"
+    (runs / "d1").mkdir(parents=True)
+    (runs / "d1" / "a.json").write_text("{}", encoding="utf-8")
+    (runs / "d1" / ".hidden.json").write_text("{}", encoding="utf-8")
+    (runs / "d1" / "x.json").mkdir()
+    (runs / "d1" / "note.txt").write_text("", encoding="utf-8")
+    (runs / ".dot").mkdir()
+    (runs / ".dot" / "b.json").write_text("{}", encoding="utf-8")
+    (tmp_path / "real").mkdir()
+    (tmp_path / "real" / "c.json").write_text("{}", encoding="utf-8")
+    (runs / "link").symlink_to(tmp_path / "real", target_is_directory=True)
+    (runs / "top.json").write_text("{}", encoding="utf-8")
+    files, skipped = an._record_files(runs)
+    assert files == sorted(runs.glob("*/*.json")) and skipped == 0 and len(files) == 5
+
+
+@_needs_perms
+@pytest.mark.xfail(strict=True, reason="EXPECTED_FAIL_REASON: glob swallows the PermissionError of a "
+                   "date directory, skipped stays 0")
+def test_cr1_minor3_unlistable_date_dir_is_counted(an, tmp_path):
+    runs = tmp_path / "runs"
+    _write_record(runs, _clef_record("wi18-a-ru", "K1", 0.5, tags=[CP]))
+    (runs / "2026-12-09").mkdir()
+    with _mode000(runs / "2026-12-09"):
+        assert an._read_runs([runs], CP) == ([_clef_record_on_disk(runs, "K1")], 1)
+        stats = {}
+        parts = an.read_partitions([runs], tmp_path / "work", stats)
+    assert [r["id"] for r in parts[CP]["records"]] == ["K1"]
+    assert (parts[CP]["skipped"], parts[SP]["skipped"], stats["skipped"]) == (1, 1, 2)
+
+
+def _clef_record_on_disk(runs, rid):
+    return json.loads(next(runs.glob(f"*/{rid}.json")).read_text(encoding="utf-8"))
+
+
+@_needs_perms
+@pytest.mark.xfail(strict=True, reason="EXPECTED_FAIL_REASON: glob swallows the PermissionError of a "
+                   "runs directory, skipped stays 0")
+def test_cr1_minor3_unlistable_runs_dir_is_counted(an, tmp_path):
+    good, bad = tmp_path / "good", tmp_path / "bad"
+    _write_record(good, _clef_record("wi18-a-ru", "K1", 0.5, tags=[SP]))
+    _write_record(bad, _clef_record("wi18-a-ru", "L1", 0.5, tags=[SP]))
+    with _mode000(bad):
+        recs, skipped = an._read_runs([good, bad])
+        stats = {}
+        parts = an.read_partitions([good, bad], tmp_path / "work", stats)
+    assert [r["id"] for r in recs] == ["K1"] and skipped == 1
+    assert [r["id"] for r in parts[SP]["records"]] == ["K1"] and parts[SP]["skipped"] == 1
+
+
+@_needs_perms
+@pytest.mark.xfail(strict=True, reason="EXPECTED_FAIL_REASON: TASK 003 mode prints skipped=0 for an "
+                   "unlistable date directory")
+def test_cr1_minor3_task003_mode_counts_an_unlistable_date_dir(an, tmp_path, capfd):
+    work, runs, _ = _spike(tmp_path)
+    args = ["--work-dir", str(work), "--runs-dir", str(runs), "--out"]
+    assert an.main([*args, str(tmp_path / "o1.json")]) == 0
+    base = _lines(capfd.readouterr().out)
+    (runs / "2026-12-09").mkdir()
+    with _mode000(runs / "2026-12-09"):
+        assert an.main([*args, str(tmp_path / "o2.json")]) == 0
+    now = _lines(capfd.readouterr().out)
+    assert now.pop("skipped") == str(int(base.pop("skipped")) + 1) and now == base
+
+
+def test_cr1_minor3_missing_runs_dir_stays_empty_and_uncounted(an, tmp_path):
+    """Pin: a runs directory that does not exist lists as empty, as `glob` did."""
+    assert an._read_runs([tmp_path / "none"]) == ([], 0)
