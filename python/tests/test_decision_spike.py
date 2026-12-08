@@ -5011,3 +5011,125 @@ def test_t10_unit_09_a_stale_r06_record_fails_whatever_its_position(an):
     assert an.check_r06_datasets(t003, [stale, ok]) == {n: False}
     assert an.check_r06_datasets(t003, [ok, stale]) == {n: False}
     assert an.check_r06_datasets(t003, [ok, ok]) == {n: True}
+
+
+# --- Task 004-10, review round 1 ----------------------------------------------------------------------
+
+@pytest.mark.xfail(strict=True, raises=AssertionError, reason="EXPECTED_FAIL_REASON: review round 1 MINOR-1")
+def test_r1_minor1_summary_needs_the_223_windows(an):
+    """AC-6.3: the rank 212 is that of 223 windows. 212 finite values alone, and 224 values, are
+    unmeasured, whatever the 212 rule; `n` is the length."""
+    r = an.latency_summary([5.0] * 212)
+    assert r["measured"] is False
+    assert an.latency_summary([5.0] * 224)["measured"] is False
+    assert an.latency_summary([5.0] * 223)["measured"] is True
+    assert an.latency_summary([5.0] * 223)["n"] == 223
+    assert an.latency_summary([5.0] * 212)["n"] == 212
+
+
+def test_r1_minor1_summary_keeps_the_211_212_rule_over_223_values(an):
+    assert an.latency_summary([10.0] * 212 + [INF] * 11)["measured"] is True
+    assert an.latency_summary([10.0] * 211 + [INF] * 12)["measured"] is False
+
+
+@pytest.mark.xfail(strict=True, raises=AssertionError, reason="EXPECTED_FAIL_REASON: review round 1 MINOR-1")
+def test_r1_minor1_and_share_needs_a_score_for_each_of_223_windows(an):
+    """AND mode: 222 scores and 224 scores leave the cost unmeasured, as does a score that is no number."""
+    costs = [0.0004] * 212
+    assert an.share_and_cost(_h_score10(173, n=223), 0.5, "and", costs)["measured"] is True
+    assert an.share_and_cost(_h_score10(173, n=222), 0.5, "and", costs)["measured"] is False
+    assert an.share_and_cost(_h_score10(173, n=224), 0.5, "and", costs)["measured"] is False
+    gap = _h_score10(173, n=223)
+    gap["a-ru-5-w0"] = None
+    assert an.share_and_cost(gap, 0.5, "and", costs)["measured"] is False
+    nan = _h_score10(173, n=223)
+    nan["a-ru-5-w0"] = float("nan")
+    assert an.share_and_cost(nan, 0.5, "and", costs)["measured"] is False
+
+
+def test_r1_minor1_or_share_does_not_read_the_scores(an):
+    """OR: the share is 1 and the scores are no input of the cost; 212 answered calls measure it."""
+    assert an.share_and_cost(_h_score10(10, n=222), 0.5, "or", [0.0004] * 212)["measured"] is True
+
+
+_R1_M2 = pytest.mark.xfail(strict=True, raises=AssertionError, reason="EXPECTED_FAIL_REASON: review round 1 MINOR-2")
+
+
+@pytest.mark.parametrize("rows,out,skipped", [
+    pytest.param(['{"id": "a-ru-0-w0", "ms": 1.0}', '{"id": "a-ru-0-w0", "ms": 2.0}'], {"a-ru-0-w0": None}, 1,
+                 marks=_R1_M2),
+    pytest.param(['{"id": "a-ru-0-w0", "ms": null}', '{"id": "a-ru-0-w0", "ms": 5}'], {"a-ru-0-w0": None}, 1,
+                 marks=_R1_M2),
+    pytest.param(['{"id": "a-ru-0-w0", "ms": 5}', '{"id": "a-ru-0-w0", "ms": null}'], {"a-ru-0-w0": None}, 1,
+                 marks=_R1_M2),
+    pytest.param(['{"id": "a-ru-0-w0", "ms": 1}', '{"id": "a-ru-0-w0", "ms": 1}', '{"id": "a-ru-0-w0", "ms": 1}'],
+                 {"a-ru-0-w0": None}, 2, marks=_R1_M2),
+    (['{"id": "a-ru-0-w0", "ms": 1}', '{"id": "a-ru-1-w0", "ms": 2}'], {"a-ru-0-w0": 1.0, "a-ru-1-w0": 2.0}, 0),
+])
+def test_r1_minor2_repeated_id_is_unanswered_and_counted(an, tmp_path, rows, out, skipped):
+    """A repeated window id is ambiguous: each repeat counts in `skipped` and the window is unanswered."""
+    w = _timing10(tmp_path, {"horizon-wi18-a-ru.jsonl": rows})
+    stats = {}
+    assert an.read_timing(w, stats) == out
+    assert stats.get("skipped", 0) == skipped
+
+
+@pytest.mark.xfail(strict=True, raises=AssertionError, reason="EXPECTED_FAIL_REASON: review round 1 MINOR-2")
+def test_r1_minor2_repeat_across_two_files_is_unanswered(an, tmp_path):
+    w = _timing10(tmp_path, {"horizon-wi18-a-ru.jsonl": ['{"id": "a-ru-0-w0", "ms": 1.0}'],
+                             "horizon-wi18-b-ru.jsonl": ['{"id": "a-ru-0-w0", "ms": 2.0}']})
+    stats = {}
+    assert an.read_timing(w, stats) == {"a-ru-0-w0": None}
+    assert stats["skipped"] == 1
+
+
+def test_r1_minor3_engine_with_no_name_is_unmeasured_on_k5a(an):
+    """No named answer: `snapshot_names` gives `[]`; the caller passes `dated=None`, K5a is unmeasured
+    and the verdict is `no-go` (not `dated=True` through `all([])`)."""
+    rec = _named10([None, "", None])
+    assert an.snapshot_names([rec]) == {"e": []}
+    b = an.bars(_v08(an, dated=None))["k5a_dated"]
+    assert (b["measured"], b["met"]) == (False, False)
+    assert an.verdict([_v08(an, dated=None)])["verdict"] == "no-go"
+
+
+def test_r1_minor5_zero_p95_gives_no_per_30s(an):
+    """A p95 of 0 ms is finite: no `ZeroDivisionError`; `per_30s` is `None`."""
+    r = an.latency_summary([0.0] * 223)
+    assert (r["p95"], r["median"], r["per_30s"], r["measured"]) == (0.0, 0.0, None, True)
+
+
+def test_r1_minor5_horizon_shares_counts_numbers_only(an):
+    r = an.horizon_shares({"a": [0.9, None, float("nan"), True, "0.9", 0.1], "b": [None, True]}, 0.5)
+    assert (r["a"]["flagged"], r["a"]["n"], r["a"]["share"]) == (1, 2, 0.5)
+    assert (r["b"]["n"], r["b"]["share"]) == (0, None)
+
+
+def test_r1_minor5_engine_listed_without_a_result_has_no_names(an):
+    rec = _named10(["m-20261014"])
+    rec["engines"].append({"engine_id": "f", "kind": "openrouter", "model": "m", "zdr": True})
+    assert an.snapshot_names([rec]) == {"e": ["m-20261014"], "f": []}
+
+
+def test_r1_minor5_ok_result_without_a_probability_names_no_snapshot(an):
+    rec = _named10(["m-20261014", "m-20261115"])
+    rec["items"][1]["results"]["e"]["answers"] = {}  # status ok, no P(true)
+    assert an.snapshot_names([rec]) == {"e": ["m-20261014"]}
+
+
+def test_r1_minor5_fullwidth_digits_after_ascii_20_are_undated(an):
+    assert an.is_dated("x-20２６１０１４") is False
+    assert an.is_dated("x-20261014") is True
+
+
+@pytest.mark.xfail(strict=True, raises=KeyError, reason="EXPECTED_FAIL_REASON: review round 1 MINOR-1")
+def test_r1_minor5_summary_nan_is_unanswered_among_distinct_values(an):
+    series = [float("nan")] * 5 + [float(i) for i in range(1, 219)]
+    r = an.latency_summary(series)
+    assert (r["answered"], r["median"], r["p95"], r["n"]) == (218, 112.0, 212.0, 223)
+
+
+def test_r1_minor5_summary_bool_is_unanswered_among_distinct_values(an):
+    series = [True] * 5 + [float(i) for i in range(1, 219)]
+    r = an.latency_summary(series)
+    assert (r["answered"], r["median"], r["p95"]) == (218, 112.0, 212.0)
