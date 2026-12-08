@@ -82,7 +82,10 @@
   - the composite computation reads the (d) run records of `mlx-d1-2b` and the (d) Horizon scores
     inside `analyze.py` under the print rule. Its JSON holds counts, rates and thresholds of (d)
     and no id;
-  - `run.py` sums `cost_usd` over `local-data/runs/` and prints the sum only;
+  - `run.py` sums `cost_usd` of the `wi18-composite` records over every `--runs-dir` given (the
+    three runs directories of AD-18, rule 11, `local-data/runs/` among them). It reads the fields
+    `tags` and `cost_usd` only, and prints only numbers derived from the sum: the `--print-budget`
+    value or a `stop:` line;
   - `timing.py` and `run.py` accept loopback URLs only, and `timing.py` accepts no source but
     (a) and (b).
 - **Decision-model prefilter (conditional on the follow-up task of TASK 003 D-18, AD-16):** the model reads the

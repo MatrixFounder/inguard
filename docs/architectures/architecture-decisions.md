@@ -863,7 +863,8 @@ Open-question ids below carry the prefix `T2-` to separate them from TASK 001 OQ
     - Beside `--folds-out`, any of `--runs-dir`, `--out` and `--folds` exits 2.
     - `--folds` without `--composite` exits 2. `--folds-out` and `--composite` exclude each
       other (exit 2).
-    - The parser change lands with `--folds-out` in the AC-1.1 commit.
+    - The AC-1.1 commit adds `--folds-out` and its parser rules. `--folds` and `--composite` land
+      with the composite stub of Task 004-02, after that commit.
   - `_DATASET_RE` is scoped by mode. The TASK 003 mode keeps `(a|b|c|d|e1|e2)`. Only the
     composite mode accepts `e1b` and `e2b`. **Why.** Score and label files carry no tag, so the
     extended pattern would add four Horizon groups to the TASK 003 JSON after `horizon.py
@@ -1025,6 +1026,10 @@ Open-question ids below carry the prefix `T2-` to separate them from TASK 001 OQ
    - Inside a partition the latest record per (dataset, engine) counts, ordered by `created_at`
      and `id`, as `_collect` does. A repeat run (TASK UC-3 A5) therefore supersedes the first, even
      when it is worse. A repeat reruns the four datasets of the engine, so one load state holds.
+   - The composite JSON field `composite_records` (`first_record_epoch`, `last_record_epoch`,
+     `spend_usd`, `spend_skipped`) is outside this partition rule. It reads every record whose
+     `tags` hold `wi18-composite`, the set that `run.py` sums. Superseded records and records with
+     both tags count. The AC-1.1 time check and the spend of the report read these fields.
    - `run.py` sends the tag as a module constant. No `--tag` flag exists.
 
    Trace:
@@ -1156,8 +1161,11 @@ Open-question ids below carry the prefix `T2-` to separate them from TASK 001 OQ
      latest R-06 record by window id. It counts windows whose side of the final `t_D` of the
      variant differs, over windows answered in both. It also reports the largest absolute score
      difference.
-   - The weights digest of `mlx-d1-2b` (AC-7.4) is a plan step: `shasum -a 256` of the weight
-     files in the Hugging Face cache, listed by relative name. The harness has no code for it.
+   - Answers of one engine that name two snapshots leave K5 of its variants unmet. The JSON lists
+     both names (`k5.names`), and the report raises them to the operator.
+   - The weights digest of `mlx-d1-2b` (AC-7.4) is a plan step: `shasum -a 256` of every file of
+     the snapshot directory in the Hugging Face cache, listed by relative name. The report marks
+     the `*.safetensors` row as the weight file. The harness has no code for it.
 
    Trace:
    - Input owner: the provider names its snapshot. A date in the name labels a version and does
