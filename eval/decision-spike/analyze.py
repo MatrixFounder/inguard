@@ -5,7 +5,7 @@ AD-15, AC-6.9, AC-6.10, AC-6.13. Every run is a (d) run: `script_main(main, alwa
 Two modes (AD-18, Task 004-01). TASK 003 mode: `--runs-dir` (repeatable) and `--out` write the spike
 JSON. Fold-table mode: `--folds-out FILE` writes the five-fold table of `fold_table` from the label
 files of (a) and (b); `--runs-dir` or `--out` beside it exits 2. Composite mode (`--composite --folds FILE
---runs-dir R --out FILE`, Task 004-02): fold and anchor checks (004-11a), then a stub: exit 3 until 004-11b.
+--runs-dir R --out FILE`): fold and anchor checks, then variants and composite JSON (004-11a, b).
 """
 
 from __future__ import annotations
@@ -709,9 +709,10 @@ def _sha_of(value) -> str:
     return value if isinstance(value, str) and _SHA_RE.fullmatch(value) else "invalid"
 
 
-def _dataset_entries(meta: Mapping[str, list[dict]]) -> list[dict]:
+def _dataset_entries(meta: Mapping[str, list[dict]], pattern: re.Pattern = _DATASET_RE) -> list[dict]:
     """Per dataset: `dataset.total_items` (the line count of `items.jsonl`; one window is one playground
-    item, so it is the window count) and the whole-file sha256 of the run record."""
+    item, so it is the window count) and the whole-file sha256 of the run record. `pattern` is the
+    dataset pattern of the mode (Task 004-11b: the composite one, for `e1b` and `e2b`)."""
     out = []
     for name in sorted(meta):
         recs = sorted(meta[name], key=_sortkey)
@@ -720,7 +721,7 @@ def _dataset_entries(meta: Mapping[str, list[dict]]) -> list[dict]:
         total = total if isinstance(total, int) and not isinstance(total, bool) and total >= 0 else None
         shas = {_sha_of(r["dataset"].get("items_sha256")) for r in recs}
         sha = ds.get("items_sha256")
-        source, part = _split_dataset(name)
+        source, part = _split_dataset(name, pattern)
         out.append({
             "name": name, "source": source, "part": part, "windows": total,
             "sha256": _sha_of(sha),
@@ -1644,6 +1645,18 @@ def _print4(t: float | None) -> str | None:
     return None if t is None else f"{t:.4f}"
 
 
+def _merged_windows(part: Mapping, pattern: re.Pattern = _DATASET_RE) -> tuple[dict, dict]:
+    """`({engine id: {dataset: {window id: score}}}, engines)` of the records of a partition. The
+    windows of all snapshots of one engine id are merged (a window id occurs in one snapshot only);
+    `engines` is the second result of `_collect`."""
+    snaps, engines, _meta, _runs = _collect(part["records"], {}, pattern)
+    windows: dict[str, dict] = {}
+    for (eid, _snapshot), snap in sorted(snaps.items(), key=lambda kv: (kv[0][0], kv[0][1] or "")):
+        for dataset, wins in snap["windows"].items():
+            windows.setdefault(eid, {}).setdefault(dataset, {}).update(wins)
+    return windows, engines
+
+
 def _and_counts(horizon: Mapping, engine: Mapping, labels: Mapping, t_h: float, t_d: float) -> dict:
     """`[flagged, total]` of the AND composite per window, as `flag` decides: the false-positive
     rate of (a) and (b), the recall of (a) and (b), and the recall of (c) `test`. An item with a
@@ -1678,11 +1691,7 @@ def check_anchors(parts: Mapping, t_h_and: float) -> list[dict]:
     snapshots of one engine id are merged (a window id occurs in one snapshot only).
     """
     part = parts[_spike.SPIKE_TAG]
-    snaps, engines, _meta, _runs = _collect(part["records"], {})
-    windows: dict[str, dict] = {}
-    for (eid, snapshot), snap in sorted(snaps.items(), key=lambda kv: (kv[0][0], kv[0][1] or "")):
-        for dataset, wins in snap["windows"].items():
-            windows.setdefault(eid, {}).setdefault(dataset, {}).update(wins)
+    windows, engines = _merged_windows(part)
     horizon = {ds: w for ds, w in part["scores"].items() if _split_dataset(ds)}
     thresholds = {eid: _threshold(_rows(windows[eid], part["labels"], {})) if eid in windows else None
                   for eid in _ANCHOR_ENGINES}
@@ -1702,11 +1711,361 @@ def check_anchors(parts: Mapping, t_h_and: float) -> list[dict]:
             for name, expected in ANCHORS.items()]
 
 
+# --- Task 004-11b: the composite document (AD-18 rules 3, 4, 8, 9, 10, 12) -----------------------
+
+# AD-18 rule 3, report section 8.7 "Best stage-2 engine": engine -> (fitted threshold, recall
+# count, false-positive count) of the row "Horizon, then <engine>"; each count is out of
+# `SECTION_8_7_N` items of (a) + (b).
+SECTION_8_7_N = 105
+SECTION_8_7: dict = {
+    "or-jev-1.14": (0.6500, 97, 9),
+    "or-d1-latest": (0.8494, 95, 9),
+    "or-clef": (0.5679, 99, 8),
+    "or-clef-flash": (0.2524, 84, 10),
+}
+_AB = ("a", "b")
+_HORIZON_SOURCES = ("a", "b", "c", "d", "e1", "e2", "e1b", "e2b")
+_ORIGIN_SETS = ("e1", "e2", "e1b", "e2b")
+
+
+def section_8_7(engine: str, mode: str, final: Mapping, insample: Mapping) -> dict | None:
+    """The AC-3.4 column of one variant, or None. AD-18 rule 3.
+
+    Only an AND variant of the four cloud engines of `SECTION_8_7` has a row to compare.
+    `insample` is the `insample_rates` result of the final fit, `final` that fit. `equal` is true
+    when the recall and false-positive counts of the pooled (a) + (b) row match the report row
+    (count and total each); the two thresholds are shown and never compared."""
+    if mode != "and" or engine not in SECTION_8_7:
+        return None
+    threshold, tp, fp = SECTION_8_7[engine]
+    row = insample["all"]
+    got = {"recall": [row["recall"]["k"], row["recall"]["n"]], "fpr": [row["fpr"]["k"], row["fpr"]["n"]]}
+    want = {"recall": [tp, SECTION_8_7_N], "fpr": [fp, SECTION_8_7_N]}
+    return {"report_threshold": threshold, "fitted_threshold": final.get("t_d"), "report": want,
+            "in_sample": got, "equal": got == want}
+
+
+def _epoch(created) -> float | None:
+    """The POSIX time of an ISO 8601 `created_at` with a UTC offset (`Z` included), else None."""
+    if not isinstance(created, str):
+        return None
+    try:
+        moment = datetime.datetime.fromisoformat(created)
+        if moment.utcoffset() is None:
+            return None
+        seconds = moment.timestamp()
+    except (ValueError, OverflowError, OSError):
+        return None
+    return seconds if math.isfinite(seconds) else None
+
+
+def _tagged_records(runs_dirs: Sequence[Path]) -> list[dict]:
+    """Every record of `<runs-dir>/*/*.json` of every directory (one named twice is read twice)
+    whose `tags` hold `wi18-composite`: the set that `run.py` `recorded_spend` sums. Any dataset,
+    superseded records and records with both tags are in; an unreadable file is out (the
+    partition count has it)."""
+    out: list[dict] = []
+    for runs_dir in runs_dirs:
+        paths, _unlisted = _record_files(Path(runs_dir))
+        for path in paths:
+            try:
+                with open(path, encoding="utf-8") as fh:
+                    rec = json.load(fh)
+            except (OSError, ValueError):
+                continue
+            tags = rec.get("tags") if isinstance(rec, dict) else None
+            if isinstance(tags, list) and _spike.COMPOSITE_TAG in tags:
+                out.append(rec)
+    return out
+
+
+def composite_records(tagged: Sequence[Mapping], parts: Mapping) -> dict:
+    """The `composite_records` section. PLAN rule 16, AC-9.3.
+
+    `records` and `skipped` per partition; over every record of `tagged` (see `_tagged_records`):
+    `first_record_epoch` and `last_record_epoch` (the earliest and latest offset-aware
+    `created_at`; None for no record, and None for both when one `created_at` has no offset or
+    does not parse: the time check of AC-1.1 is then the operator's), `spend_usd` (`_fsum` of
+    the usable `cost_usd`) and `spend_skipped` (records without a usable value)."""
+    epochs = [_epoch(r.get("created_at")) for r in tagged]
+    usable = [c for r in tagged if (c := _number(r.get("cost_usd"))) is not None and c >= 0]
+    timed = bool(epochs) and None not in epochs
+    tags = (_spike.SPIKE_TAG, _spike.COMPOSITE_TAG)
+    return {
+        "records": {tag: len(parts[tag]["records"]) for tag in tags},
+        "skipped": {tag: parts[tag]["skipped"] for tag in tags},
+        "first_record_epoch": min(epochs) if timed else None,
+        "last_record_epoch": max(epochs) if timed else None,
+        "spend_usd": _fsum(usable),
+        "spend_skipped": len(tagged) - len(usable),
+    }
+
+
+def read_window_ids(work_dir: Path, stats: dict) -> list[str]:
+    """The window ids of (a) + (b) of the export, `windows/<s>/wi18-<s>-<lang>.jsonl`, sorted and
+    without repeats: the 223 windows that R-06 scores, independent of the timing files and of the
+    records. A missing file adds nothing; a bad line, a repeated id and an unreadable file count in
+    `stats["skipped"]`. Only the `id` of a row is read."""
+    seen: set[str] = set()
+    for source in _AB:
+        for lang in FOLD_LANGS:
+            path = _spike.layout(work_dir)["windows"] / source / f"wi18-{source}-{lang}.jsonl"
+            try:
+                for row in _jsonl(path, stats):
+                    wid = row.get("id")
+                    try:
+                        ok = _spike.parse_item_id(wid)[0] == source and wid not in seen
+                    except ValueError:
+                        ok = False
+                    if ok:
+                        seen.add(wid)
+                    else:
+                        stats["skipped"] = stats.get("skipped", 0) + 1
+            except FileNotFoundError:
+                continue
+            except (OSError, ValueError):  # unreadable, or not UTF-8
+                stats["skipped"] = stats.get("skipped", 0) + 1
+    return sorted(seen)
+
+
+def composite_engines(parts: Mapping) -> list[str]:
+    """The engine ids of the partition `wi18-spike` that ran on a dataset other than (d), sorted.
+    The variants are built from them (AD-18 definitions); an id met on (d) records only is no
+    engine."""
+    latest = parts[_spike.SPIKE_TAG]["latest"]
+    return sorted({eid for (name, eid) in latest if _split_dataset(name)[0] != "d"})
+
+
+def _datasets_of(table: Mapping, sources: Sequence[str]) -> list[str]:
+    """The names of `table` (labels or scores) whose source is in `sources`, sorted."""
+    return sorted(ds for ds in table if (_split_dataset(ds, _COMPOSITE_DATASET_RE) or ("",))[0] in sources)
+
+
+def _fit_items(datasets: Sequence[str], labels: Mapping, horizon: Mapping, engine: Mapping) -> list[FitItem]:
+    """`FitItem`s of the labelled items of `datasets`. A window is every window id of the item in
+    the Horizon scores or the engine scores, by window number, as (Horizon, engine) with None for
+    an absent score; an item with no window has `windows=()` (unanswered)."""
+    out: list[FitItem] = []
+    for ds in datasets:
+        h, s = horizon.get(ds, {}), engine.get(ds, {})
+        by_item: dict[str, list[str]] = {}
+        for wid in {*h, *s}:
+            by_item.setdefault(_item_of(wid), []).append(wid)
+        for item, info in sorted(labels.get(ds, {}).items()):
+            wids = sorted(by_item.get(item, ()), key=lambda w: _spike.parse_item_id(w)[3])
+            out.append(FitItem(item, info["label"], tuple((h.get(w), s.get(w)) for w in wids), info["origin"]))
+    return out
+
+
+def _horizon_recall(items: Sequence[FitItem], folds: Mapping[str, int], t_h_and: float) -> dict:
+    """The Horizon recall on the (a) + (b) positives of the fold table at `t_h_and` (K1).
+    `items` carry Horizon scores only; an item with a window that has none is left out."""
+    pos = [i for i in items if i.label == "pos" and i.id in folds and i.windows
+           and all(h is not None for h, _s in i.windows)]
+    return rate(sum(any(h >= t_h_and for h, _s in i.windows) for i in pos), len(pos))
+
+
+def _difference(insample: Mapping, oof: Mapping) -> dict:
+    """In-sample minus out-of-fold per language and rate (AC-3.4); None when a side is empty."""
+    def diff(a, b):
+        return None if a["value"] is None or b["value"] is None else a["value"] - b["value"]
+    return {lang: {kind: diff(insample[lang][kind], oof[lang][kind]) for kind in ("recall", "fpr")}
+            for lang in ("ru", "en", "all")}
+
+
+def _d_rates(scores: Mapping, windows: Mapping, final: Mapping, mode: str) -> dict:
+    """The (d) false-positive rates of an engine at its final thresholds (AC-2.3, AC-3.5).
+
+    `scores` and `windows` are `{dataset: {window id: score}}` of the Horizon and the engine. Every
+    (d) item is a negative. `window_fpr` counts the windows that hold both scores, `item_fpr` the
+    items all of whose windows do (rule 4), `unanswered` the other items. `{"measured": False}`
+    when there is no Horizon (d) score, no engine (d) window or no `t_d`."""
+    h_ds = {ds: w for ds, w in scores.items() if _split_dataset(ds)[0] == "d"}
+    s_ds = {ds: w for ds, w in windows.items() if _split_dataset(ds)[0] == "d"}
+    t_h, t_d = final.get("t_h"), final.get("t_d")
+    if not h_ds or not s_ds or t_h is None or t_d is None:
+        return {"measured": False}
+    win_k = win_n = item_k = item_n = unanswered = 0
+    for ds in sorted({*h_ds, *s_ds}):
+        h, s = h_ds.get(ds, {}), s_ds.get(ds, {})
+        by_item: dict[str, list[tuple]] = {}
+        for wid in sorted({*h, *s}):
+            by_item.setdefault(_item_of(wid), []).append((h.get(wid), s.get(wid)))
+        for pairs in by_item.values():
+            both = [p for p in pairs if None not in p]
+            for hv, sv in both:
+                win_n += 1
+                win_k += flag(hv, sv, t_h, t_d, mode)
+            if len(both) == len(pairs):
+                item_n += 1
+                item_k += item_flagged(both, t_h, t_d, mode)
+            else:
+                unanswered += 1
+    return {"measured": True, "item_fpr": rate(item_k, item_n), "window_fpr": rate(win_k, win_n),
+            "unanswered": unanswered}
+
+
+def _r06_calls(comp: Mapping, ok: Mapping[str, bool]) -> dict[str, dict]:
+    """Per engine, `d_ms` (window id to `latency_ms` of the answered calls with a usable time) and
+    `costs` (`cost_usd` of each answered call, None without a figure) of the latest R-06 record per
+    (dataset, engine) of (a) and (b). A dataset whose `check_r06_datasets` entry is not true is
+    left out (unmeasured)."""
+    out: dict[str, dict] = {}
+    for (name, eid), rec in sorted(comp["latest"].items()):
+        if (_split_dataset(name, _COMPOSITE_DATASET_RE) or ("",))[0] not in _AB or not ok.get(name, False):
+            continue
+        entry = out.setdefault(eid, {"d_ms": {}, "costs": []})
+        for it in rec.get("items") if isinstance(rec.get("items"), list) else []:
+            wid = it.get("id") if isinstance(it, dict) else None
+            results = it.get("results") if isinstance(it, dict) else None
+            res = results.get(eid) if isinstance(results, dict) else None
+            try:
+                _spike.parse_item_id(wid)
+            except ValueError:
+                continue
+            if _answer_score(res) is None:
+                continue
+            ms = _ms(res.get("latency_ms"))
+            if ms is not None:
+                entry["d_ms"][wid] = ms
+            entry["costs"].append(_number(res.get("cost_usd")))
+    return out
+
+
+def _ab_windows(windows: Mapping, names: Sequence[str]) -> dict[str, float]:
+    """The window scores of the datasets `names` of one engine, merged into one mapping."""
+    return {wid: score for ds in names for wid, score in windows.get(ds, {}).items()}
+
+
 def build_composite(
     parts: Mapping, folds: Mapping[str, int], t_h_and: float, anchors: Sequence[Mapping], stats: dict
 ) -> dict:
-    """The composite report document. AD-18 rule 12."""
-    raise NotImplementedError
+    """The composite report document. AD-18 rule 12.
+
+    `stats` holds the counters and, under `inputs`, what `composite_main` read besides the
+    partitions: `timing` (`read_timing`), `window_ids` (`read_window_ids`) and `tagged`
+    (`_tagged_records`); a missing input is empty, so the bars that need it are unmeasured.
+
+    Top level: `schema`, `anchors`, `t_h_and`, `variant_count`, `engines`, `variants`, `screen`,
+    `verdict`, `horizon`, `latency`, `r06_datasets`, `composite_records`, `datasets`. A variant
+    holds `engine`, `mode`, `fits` (`folds`, `final`), `oof`, `insample`, `difference`,
+    `section_8_7`, `c_test`, `origin` (`e1`, `e2`, `e1b`, `e2b`), `stage_shares`, `d`, `latency`,
+    `share`, `k5`, `bars`, `status`. Keys are fixed here; strings are `_clean`ed by the caller.
+    Raises `ValueError` for more variants than `MAX_VARIANTS`."""
+    spike, comp = parts[_spike.SPIKE_TAG], parts[_spike.COMPOSITE_TAG]
+    inputs = stats.get("inputs") or {}
+    window_ids, h_ms, tagged = inputs.get("window_ids", []), inputs.get("timing", {}), inputs.get("tagged", [])
+    engine_ids = composite_engines(parts)
+    pairs = variants(engine_ids)
+    s_windows, _engines = _merged_windows(spike)
+    c_windows, _engines = _merged_windows(comp, _COMPOSITE_DATASET_RE)
+
+    ab_names = _datasets_of(spike["labels"], _AB)
+    ab_horizon = _fit_items(ab_names, spike["labels"], spike["scores"], {})
+    horizon_recall = _horizon_recall(ab_horizon, folds, t_h_and)
+    e_sets = {"e1": (spike, spike["scores"]), "e2": (spike, spike["scores"]),
+              "e1b": (comp, comp["scores"]), "e2b": (comp, comp["scores"])}
+
+    wanted = set(window_ids)
+    h_score = {wid: x for wid, x in _ab_windows(spike["scores"], _datasets_of(spike["scores"], _AB)).items()
+               if wid in wanted and _number(x) is not None}
+    r06_records = [r for r in comp["records"]
+                   if (_split_dataset(_dataset_name(r), _COMPOSITE_DATASET_RE) or ("",))[0] in _AB]
+    r06_ok = check_r06_datasets(spike["records"], r06_records)
+    r06 = _r06_calls(comp, r06_ok)
+    r06_names = sorted(n for n, good in r06_ok.items() if good)
+    names_of = snapshot_names([comp["latest"][k] for k in sorted(comp["latest"])])
+
+    per_engine: dict[str, dict] = {}
+    for engine in engine_ids:
+        s_eng, c_eng = s_windows.get(engine, {}), c_windows.get(engine, {})
+        d_ms = r06.get(engine, {"d_ms": {}})["d_ms"]
+        series = latency_series(window_ids, h_ms, d_ms, h_score, t_h_and)
+        e_items = {}
+        for key, (part, scores) in e_sets.items():
+            engine_map = c_eng if part is comp else s_eng
+            e_items[key] = _fit_items(_datasets_of(part["labels"], (key,)), part["labels"], scores, engine_map)
+        per_engine[engine] = {
+            "ab": _fit_items(ab_names, spike["labels"], spike["scores"], s_eng),
+            "c_test": _fit_items(["wi18-c-test"], spike["labels"], spike["scores"], s_eng),
+            "e": e_items,
+            "summary": {kind: latency_summary(series[kind]) for kind in ("and", "or_seq", "or_par")},
+            "costs": r06.get(engine, {"costs": []})["costs"],
+            "t003": _ab_windows(s_eng, ab_names),
+            "r06": _ab_windows(c_eng, r06_names),
+            "d_windows": s_eng,
+        }
+
+    out_variants, bar_rows = [], []
+    for engine, mode in pairs:
+        pe = per_engine[engine]
+        ab = pe["ab"]
+        cv = cross_fit(ab, folds, mode, t_h_and)
+        final = cv["final"]
+        oof = oof_rates(ab, folds, cv["folds"], mode)
+        insample = insample_rates([i for i in ab if i.id in folds], final, mode)
+        c_test = insample_rates(pe["c_test"], final, mode)["all"]
+        origin = {key: origin_rates(pe["e"][key], ab, folds, cv["folds"], mode) for key in _ORIGIN_SETS}
+        shares = stage_shares(ab, folds, cv["folds"]) if mode == "or" else None
+        d = _d_rates(spike["scores"], pe["d_windows"], final, mode) if engine == _spike.D_ENGINE else None
+        summary = pe["summary"]["and" if mode == "and" else "or_seq"]
+        share = share_and_cost(h_score, t_h_and, mode, pe["costs"])
+        names = names_of.get(engine, [])
+        if final["t_d"] is None:
+            drift_ = {"changed": None, "answered_both": 0, "max_abs_diff": None, "measured": False}
+        else:
+            drift_ = drift(pe["t003"], pe["r06"], final["t_d"])
+        changes = drift_["changed"] if drift_["measured"] else None
+        if len(names) >= 2:
+            dated, changes = False, None
+        else:
+            dated = is_dated(names[0]) if names else None
+        measured = {
+            "engine": engine, "mode": mode, "oof": oof, "horizon": horizon_recall, "c_test": c_test["fpr"],
+            "d_window": None if d is None else d["window_fpr"] if d["measured"] else {"measured": False},
+            "origin": origin, "p95_ms": summary["p95"] if summary["measured"] else None,
+            "cost_per_1000": share["cost_per_1000"] if share["measured"] else None,
+            "dated": dated, "changes": changes,
+        }
+        computed = bars(measured)
+        bar_rows.append({"engine": engine, "mode": mode, "bars": computed})
+        out_variants.append({
+            "engine": engine, "mode": mode,
+            "fits": {"folds": [cv["folds"][k] for k in range(FOLD_COUNT)], "final": final},
+            "oof": oof, "insample": insample, "difference": _difference(insample, oof),
+            "section_8_7": section_8_7(engine, mode, final, insample),
+            "c_test": {"recall": c_test["recall"], "fpr": c_test["fpr"]},
+            "origin": origin, "stage_shares": shares, "d": d, "latency": summary, "share": share,
+            "k5": {"names": names, "dated": dated, "changes": changes, "drift": drift_},
+            "bars": computed,
+        })
+    judged = verdict(bar_rows)
+    for entry, row in zip(out_variants, judged["variants"]):
+        entry["status"] = row["status"]
+    by_source: dict[str, list[float]] = {s: [] for s in _HORIZON_SOURCES}
+    for part, sources in ((spike, ("a", "b", "c", "d", "e1", "e2")), (comp, ("e1b", "e2b"))):
+        for ds, wins in sorted(part["scores"].items()):
+            source = _split_dataset(ds, _COMPOSITE_DATASET_RE)[0]
+            if source in sources:
+                by_source[source].extend(wins.values())
+    meta: dict[str, list[dict]] = {}
+    for rec in comp["records"]:
+        meta.setdefault(_dataset_name(rec), []).append(rec)
+    return {
+        "schema": COMPOSITE_SCHEMA,
+        "anchors": list(anchors),
+        "t_h_and": t_h_and,
+        "variant_count": len(pairs),
+        "engines": list(engine_ids),
+        "variants": out_variants,
+        "screen": [{"engine": e, **row} for e, row in screen(bar_rows).items()],
+        "verdict": judged["verdict"],
+        "horizon": {"recall_ab": horizon_recall, "shares": horizon_shares(by_source, t_h_and)},
+        "latency": [{"engine": e, **per_engine[e]["summary"]} for e in engine_ids],
+        "r06_datasets": [{"dataset": n, "same_items": good} for n, good in sorted(r06_ok.items())],
+        "composite_records": composite_records(tagged, parts),
+        "datasets": _dataset_entries(meta, _COMPOSITE_DATASET_RE),
+    }
 
 
 def composite_main(args: argparse.Namespace) -> int:
@@ -1714,8 +2073,13 @@ def composite_main(args: argparse.Namespace) -> int:
 
     Order: the fold check reads the label files only; then both partitions; `t_h_and` once from the
     (c) `train` Horizon scores; the anchors. A fold or anchor difference exits 1 (an anchor stop
-    writes `--out` with `schema` and `anchors`; a fold stop writes nothing). Else
-    `build_composite`.
+    writes `--out` with `schema` and `anchors`; a fold stop writes nothing). Then the variants:
+    more than `MAX_VARIANTS` print `variants=<count>` and exit 1, with no `--out`. Else the timing
+    files, the window ids and the tagged records are read, `build_composite` builds the document,
+    and `--out` gets it through `_clean` with `allow_nan=False`. Prints counts only: `records`
+    (both partitions), `skipped`, `files` (score and label files of `wi18-spike`), `windows` (the
+    window ids of (a) + (b)), `items` (the fold table), `calls` (answered and unanswered calls of
+    `wi18-spike`) and `variants`.
     """
     printer = _spike.DPrint()
     io_stats: dict = {}
@@ -1737,8 +2101,30 @@ def composite_main(args: argparse.Namespace) -> int:
         printer.count("records", len(parts[_spike.SPIKE_TAG]["records"]))
         printer.count("skipped", stats.get("skipped", 0))
         return 1
-    build_composite(parts, folds, t_h_and, anchors, stats)
-    raise NotImplementedError  # Task 004-11b writes `--out` from the document
+    engines = composite_engines(parts)
+    try:
+        variants(engines)
+    except ValueError:
+        printer.count("variants", 2 * len(engines))
+        return 1
+    window_ids = read_window_ids(args.work_dir, stats)
+    stats["inputs"] = {"timing": read_timing(args.work_dir, stats), "window_ids": window_ids,
+                       "tagged": _tagged_records(args.runs_dir)}
+    doc = _clean(build_composite(parts, folds, t_h_and, anchors, stats))
+    text = json.dumps(doc, indent=1, ensure_ascii=True, allow_nan=False) + "\n"
+    args.out.parent.mkdir(parents=True, exist_ok=True)
+    with open(args.out, "w", encoding="utf-8") as fh:
+        fh.write(text)
+    spike = parts[_spike.SPIKE_TAG]
+    _snaps, call_stats, _meta, _runs = _collect(spike["records"], {})
+    printer.count("records", sum(len(parts[t]["records"]) for t in parts))
+    printer.count("skipped", stats.get("skipped", 0))
+    printer.count("files", len(spike["scores"]) + len(spike["labels"]))
+    printer.count("windows", len(window_ids))
+    printer.count("items", len(folds))
+    printer.count("calls", sum(e["answered"] + e["unanswered"] for e in call_stats.values()))
+    printer.count("variants", doc["variant_count"])
+    return 0
 
 
 def main(argv: list[str] | None = None) -> int:

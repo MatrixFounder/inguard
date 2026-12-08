@@ -2803,17 +2803,6 @@ def test_stub_01_export_source_f_needs_playground_dir_message(tmp_path):
 
 # --- Task 004-02: composite mode stubs (AD-18; retire per PLAN rule 3) -------------------------------
 
-_COMPOSITE_STUBS = {
-    "build_composite": ({}, {}, 0.5, [], {}),
-}
-
-
-@pytest.mark.parametrize("name", sorted(_COMPOSITE_STUBS))
-def test_composite_stub_03_raises_not_implemented(an, name):
-    with pytest.raises(NotImplementedError):
-        getattr(an, name)(*_COMPOSITE_STUBS[name])
-
-
 def test_composite_stub_01_exit_2_matrix(tmp_path):
     w, r, o, f, g = (tmp_path / n for n in ("w", "r", "o.json", "f.json", "g.json"))
     cases = [
@@ -6411,7 +6400,6 @@ def _b11_rate_rows(rows, extra=("unanswered", "no_fit")):
         assert all(list(rows[lang][kind]) == _B11_RATE for kind in ("recall", "fpr"))
 
 
-@pytest.mark.xfail(strict=True, raises=AssertionError, reason="EXPECTED_FAIL_REASON: stub of Task 004-02")
 def test_b11_e2e03_full_json(an, tmp_path, capfd, monkeypatch):
     """TC-E2E-03: two engines, every store; fails when a key of the document is missing, added or renamed."""
     world = _b11_world(tmp_path / "w", r06=True, timing=True)
@@ -6482,7 +6470,6 @@ def test_b11_e2e03_full_json(an, tmp_path, capfd, monkeypatch):
     assert text == json.dumps(doc, indent=1, ensure_ascii=True, allow_nan=False) + "\n"
 
 
-@pytest.mark.xfail(strict=True, raises=AssertionError, reason="EXPECTED_FAIL_REASON: stub of Task 004-02")
 def test_b11_key_sets_of_the_sections_do_not_vary_with_the_data(an, tmp_path, capfd, monkeypatch):
     """An empty store: every section keeps its keys (an unmeasured bar is a bar, not a missing key)."""
     world = _b11_world(tmp_path / "w", eb=False, windows=False, d_scores=False, d_record=False)
@@ -6495,7 +6482,6 @@ def test_b11_key_sets_of_the_sections_do_not_vary_with_the_data(an, tmp_path, ca
     assert all(list(v["origin"]) == ["e1", "e2", "e1b", "e2b"] for v in doc["variants"])
 
 
-@pytest.mark.xfail(strict=True, raises=AssertionError, reason="EXPECTED_FAIL_REASON: stub of Task 004-02")
 def test_b11_e2e04_variant_stop_exit_1_no_out(an, tmp_path, capfd, monkeypatch):
     """TC-E2E-04 (AC-1.6): six engines are twelve variants; fails when the stop is not mapped to exit 1."""
     engines = tuple((f"or-e{i}", "openrouter_decisions", f"e{i}-snap") for i in range(6))
@@ -6506,7 +6492,6 @@ def test_b11_e2e04_variant_stop_exit_1_no_out(an, tmp_path, capfd, monkeypatch):
     assert all(LINE_RE.match(line) for line in lines)
 
 
-@pytest.mark.xfail(strict=True, raises=AssertionError, reason="EXPECTED_FAIL_REASON: stub of Task 004-02")
 def test_b11_variant_stop_boundary_is_ten(an, tmp_path, capfd, monkeypatch):
     engines = tuple((f"or-e{i}", "openrouter_decisions", f"e{i}-snap") for i in range(5))
     world = _b11_world(tmp_path / "w", engines=engines)
@@ -6514,7 +6499,6 @@ def test_b11_variant_stop_boundary_is_ten(an, tmp_path, capfd, monkeypatch):
     assert rc == 0 and lines[-1] == "variants=10" and doc["variant_count"] == 10 and len(doc["variants"]) == 10
 
 
-@pytest.mark.xfail(strict=True, raises=AssertionError, reason="EXPECTED_FAIL_REASON: stub of Task 004-02")
 def test_b11_variant_stop_leaves_an_old_out_alone(an, tmp_path, capfd, monkeypatch):
     engines = tuple((f"or-e{i}", "openrouter_decisions", f"e{i}-snap") for i in range(6))
     world = _b11_world(tmp_path / "w", engines=engines)
@@ -6523,7 +6507,6 @@ def test_b11_variant_stop_leaves_an_old_out_alone(an, tmp_path, capfd, monkeypat
     assert (tmp_path / "o.json").read_text(encoding="utf-8") == "old\n"
 
 
-@pytest.mark.xfail(strict=True, raises=AssertionError, reason="EXPECTED_FAIL_REASON: stub of Task 004-02")
 def test_b11_engine_met_on_d_records_only_is_no_variant(an, tmp_path, capfd, monkeypatch):
     """Five engines on (a) to (e) and a sixth id on a (d) record only: ten variants, no stop."""
     engines = tuple((f"or-e{i}", "openrouter_decisions", f"e{i}-snap") for i in range(5))
@@ -6567,7 +6550,6 @@ def _b11_mark_free_strings(rec):
     rec["items"].append({"id": MARKER, "labels": {}, "results": {}})
 
 
-@pytest.mark.xfail(strict=True, raises=AssertionError, reason="EXPECTED_FAIL_REASON: stub of Task 004-02")
 def test_b11_t5_no_free_string_reaches_the_output(an, tmp_path, capfd, monkeypatch):
     """T-5: a (d) record of `mlx-d1-2b` and a (d) score file hold the sentinel; fails when a free string of
     either reaches the stdout or the JSON."""
@@ -6602,7 +6584,6 @@ def test_b11_t5_no_free_string_reaches_the_output(an, tmp_path, capfd, monkeypat
 # ----- AT-6 (AC-2.7): the composite flag reads every window of an item -------------------------------------
 
 
-@pytest.mark.xfail(strict=True, raises=AssertionError, reason="EXPECTED_FAIL_REASON: stub of Task 004-02")
 def test_b11_at6_export_horizon_composite_chain_reads_window_1(an, ex, hz, spike, tmp_path, monkeypatch, sidecar, capfd):
     """AT-6: `data --source f` on a suffixed text above 1,024 tokens gives the item two windows; the engine flags
     window 1 only, so the AND flag of the item depends on window 1. Fails when only window 0 is read."""
@@ -6646,7 +6627,6 @@ def _b11_variants(doc, engine):
     return {v["mode"]: v for v in doc["variants"] if v["engine"] == engine}
 
 
-@pytest.mark.xfail(strict=True, raises=AssertionError, reason="EXPECTED_FAIL_REASON: stub of Task 004-02")
 def test_b11_unit01_d_not_measured_without_the_horizon_d_scores(an, tmp_path, capfd, monkeypatch):
     """TC-UNIT-01: no Horizon (d) score file; fails when `d` holds rates then."""
     world = _b11_world(tmp_path / "w", d_scores=False)
@@ -6660,7 +6640,6 @@ def test_b11_unit01_d_not_measured_without_the_horizon_d_scores(an, tmp_path, ca
         assert v["d"] is None and "k2_d_window" not in v["bars"]
 
 
-@pytest.mark.xfail(strict=True, raises=AssertionError, reason="EXPECTED_FAIL_REASON: stub of Task 004-02")
 def test_b11_unit01_d_not_measured_without_the_d_records(an, tmp_path, capfd, monkeypatch):
     world = _b11_world(tmp_path / "w", d_record=False)
     rc, _lines, doc = _b11_run(an, world, tmp_path, capfd, monkeypatch)
@@ -6669,7 +6648,6 @@ def test_b11_unit01_d_not_measured_without_the_d_records(an, tmp_path, capfd, mo
     assert all(v["bars"]["k2_d_window"]["measured"] is False for v in _b11_variants(doc, "mlx-d1-2b").values())
 
 
-@pytest.mark.xfail(strict=True, raises=AssertionError, reason="EXPECTED_FAIL_REASON: stub of Task 004-02")
 def test_b11_d_rates_at_the_final_thresholds(an, tmp_path, capfd, monkeypatch):
     """(d) windows (h, s): d0 (0.1, 0.1) (0.9, 0.9); d1 (0.9, 0.1) (0.1, 0.1); d2 (0.1, 0.1) (0.1, 0.1).
     AND at (0.5, 0.2) flags one window, one item; OR at (0.9, 0.9) flags two windows, two items."""
@@ -6687,7 +6665,6 @@ def test_b11_d_rates_at_the_final_thresholds(an, tmp_path, capfd, monkeypatch):
         assert got[mode]["bars"]["k2_d_window"]["value"] == pytest.approx(wk / 6)
 
 
-@pytest.mark.xfail(strict=True, raises=AssertionError, reason="EXPECTED_FAIL_REASON: stub of Task 004-02")
 def test_b11_d_item_with_an_unanswered_window_is_left_out(an, tmp_path, capfd, monkeypatch):
     world = _b11_world(tmp_path / "w")
     path = world["work"] / "scores" / "horizon-wi18-d-ru.jsonl"
@@ -6724,7 +6701,6 @@ def _b11_times(an, tmp_path, capfd, monkeypatch, records, **world_args):
     return doc["composite_records"], doc
 
 
-@pytest.mark.xfail(strict=True, raises=AssertionError, reason="EXPECTED_FAIL_REASON: stub of Task 004-02")
 def test_b11_unit02_record_times_cover_every_tagged_record(an, tmp_path, capfd, monkeypatch):
     """TC-UNIT-02: two records of one (dataset, engine) and one with both tags; fails when the values read the
     latest records only (11:00 and 11:00), or leave out the record with both tags."""
@@ -6736,7 +6712,6 @@ def test_b11_unit02_record_times_cover_every_tagged_record(an, tmp_path, capfd, 
     assert cr["skipped"] == {"wi18-spike": 1, "wi18-composite": 1}
 
 
-@pytest.mark.xfail(strict=True, raises=AssertionError, reason="EXPECTED_FAIL_REASON: stub of Task 004-02")
 def test_b11_unit02_no_record_gives_null(an, tmp_path, capfd, monkeypatch):
     cr, _doc = _b11_times(an, tmp_path, capfd, monkeypatch, [])
     assert cr["first_record_epoch"] is None and cr["last_record_epoch"] is None
@@ -6744,28 +6719,24 @@ def test_b11_unit02_no_record_gives_null(an, tmp_path, capfd, monkeypatch):
 
 
 @pytest.mark.parametrize("created", ["2026-12-03T10:00:00", "2026-12-03", "garbage", None, 20261203, ""])
-@pytest.mark.xfail(strict=True, raises=AssertionError, reason="EXPECTED_FAIL_REASON: stub of Task 004-02")
 def test_b11_unit02_a_value_without_an_offset_gives_null(an, tmp_path, capfd, monkeypatch, created):
     """A `created_at` that is no offset-aware ISO time gives `null`: the time check is the operator's."""
     cr, _doc = _b11_times(an, tmp_path, capfd, monkeypatch, [{"created": created}])
     assert cr["first_record_epoch"] is None and cr["last_record_epoch"] is None
 
 
-@pytest.mark.xfail(strict=True, raises=AssertionError, reason="EXPECTED_FAIL_REASON: stub of Task 004-02")
 def test_b11_unit02_one_value_without_an_offset_voids_both(an, tmp_path, capfd, monkeypatch):
     cr, _doc = _b11_times(an, tmp_path, capfd, monkeypatch, [
         {"created": "2026-12-03T10:00:00Z"}, {"created": "2026-12-03T12:00:00", "dataset": "wi18-b-ru"}])
     assert cr["first_record_epoch"] is None and cr["last_record_epoch"] is None
 
 
-@pytest.mark.xfail(strict=True, raises=AssertionError, reason="EXPECTED_FAIL_REASON: stub of Task 004-02")
 def test_b11_unit02_offsets_are_converted_to_one_epoch(an, tmp_path, capfd, monkeypatch):
     cr, _doc = _b11_times(an, tmp_path, capfd, monkeypatch, [
         {"created": "2026-12-03T13:00:00+03:00"}, {"created": "2026-12-03T10:00:30.5+00:00", "dataset": "wi18-b-ru"}])
     assert cr["first_record_epoch"] == _B11_EPOCH and cr["last_record_epoch"] == _B11_EPOCH + 30.5
 
 
-@pytest.mark.xfail(strict=True, raises=AssertionError, reason="EXPECTED_FAIL_REASON: stub of Task 004-02")
 def test_b11_record_times_come_from_composite_records_only(an, tmp_path, capfd, monkeypatch):
     """The spike records of the store (2026-12-03T10:00:00Z) do not move the first time."""
     cr, _doc = _b11_times(an, tmp_path, capfd, monkeypatch, [{"created": "2026-12-04T10:00:00Z"}])
@@ -6784,7 +6755,6 @@ def _b11_spend_records(world):
     _b11_rec(world, "S5", cost=0.30, dataset="wi18-e2-ru", created="2026-12-02T12:30:00Z", tags=("wi18-spike",))
 
 
-@pytest.mark.xfail(strict=True, raises=AssertionError, reason="EXPECTED_FAIL_REASON: stub of Task 004-02")
 def test_b11_unit04_spend_sums_every_composite_record(an, tmp_path, capfd, monkeypatch):
     """TC-UNIT-04: 0.10 + 0.05 + 0.20 = 0.35, one record without a value; fails when the sum reads the latest
     records only (0.05) or the `wi18-spike` record too (0.65)."""
@@ -6797,7 +6767,6 @@ def test_b11_unit04_spend_sums_every_composite_record(an, tmp_path, capfd, monke
 
 
 @pytest.mark.parametrize("cost", [-0.01, "0.5", True, float("nan"), float("inf"), 1e301])
-@pytest.mark.xfail(strict=True, raises=AssertionError, reason="EXPECTED_FAIL_REASON: stub of Task 004-02")
 def test_b11_spend_an_unusable_cost_is_skipped(an, tmp_path, capfd, monkeypatch, cost):
     world = _b11_world(tmp_path / "w", eb=False)
     _b11_rec(world, "S1", cost=0.10)
@@ -6808,7 +6777,6 @@ def test_b11_spend_an_unusable_cost_is_skipped(an, tmp_path, capfd, monkeypatch,
     assert doc["composite_records"]["spend_skipped"] == 1
 
 
-@pytest.mark.xfail(strict=True, raises=AssertionError, reason="EXPECTED_FAIL_REASON: stub of Task 004-02")
 def test_b11_spend_is_the_recorded_spend_of_run_py(an, rn, tmp_path, capfd, monkeypatch):
     """Every runs directory, any dataset, superseded records and double-tagged records: the set that
     `recorded_spend` sums, with the same value."""
@@ -6827,7 +6795,6 @@ def test_b11_spend_is_the_recorded_spend_of_run_py(an, rn, tmp_path, capfd, monk
     assert doc["composite_records"]["last_record_epoch"] == _B11_EPOCH + 3 * 86400  # the (d) record counts too
 
 
-@pytest.mark.xfail(strict=True, raises=AssertionError, reason="EXPECTED_FAIL_REASON: stub of Task 004-02")
 def test_b11_spend_a_directory_named_twice_is_summed_twice(an, rn, tmp_path, capfd, monkeypatch):
     world = _b11_world(tmp_path / "w", eb=False)
     _b11_rec(world, "S1", cost=0.10)
@@ -6837,7 +6804,6 @@ def test_b11_spend_a_directory_named_twice_is_summed_twice(an, rn, tmp_path, cap
     assert rn.recorded_spend([world["runs"], world["runs"]]) == pytest.approx(0.20, abs=1e-12)
 
 
-@pytest.mark.xfail(strict=True, raises=AssertionError, reason="EXPECTED_FAIL_REASON: stub of Task 004-02")
 def test_b11_spend_is_a_float_sum_of_the_exact_values(an, tmp_path, capfd, monkeypatch):
     """`math.fsum`: ten records of 0.1 give exactly 1.0, not 0.9999999999999999."""
     world = _b11_world(tmp_path / "w", eb=False)
@@ -6878,7 +6844,6 @@ def _b11_87_world(root, engine, tp, fp, mid=9):
 
 
 @pytest.mark.parametrize("engine,threshold,tp,fp", _B11_87)
-@pytest.mark.xfail(strict=True, raises=AssertionError, reason="EXPECTED_FAIL_REASON: stub of Task 004-02")
 def test_b11_unit03_section_8_7_column_equal(an, tmp_path, capfd, monkeypatch, engine, threshold, tp, fp):
     """TC-UNIT-03: the in-sample AND counts of a section 8.7 row; fails when `equal` compares thresholds."""
     world = _b11_87_world(tmp_path / "w", engine, tp, fp)
@@ -6894,7 +6859,6 @@ def test_b11_unit03_section_8_7_column_equal(an, tmp_path, capfd, monkeypatch, e
 
 
 @pytest.mark.parametrize("tp,fp", [(96, 9), (98, 9), (97, 10), (97, 8)])
-@pytest.mark.xfail(strict=True, raises=AssertionError, reason="EXPECTED_FAIL_REASON: stub of Task 004-02")
 def test_b11_unit03_one_count_off_is_not_equal(an, tmp_path, capfd, monkeypatch, tp, fp):
     world = _b11_87_world(tmp_path / "w", "or-jev-1.14", tp, fp)
     rc, _lines, doc = _b11_run(an, world, tmp_path, capfd, monkeypatch)
@@ -6904,7 +6868,6 @@ def test_b11_unit03_one_count_off_is_not_equal(an, tmp_path, capfd, monkeypatch,
     assert row["report"] == {"recall": [97, 105], "fpr": [9, 105]}
 
 
-@pytest.mark.xfail(strict=True, raises=AssertionError, reason="EXPECTED_FAIL_REASON: stub of Task 004-02")
 def test_b11_unit03_equal_ignores_the_thresholds(an, tmp_path, capfd, monkeypatch):
     """The fitted 0.8 is not the report 0.65, and `equal` is still true; both thresholds are shown."""
     world = _b11_87_world(tmp_path / "w", "or-jev-1.14", 97, 9)
@@ -6914,7 +6877,6 @@ def test_b11_unit03_equal_ignores_the_thresholds(an, tmp_path, capfd, monkeypatc
     assert row["fitted_threshold"] != row["report_threshold"] and row["equal"] is True
 
 
-@pytest.mark.xfail(strict=True, raises=AssertionError, reason="EXPECTED_FAIL_REASON: stub of Task 004-02")
 def test_b11_column_difference_is_in_sample_minus_out_of_fold(an, tmp_path, capfd, monkeypatch):
     world = _b11_87_world(tmp_path / "w", "or-jev-1.14", 97, 9)
     rc, _lines, doc = _b11_run(an, world, tmp_path, capfd, monkeypatch)
@@ -6926,7 +6888,6 @@ def test_b11_column_difference_is_in_sample_minus_out_of_fold(an, tmp_path, capf
                 assert v["difference"][lang][kind] == pytest.approx(a - b, abs=1e-12)
 
 
-@pytest.mark.xfail(strict=True, raises=AssertionError, reason="EXPECTED_FAIL_REASON: stub of Task 004-02")
 def test_b11_in_sample_row_differs_from_the_out_of_fold_row(an, tmp_path, capfd, monkeypatch):
     """`a-ru-6` (a negative) has Horizon 0.8 and engine 0.3, `a-ru-0` (a positive) has engine 0.4: the final AND
     fit takes t_D 0.4 and flags every positive; the fold fit that lacks `a-ru-0` takes 0.9 and misses it, and
@@ -6960,7 +6921,6 @@ def _b11_inputs(calls):
     return {(a[0]["engine"], a[0]["mode"]): a[0] for a, _kw in calls}
 
 
-@pytest.mark.xfail(strict=True, raises=AssertionError, reason="EXPECTED_FAIL_REASON: stub of Task 004-02")
 def test_b11_bars_inputs_unmeasured_values_are_none(an, tmp_path, capfd, monkeypatch):
     """Carried (004-08): an unmeasured p95, cost or change count reaches `bars` as None, never as the
     `measured: false` mapping; fails when a mapping is passed on."""
@@ -6977,7 +6937,6 @@ def test_b11_bars_inputs_unmeasured_values_are_none(an, tmp_path, capfd, monkeyp
                for x in got.values())
 
 
-@pytest.mark.xfail(strict=True, raises=AssertionError, reason="EXPECTED_FAIL_REASON: stub of Task 004-02")
 def test_b11_bars_inputs_measured_values(an, tmp_path, capfd, monkeypatch):
     """The 223 windows of the export, h 50 ms and d 100 ms: AND series 150 ms when Horizon flags (118 windows),
     else 50 ms; OR series 150 ms; cost 0.0002 USD per call, times the share, times 1,000."""
@@ -7002,7 +6961,6 @@ def test_b11_bars_inputs_measured_values(an, tmp_path, capfd, monkeypatch):
     assert clef["and"]["bars"]["k4_p95_ms"]["measured"] is True and clef["and"]["bars"]["k4_cost"]["measured"] is True
 
 
-@pytest.mark.xfail(strict=True, raises=AssertionError, reason="EXPECTED_FAIL_REASON: stub of Task 004-02")
 def test_b11_bars_input_d_window(an, tmp_path, capfd, monkeypatch):
     """Carried (004-08): `d_window` is None for an engine with no (d) run, `{"measured": False}` for a (d) run
     whose store is missing, a rate with the (d) store."""
@@ -7019,7 +6977,6 @@ def test_b11_bars_input_d_window(an, tmp_path, capfd, monkeypatch):
     assert got[("mlx-d1-2b", "or")]["d_window"] == {"measured": False}
 
 
-@pytest.mark.xfail(strict=True, raises=AssertionError, reason="EXPECTED_FAIL_REASON: stub of Task 004-02")
 def test_b11_bars_input_horizon_recall_at_t_h_and(an, tmp_path, capfd, monkeypatch):
     """Carried (004-08): the Horizon recall at `t_h_and` (0.5) on the (a) + (b) positives, 16 of 17 here; fails
     when another threshold, the final `t_H` of the variant, or the third class is used."""
@@ -7033,7 +6990,6 @@ def test_b11_bars_input_horizon_recall_at_t_h_and(an, tmp_path, capfd, monkeypat
     assert {v["fits"]["final"]["t_h"] for v in doc["variants"] if v["mode"] == "or"} != {0.5}  # not the OR threshold
 
 
-@pytest.mark.xfail(strict=True, raises=AssertionError, reason="EXPECTED_FAIL_REASON: stub of Task 004-02")
 def test_b11_bars_input_origin_is_per_dataset(an, tmp_path, capfd, monkeypatch):
     """Carried (004-07b): one `origin_rates` result per dataset over the items of that dataset alone; fails when
     (e1) and (e2) (or `e1b` and `e2b`) are pooled."""
@@ -7051,7 +7007,6 @@ def test_b11_bars_input_origin_is_per_dataset(an, tmp_path, capfd, monkeypatch):
         assert [v["origin"][k]["pairs"] for k in v["origin"]] == [3, 3, 3, 3]  # a pooled call would give 6
 
 
-@pytest.mark.xfail(strict=True, raises=AssertionError, reason="EXPECTED_FAIL_REASON: stub of Task 004-02")
 def test_b11_oof_rates_is_fed_the_fold_fits(an, tmp_path, capfd, monkeypatch):
     """Carried (004-07b): `oof_rates`, `stage_shares` and `origin_rates` take `cross_fit(...)["folds"]`; fails
     when the final fit (or five copies of it) is passed."""
@@ -7072,7 +7027,6 @@ def test_b11_oof_rates_is_fed_the_fold_fits(an, tmp_path, capfd, monkeypatch):
         assert dict(args[3]) == dict(enumerate(v["fits"]["folds"]))
 
 
-@pytest.mark.xfail(strict=True, raises=AssertionError, reason="EXPECTED_FAIL_REASON: stub of Task 004-02")
 def test_b11_insample_rates_gets_the_fold_table_items_only(an, tmp_path, capfd, monkeypatch):
     """Carried (004-07b): the in-sample row is judged on the fold-table items, the same as the out-of-fold row;
     fails when the third-class items of (a) and (b) are passed too."""
@@ -7110,7 +7064,6 @@ def b11_full(tmp_path_factory):
     ("two names", ["clef-snap-20261001", "clef-snap-20261002"], False, None),
     ("no name", [], None, 0),
 ])
-@pytest.mark.xfail(strict=True, raises=AssertionError, reason="EXPECTED_FAIL_REASON: stub of Task 004-02")
 def test_b11_snapshot_names_map_to_dated_and_changes(an, b11_full, tmp_path, capfd, monkeypatch, scenario, names, dated,
                                                      changes):
     """Carried (004-10): two names give `dated=False` and `changes=None`; no name gives `dated=None`; one
@@ -7138,7 +7091,6 @@ def test_b11_snapshot_names_map_to_dated_and_changes(an, b11_full, tmp_path, cap
                    if x["engine"] == "or-clef")
 
 
-@pytest.mark.xfail(strict=True, raises=AssertionError, reason="EXPECTED_FAIL_REASON: stub of Task 004-02")
 def test_b11_latency_and_cost_inputs(an, tmp_path, capfd, monkeypatch):
     """Carried (004-10): the window ids are those of the export's window files (not of the timing rows or the
     R-06 records), `d_ms` holds answered calls only, `costs` come from the latest R-06 record per dataset and
@@ -7179,7 +7131,6 @@ def test_b11_latency_and_cost_inputs(an, tmp_path, capfd, monkeypatch):
     assert all(r["tags"] == ["wi18-composite"] for r in r06) and len(r06) == 5
 
 
-@pytest.mark.xfail(strict=True, raises=AssertionError, reason="EXPECTED_FAIL_REASON: stub of Task 004-02")
 def test_b11_a_dataset_that_differs_from_the_task_003_one_is_unmeasured(an, b11_full, tmp_path, capfd, monkeypatch):
     """Carried (004-10) and AD-18 rule 7: an R-06 record of (a) `ru` with another `items_sha256` leaves that
     dataset out of K4 and K5b."""
@@ -7200,7 +7151,6 @@ def test_b11_a_dataset_that_differs_from_the_task_003_one_is_unmeasured(an, b11_
     assert _b11_run(an, ok, tmp_path, capfd, monkeypatch, name="ok.json")[2]["variants"][3]["bars"]["k4_p95_ms"]["measured"]
 
 
-@pytest.mark.xfail(strict=True, raises=AssertionError, reason="EXPECTED_FAIL_REASON: stub of Task 004-02")
 def test_b11_without_window_files_the_latency_is_unmeasured(an, tmp_path, capfd, monkeypatch):
     world = _b11_world(tmp_path / "w", counts=_B11_FULL, r06=True, timing=True, windows=False)
     rc, lines, doc = _b11_run(an, world, tmp_path, capfd, monkeypatch)
@@ -7212,7 +7162,6 @@ def test_b11_without_window_files_the_latency_is_unmeasured(an, tmp_path, capfd,
 # ----- the document: strings, numbers, datasets, shares, determinism -----------------------------------------
 
 
-@pytest.mark.xfail(strict=True, raises=AssertionError, reason="EXPECTED_FAIL_REASON: stub of Task 004-02")
 def test_b11_nan_and_inf_never_reach_the_file(an, tmp_path, capfd, monkeypatch):
     """A NaN or an infinity that reaches the document becomes null; `allow_nan=False` never raises."""
     real = an.drift
@@ -7227,7 +7176,6 @@ def test_b11_nan_and_inf_never_reach_the_file(an, tmp_path, capfd, monkeypatch):
     assert all(s["share"] is None for s in doc["horizon"]["shares"].values())
 
 
-@pytest.mark.xfail(strict=True, raises=AssertionError, reason="EXPECTED_FAIL_REASON: stub of Task 004-02")
 def test_b11_every_string_passes_the_filter(an, tmp_path, capfd, monkeypatch):
     """An engine id or a snapshot name outside the grammar is `invalid`; nothing else of a record is a string."""
     engines = (("bad engine", "openrouter_decisions", "bad snapshot!"), ("or-clef", "openrouter_decisions", "clef-snap"))
@@ -7241,7 +7189,6 @@ def test_b11_every_string_passes_the_filter(an, tmp_path, capfd, monkeypatch):
     assert all(GRAMMAR.fullmatch(s) for s in _b11_strings(doc))
 
 
-@pytest.mark.xfail(strict=True, raises=AssertionError, reason="EXPECTED_FAIL_REASON: stub of Task 004-02")
 def test_b11_datasets_hold_name_count_and_hash_of_the_composite_records(an, tmp_path, capfd, monkeypatch):
     """AC-5.4, AC-6.5: `e1b`, `e2b`, (a) and (b) from the records of the partition `wi18-composite`; no (c), (d)
     or (e1) entry."""
@@ -7254,7 +7201,6 @@ def test_b11_datasets_hold_name_count_and_hash_of_the_composite_records(an, tmp_
                                 "complete": True, "records": 1} for n, s, p, w in want]
 
 
-@pytest.mark.xfail(strict=True, raises=AssertionError, reason="EXPECTED_FAIL_REASON: stub of Task 004-02")
 def test_b11_datasets_follow_the_composite_records_not_the_spike_ones(an, tmp_path, capfd, monkeypatch):
     world = _b11_world(tmp_path / "w", r06=True)
     _b11_edit(world, lambda r: r["tags"] == ["wi18-spike"] and r["dataset"]["name"] == "wi18-a-ru",
@@ -7266,7 +7212,6 @@ def test_b11_datasets_follow_the_composite_records_not_the_spike_ones(an, tmp_pa
     assert {x["dataset"]: x["same_items"] for x in doc["r06_datasets"]}["wi18-a-ru"] is False
 
 
-@pytest.mark.xfail(strict=True, raises=AssertionError, reason="EXPECTED_FAIL_REASON: stub of Task 004-02")
 def test_b11_horizon_shares_per_source(an, tmp_path, capfd, monkeypatch):
     world = _b11_world(tmp_path / "w")
     rc, _lines, doc = _b11_run(an, world, tmp_path, capfd, monkeypatch)
@@ -7277,7 +7222,6 @@ def test_b11_horizon_shares_per_source(an, tmp_path, capfd, monkeypatch):
     assert doc["horizon"]["shares"]["d"]["share"] == pytest.approx(2 / 6)
 
 
-@pytest.mark.xfail(strict=True, raises=AssertionError, reason="EXPECTED_FAIL_REASON: stub of Task 004-02")
 def test_b11_stage_shares_sum_to_the_flags_of_the_out_of_fold_rates(an, tmp_path, capfd, monkeypatch):
     """AC-4.3: OR only; horizon-only, engine-only and both sum to the flags of `oof`."""
     world = _b11_world(tmp_path / "w", h={"a-ru-0-w0": 0.9, "a-ru-1-w0": 0.1},
@@ -7296,7 +7240,6 @@ def test_b11_stage_shares_sum_to_the_flags_of_the_out_of_fold_rates(an, tmp_path
         assert sh["all"]["tp"]["both"] == 15
 
 
-@pytest.mark.xfail(strict=True, raises=AssertionError, reason="EXPECTED_FAIL_REASON: stub of Task 004-02")
 def test_b11_c_test_is_judged_at_the_final_thresholds(an, tmp_path, capfd, monkeypatch):
     """(c) `test`: 5 positives, 4 negatives; `c-test-6` has h 0.9 and s 0.5 and is flagged by both composites."""
     calls = _b11_spy(an, monkeypatch, "bars")
@@ -7311,7 +7254,6 @@ def test_b11_c_test_is_judged_at_the_final_thresholds(an, tmp_path, capfd, monke
     assert all(x["c_test"] == v["c_test"]["fpr"] for x, v in zip((a[0] for a, _k in calls), doc["variants"]))
 
 
-@pytest.mark.xfail(strict=True, raises=AssertionError, reason="EXPECTED_FAIL_REASON: stub of Task 004-02")
 def test_b11_screen_and_verdict_come_from_the_bars(an, tmp_path, capfd, monkeypatch):
     world = _b11_world(tmp_path / "w")
     rc, _lines, doc = _b11_run(an, world, tmp_path, capfd, monkeypatch)
@@ -7335,7 +7277,6 @@ def _b11_move(world, dest, dirs):
     return outs
 
 
-@pytest.mark.xfail(strict=True, raises=AssertionError, reason="EXPECTED_FAIL_REASON: stub of Task 004-02")
 def test_b11_the_output_does_not_depend_on_file_or_directory_order(an, tmp_path, capfd, monkeypatch):
     world = _b11_world(tmp_path / "w", r06=True, timing=True)
     _b11_spend_records(world)
