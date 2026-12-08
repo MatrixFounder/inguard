@@ -2813,10 +2813,7 @@ _COMPOSITE_STUBS = {
     "snapshot_names": ([],),
     "is_dated": ("x",),
     "drift": ({}, {}, 0.5),
-    "check_folds": (Path("f"), {}),
-    "check_anchors": ({}, 0.5),
     "build_composite": ({}, {}, 0.5, [], {}),
-    "composite_main": (None,),
 }
 
 
@@ -2841,17 +2838,6 @@ def test_composite_stub_01_exit_2_matrix(tmp_path):
         res = _run("analyze", args, tmp_path)
         assert (res.returncode, res.stdout.splitlines(), res.stderr) == (2, ["error=UsageError"], ""), args
     assert not o.exists() and not f.exists()
-
-
-def test_composite_stub_02_valid_call_exits_3(tmp_path):
-    w, r, f = tmp_path / "w", tmp_path / "r", tmp_path / "f.json"
-    w.mkdir()
-    r.mkdir()
-    f.mkdir()
-    o = tmp_path / "o.json"
-    res = _run("analyze", ["--composite", "--folds", f, "--work-dir", w, "--runs-dir", r, "--out", o], tmp_path)
-    assert (res.returncode, res.stdout.splitlines(), res.stderr) == (3, ["error=NotImplementedError"], "")
-    assert not o.exists()
 
 
 def test_composite_stub_05_variants_count_name(spike):
@@ -5164,13 +5150,11 @@ def _c11_tamper_folds(world, dest, edit):
     return dest
 
 
-@pytest.mark.xfail(strict=True, raises=AttributeError, reason="EXPECTED_FAIL_REASON: stub of Task 004-02")
 def test_c11_anchors_constant_pins_the_report_values(an):
     assert dict(an.ANCHORS) == _C11_REAL
     assert list(an.ANCHORS) == list(_C11_REAL)  # the order of the JSON entries
 
 
-@pytest.mark.xfail(strict=True, raises=AssertionError, reason="EXPECTED_FAIL_REASON: stub of Task 004-02")
 def test_c11_e2e01_anchor_stop_real_anchors(an, c11, tmp_path):
     """TC-E2E-01: the real ANCHORS on synthetic data; fails when the anchor check is removed."""
     out = tmp_path / "o.json"
@@ -5188,7 +5172,6 @@ def test_c11_e2e01_anchor_stop_real_anchors(an, c11, tmp_path):
         assert value not in r.stdout
 
 
-@pytest.mark.xfail(strict=True, raises=AssertionError, reason="EXPECTED_FAIL_REASON: stub of Task 004-02")
 def test_c11_e2e02_fold_stop_writes_nothing(c11, tmp_path):
     """TC-E2E-02: a table that differs in one fold; fails when the comparison is removed."""
     bad = _c11_tamper_folds(c11, tmp_path / "bad.json",
@@ -5200,7 +5183,6 @@ def test_c11_e2e02_fold_stop_writes_nothing(c11, tmp_path):
     assert not out.exists()
 
 
-@pytest.mark.xfail(strict=True, raises=AssertionError, reason="EXPECTED_FAIL_REASON: stub of Task 004-02")
 def test_c11_fold_stop_comes_before_any_run_is_read(c11, tmp_path):
     bad = _c11_tamper_folds(c11, tmp_path / "bad.json", lambda d: d.update(seed=1))
     out = tmp_path / "o.json"
@@ -5210,7 +5192,6 @@ def test_c11_fold_stop_comes_before_any_run_is_read(c11, tmp_path):
         assert not out.exists()
 
 
-@pytest.mark.xfail(strict=True, raises=AssertionError, reason="EXPECTED_FAIL_REASON: stub of Task 004-02")
 def test_c11_unreadable_fold_file_exits_1_and_writes_nothing(c11, tmp_path):
     out = tmp_path / "o.json"
     for folds in (tmp_path / "absent.json", tmp_path):
@@ -5220,7 +5201,6 @@ def test_c11_unreadable_fold_file_exits_1_and_writes_nothing(c11, tmp_path):
         assert not out.exists()
 
 
-@pytest.mark.xfail(strict=True, raises=AssertionError, reason="EXPECTED_FAIL_REASON: stub of Task 004-02")
 @pytest.mark.parametrize("source", ["e1", "e2", "e1b", "e2b"])
 @pytest.mark.parametrize("origin", ["a-ru-99", "a-ru-11", "c-train-0", None])  # absent, third class, (c), none
 def test_c11_unit01_origin_absent_stops(an, tmp_path, source, origin):
@@ -5235,21 +5215,18 @@ def test_c11_unit01_origin_absent_stops(an, tmp_path, source, origin):
     assert not out.exists()
 
 
-@pytest.mark.xfail(strict=True, raises=AssertionError, reason="EXPECTED_FAIL_REASON: stub of Task 004-02")
 def test_c11_origin_present_goes_on_to_the_anchors(c11, tmp_path):
     out = tmp_path / "o.json"
     assert _run("analyze", _c11_argv(c11, out), tmp_path).returncode == 1
     assert out.exists()  # an anchor stop writes the JSON, so the origin check let it pass
 
 
-@pytest.mark.xfail(strict=True, raises=NotImplementedError, reason="EXPECTED_FAIL_REASON: stub of Task 004-02")
 def test_c11_check_folds_returns_the_committed_map(an, c11):
     folds = an.check_folds(c11["folds"], _c11_labels(an, c11))
     doc = json.loads(c11["folds"].read_text(encoding="utf-8"))
     assert folds == {i["id"]: i["fold"] for i in doc["items"]} and len(folds) == 35
 
 
-@pytest.mark.xfail(strict=True, raises=NotImplementedError, reason="EXPECTED_FAIL_REASON: stub of Task 004-02")
 def test_c11_check_folds_differences_return_none(an, c11, tmp_path):
     labels = _c11_labels(an, c11)
     edits = {
@@ -5270,7 +5247,6 @@ def test_c11_check_folds_differences_return_none(an, c11, tmp_path):
     assert an.check_folds(c11["folds"], changed) is None  # a label file that differs from the table
 
 
-@pytest.mark.xfail(strict=True, raises=NotImplementedError, reason="EXPECTED_FAIL_REASON: stub of Task 004-02")
 @pytest.mark.parametrize("source", ["e1", "e2", "e1b", "e2b"])
 def test_c11_check_folds_origin_rows(an, c11, source):
     labels = _c11_labels(an, c11)
@@ -5280,7 +5256,6 @@ def test_c11_check_folds_origin_rows(an, c11, source):
     assert an.check_folds(c11["folds"], labels) is not None
 
 
-@pytest.mark.xfail(strict=True, raises=NotImplementedError, reason="EXPECTED_FAIL_REASON: stub of Task 004-02")
 def test_c11_unit03_anchors_computed_from_the_stores(an, c11):
     """TC-UNIT-03: one entry per anchor name; fails when a literal replaces the jev or clef t_D."""
     parts = _c11_parts(an, c11)
@@ -5291,7 +5266,6 @@ def test_c11_unit03_anchors_computed_from_the_stores(an, c11):
     assert {e["name"]: e["expected"] for e in entries} == _C11_REAL
 
 
-@pytest.mark.xfail(strict=True, raises=NotImplementedError, reason="EXPECTED_FAIL_REASON: stub of Task 004-02")
 def test_c11_and_rows_use_the_passed_t_h_and(an, c11):
     entries = {e["name"]: e["computed"] for e in an.check_anchors(_c11_parts(an, c11), 0.85)}
     assert entries["threshold:horizon"] == "0.8500"
@@ -5299,7 +5273,6 @@ def test_c11_and_rows_use_the_passed_t_h_and(an, c11):
     assert entries["and:or-clef:fpr_ab"] == [0, 18]
 
 
-@pytest.mark.xfail(strict=True, raises=NotImplementedError, reason="EXPECTED_FAIL_REASON: stub of Task 004-02")
 def test_c11_t_d_of_the_rows(an, tmp_path):
     """The jev row's t_D is its _threshold (0.70, not 0.14); the clef row's is 0.5 (not its 0.72)."""
     world = _c11_world(tmp_path / "w", s={"or-jev-1.14": {"a-ru-7-w0": 0.5}, "or-clef": {"a-ru-7-w0": 0.6}})
@@ -5311,7 +5284,6 @@ def test_c11_t_d_of_the_rows(an, tmp_path):
     assert got2["threshold:or-jev-1.14"] == "0.6000" and got2["and:or-jev-1.14:fpr_ab"][0] == 1
 
 
-@pytest.mark.xfail(strict=True, raises=NotImplementedError, reason="EXPECTED_FAIL_REASON: stub of Task 004-02")
 def test_c11_item_with_a_missing_score_is_left_out(an, tmp_path):
     world = _c11_world(tmp_path / "w", h={"a-ru-6-w0": None}, s={"or-jev-1.14": {"a-ru-8-w0": None}})
     got = {e["name"]: e["computed"] for e in an.check_anchors(_c11_parts(an, world), 0.5)}
@@ -5320,7 +5292,6 @@ def test_c11_item_with_a_missing_score_is_left_out(an, tmp_path):
     assert got["calls:or-jev-1.14"] == [78, 1] and got["calls:or-clef"] == [79, 0]
 
 
-@pytest.mark.xfail(strict=True, raises=NotImplementedError, reason="EXPECTED_FAIL_REASON: stub of Task 004-02")
 def test_c11_per_window_and_rule(an, tmp_path):
     """H = [0.9, 0.1], D = [0.1, 0.9]: no window flags, so the item is not flagged (maxima not combined)."""
     world = _c11_world(tmp_path / "w", s={"or-jev-1.14": {"c-test-1-w0": 0.1}},
@@ -5330,7 +5301,6 @@ def test_c11_per_window_and_rule(an, tmp_path):
     assert got["and:or-clef:recall_c_test"] == [4, 5]
 
 
-@pytest.mark.xfail(strict=True, raises=NotImplementedError, reason="EXPECTED_FAIL_REASON: stub of Task 004-02")
 def test_c11_anchors_read_the_spike_partition_only(an, tmp_path):
     world = _c11_world(tmp_path / "w")
     _write_record(world["runs"], _record("wi18-a-ru", list(_C11_ENGINES[:1]), {"or-jev-1.14": {"a-ru-6-w0": 0.0}},
@@ -5340,7 +5310,6 @@ def test_c11_anchors_read_the_spike_partition_only(an, tmp_path):
     assert got == _C11_COMPUTED
 
 
-@pytest.mark.xfail(strict=True, raises=AttributeError, reason="EXPECTED_FAIL_REASON: stub of Task 004-02")
 def test_c11_entries_follow_the_anchors_constant(an, c11, monkeypatch):
     monkeypatch.setattr(an, "ANCHORS", {"calls:or-clef": [1, 2], "threshold:horizon": "0.5000", "x:unknown": 1})
     entries = an.check_anchors(_c11_parts(an, c11), 0.5)
@@ -5349,7 +5318,6 @@ def test_c11_entries_follow_the_anchors_constant(an, c11, monkeypatch):
                        {"name": "x:unknown", "expected": 1, "computed": None}]
 
 
-@pytest.mark.xfail(strict=True, raises=NotImplementedError, reason="EXPECTED_FAIL_REASON: stub of Task 004-02")
 def test_c11_missing_engine_and_empty_stores_stop_without_a_crash(an, tmp_path):
     work, runs = tmp_path / "w", tmp_path / "r"
     (work / "labels").mkdir(parents=True)
@@ -5365,7 +5333,6 @@ def _c11_equal(an, world, monkeypatch):
     monkeypatch.setattr(an, "ANCHORS", dict(_C11_COMPUTED))
 
 
-@pytest.mark.xfail(strict=True, raises=AttributeError, reason="EXPECTED_FAIL_REASON: stub of Task 004-02")
 def test_c11_all_equal_reaches_build_composite(an, c11, tmp_path, capfd, monkeypatch):
     _c11_equal(an, c11, monkeypatch)
     seen = []
@@ -5386,7 +5353,6 @@ def test_c11_all_equal_reaches_build_composite(an, c11, tmp_path, capfd, monkeyp
     assert all(a["expected"] == a["computed"] for a in anchors)
 
 
-@pytest.mark.xfail(strict=True, raises=AssertionError, reason="EXPECTED_FAIL_REASON: stub of Task 004-02")
 def test_c11_unit02_t_h_and_follows_the_c_train_scores(an, tmp_path, capfd, monkeypatch):
     """TC-UNIT-02: moving the (c) train Horizon scores moves t_h_and; fails on the literal 0.0557."""
     seen = []
@@ -5404,7 +5370,6 @@ def test_c11_unit02_t_h_and_follows_the_c_train_scores(an, tmp_path, capfd, monk
     assert seen == [0.5, 0.6, 0.35]
 
 
-@pytest.mark.xfail(strict=True, raises=AttributeError, reason="EXPECTED_FAIL_REASON: stub of Task 004-02")
 @pytest.mark.parametrize("name,index", [(n, i) for n, v in _C11_COMPUTED.items()
                                         for i in ((None,) if isinstance(v, str) else (0, 1))])
 def test_c11_one_differing_anchor_stops_the_mode(an, c11, tmp_path, capfd, monkeypatch, name, index):
@@ -5423,7 +5388,6 @@ def test_c11_one_differing_anchor_stops_the_mode(an, c11, tmp_path, capfd, monke
     assert [e["name"] for e in doc["anchors"] if e["expected"] != e["computed"]] == [name]
 
 
-@pytest.mark.xfail(strict=True, raises=AttributeError, reason="EXPECTED_FAIL_REASON: stub of Task 004-02")
 def test_c11_rate_is_an_exact_count_not_a_rounded_ratio(an, c11, tmp_path, capfd, monkeypatch):
     anchors = dict(_C11_COMPUTED)
     anchors["and:or-jev-1.14:fpr_ab"] = [2, 36]  # the same ratio as [1, 18]
@@ -5431,7 +5395,6 @@ def test_c11_rate_is_an_exact_count_not_a_rounded_ratio(an, c11, tmp_path, capfd
     assert _c11_main(an, _c11_argv(c11, tmp_path / "o.json"), capfd)[0] == 1
 
 
-@pytest.mark.xfail(strict=True, raises=AttributeError, reason="EXPECTED_FAIL_REASON: stub of Task 004-02")
 def test_c11_threshold_compares_as_a_four_digit_print(an, tmp_path, capfd, monkeypatch):
     world = _c11_world(tmp_path / "w", s={"or-jev-1.14": {"c-train-29-w0": 0.70004}})
     monkeypatch.setattr(an, "ANCHORS", dict(_C11_COMPUTED))
@@ -5441,7 +5404,6 @@ def test_c11_threshold_compares_as_a_four_digit_print(an, tmp_path, capfd, monke
     assert _c11_main(an, _c11_argv(world, tmp_path / "o2.json"), capfd)[0] == 1  # prints 0.7001
 
 
-@pytest.mark.xfail(strict=True, raises=AssertionError, reason="EXPECTED_FAIL_REASON: stub of Task 004-02")
 def test_c11_fold_stop_in_process_prints_counts_and_writes_nothing(an, c11, tmp_path, capfd, monkeypatch):
     bad = _c11_tamper_folds(c11, tmp_path / "bad.json", lambda d: d["items"].pop())
     monkeypatch.setattr(an, "read_partitions", lambda *a: pytest.fail("a partition was read"))
