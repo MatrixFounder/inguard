@@ -7351,3 +7351,261 @@ def test_b11_a_value_that_is_shown_but_unmeasured_reaches_bars_as_none(an, tmp_p
     for mode in ("and", "or"):
         v = _b11_inputs(calls)[("or-clef", mode)]
         assert v["p95_ms"] is None and v["cost_per_1000"] is None and v["changes"] is None
+
+
+# --- Task 004-11b, code review round 1: window ids, inputs, names, spend, files and the print rule -------------
+
+_B11R1_AB = ("wi18-a-ru", "wi18-a-en", "wi18-b-ru", "wi18-b-en")
+
+
+def _b11r1_ab_ids(world):
+    """The window ids of (a) + (b): `<item>-w0` of every label row, all classes, sorted."""
+    return sorted(f"{i}-w0" for n in _B11R1_AB for i, _lab in world["sets"][n])
+
+
+@pytest.mark.xfail(strict=True, raises=AssertionError, reason="EXPECTED_FAIL_REASON: review round 1 MAJOR-1 window ids")
+def test_b11r1_window_ids_are_the_label_rows_and_no_window_file(an, tmp_path, capfd, monkeypatch):
+    """MAJOR-1: `<item>-w0` of the (a)/(b) label rows, the third class included. A window file with an extra row
+    adds no id; a store with no window file loses none."""
+    series = _b11_spy(an, monkeypatch, "latency_series")
+    world = _b11_world(tmp_path / "w", r06=True, timing=True)
+    extra = world["work"] / "windows" / "a" / "wi18-a-ru.jsonl"
+    extra.write_text(extra.read_text(encoding="utf-8") + json.dumps({"id": "a-ru-98-w0", "text": "t"}) + "\n",
+                     encoding="utf-8")
+    rc, lines, _doc = _b11_run(an, world, tmp_path, capfd, monkeypatch)
+    assert rc == 0 and "windows=40" in lines
+    want = _b11r1_ab_ids(world)
+    assert len(want) == 40 and any(i.endswith("-w0") and lab == "third" for n in _B11R1_AB for i, lab in world["sets"][n])
+    assert all(list(args[0]) == want for args, _kw in series) and len(series) == 2
+
+
+@pytest.mark.xfail(strict=True, raises=AssertionError, reason="EXPECTED_FAIL_REASON: review round 1 MAJOR-1 window ids")
+def test_b11r1_a_store_with_no_window_file_still_has_223_windows(an, tmp_path, capfd, monkeypatch):
+    world = _b11_world(tmp_path / "w", counts=_B11_FULL, r06=True, timing=True, windows=False)
+    rc, lines, doc = _b11_run(an, world, tmp_path, capfd, monkeypatch)
+    assert rc == 0 and "windows=223" in lines
+    clef = next(v for v in doc["variants"] if v["engine"] == "or-clef")
+    assert clef["latency"]["n"] == 223 and clef["latency"]["measured"] is True
+    assert clef["bars"]["k4_p95_ms"]["measured"] is True
+
+
+@pytest.mark.xfail(strict=True, raises=AssertionError, reason="EXPECTED_FAIL_REASON: review round 1 MAJOR-1 window ids")
+def test_b11r1_analyze_opens_no_window_file(an, tmp_path, capfd, monkeypatch):
+    """AD-15: a full composite run opens nothing under `windows/` (an `open` spy, as the reviewer's P3)."""
+    import builtins
+    import io
+    world = _b11_world(tmp_path / "w", counts=_B11_FULL, r06=True, timing=True)
+    _b11_anchors(an, world, monkeypatch)
+    opened, real = [], builtins.open
+    marker = str(world["work"] / "windows")
+
+    def spy(file, *args, **kwargs):
+        if str(file).startswith(marker):
+            opened.append(str(file))
+        return real(file, *args, **kwargs)
+
+    monkeypatch.setattr(builtins, "open", spy)
+    monkeypatch.setattr(io, "open", spy)
+    rc, _lines, _doc = _b11_run(an, world, tmp_path, capfd, monkeypatch)
+    assert rc == 0 and opened == []
+
+
+@pytest.mark.xfail(strict=True, raises=AttributeError, reason="EXPECTED_FAIL_REASON: review round 1 MAJOR-1 window ids")
+def test_b11r1_export_window_ids_rules(an, tmp_path):
+    """Counterparts of X06 to X08: a repeated item is one id; a missing label file leaves its ids out; (c), (e)
+    files give none; a bad line is counted by the partition, not here."""
+    world = _b11_world(tmp_path / "w", r06=False, timing=False)
+    stats: dict = {}
+    labels = an._read_labels(world["work"], stats)
+    ids = an.export_window_ids(labels)
+    assert ids == _b11r1_ab_ids(world) and not any(i.startswith(("c-", "e1-", "e2-")) for i in ids)
+    again = {**labels, "wi18-a-en": {**labels["wi18-a-en"], **{k: v for k, v in labels["wi18-a-ru"].items()}}}
+    assert an.export_window_ids(again) == sorted({*ids, *(f"{k}-w0" for k in labels["wi18-a-ru"])})  # no repeat
+    (world["work"] / "labels" / "wi18-b-en.jsonl").unlink()
+    short = an.export_window_ids(an._read_labels(world["work"], {}))
+    assert short == sorted(i for i in ids if not i.startswith("b-en-")) and len(short) == 40 - 9
+    assert an.export_window_ids({}) == []
+
+
+def test_b11r1_a_bad_label_line_and_a_bad_timing_row_count_in_the_printed_skipped(an, tmp_path, capfd, monkeypatch):
+    """X24: the printed `skipped` is the sum of the partitions (a label line read in both counts twice) and the
+    timing files (one row)."""
+    world = _b11_world(tmp_path / "w", r06=True, timing=True)
+    with (world["work"] / "labels" / "wi18-a-ru.jsonl").open("a", encoding="utf-8") as fh:
+        fh.write("not json\n")
+    with (world["work"] / "timing" / "horizon-wi18-a-ru.jsonl").open("a", encoding="utf-8") as fh:
+        fh.write("{\n")
+    rc, lines, doc = _b11_run(an, world, tmp_path, capfd, monkeypatch)
+    assert rc == 0 and "skipped=3" in lines and "windows=40" in lines
+    assert doc["composite_records"]["skipped"] == {"wi18-spike": 1, "wi18-composite": 1}  # the label line, per pass
+
+
+def test_b11r1_a_repeated_label_row_is_one_window(an, tmp_path, capfd, monkeypatch):
+    world = _b11_world(tmp_path / "w", r06=True, timing=True)
+    path = world["work"] / "labels" / "wi18-a-ru.jsonl"
+    first = path.read_text(encoding="utf-8").splitlines()[0]
+    path.write_text(path.read_text(encoding="utf-8") + first + "\n", encoding="utf-8")
+    rc, lines, _doc = _b11_run(an, world, tmp_path, capfd, monkeypatch)
+    assert rc == 0 and "windows=40" in lines and "items=35" in lines
+
+
+@pytest.mark.xfail(strict=True, raises=AssertionError, reason="EXPECTED_FAIL_REASON: review round 1 MINOR-1 keyword inputs")
+def test_b11r1_build_composite_inputs_are_keyword_only(an, tmp_path, capfd, monkeypatch):
+    """MINOR-1: `timing`, `window_ids`, `tagged` and `tagged_failed` are required keyword-only parameters, and
+    `composite_main` passes them by keyword (no `stats["inputs"]`)."""
+    import inspect
+    params = inspect.signature(an.build_composite).parameters
+    for name in ("timing", "window_ids", "tagged", "tagged_failed"):
+        assert name in params, name
+        assert params[name].kind is inspect.Parameter.KEYWORD_ONLY and params[name].default is inspect.Parameter.empty
+    calls = _b11_spy(an, monkeypatch, "build_composite")
+    world = _b11_world(tmp_path / "w", r06=True, timing=True)
+    rc, _lines, _doc = _b11_run(an, world, tmp_path, capfd, monkeypatch)
+    assert rc == 0 and len(calls) == 1
+    args, kwargs = calls[0]
+    assert len(args) == 5 and "inputs" not in args[4]
+    assert set(kwargs) == {"timing", "window_ids", "tagged", "tagged_failed"}
+    assert len(kwargs["timing"]) == 40 and len(kwargs["window_ids"]) == 40 and kwargs["tagged_failed"] == 0
+    assert len(kwargs["tagged"]) == 6 + 4
+
+
+def _b11r1_set_snapshot(world, engine, tag, name):
+    """Sets the snapshot of `engine` in every record that holds `tag`."""
+    def change(rec):
+        for it in rec["items"]:
+            res = it["results"].get(engine)
+            if res is not None:
+                res["snapshot"] = name
+    _b11_edit(world, lambda r: tag in r["tags"] and r["dataset"]["name"] != "wi18-d-ru", change)
+
+
+@pytest.mark.xfail(strict=True, raises=AssertionError, reason="EXPECTED_FAIL_REASON: review round 1 MINOR-2 names")
+def test_b11r1_a_rename_between_task_003_and_r06_gives_both_names(an, b11_full, tmp_path, capfd, monkeypatch):
+    """MINOR-2 (AC-7.1, PLAN rule 16): the TASK 003 records say `-20261001`, the composite ones `-20261002`;
+    K5a and K5b are not met."""
+    world = _b11_clone(b11_full, tmp_path / "c")
+    _b11r1_set_snapshot(world, "or-clef", "wi18-composite", "clef-snap-20261002")
+    rc, _lines, doc = _b11_run(an, world, tmp_path, capfd, monkeypatch)
+    assert rc == 0
+    for v in (x for x in doc["variants"] if x["engine"] == "or-clef"):
+        assert v["k5"]["names"] == ["clef-snap-20261001", "clef-snap-20261002"], v["mode"]
+        assert v["k5"]["dated"] is False and v["k5"]["changes"] is None
+        assert v["bars"]["k5a_dated"]["met"] is not True and v["bars"]["k5b_changes"]["measured"] is False
+        assert v["status"] == "no-go"
+
+
+@pytest.mark.xfail(strict=True, raises=AssertionError, reason="EXPECTED_FAIL_REASON: review round 1 MINOR-2 names")
+def test_b11r1_an_engine_without_composite_records_keeps_its_task_003_name(an, tmp_path, capfd, monkeypatch):
+    world = _b11_world(tmp_path / "w", eb=False)
+    rc, _lines, doc = _b11_run(an, world, tmp_path, capfd, monkeypatch)
+    assert rc == 0
+    assert not any(r["tags"] == ["wi18-composite"] for r in
+                   (json.loads(p.read_text(encoding="utf-8")) for p in world["runs"].glob("*/*.json")))
+    got = {(v["engine"], v["mode"]): v["k5"] for v in doc["variants"]}
+    assert all(k["names"] == [f"{e.split('-')[0]}-snap-20261001"] for (e, _m), k in got.items())
+    assert all(k["dated"] is True for k in got.values())
+
+
+def test_b11r1_a_superseded_record_gives_no_name(an, tmp_path, capfd, monkeypatch):
+    """X09: only the latest record per (dataset, engine) names a snapshot, in either partition."""
+    world = _b11_world(tmp_path / "w", r06=True)
+    clef = ("or-clef", "openrouter_decisions", "old-snap-20260101")
+    for rid, ds, tag in (("OLD1", "wi18-a-ru", "wi18-spike"), ("OLD2", "wi18-e1b-ru", "wi18-composite"),
+                         ("OLD3", "wi18-a-ru", "wi18-composite")):
+        _write_record(world["runs"], _record(ds, [clef], {"or-clef": {"a-ru-0-w0": 0.9}}, sha=_sha(ds), total=1, rid=rid,
+                                              tags=[tag], created="2026-12-01T10:00:00Z"))
+    rc, _lines, doc = _b11_run(an, world, tmp_path, capfd, monkeypatch)
+    assert rc == 0
+    assert all(v["k5"]["names"] == ["clef-snap-20261001"] for v in doc["variants"] if v["engine"] == "or-clef")
+
+
+@pytest.mark.xfail(strict=True, raises=AssertionError, reason="EXPECTED_FAIL_REASON: review round 1 MINOR-3 spend")
+def test_b11r1_an_unreadable_tagged_file_counts_in_spend_skipped(an, tmp_path, capfd, monkeypatch):
+    """MINOR-3: a tagged-run file that is no JSON (or no UTF-8) may hold a composite record: counted."""
+    world = _b11_world(tmp_path / "w", r06=True)
+    day = world["runs"] / "2026-12-03"
+    (day / "zzz-broken.json").write_text("{not json", encoding="utf-8")
+    (day / "zzz-binary.json").write_bytes(b"\xff\xfe\x00")
+    rc, _lines, doc = _b11_run(an, world, tmp_path, capfd, monkeypatch)
+    assert rc == 0 and doc["composite_records"]["spend_skipped"] == 2
+    assert doc["composite_records"]["spend_usd"] > 0
+
+
+@pytest.mark.xfail(strict=True, raises=AssertionError, reason="EXPECTED_FAIL_REASON: review round 1 MINOR-3 spend")
+def test_b11r1_an_unlistable_tagged_directory_counts_in_spend_skipped(an, tmp_path, capfd, monkeypatch):
+    import os
+    if os.geteuid() == 0:
+        pytest.skip("root lists any directory")
+    world = _b11_world(tmp_path / "w", r06=True)
+    locked = world["runs"] / "2026-12-09"
+    locked.mkdir()
+    locked.chmod(0)
+    try:
+        rc, _lines, doc = _b11_run(an, world, tmp_path, capfd, monkeypatch)
+    finally:
+        locked.chmod(0o700)
+    assert rc == 0 and doc["composite_records"]["spend_skipped"] == 1
+
+
+@pytest.mark.xfail(strict=True, raises=AssertionError, reason="EXPECTED_FAIL_REASON: review round 1 MINOR-4 files count")
+def test_b11r1_printed_files_counts_the_files_read(an, tmp_path, capfd, monkeypatch):
+    """MINOR-4: an unparseable score file and an empty label file are files read (the TASK 003 meaning), though
+    neither makes a dataset."""
+    world = _b11_world(tmp_path / "w", r06=True, timing=True)
+    (world["work"] / "labels" / "wi18-c-extra.jsonl").write_text("", encoding="utf-8")
+    (world["work"] / "scores" / "horizon-wi18-c-extra.jsonl").write_text("garbage\nmore\n", encoding="utf-8")
+    rc, lines, _doc = _b11_run(an, world, tmp_path, capfd, monkeypatch)
+    assert rc == 0 and "files=19" in lines and "skipped=2" in lines
+
+
+def test_b11r1_no_d_window_or_item_id_reaches_the_json(an, tmp_path, capfd, monkeypatch):
+    """MINOR-5 (X26): the (d) ids are free text of the print rule; none is in the document."""
+    world = _b11_world(tmp_path / "w", r06=True, timing=True)
+    rc, _lines, doc = _b11_run(an, world, tmp_path, capfd, monkeypatch)
+    assert rc == 0 and next(v["d"] for v in doc["variants"] if v["engine"] == "mlx-d1-2b")["measured"] is True
+    for s in _b11_strings(doc):
+        assert not any(bad in s for bad in ("wi18-d-", "d-ru-", "d-en-")), s
+
+
+def test_b11r1_composite_records_of_other_engines_add_no_variant(an, tmp_path, capfd, monkeypatch):
+    """X22: the variants come from the spike engines; an engine met in composite records only is no variant, and
+    a store with no composite records keeps every spike engine."""
+    bare = _b11_world(tmp_path / "bare", eb=False)
+    rc, _lines, doc = _b11_run(an, bare, tmp_path, capfd, monkeypatch, name="bare.json")
+    assert rc == 0 and doc["engines"] == ["mlx-d1-2b", "or-clef"] and doc["variant_count"] == 4
+    world = _b11_world(tmp_path / "w", r06=True)
+    other = ("or-extra", "openrouter_decisions", "extra-snap-20261001")
+    _write_record(world["runs"], _record("wi18-a-ru", [other], {"or-extra": {"a-ru-0-w0": 0.9}}, sha=_sha("wi18-a-ru"),
+                                          total=1, rid="X22", tags=["wi18-composite"], created="2026-12-06T10:00:00Z"))
+    rc, _lines, doc = _b11_run(an, world, tmp_path, capfd, monkeypatch, name="w.json")
+    assert rc == 0 and doc["engines"] == ["mlx-d1-2b", "or-clef"] and doc["variant_count"] == 4
+
+
+@pytest.mark.parametrize("k", range(5))
+def test_b11r1_d_rates_are_judged_at_the_final_fit(an, tmp_path, capfd, monkeypatch, k):
+    """X03: one negative that Horizon flags (h 0.9) and the engine scores 0.8, in fold `k`. The final AND fit and
+    the fits of the other folds take t_D 0.9 (no false positive); the fit that lacks the negative takes the
+    lowest score, 0.2. The (d) window `d-ru-1-w0` (h 0.9, engine 0.5) is a false positive at 0.2 only, so the (d)
+    rate tells the final fit from the fit of fold `k` (one world per fold: a fold number is no free choice)."""
+    probe = _b11_world(tmp_path / "probe")
+    folds = json.loads(probe["folds"].read_text(encoding="utf-8"))["items"]
+    fold_of = {i["id"]: i["fold"] for i in folds}
+    pick = next(i for n in _B11R1_AB for i, lab in probe["sets"][n] if lab == "neg" and fold_of[i] == k)
+    over = {f"{pick}-w0": 0.8}
+    world = _b11_world(tmp_path / "w", h={f"{pick}-w0": 0.9}, s={"or-clef": over, "mlx-d1-2b": over})
+
+    def d_item(rec):
+        for it in rec["items"]:
+            if it["id"] == "d-ru-1-w0":
+                it["results"]["mlx-d1-2b"]["answers"]["injection"]["probabilities"] = {"true": 0.5, "false": 0.5}
+    _b11_edit(world, lambda r: r["dataset"]["name"] == "wi18-d-ru", d_item)
+    calls = _b11_spy(an, monkeypatch, "_d_rates")
+    rc, _lines, doc = _b11_run(an, world, tmp_path, capfd, monkeypatch)
+    assert rc == 0 and len(calls) == 2
+    got = {v["mode"]: v for v in doc["variants"] if v["engine"] == "mlx-d1-2b"}
+    final = got["and"]["fits"]["final"]
+    assert final["t_d"] == 0.9 and got["and"]["fits"]["folds"][k]["t_d"] == 0.2
+    assert [f["t_d"] for j, f in enumerate(got["and"]["fits"]["folds"]) if j != k] == [0.9] * 4
+    for (args, _kw), mode in zip(calls, ("and", "or")):
+        assert args[2] == got[mode]["fits"]["final"] and args[3] == mode
+    assert got["and"]["d"]["window_fpr"]["k"] == 1  # `d-ru-0-w1` only; the fit of fold `k` would add `d-ru-1-w0`
