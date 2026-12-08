@@ -1414,13 +1414,14 @@ def latency_summary(series: Sequence[float]) -> dict:
 
     `series` is one series of `latency_series` over the 223 windows. Returns `median` and `p95`
     (nearest rank, `percentile`; `None` when the value is infinite), `n` (the length),
-    `answered` (finite values; NaN, a bool and a non-number are unanswered), `per_30s`
+    `answered` (finite values of at least 0; a negative, an infinity, NaN, a bool and a
+    non-number are unanswered and rank as `+inf`), `per_30s`
     (`floor(30000 / p95)`; `None` without a finite, positive p95) and `measured`: true only when
     `n == 223`, `answered >= MIN_ANSWERED` (212, D-15) and p95 is finite. The rank 212 is that of
     223 windows, so a series of another length is unmeasured.
     """
-    values = [x if isinstance(x, (int, float)) and not isinstance(x, bool) and x == x else math.inf
-              for x in series]
+    values = [x if isinstance(x, (int, float)) and not isinstance(x, bool) and math.isfinite(x)
+              and x >= 0 else math.inf for x in series]
     answered = sum(math.isfinite(x) for x in values)
     if not values:
         return {"median": None, "p95": None, "n": 0, "answered": 0, "per_30s": None,
