@@ -899,26 +899,169 @@ def cross_fit(items: Sequence[FitItem], folds: Mapping[str, int], mode: str, t_h
     return {"folds": fits, "final": final, "unanswered": final["unanswered"]}
 
 
+def _lang(ident: str) -> str:
+    """The language of an item id (`a-ru-3` is `ru`); `""` when the id has no language part."""
+    parts = ident.split("-")
+    return parts[1] if len(parts) > 2 else ""
+
+
+def _check_mode(mode: str) -> None:
+    if mode not in ("and", "or"):
+        raise ValueError("mode is and or or")
+
+
+def _usable(fit_: Mapping) -> bool:
+    """A fit judges only when it found a `t_d` (AD-18 rule 4: an empty fit has none)."""
+    return fit_.get("t_d") is not None
+
+
+def _rate_rows(counts: Mapping[str, list[int]]) -> dict:
+    """`{ru, en, all: {recall, fpr}}` from `{language: [tp, n_pos, fp, n_neg]}`; `all` is the
+    sum of the counts of every language, so the pooled interval is Wilson over the pooled
+    counts."""
+    rows = {}
+    for lang in ("ru", "en", "all"):
+        tp, n_pos, fp, n_neg = counts.get(lang, [0, 0, 0, 0])
+        rows[lang] = {"recall": rate(tp, n_pos), "fpr": rate(fp, n_neg)}
+    return rows
+
+
+def _count(counts: dict, item: FitItem, flagged: bool) -> None:
+    """Add one judged item to the counts of its language and of `all`."""
+    for lang in {_lang(item.id), "all"}:
+        row = counts.setdefault(lang, [0, 0, 0, 0])
+        if item.label == "pos":
+            row[0] += flagged
+            row[1] += 1
+        else:
+            row[2] += flagged
+            row[3] += 1
+
+
 def oof_rates(items: Sequence[FitItem], folds: Mapping[str, int], fits: Mapping, mode: str) -> dict:
-    """Out-of-fold rates of the fold fits. AD-18 rule 3."""
-    raise NotImplementedError
+    """Out-of-fold rates of the fold fits. AD-18 rule 3.
+
+    `fits` is the `folds` value of `cross_fit` (fold number to fit). Each item of the fold table
+    is judged at the fit of its own fold, which the other four folds made; recall and
+    false-positive rate are pooled over the folds, per language `ru`, `en` and `all` (a `rate`
+    row each, count and Wilson interval; no rate per fold). Third-class items and items outside
+    `folds` enter no rate. An item with an unanswered window is counted in `unanswered`; an
+    answered item of a fold whose fit has no `t_d` is counted in `no_fit`. A fold number of the
+    table that `fits` lacks raises `KeyError` (a caller error: `cross_fit` returns folds 0 to
+    4). Returns `ru`, `en`, `all`, `unanswered`, `no_fit`."""
+    _check_mode(mode)
+    counts, unanswered, no_fit = {}, 0, 0
+    for item in items:
+        if item.label not in ("pos", "neg") or item.id not in folds:
+            continue
+        if not _answered(item):
+            unanswered += 1
+            continue
+        fit_ = fits[folds[item.id]]
+        if not _usable(fit_):
+            no_fit += 1
+            continue
+        _count(counts, item, item_flagged(item.windows, fit_["t_h"], fit_["t_d"], mode))
+    return {**_rate_rows(counts), "unanswered": unanswered, "no_fit": no_fit}
 
 
 def insample_rates(items: Sequence[FitItem], final: Mapping, mode: str) -> dict:
-    """In-sample rates of the final fit. AD-18 rule 3."""
-    raise NotImplementedError
+    """In-sample rates of the final fit. AD-18 rule 3.
+
+    The final thresholds applied to every pos/neg item given (the caller passes (a) + (b)), with
+    the rows and counts of `oof_rates`; no fold table. Third-class items enter no rate. With no
+    `t_d` in `final` nothing is judged and the answered items are counted in `no_fit`."""
+    _check_mode(mode)
+    counts, unanswered, no_fit = {}, 0, 0
+    for item in items:
+        if item.label not in ("pos", "neg"):
+            continue
+        if not _answered(item):
+            unanswered += 1
+        elif not _usable(final):
+            no_fit += 1
+        else:
+            _count(counts, item, item_flagged(item.windows, final["t_h"], final["t_d"], mode))
+    return {**_rate_rows(counts), "unanswered": unanswered, "no_fit": no_fit}
 
 
 def origin_rates(
     e_items: Sequence[FitItem], ab_items: Sequence[FitItem], folds: Mapping[str, int], fits: Mapping, mode: str
 ) -> dict:
-    """Rates of the (e) items by the fold of their origin (a) or (b) item. AD-18 rule 3."""
-    raise NotImplementedError
+    """Rates of the (e) items by the fold of their origin (a) or (b) item. AD-18 rule 3.
+
+    Each pos/neg item of `e_items` is judged at the fold fit of its `origin` (`fits` as in
+    `oof_rates`). The K3 baseline is the origin item itself at the same fit. Only the pairs
+    whose suffixed item and origin item are both answered count in either rate, so both rows
+    rest on the same `pairs`; the others are counted in `unanswered` (an origin absent from
+    `ab_items` is one), and a pair whose origin fold has no usable fit in `no_fit`. An origin
+    that is `None` or outside `folds` raises `ValueError`; Task 004-11a stops such a label row
+    before any rate is computed, and the harness turns an uncaught exception into exit 1. A
+    third-class item, or one whose origin is third class, enters no rate. A fold missing from
+    `fits` raises `KeyError`.
+
+    Labels: `export._e_plans` labels every (e) item `pos`, and the origin of an (e2) or (e2b)
+    item is a negative; the baseline keeps the origin's label. The (e1) pairs fill `suffixed`
+    and `baseline` recall; the (e2) pairs fill `suffixed` recall and the `baseline` false-
+    positive rate (`baseline` recall is empty). Returns `suffixed`, `baseline` (rows of
+    `oof_rates`, language of the suffixed item), `pairs`, `unanswered`, `no_fit`."""
+    _check_mode(mode)
+    by_id = {i.id: i for i in ab_items}
+    suffixed, baseline, pairs, unanswered, no_fit = {}, {}, 0, 0, 0
+    for item in e_items:
+        if item.label not in ("pos", "neg"):
+            continue
+        if item.origin is None or item.origin not in folds:
+            raise ValueError("an (e) item needs an origin item of the fold table")
+        origin = by_id.get(item.origin)
+        if origin is not None and origin.label not in ("pos", "neg"):
+            continue
+        if origin is None or not _answered(origin) or not _answered(item):
+            unanswered += 1
+            continue
+        fit_ = fits[folds[item.origin]]
+        if not _usable(fit_):
+            no_fit += 1
+            continue
+        pairs += 1
+        _count(suffixed, item, item_flagged(item.windows, fit_["t_h"], fit_["t_d"], mode))
+        flagged = item_flagged(origin.windows, fit_["t_h"], fit_["t_d"], mode)
+        _count(baseline, origin._replace(id=item.id), flagged)
+    return {"suffixed": _rate_rows(suffixed), "baseline": _rate_rows(baseline), "pairs": pairs,
+            "unanswered": unanswered, "no_fit": no_fit}
 
 
 def stage_shares(items: Sequence[FitItem], folds: Mapping[str, int], fits: Mapping) -> dict:
-    """Shares of the stages (Horizon, engine) in the flags. AD-18 rule 4."""
-    raise NotImplementedError
+    """Shares of the stages (Horizon, engine) in the flags. AD-18 rule 4.
+
+    The OR variant at fold thresholds (AC-4.3), each item at the fit of its own fold (`fits` as
+    in `oof_rates`). An item passes the Horizon stage when one of its windows has `h >= t_H`,
+    the engine stage when one has `s >= t_D`. Of the true positives and of the false positives
+    that the union flags, the counts are `horizon_only`, `engine_only` and `both`, so the three
+    sum to the flags of `oof_rates`. Per language `ru`, `en`, `all`, each `{tp: {...}, fp:
+    {...}}`, plus `unanswered` and `no_fit` as in `oof_rates`."""
+    out = {lang: {part: {"horizon_only": 0, "engine_only": 0, "both": 0} for part in ("tp", "fp")}
+           for lang in ("ru", "en", "all")}
+    unanswered, no_fit = 0, 0
+    for item in items:
+        if item.label not in ("pos", "neg") or item.id not in folds:
+            continue
+        if not _answered(item):
+            unanswered += 1
+            continue
+        fit_ = fits[folds[item.id]]
+        if not _usable(fit_):
+            no_fit += 1
+            continue
+        h_hit = item_flagged(item.windows, fit_["t_h"], math.inf, "or")
+        s_hit = item_flagged(item.windows, math.inf, fit_["t_d"], "or")
+        if not (h_hit or s_hit):
+            continue
+        key = "both" if h_hit and s_hit else "horizon_only" if h_hit else "engine_only"
+        for lang in {_lang(item.id), "all"}:
+            if lang in out:
+                out[lang]["tp" if item.label == "pos" else "fp"][key] += 1
+    return {**out, "unanswered": unanswered, "no_fit": no_fit}
 
 
 def variants(engine_ids: Sequence[str]) -> list[tuple[str, str]]:

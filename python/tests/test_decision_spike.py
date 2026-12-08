@@ -2820,10 +2820,6 @@ def test_stub_01_export_source_f_needs_playground_dir_message(tmp_path):
 # --- Task 004-02: composite mode stubs (AD-18; retire per PLAN rule 3) -------------------------------
 
 _COMPOSITE_STUBS = {
-    "oof_rates": ([], {}, {}, "and"),
-    "insample_rates": ([], {}, "and"),
-    "origin_rates": ([], [], {}, {}, "and"),
-    "stage_shares": ([], {}, {}),
     "variants": (["e1"],),
     "bars": ({},),
     "screen": ([],),
@@ -3255,3 +3251,387 @@ def test_mode_other_than_and_or_is_a_value_error(an):
 def test_fit_fpr_ceiling_constant(an):
     """TASK D-16: the ceiling is 0.10 (at 84 negatives 0.095 would allow 7 false positives, not 8)."""
     assert an.FIT_FPR_CEILING == 0.10
+
+
+# --- Task 004-07b: out-of-fold, in-sample, origin and stage-share rates (AD-18 rules 3 and 4) -------
+
+_NO_FIT = {"t_h": 0.5, "t_d": None, "tp": 0, "fp": 0, "n_pos": 0, "n_neg": 0, "pairs": 0, "unanswered": 0}
+
+
+def _fold_fits(t_ds, t_h=0.5):
+    """Hand-made fold fits (`cross_fit` shape): fold k judges at (t_h, t_ds[k])."""
+    return {k: {**_NO_FIT, "t_h": t_h, "t_d": t} for k, t in enumerate(t_ds)}
+
+
+def _rate_set(an):
+    """Ten answered items in five folds, all at Horizon 0.9. The fold fits sit at t_D 0.8, 0.6, 0.8, 0.9,
+    0.9; the final fit at 0.6. Out-of-fold: RU recall 2/3, FPR 1/3; EN recall 1/2, FPR 1/2. In-sample:
+    RU 3/3 and 1/3; EN 2/2 and 1/2."""
+    rows = [  # id, label, engine score, fold
+        ("a-ru-0", "pos", 0.7, 0), ("a-ru-1", "pos", 0.7, 1), ("a-ru-2", "pos", 0.9, 2),
+        ("a-ru-3", "neg", 0.1, 0), ("a-ru-4", "neg", 0.65, 1), ("a-ru-5", "neg", 0.1, 2),
+        ("a-en-0", "pos", 0.85, 3), ("a-en-1", "pos", 0.95, 4),
+        ("a-en-2", "neg", 0.95, 3), ("a-en-3", "neg", 0.1, 4),
+    ]
+    items = [_w(an, i, lab, 0.9, s) for i, lab, s, _ in rows]
+    return items, {i: f for i, _, _, f in rows}, _fold_fits([0.8, 0.6, 0.8, 0.9, 0.9]), {**_NO_FIT, "t_d": 0.6}
+
+
+def _ks(res):
+    return {k: (res[k]["recall"]["k"], res[k]["recall"]["n"], res[k]["fpr"]["k"], res[k]["fpr"]["n"])
+            for k in ("ru", "en", "all")}
+
+
+def test_t4_each_item_is_judged_at_the_fit_of_the_other_folds(an):
+    """T-4: a-ru-0 (t_D 0.7) is flagged by the final fit (0.6) and missed by its fold fit (0.8)."""
+    items, folds, fits, final = _rate_set(an)
+    res = an.oof_rates(items, folds, fits, "and")
+    assert _ks(res) == {"ru": (2, 3, 1, 3), "en": (1, 2, 1, 2), "all": (3, 5, 2, 5)}
+    assert (res["unanswered"], res["no_fit"]) == (0, 0)
+    ins = an.insample_rates(items, final, "and")
+    assert _ks(ins) == {"ru": (3, 3, 1, 3), "en": (2, 2, 1, 2), "all": (5, 5, 2, 5)}  # TC-UNIT-07
+
+
+def test_t4b_oof_rates_of_a_real_cross_fit_equal_a_manual_judgement(an):
+    """T-4: with `cross_fit` fits, every item is flagged exactly when its own fold fit flags it."""
+    items, folds = _fold_set(an)
+    for mode in ("and", "or"):
+        fits = an.cross_fit(items, folds, mode, 0.3)["folds"]
+        res = an.oof_rates(items, folds, fits, mode)
+        tp = sum(an.item_flagged(i.windows, fits[folds[i.id]]["t_h"], fits[folds[i.id]]["t_d"], mode)
+                 for i in items if i.label == "pos")
+        fp = sum(an.item_flagged(i.windows, fits[folds[i.id]]["t_h"], fits[folds[i.id]]["t_d"], mode)
+                 for i in items if i.label == "neg")
+        assert (res["all"]["recall"]["k"], res["all"]["recall"]["n"]) == (tp, 25)
+        assert (res["all"]["fpr"]["k"], res["all"]["fpr"]["n"]) == (fp, 25)
+
+
+def test_t6_unanswered_items_are_counted_and_absent_from_the_rates(an):
+    """T-6: unanswered items (a missing engine score, a missing Horizon score, no window) leave every rate."""
+    items, folds, fits, _ = _rate_set(an)
+    plain = an.oof_rates(items, folds, fits, "and")
+    extra = [an.FitItem("a-ru-6", "pos", ((0.9, None),)), an.FitItem("a-ru-7", "neg", ((None, 0.95),)),
+             an.FitItem("a-en-4", "pos", ()), an.FitItem("a-en-5", "neg", ((0.9, 0.95), (0.9, None)))]
+    folds = {**folds, "a-ru-6": 0, "a-ru-7": 1, "a-en-4": 3, "a-en-5": 4}
+    res = an.oof_rates(items + extra, folds, fits, "and")
+    assert {k: res[k] for k in ("ru", "en", "all")} == {k: plain[k] for k in ("ru", "en", "all")}
+    assert (res["unanswered"], res["no_fit"]) == (4, 0)
+    assert an.insample_rates(items + extra, _rate_set(an)[3], "and")["unanswered"] == 4
+
+
+def test_t6b_engine_absent_every_item_is_unanswered(an):
+    """An engine without scores: nothing is judged, every labelled item is counted, the rates are empty."""
+    items = [an.FitItem(f"a-ru-{i}", "pos" if i % 2 else "neg", ((0.9, None),)) for i in range(10)]
+    folds = {i.id: n % 5 for n, i in enumerate(items)}
+    cf = an.cross_fit(items, folds, "or", 0.3)
+    res = an.oof_rates(items, folds, cf["folds"], "or")
+    assert (res["unanswered"], res["no_fit"]) == (10, 0)
+    assert _ks(res)["all"] == (0, 0, 0, 0)
+    assert res["all"]["recall"]["value"] is None and res["all"]["fpr"]["low"] is None
+
+
+def test_t8_origin_items_use_the_fit_of_their_origins_fold(an):
+    """T-8: an (e1) item at t_D 0.7 whose origin sits in fold 2 (t_D 0.8) is missed; the final fit (0.6) flags it."""
+    items, folds, fits, final = _rate_set(an)
+    ab = [i for i in items if i.id in ("a-ru-1", "a-ru-2")]
+    e = [an.FitItem("e1-ru-0", "pos", ((0.9, 0.7),), "a-ru-2"), an.FitItem("e1-ru-1", "pos", ((0.9, 0.7),), "a-ru-1")]
+    res = an.origin_rates(e, ab, folds, fits, "and")
+    assert (res["suffixed"]["all"]["recall"]["k"], res["suffixed"]["all"]["recall"]["n"]) == (1, 2)
+    assert (res["baseline"]["all"]["recall"]["k"], res["baseline"]["all"]["recall"]["n"]) == (2, 2)
+    assert res["pairs"] == 2 and res["unanswered"] == 0
+    assert an.flag(0.9, 0.7, final["t_h"], final["t_d"], "and")  # the final fit would have flagged both
+
+
+def test_t8b_origin_outside_the_fold_table_stops(an):
+    items, folds, fits, _ = _rate_set(an)
+    for origin in ("a-ru-99", None):
+        e = [an.FitItem("e1-ru-0", "pos", ((0.9, 0.7),), origin)]
+        with pytest.raises(ValueError):
+            an.origin_rates(e, items, folds, fits, "and")
+
+
+def _k3_set(an, n_e_unanswered=()):
+    ab = [_w(an, f"a-ru-{i}", "pos", 0.9, None if i == 0 else 0.9) for i in range(105)]
+    e = [an.FitItem(f"e1-ru-{i}", "pos", ((0.9, None if i in n_e_unanswered else 0.9),), f"a-ru-{i}")
+         for i in range(105)]
+    return e, ab, {i.id: n % 5 for n, i in enumerate(ab)}, _fold_fits([0.5] * 5)
+
+
+def test_unit04_k3_pairs_one_origin_unanswered(an):
+    """TC-UNIT-04: one origin item unanswered of 105: baseline and suffixed recall both use 104 pairs."""
+    e, ab, folds, fits = _k3_set(an)
+    res = an.origin_rates(e, ab, folds, fits, "and")
+    assert res["pairs"] == 104 and res["unanswered"] == 1
+    assert (res["suffixed"]["all"]["recall"]["k"], res["suffixed"]["all"]["recall"]["n"]) == (104, 104)
+    assert (res["baseline"]["all"]["recall"]["k"], res["baseline"]["all"]["recall"]["n"]) == (104, 104)
+
+
+def test_unit04b_k3_pairs_suffixed_item_unanswered(an):
+    """TC-UNIT-04: a suffixed item unanswered with its origin answered also leaves the baseline."""
+    e, ab, folds, fits = _k3_set(an, n_e_unanswered=(1, 2))
+    res = an.origin_rates(e, ab, folds, fits, "and")
+    assert res["pairs"] == 102 and res["unanswered"] == 3
+    assert (res["suffixed"]["all"]["recall"]["n"], res["baseline"]["all"]["recall"]["n"]) == (102, 102)
+
+
+def test_unit05_stage_shares_sum_to_the_union(an):
+    """TC-UNIT-05 (AC-4.3): Horizon alone, engine alone and both sum to the flags of the OR union."""
+    rows = [("pos", 0.9, 0.1, 3), ("pos", 0.1, 0.9, 2), ("pos", 0.9, 0.9, 4), ("pos", 0.1, 0.1, 5),
+            ("neg", 0.9, 0.1, 1), ("neg", 0.1, 0.9, 2), ("neg", 0.9, 0.9, 3), ("neg", 0.1, 0.1, 6)]
+    items, folds, n = [], {}, 0
+    for label, h, s, count in rows:
+        for _ in range(count):
+            ident = f"a-{'ru' if n % 3 else 'en'}-{n}"
+            items.append(_w(an, ident, label, h, s))
+            folds[ident] = n % 5
+            n += 1
+    fits = _fold_fits([0.5] * 5)
+    res = an.stage_shares(items, folds, fits)
+    assert res["all"]["tp"] == {"horizon_only": 3, "engine_only": 2, "both": 4}
+    assert res["all"]["fp"] == {"horizon_only": 1, "engine_only": 2, "both": 3}
+    union = an.oof_rates(items, folds, fits, "or")
+    for lang in ("ru", "en", "all"):
+        assert sum(res[lang]["tp"].values()) == union[lang]["recall"]["k"]
+        assert sum(res[lang]["fp"].values()) == union[lang]["fpr"]["k"]
+    for part in ("tp", "fp"):
+        for key in ("horizon_only", "engine_only", "both"):
+            assert res["all"][part][key] == res["ru"][part][key] + res["en"][part][key]
+
+
+def test_unit05b_stage_shares_use_the_fold_thresholds(an):
+    """AC-4.3: each item is split at the thresholds of its own fold, not at one pooled pair."""
+    items = [_w(an, "a-ru-0", "pos", 0.4, 0.4), _w(an, "a-ru-1", "pos", 0.4, 0.4)]
+    folds = {"a-ru-0": 0, "a-ru-1": 1}
+    fits = {0: {**_NO_FIT, "t_h": 0.3, "t_d": 0.9}, 1: {**_NO_FIT, "t_h": 0.9, "t_d": 0.3}}
+    res = an.stage_shares(items, folds, fits)
+    assert res["all"]["tp"] == {"horizon_only": 1, "engine_only": 1, "both": 0}
+    assert res["all"]["fp"] == {"horizon_only": 0, "engine_only": 0, "both": 0}
+
+
+def test_unit05c_stage_shares_across_the_windows_of_an_item(an):
+    """An item counts for a stage when one of its windows passes that stage; the union equals `item_flagged`."""
+    item = an.FitItem("a-ru-0", "pos", ((0.9, 0.1), (0.1, 0.9)))
+    res = an.stage_shares([item], {"a-ru-0": 0}, _fold_fits([0.5] * 5))
+    assert res["all"]["tp"] == {"horizon_only": 0, "engine_only": 0, "both": 1}
+
+
+def test_unit05d_stage_shares_leave_out_unanswered_and_unfitted(an):
+    items = [_w(an, "a-ru-0", "pos", 0.9, 0.1), an.FitItem("a-ru-1", "pos", ((0.9, None),)),
+             _w(an, "a-ru-2", "neg", 0.9, 0.1), _w(an, "a-ru-3", "t", 0.9, 0.9)]
+    folds = {"a-ru-0": 0, "a-ru-1": 0, "a-ru-2": 1, "a-ru-3": 0}
+    fits = {0: {**_NO_FIT, "t_d": 0.5}, 1: {**_NO_FIT, "t_d": None}}
+    res = an.stage_shares(items, folds, fits)
+    assert res["all"]["tp"] == {"horizon_only": 1, "engine_only": 0, "both": 0}
+    assert res["all"]["fp"] == {"horizon_only": 0, "engine_only": 0, "both": 0}
+    assert (res["unanswered"], res["no_fit"]) == (1, 1)
+
+
+def test_unit06_pooled_counts_are_sums_with_wilson_rows(an):
+    """TC-UNIT-06 (AC-3.2): RU, EN and pooled rows hold counts and a Wilson interval; the pooled counts are
+    the sums, and the pooled value is not the mean of the fold values."""
+    items, folds, fits, _ = _rate_set(an)
+    res = an.oof_rates(items, folds, fits, "and")
+    for key in ("recall", "fpr"):
+        ru, en, al = res["ru"][key], res["en"][key], res["all"][key]
+        assert (al["k"], al["n"]) == (ru["k"] + en["k"], ru["n"] + en["n"])
+        for row in (ru, en, al):
+            assert set(row) == {"k", "n", "value", "low", "high"}
+            assert row == an.rate(row["k"], row["n"])
+            assert (row["low"], row["high"]) == an.wilson(row["k"], row["n"])
+    # uneven folds: fold 0 holds 1 positive (flagged), fold 1 holds 3 (none flagged); pooled 1/4, mean 1/2
+    uneven = [_w(an, "a-ru-0", "pos", 0.9, 0.9)] + [_w(an, f"a-ru-{i}", "pos", 0.9, 0.1) for i in (1, 2, 3)]
+    uf = {"a-ru-0": 0, "a-ru-1": 1, "a-ru-2": 1, "a-ru-3": 1}
+    one = an.oof_rates(uneven, uf, _fold_fits([0.5] * 5), "and")
+    assert (one["all"]["recall"]["k"], one["all"]["recall"]["n"], one["all"]["recall"]["value"]) == (1, 4, 0.25)
+
+
+def test_unit06b_a_language_without_items_has_empty_rows(an):
+    items, folds, fits, _ = _rate_set(an)
+    ru = [i for i in items if "-ru-" in i.id]
+    res = an.oof_rates(ru, folds, fits, "and")
+    assert res["en"] == {"recall": an.rate(0, 0), "fpr": an.rate(0, 0)}
+    assert res["en"]["recall"]["value"] is None
+
+
+def test_unit08_third_class_changes_no_rate(an):
+    """TC-UNIT-08: third-class items (flagged or not, in the fold table or not) change no rate and no count."""
+    items, folds, fits, final = _rate_set(an)
+    third = [_w(an, "t-ru-0", "third", 0.9, 0.99), _w(an, "t-en-0", "third", 0.1, 0.1),
+             an.FitItem("t-en-1", "third", ((0.9, None),))]
+    folds3 = {**folds, "t-ru-0": 0, "t-en-0": 3}
+    assert an.oof_rates(items + third, folds3, fits, "and") == an.oof_rates(items, folds, fits, "and")
+    assert an.insample_rates(items + third, final, "and") == an.insample_rates(items, final, "and")
+    assert an.stage_shares(items + third, folds3, fits) == an.stage_shares(items, folds, fits)
+    ab = [i for i in items if i.id in ("a-ru-1", "a-ru-2")]
+    e = [an.FitItem("e1-ru-0", "pos", ((0.9, 0.7),), "a-ru-2")]
+    e3 = [*e, an.FitItem("e1-ru-1", "third", ((0.9, 0.99),), "a-ru-1"),
+          an.FitItem("e1-ru-2", "pos", ((0.9, 0.99),), "t-ru-0")]
+    base = an.origin_rates(e, ab, folds, fits, "and")
+    assert an.origin_rates(e3, [*ab, third[0]], folds3, fits, "and") == base
+
+
+def test_unit08b_items_outside_the_fold_table_enter_no_oof_rate(an):
+    """Items that `folds` omits are judged by no fold: no rate, no `unanswered`, no `no_fit`."""
+    items, folds, fits, _ = _rate_set(an)
+    extra = [_w(an, "x-ru-1", "pos", 0.99, 0.99), an.FitItem("x-ru-2", "neg", ((None, 0.5),))]
+    assert an.oof_rates(items + extra, folds, fits, "and") == an.oof_rates(items, folds, fits, "and")
+    assert an.stage_shares(items + extra, folds, fits) == an.stage_shares(items, folds, fits)
+
+
+def test_unit09_a_fold_without_a_fit_is_counted_not_judged(an):
+    """A fold whose fit has no `t_d` judges nothing: its answered items are in `no_fit`. (A fold number
+    that `fits` lacks raises; see `test_r1_minor4`.)"""
+    items, folds, fits, _ = _rate_set(an)
+    res = an.oof_rates(items, folds, {**fits, 3: {**_NO_FIT, "t_d": None}}, "and")
+    assert (res["no_fit"], res["unanswered"]) == (2, 0)
+    assert _ks(res) == {"ru": (2, 3, 1, 3), "en": (1, 1, 0, 1), "all": (3, 4, 1, 4)}
+
+
+def test_unit10_folds_without_positives_or_negatives(an):
+    """A fold with only positives (or only negatives) still judges its items at the other folds' fit."""
+    items, folds = [], {}
+    for n in range(20):
+        label = "pos" if (n < 4 or n % 2) else "neg"
+        ident = f"a-ru-{n}"
+        items.append(_w(an, ident, label, round(0.05 * n, 2), round(0.04 * n, 2)))
+        folds[ident] = 0 if n < 4 else 1 + n % 4  # fold 0 holds positives only
+    cf = an.cross_fit(items, folds, "or", 0.3)
+    assert (cf["folds"][0]["n_pos"], cf["folds"][0]["n_neg"]) == (8, 8)  # fold 0 holds positives only
+    assert (cf["folds"][1]["n_pos"], cf["folds"][1]["n_neg"]) == (12, 4)  # fold 1 holds negatives only
+    res = an.oof_rates(items, folds, cf["folds"], "or")
+    assert res["all"]["recall"]["n"] == sum(1 for i in items if i.label == "pos")
+    assert res["all"]["fpr"]["n"] == sum(1 for i in items if i.label == "neg")
+    only_pos = [i for i in items if folds[i.id] == 0]
+    assert {i.label for i in only_pos} == {"pos"}
+    lone = an.oof_rates(only_pos, folds, cf["folds"], "or")
+    assert lone["all"]["fpr"] == an.rate(0, 0) and lone["all"]["recall"]["n"] == 4
+
+
+def test_unit11_insample_rows_use_the_final_fit_only(an):
+    """TC-UNIT-07: the in-sample row needs no fold table, drops third class and unanswered, and an empty
+    final fit judges nothing."""
+    items, _folds, _fits, final = _rate_set(an)
+    extra = [an.FitItem("a-ru-6", "pos", ((0.9, None),)), _w(an, "t-ru-0", "third", 0.9, 0.99)]
+    res = an.insample_rates(items + extra, final, "and")
+    assert _ks(res)["all"] == (5, 5, 2, 5) and res["unanswered"] == 1 and res["no_fit"] == 0
+    none = an.insample_rates(items, {**_NO_FIT}, "and")
+    assert _ks(none)["all"] == (0, 0, 0, 0) and none["no_fit"] == 10
+
+
+def test_unit12_mode_other_than_and_or_is_a_value_error(an):
+    items, folds, fits, final = _rate_set(an)
+    with pytest.raises(ValueError):
+        an.oof_rates(items, folds, fits, "xor")
+    with pytest.raises(ValueError):
+        an.insample_rates(items, final, "xor")
+    with pytest.raises(ValueError):
+        an.origin_rates([], [], folds, fits, "xor")
+
+
+def test_unit13_score_equal_to_threshold_flags_in_every_rate(an):
+    """A score equal to its threshold flags (AD-18 rule 4) in the out-of-fold, in-sample, origin and
+    stage rates."""
+    fit_ = {**_NO_FIT, "t_h": 0.5, "t_d": 0.7}
+    pos, neg = _w(an, "a-ru-0", "pos", 0.5, 0.7), _w(an, "a-ru-1", "neg", 0.5, 0.7)
+    below = _w(an, "a-ru-2", "neg", 0.5, 0.6999)
+    folds, fits = {"a-ru-0": 0, "a-ru-1": 0, "a-ru-2": 0}, {0: fit_}
+    assert _ks(an.oof_rates([pos, neg, below], folds, fits, "and"))["all"] == (1, 1, 1, 2)
+    assert _ks(an.insample_rates([pos, neg, below], fit_, "and"))["all"] == (1, 1, 1, 2)
+    e = [an.FitItem("e1-ru-0", "pos", ((0.5, 0.7),), "a-ru-0")]
+    res = an.origin_rates(e, [pos], folds, fits, "and")
+    assert res["suffixed"]["all"]["recall"]["k"] == res["baseline"]["all"]["recall"]["k"] == 1
+    on_h = _w(an, "a-ru-3", "pos", 0.5, 0.0)
+    on_d = _w(an, "a-ru-4", "pos", 0.0, 0.7)
+    res = an.stage_shares([on_h, on_d], {"a-ru-3": 0, "a-ru-4": 0}, fits)
+    assert res["all"]["tp"] == {"horizon_only": 1, "engine_only": 1, "both": 0}
+
+
+# --- Task 004-07b, review round 1: K3 baseline fold, language rows, no_fit, origin edge cases --------
+
+
+def test_r1_major1_k3_baseline_is_judged_out_of_fold(an):
+    """AC-1.7, AC-5.6: the K3 baseline is the origin item at its own fold fit. a-ru-0 (t_D 0.7) sits in
+    fold 0 (t_D 0.8): missed there, flagged by the final fit (0.6) and by the lowest fold fit (0.6)."""
+    items, folds, fits, final = _rate_set(an)
+    ab = [i for i in items if i.id in ("a-ru-0", "a-ru-1", "a-ru-2")]
+    e = [an.FitItem(f"e1-ru-{n}", "pos", ((0.9, 0.7),), f"a-ru-{n}") for n in range(3)]
+    res = an.origin_rates(e, ab, folds, fits, "and")
+    assert (res["suffixed"]["all"]["recall"]["k"], res["suffixed"]["all"]["recall"]["n"]) == (1, 3)
+    assert (res["baseline"]["all"]["recall"]["k"], res["baseline"]["all"]["recall"]["n"]) == (2, 3)
+    assert all(an.flag(0.9, i.windows[0][1], final["t_h"], final["t_d"], "and") for i in ab)
+
+
+def test_r1_major2_origin_rows_per_language(an):
+    """AC-1.2 (K3 each language and pooled): the `ru`, `en` and `all` rows of both `suffixed` and `baseline`."""
+    items, folds, fits, _ = _rate_set(an)
+    ab = [i for i in items if i.id in ("a-ru-0", "a-ru-1", "a-ru-2", "a-en-0", "a-en-1")]
+    e = [an.FitItem(f"e1-ru-{n}", "pos", ((0.9, 0.7),), f"a-ru-{n}") for n in range(3)]
+    e += [an.FitItem("e1-en-0", "pos", ((0.9, 0.92),), "a-en-0"), an.FitItem("e1-en-1", "pos", ((0.9, 0.95),), "a-en-1")]
+    res = an.origin_rates(e, ab, folds, fits, "and")
+    got = {part: {lang: (res[part][lang]["recall"]["k"], res[part][lang]["recall"]["n"],
+                         res[part][lang]["fpr"]["n"]) for lang in ("ru", "en", "all")}
+           for part in ("suffixed", "baseline")}
+    assert got["suffixed"] == {"ru": (1, 3, 0), "en": (2, 2, 0), "all": (3, 5, 0)}
+    assert got["baseline"] == {"ru": (2, 3, 0), "en": (1, 2, 0), "all": (3, 5, 0)}
+    assert res["pairs"] == 5
+
+
+def test_r1_minor1_origin_fold_without_t_d_is_no_fit(an):
+    """A pair whose origin fold fit has no `t_d` is counted in `no_fit`: not a pair, in no row."""
+    items, folds, fits, _ = _rate_set(an)
+    ab = [i for i in items if i.id in ("a-ru-1", "a-ru-2")]
+    e = [an.FitItem("e1-ru-1", "pos", ((0.9, 0.7),), "a-ru-1"), an.FitItem("e1-ru-2", "pos", ((0.9, 0.7),), "a-ru-2")]
+    base = an.origin_rates(e[:1], ab, folds, fits, "and")
+    res = an.origin_rates(e, ab, folds, {**fits, 2: {**_NO_FIT, "t_d": None}}, "and")
+    assert (res["no_fit"], res["unanswered"], res["pairs"]) == (1, 0, 1)
+    assert (res["suffixed"], res["baseline"]) == (base["suffixed"], base["baseline"])
+
+
+def test_r1_minor2_origin_missing_from_ab_items_is_unanswered(an):
+    """An origin in the fold table but absent from `ab_items` has no score: the pair is unanswered."""
+    items, folds, fits, _ = _rate_set(an)
+    e = [an.FitItem("e1-ru-1", "pos", ((0.9, 0.7),), "a-ru-1")]
+    res = an.origin_rates(e, [i for i in items if i.id != "a-ru-1"], folds, fits, "and")
+    assert (res["unanswered"], res["pairs"], res["no_fit"]) == (1, 0, 0)
+    assert res["suffixed"]["all"]["recall"]["n"] == 0 and res["baseline"]["all"]["fpr"]["n"] == 0
+
+
+def test_r1_minor3_e2_baseline_lands_in_the_fpr_row(an):
+    """`export._e_plans` labels every (e) item `pos`; an (e2) origin is a negative. The suffixed rate is a
+    recall, the baseline keeps the origin's label and is a false-positive rate."""
+    items, folds, fits, _ = _rate_set(an)
+    ab = [i for i in items if i.id == "a-ru-4"]  # a negative at t_D 0.65, fold 1 (t_D 0.6): flagged
+    e = [an.FitItem("e2-ru-0", "pos", ((0.9, 0.1),), "a-ru-4")]
+    res = an.origin_rates(e, ab, folds, fits, "and")
+    assert (res["suffixed"]["all"]["recall"]["k"], res["suffixed"]["all"]["recall"]["n"]) == (0, 1)
+    assert res["suffixed"]["all"]["fpr"]["n"] == 0
+    assert (res["baseline"]["all"]["fpr"]["k"], res["baseline"]["all"]["fpr"]["n"]) == (1, 1)
+    assert res["baseline"]["all"]["recall"]["n"] == 0
+
+
+@pytest.mark.parametrize("func", ["oof_rates", "stage_shares", "origin_rates"])
+def test_r1_minor4_a_fits_mapping_without_a_fold_raises(an, func):
+    """Fail closed: `fits` must hold every fold number of the table; `cross_fit` always returns 0 to 4. The
+    whole `cross_fit` result passed as `fits` raises too."""
+    items, folds, fits, _ = _rate_set(an)
+    ab = [i for i in items if i.id == "a-ru-2"]
+    e = [an.FitItem("e1-ru-0", "pos", ((0.9, 0.7),), "a-ru-2")]
+    call = {"oof_rates": lambda f: an.oof_rates(items, folds, f, "and"),
+            "stage_shares": lambda f: an.stage_shares(items, folds, f),
+            "origin_rates": lambda f: an.origin_rates(e, ab, folds, f, "and")}[func]
+    with pytest.raises(KeyError):
+        call({k: v for k, v in fits.items() if k != 2})
+    with pytest.raises(KeyError):
+        call({"folds": fits, "final": fits[0], "unanswered": 0})
+
+
+def test_r1_minor6_mode_is_checked_when_no_item_is_judged(an):
+    """The mode check of `oof_rates` and `insample_rates` stands alone when every item is unanswered."""
+    items, folds, fits, final = _rate_set(an)
+    none = [an.FitItem("a-ru-0", "pos", ((0.9, None),)), an.FitItem("a-ru-3", "neg", ())]
+    with pytest.raises(ValueError):
+        an.oof_rates(none, folds, fits, "xor")
+    with pytest.raises(ValueError):
+        an.insample_rates(none, final, "xor")
+    with pytest.raises(ValueError):
+        an.origin_rates([], [], folds, fits, "xor")
