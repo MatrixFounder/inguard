@@ -139,11 +139,11 @@ The review runs each and records the ids of the failing tests:
 
 ## Acceptance Criteria
 
-- [ ] AC-2.1: the anchors are in the JSON; a difference exits 1 before any other number.
-- [ ] AC-2.4: a fold table that differs from the label files stops the mode.
-- [ ] AC-2.5: the stop paths print counts only.
-- [ ] Each mutant fails at least one test; the review lists the test ids.
-- [ ] Full regression passes; both `.AGENTS.md` files describe the checks.
+- [x] AC-2.1: the anchors are in the JSON; a difference exits 1 before any other number.
+- [x] AC-2.4: a fold table that differs from the label files stops the mode.
+- [x] AC-2.5: the stop paths print counts only.
+- [x] Each mutant fails at least one test; the review lists the test ids.
+- [x] Full regression passes; both `.AGENTS.md` files describe the checks.
 
 ## Hand-back Evidence
 

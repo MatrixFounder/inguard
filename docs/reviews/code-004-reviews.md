@@ -1739,3 +1739,46 @@ goes through the spike-port lock of PLAN rule 4.
 
   - Evidence: `rev-b-004-11a/` in the session scratchpad (`mut.py`, `mut-result.jsonl`,
     `probes/test_rev_probe.py` P1 to P10).
+- **Round 2** (fingerprint `d8d7965109bf` at start and end, match; `HEAD` `956b914`; scope `git
+  diff f478e97 956b914`: `8495536` red, 67 appended lines, the schema test strict xfail
+  `raises=AssertionError`, 6 pin cases; `956b914` fix): APPROVED, `has_critical_issues: false`.
+  No finding. MINOR-1 to MINOR-5 resolved.
+  - Verified:
+    - Red first on an archive of `8495536`: 440 passed, 1 xfailed, no XPASS; with `--runxfail`
+      the schema test fails with `AssertionError: 'wi18-composite-and-or/1' ==
+      'wi18-composite/1'`; the 6 pins pass on `f478e97`; 67 lines appended, 0 deleted.
+    - The fix commit touches only the three tests its message names: the schema value in
+      `test_c11_e2e01_anchor_stop_real_anchors`; one appended case (the P3 form) in
+      `test_c11_fold_stop_comes_before_any_run_is_read`, earlier assertions unchanged; the pin's
+      docstring.
+    - Dropping the `FOLD_LANGS` condition changes no result: `check_folds` at `f478e97` and
+      `956b914` agree on 3,000 random label sets (parts `de`, `train`, `x1`, `0`; 2,548
+      accepted, 452 fold stops); an end-to-end probe with `wi18-a-de.jsonl` and
+      `wi18-b-x1.jsonl` behaves the same in both versions. `FOLD_LANGS` stays in use by
+      `_fold_main`.
+    - Spike file 441 passed; part 1 1290 passed, 6 skipped. References 0 errors per commit. Key
+      search clean.
+  - Mutants (91 cases of `-k "c11 or at8 or composite_stub"`; OLD_SCHEMA and RL on the whole
+    spike file, 441 cases; one lock call each; prefix `test_c11_` dropped):
+
+| Mutant | Failing tests |
+| --- | --- |
+| T1a / T1b / T2 / T3 / T4 / T5 (task) | as in round 1; T1a also `r1_minor1_stop_document_schema_is_wi18_composite_1`, T5 also the four `r1_minor4_*` anchor tests |
+| N1 `not pairs` dropped | `r1_minor4_item_without_any_window_is_left_out` |
+| N2 `any` → `all` / N2b gap checked in window 0 only | `r1_minor4_two_window_item_with_one_gap_is_left_out` |
+| N3 (e1)/(e2) in the (a) + (b) totals | `r1_minor4_e_items_stay_out_of_the_ab_totals` |
+| N4 last snapshot replaces the merge | `r1_minor4_snapshots_of_one_engine_are_merged` |
+| D_M6 / M6b partitions read before the fold check / before the stop | `fold_stop_comes_before_any_run_is_read`, `fold_stop_in_process_prints_counts_and_writes_nothing` |
+| OLD_SCHEMA `wi18-composite-and-or/1` | `e2e01_anchor_stop_real_anchors`, `r1_minor1_stop_document_schema_is_wi18_composite_1` |
+| MAL malformed `--folds` turned into a fold stop | `r1_minor4_malformed_folds_file_exits_1_with_the_class_name[JSONDecodeError\|UnicodeDecodeError]` |
+| RL `FOLD_LANGS` condition restored | none; equivalent, as intended |
+
+  - Evidence: `rev-b-004-11a/r2/` in the session scratchpad.
+- **Close**: chain B merged into the task branch (`be3d38d`; conflicts: the stub table keeps
+  neither the 004-10 nor the 004-11a entries, `build_composite` is the only stub left; the
+  appended test sections keep both; `eval/.AGENTS.md` takes the chain B text of the 004-02 bullet
+  with the 004-10 functions listed as implemented; `python/tests/.AGENTS.md` reads the stub
+  counts 13 after 004-08, 4 after 004-10 and 1 after 004-11a; spike file 554 passed on the
+  merged tree); full regression on that head: TS 701 tests, 700 passed, 1 skipped; pytest 1291
+  passed, 5 skipped (no lock) and 554 passed (spike file, under the lock); parity 1658 vectors
+  compared, 0 diffs. 004-11a `done`; 004-11b `in-progress` (chain A).
