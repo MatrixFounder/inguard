@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import argparse
 import bisect
+import datetime
 import json
 import math
 import os
@@ -1330,9 +1331,48 @@ def read_partitions(runs_dirs: Sequence[Path], work_dir: Path, stats: dict) -> d
     return out
 
 
+_TIMING_FILES = tuple(f"horizon-wi18-{s}-{lang}.jsonl" for s in ("a", "b") for lang in ("ru", "en"))
+_WINDOWS = 223  # the windows of (a) and (b) that R-06 scores: 80 of (a), 143 of (b)
+_RUN_MS = 30000
+
+
 def read_timing(work_dir: Path, stats: dict) -> dict[str, float | None]:
-    """Read the per-window timing (ms). AD-18 rule 8."""
-    raise NotImplementedError
+    """Read the per-window Horizon time (ms) of `timing/horizon-wi18-{a,b}-{ru,en}.jsonl`.
+    AD-18 rule 8.
+
+    Returns window id to ms; `None` for a row whose `ms` is null, no number, non-finite or negative
+    (an unanswered window). A window id that occurs in more than one row (in one file or in two) is
+    ambiguous: it is `None`, and each row after the first counts in `stats["skipped"]`. A missing
+    file adds nothing. A non-blank line that is no JSON object, a row without a string `id` and a
+    file that cannot be read count in `stats["skipped"]`. No other file of `timing/` is read.
+    """
+    out: dict[str, float | None] = {}
+    seen: set[str] = set()
+    for name in _TIMING_FILES:
+        path = _spike.layout(work_dir)["timing"] / name
+        try:
+            for row in _jsonl(path, stats):
+                wid = row.get("id")
+                if not isinstance(wid, str):
+                    stats["skipped"] = stats.get("skipped", 0) + 1
+                    continue
+                if wid in seen:
+                    stats["skipped"] = stats.get("skipped", 0) + 1
+                    out[wid] = None
+                    continue
+                seen.add(wid)
+                out[wid] = _ms(row.get("ms"))
+        except FileNotFoundError:
+            continue
+        except (OSError, ValueError):  # unreadable, or not UTF-8
+            stats["skipped"] = stats.get("skipped", 0) + 1
+    return out
+
+
+def _ms(value) -> float | None:
+    """A time in ms (finite, non-negative, no bool), else None."""
+    x = _number(value)
+    return x if x is not None and x >= 0 else None
 
 
 def latency_series(
@@ -1342,43 +1382,200 @@ def latency_series(
     h_score: Mapping[str, float],
     t_h_and: float,
 ) -> dict:
-    """Latency series per window. Returns the lists `and`, `or_seq`, `or_par`. AD-18 rule 8."""
-    raise NotImplementedError
+    """Latency series per window. Returns the lists `and`, `or_seq`, `or_par`. AD-18 rule 8.
+
+    With `h` and `d` the Horizon and decision times of a window: AND is `h + d` when the stored
+    Horizon score is at least `t_h_and`, else `h`; OR in sequence is `h + d`; OR in parallel is
+    `max(h, d)`. A window unanswered by either call is `math.inf` in all three series; so is a
+    window with no stored Horizon score in the AND series, which cannot tell whether AND calls
+    the engine.
+
+    Inputs (AD-18 rule 8, pairing by window id): `window_ids` and `h_score` are the 223 windows of
+    (a) + (b) of the export and the stored Horizon scores, independent of both timing sides;
+    `h_ms` is `read_timing`; `d_ms` holds the answered R-06 calls only (window id to
+    `latency_ms`), so a window of `window_ids` that it lacks is unanswered.
+    """
+    out: dict[str, list[float]] = {"and": [], "or_seq": [], "or_par": []}
+    for wid in window_ids:
+        h, d = _ms(h_ms.get(wid)), _ms(d_ms.get(wid))
+        if h is None or d is None:
+            for series in out.values():
+                series.append(math.inf)
+            continue
+        score = _number(h_score.get(wid))
+        out["and"].append(math.inf if score is None else h + d if score >= t_h_and else h)
+        out["or_seq"].append(h + d)
+        out["or_par"].append(max(h, d))
+    return out
 
 
 def latency_summary(series: Sequence[float]) -> dict:
-    """Summary of one latency series. AD-18 rule 8."""
-    raise NotImplementedError
+    """Summary of one latency series. AD-18 rule 8.
+
+    `series` is one series of `latency_series` over the 223 windows. Returns `median` and `p95`
+    (nearest rank, `percentile`; `None` when the value is infinite), `n` (the length),
+    `answered` (finite values of at least 0; a negative, an infinity, NaN, a bool and a
+    non-number are unanswered and rank as `+inf`), `per_30s`
+    (`floor(30000 / p95)`; `None` without a finite, positive p95) and `measured`: true only when
+    `n == 223`, `answered >= MIN_ANSWERED` (212, D-15) and p95 is finite. The rank 212 is that of
+    223 windows, so a series of another length is unmeasured.
+    """
+    values = [x if isinstance(x, (int, float)) and not isinstance(x, bool) and math.isfinite(x)
+              and x >= 0 else math.inf for x in series]
+    answered = sum(math.isfinite(x) for x in values)
+    if not values:
+        return {"median": None, "p95": None, "n": 0, "answered": 0, "per_30s": None,
+                "measured": False}
+    median, p95 = percentile(values, 0.5), percentile(values, 0.95)
+    median = median if math.isfinite(median) else None
+    p95 = p95 if math.isfinite(p95) else None
+    per_30s = math.floor(_RUN_MS / p95) if p95 else None
+    enough = len(values) == _WINDOWS and answered >= MIN_ANSWERED
+    return {"median": median, "p95": p95, "n": len(values), "answered": answered,
+            "per_30s": per_30s, "measured": enough and p95 is not None}
 
 
 def share_and_cost(h_score: Mapping[str, float], t_h_and: float, mode: str, costs: Sequence[float]) -> dict:
-    """Share of windows reaching the engine, and the cost. AD-18 rule 8."""
-    raise NotImplementedError
+    """Share of windows reaching the engine, and the cost. AD-18 rule 8.
+
+    `costs` holds `cost_usd` of each answered R-06 call of the engine, taken from the latest R-06
+    record per dataset and engine over (a) and (b) only (`None` for a call without a figure);
+    `h_score` holds the stored Horizon scores of the 223 windows of (a) + (b). The AND share is
+    the number of windows with a stored Horizon score of at least `t_h_and`, over 223; the OR
+    share is 1. Returns `share`, `cost_per_call` (mean of the figures),
+    `cost_per_1000` (`cost_per_call * share * 1000`), `answered` (the calls) and `measured`: true
+    only when `answered >= MIN_ANSWERED` (D-15), the cost is known and, in AND mode, `h_score` holds
+    a number for exactly 223 windows (a window without a score would count as unflagged). A value
+    is returned when `measured` is false; the caller treats it as unmeasured.
+    """
+    _check_mode(mode)
+    if mode == "and":
+        scores = [x for x in (_number(v) for v in h_score.values()) if x is not None]
+        share = sum(x >= t_h_and for x in scores) / _WINDOWS
+        scored = len(scores) == _WINDOWS
+    else:
+        share, scored = 1, True
+    per_call = _mean([c for c in (_number(c) for c in costs) if c is not None])
+    per_1000 = None if per_call is None else per_call * share * 1000
+    return {"share": share, "cost_per_call": per_call, "cost_per_1000": per_1000,
+            "answered": len(costs),
+            "measured": scored and len(costs) >= MIN_ANSWERED and per_1000 is not None}
 
 
 def horizon_shares(scores_by_source: Mapping[str, Sequence[float]], t_h_and: float) -> dict:
-    """Horizon flag shares per source at `t_h_and`. AD-18 rule 8."""
-    raise NotImplementedError
+    """Horizon flag shares per source at `t_h_and`. AD-18 rule 8.
+
+    Per source of the input: `flagged` (scores at least `t_h_and`), `n` and `share` (`None` for no
+    score).
+    """
+    out = {}
+    for source, scores in scores_by_source.items():
+        values = [x for x in (_number(v) for v in scores) if x is not None]
+        flagged = sum(1 for x in values if x >= t_h_and)
+        share = flagged / len(values) if values else None
+        out[source] = {"flagged": flagged, "n": len(values), "share": share}
+    return out
+
+
+def _dataset_name(rec: Mapping) -> str | None:
+    ds = rec.get("dataset")
+    name = ds.get("name") if isinstance(ds, dict) else None
+    return name if isinstance(name, str) else None
+
+
+def _items_sha(rec: Mapping) -> str:
+    return _sha_of(rec["dataset"].get("items_sha256"))
 
 
 def check_r06_datasets(t003_records: Sequence[Mapping], r06_records: Sequence[Mapping]) -> dict[str, bool]:
-    """Compare the datasets of the TASK 003 and R-06 records. AD-18 rule 7."""
-    raise NotImplementedError
+    """Compare the datasets of the TASK 003 and R-06 records. AD-18 rule 7.
+
+    `r06_records` are those of (a) and (b) only. One entry per dataset of the R-06 records: true
+    when `dataset.items_sha256` of each R-06 record of it equals that of the latest TASK 003
+    record of the dataset (`created_at`, then `id`). A dataset with no TASK 003 record, and a
+    hash that is no 64-digit hex string, give false. A false entry leaves that dataset
+    unmeasured.
+    """
+    latest: dict[str, Mapping] = {}
+    for rec in t003_records:
+        name = _dataset_name(rec)
+        if name is not None and (name not in latest or _sortkey(rec) >= _sortkey(latest[name])):
+            latest[name] = rec
+    out: dict[str, bool] = {}
+    for rec in r06_records:
+        name = _dataset_name(rec)
+        if name is None:
+            continue
+        sha = _items_sha(rec)
+        ok = name in latest and sha != "invalid" and sha == _items_sha(latest[name])
+        out[name] = out.get(name, True) and ok
+    return out
 
 
 def snapshot_names(records: Sequence[Mapping]) -> dict[str, list[str]]:
-    """Snapshot names of the records by engine. AD-18 rule 9."""
-    raise NotImplementedError
+    """Snapshot names of the records by engine. AD-18 rule 9.
+
+    The names come from the answered results of the items (`status` `ok` with an answer, a non-empty
+    string `snapshot`). Per engine id of the records: its names, sorted, without repeats. An engine
+    with two names is not met on K5a and K5b (PLAN rule 16); the caller passes `dated=False` and
+    `changes=None`. An engine with no name (`[]`) has `dated=None`: K5a is unmeasured, no `go`.
+    """
+    names: dict[str, set[str]] = {}
+    for rec in records:
+        for e in rec.get("engines") if isinstance(rec.get("engines"), list) else []:
+            eid = e.get("engine_id") if isinstance(e, dict) else None
+            if isinstance(eid, str):
+                names.setdefault(eid, set())
+        for it in rec.get("items") if isinstance(rec.get("items"), list) else []:
+            results = it.get("results") if isinstance(it, dict) else None
+            for eid, res in (results.items() if isinstance(results, dict) else ()):
+                if not isinstance(eid, str):
+                    continue
+                snapshot = res.get("snapshot") if isinstance(res, dict) else None
+                bucket = names.setdefault(eid, set())
+                if _answer_score(res) is not None and isinstance(snapshot, str) and snapshot:
+                    bucket.add(snapshot)
+    return {eid: sorted(v) for eid, v in sorted(names.items())}
+
+
+_DATED_RE = re.compile(r"-(20[0-9]{2})([0-9]{2})([0-9]{2})\Z")
 
 
 def is_dated(name: str) -> bool:
-    """Whether a snapshot name carries a date. AD-18 rule 9."""
-    raise NotImplementedError
+    """Whether a snapshot name carries a date. AD-18 rule 9.
+
+    True when the name ends in `-` and eight ASCII digits `20YYMMDD` that form a valid date.
+    """
+    m = _DATED_RE.search(name) if isinstance(name, str) else None
+    if m is None:
+        return False
+    try:
+        datetime.date(int(m.group(1)), int(m.group(2)), int(m.group(3)))
+    except ValueError:
+        return False
+    return True
 
 
 def drift(t003: Mapping[str, float | None], r06: Mapping[str, float | None], t_d: float) -> dict:
-    """Drift between the TASK 003 and R-06 scores. AD-18 rule 9."""
-    raise NotImplementedError
+    """Drift between the TASK 003 and R-06 scores. AD-18 rule 9.
+
+    Inputs: the engine scores by window id of the latest TASK 003 records and of the latest R-06
+    records of one engine (`None` or no number: unanswered). Over the windows answered in both,
+    returns `changed` (windows whose side of `t_d` differs; `>=` is the flagged side),
+    `answered_both`, `max_abs_diff` (`None` for no window) and `measured` (`answered_both >=
+    MIN_ANSWERED`). `changed` is a number when `measured` is false.
+    """
+    both = []
+    for wid, raw in t003.items():
+        a, b = _number(raw), _number(r06.get(wid))
+        if a is not None and b is not None:
+            both.append((a, b))
+    return {
+        "changed": sum((a >= t_d) != (b >= t_d) for a, b in both),
+        "answered_both": len(both),
+        "max_abs_diff": max((abs(a - b) for a, b in both), default=None),
+        "measured": len(both) >= MIN_ANSWERED,
+    }
 
 
 def check_folds(folds_path: Path, labels: Mapping) -> dict[str, int] | None:

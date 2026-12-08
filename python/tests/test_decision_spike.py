@@ -2804,15 +2804,6 @@ def test_stub_01_export_source_f_needs_playground_dir_message(tmp_path):
 # --- Task 004-02: composite mode stubs (AD-18; retire per PLAN rule 3) -------------------------------
 
 _COMPOSITE_STUBS = {
-    "read_timing": (Path("w"), {}),
-    "latency_series": ([], {}, {}, {}, 0.5),
-    "latency_summary": ([],),
-    "share_and_cost": ({}, 0.5, "and", []),
-    "horizon_shares": ({}, 0.5),
-    "check_r06_datasets": ([], []),
-    "snapshot_names": ([],),
-    "is_dated": ("x",),
-    "drift": ({}, {}, 0.5),
     "check_folds": (Path("f"), {}),
     "check_anchors": ({}, 0.5),
     "build_composite": ({}, {}, 0.5, [], {}),
@@ -5020,3 +5011,723 @@ def test_r1_minor4_one_detector_with_the_pinned_arguments(tm, spike, tmp_path, m
     assert built == [((url, tm.MODEL), {"timeout_ms": 120000,
                                          "expected_model_sha256": spike.HORIZON_MODEL_SHA256})]
     assert tm.MODEL == "horizon-678a931"
+
+
+# --- Task 004-10: latency series, share and cost, dated names, drift probe --------------------------
+#
+# AD-18 rules 7 to 9, TASK AC-6.3 to AC-6.5, AC-7.1, AC-7.2, AC-7.5, D-15. Synthetic data only; the
+# timing files and records live in pytest `tmp_path`.
+
+INF = math.inf
+
+
+def _ids10(n=223):
+    return [f"a-ru-{i}-w0" for i in range(n)]
+
+
+def _series10(an, unanswered=0, *, h=100.0, d_of=lambda i: float(i + 1), flagged=lambda i: True, t=0.5):
+    """The three series over 223 windows; the last `unanswered` windows have no decision time."""
+    ids = _ids10()
+    h_ms = {w: h for w in ids}
+    d_ms = {w: (d_of(i) if i < 223 - unanswered else None) for i, w in enumerate(ids)}
+    score = {w: (0.9 if flagged(i) else 0.1) for i, w in enumerate(ids)}
+    return an.latency_series(ids, h_ms, d_ms, score, t)
+
+
+def test_t10_at5_rank_212_with_11_and_12_unanswered(an):
+    """AT-5: 11 unanswered windows leave the 212th value finite (the largest one); 12 leave `inf`.
+    Fails under rank 211 (311.0) and rank 213 (`inf`), and when an unanswered window counts as 0."""
+    s = _series10(an, 11)["or_seq"]
+    assert sum(math.isinf(x) for x in s) == 11
+    r = an.latency_summary(s)
+    assert (r["answered"], r["p95"], r["measured"]) == (212, 312.0, True)
+    r = an.latency_summary(_series10(an, 12)["or_seq"])
+    assert (r["answered"], r["p95"], r["measured"], r["per_30s"]) == (211, None, False, None)
+
+
+def test_t10_at5_median_is_nearest_rank(an):
+    r = an.latency_summary(_series10(an, 11)["or_seq"])
+    assert r["median"] == 212.0  # rank ceil(0.5 * 223) = 112, so 100 + 112
+
+
+def test_t10_unit_212_rule_in_the_summary(an):
+    """The 212 rule at exactly 211 and 212 answered, in the summary itself."""
+    ok = an.latency_summary([10.0] * 212 + [INF] * 11)
+    assert (ok["answered"], ok["p95"], ok["measured"]) == (212, 10.0, True)
+    no = an.latency_summary([10.0] * 211 + [INF] * 12)
+    assert (no["answered"], no["p95"], no["measured"]) == (211, None, False)
+    assert no["median"] == 10.0  # the median of 223 values is rank 112, still finite
+
+
+def test_t10_unit_few_windows_are_unmeasured_whatever_the_values(an):
+    """Review round 1 MINOR-1: 212 values alone are unmeasured too (the rank 212 is that of 223)."""
+    r = an.latency_summary([5.0] * 211)
+    assert (r["answered"], r["measured"]) == (211, False)
+    assert an.latency_summary([5.0] * 212)["measured"] is False
+
+
+def test_t10_unit_summary_empty_and_non_finite(an):
+    r = an.latency_summary([])
+    assert (r["median"], r["p95"], r["answered"], r["per_30s"], r["measured"]) == (None, None, 0, None, False)
+    r = an.latency_summary([INF] * 223)
+    assert (r["median"], r["p95"], r["answered"], r["measured"]) == (None, None, 0, False)
+    r = an.latency_summary([float("nan")] * 5 + [1.0] * 218)  # a NaN is an unanswered window, not a time
+    assert r["answered"] == 218
+
+
+def test_t10_unit_infinite_median_is_null(an):
+    r = an.latency_summary([1.0] * 100 + [INF] * 123)
+    assert (r["median"], r["p95"], r["measured"]) == (None, None, False)
+
+
+def test_t10_unit_02_and_series_adds_d_only_at_or_above_t(an):
+    """TC-UNIT-02: below `t_h_and` the AND time is `h`; at it and above it is `h + d`. Fails when AND
+    always adds `d`, and when the boundary is `>`."""
+    t = 0.5
+    below = math.nextafter(t, 0.0)
+    above = math.nextafter(t, 1.0)
+    ids = ["a-ru-0-w0", "a-ru-1-w0", "a-ru-2-w0", "a-ru-3-w0"]
+    score = dict(zip(ids, [0.1, below, t, above]))
+    out = an.latency_series(ids, {w: 100.0 for w in ids}, {w: 1000.0 for w in ids}, score, t)
+    assert out["and"] == [100.0, 100.0, 1100.0, 1100.0]
+    assert out["or_seq"] == [1100.0] * 4 and out["or_par"] == [1000.0] * 4
+
+
+def test_t10_unit_03_or_series_sum_and_max(an):
+    """TC-UNIT-03: OR in sequence is `h + d`, OR in parallel `max(h, d)` (d above h and h above d)."""
+    ids = ["a-ru-0-w0", "a-ru-1-w0"]
+    out = an.latency_series(ids, {ids[0]: 100.0, ids[1]: 900.0}, {ids[0]: 400.0, ids[1]: 250.0},
+                            {w: 0.1 for w in ids}, 0.5)
+    assert set(out) == {"and", "or_seq", "or_par"}
+    assert out["or_seq"] == [500.0, 1150.0] and out["or_par"] == [400.0, 900.0]
+    assert out["and"] == [100.0, 900.0]
+
+
+def test_t10_unit_04_unanswered_is_inf_in_every_series_never_zero(an):
+    """TC-UNIT-04 (AD-18 rule 8 trace): a window Horizon flags and the engine did not answer, and a
+    window Horizon does not flag and the engine did not answer, are `inf` in all three series."""
+    ids = ["a-ru-17-w0", "a-ru-18-w0"]
+    score = {ids[0]: 0.9, ids[1]: 0.1}
+    out = an.latency_series(ids, {w: 100.0 for w in ids}, {w: None for w in ids}, score, 0.5)
+    for name in ("and", "or_seq", "or_par"):
+        assert out[name] == [INF, INF], name
+
+
+@pytest.mark.parametrize("case", ["h_none", "h_absent", "d_absent", "d_nan", "d_bool", "h_negative"])
+def test_t10_unit_04_each_missing_call_is_inf_in_all_series(an, case):
+    ids = ["a-ru-0-w0", "a-ru-1-w0"]
+    h = {ids[0]: 100.0, ids[1]: 100.0}
+    d = {ids[0]: 200.0, ids[1]: 200.0}
+    if case == "h_none":
+        h[ids[0]] = None
+    elif case == "h_absent":
+        del h[ids[0]]
+    elif case == "d_absent":
+        del d[ids[0]]
+    elif case == "d_nan":
+        d[ids[0]] = float("nan")
+    elif case == "d_bool":
+        d[ids[0]] = True
+    else:
+        h[ids[0]] = -1.0
+    out = an.latency_series(ids, h, d, {w: 0.9 for w in ids}, 0.5)
+    for name in ("and", "or_seq", "or_par"):
+        assert out[name][0] == INF and out[name][1] == (200.0 if name == "or_par" else 300.0), name
+
+
+def test_t10_unit_04_missing_horizon_score_leaves_and_unanswered_only(an):
+    """No stored Horizon score: AND cannot tell whether the engine was called, so it is `inf`; the
+    two OR series do not read the score."""
+    out = an.latency_series(["a-ru-0-w0"], {"a-ru-0-w0": 100.0}, {"a-ru-0-w0": 200.0}, {}, 0.5)
+    assert (out["and"], out["or_seq"], out["or_par"]) == ([INF], [300.0], [200.0])
+
+
+def test_t10_unit_series_follow_the_given_window_order_and_length(an):
+    ids = ["b-en-2-w0", "a-ru-1-w0", "a-ru-0-w1"]
+    out = an.latency_series(ids, {w: 1.0 for w in ids}, {w: 2.0 for w in ids}, {w: 0.9 for w in ids}, 0.5)
+    assert all(len(v) == 3 for v in out.values())
+    assert an.latency_series([], {}, {}, {}, 0.5) == {"and": [], "or_seq": [], "or_par": []}
+
+
+@pytest.mark.parametrize("p95,per", [(1250.0, 24), (1249.0, 24), (1200.0, 25), (1500.0, 20),
+                                    (30000.0, 1), (30001.0, 0), (3000.0, 10)])
+def test_t10_unit_05_windows_per_30_s_run(an, p95, per):
+    """TC-UNIT-05: `floor(30000 / p95)`; p95 1,250 ms gives 24."""
+    r = an.latency_summary([p95] * 223)
+    assert (r["p95"], r["per_30s"], r["measured"]) == (p95, per, True)
+
+
+def test_t10_unit_k4_reads_and_for_and_and_or_seq_for_or(an):
+    """K4 of AND reads the AND series; of OR, OR in sequence. The OR-parallel series is reported only."""
+    s = _series10(an, 0, h=100.0, d_of=lambda i: 3000.0, flagged=lambda i: False)  # Horizon flags none
+    and_, or_seq, or_par = (an.latency_summary(s[k]) for k in ("and", "or_seq", "or_par"))
+    assert and_["p95"] == 100.0 and or_seq["p95"] == 3100.0 and or_par["p95"] == 3000.0
+    v_and = an.bars({**_v08(an, mode="and"), "p95_ms": and_["p95"]})["k4_p95_ms"]
+    v_or = an.bars({**_v08(an, mode="or"), "p95_ms": or_seq["p95"]})["k4_p95_ms"]
+    assert (v_and["measured"], v_and["met"]) == (True, True)
+    assert (v_or["measured"], v_or["met"]) == (True, False)
+
+
+def test_t10_unit_k4_hand_off_met_missed_unmeasured(an):
+    """The summary values reach `bars`: K4 met at 3000 ms, missed above it, unmeasured below 212 answered
+    (the caller passes `None` for an unmeasured summary)."""
+    def k4(unanswered, d):
+        r = an.latency_summary(_series10(an, unanswered, h=0.0, d_of=lambda i: d)["or_seq"])
+        return an.bars(_v08(an, p95_ms=r["p95"] if r["measured"] else None))["k4_p95_ms"]
+    met, missed, unm = k4(11, 3000.0), k4(11, 3001.0), k4(12, 100.0)
+    assert (met["measured"], met["met"]) == (True, True)
+    assert (missed["measured"], missed["met"]) == (True, False)
+    assert (unm["measured"], unm["met"]) == (False, False)
+
+
+# ----- share and cost ------------------------------------------------------------------------------
+
+def _h_score10(n_flagged, t=0.5, n=223):
+    return {w: (t if i < n_flagged else math.nextafter(t, 0.0)) for i, w in enumerate(_ids10(n))}
+
+
+def test_t10_unit_06_cost_per_1000_and_share(an):
+    """TC-UNIT-06: mean `cost_usd` 0.0004 and the AND share of 173 of 223 windows give 0.3103 USD per 1,000
+    (0.3104 at the share 0.776); OR has share 1 and gives 0.4."""
+    costs = [0.0002, 0.0006] * 106
+    r = an.share_and_cost(_h_score10(173), 0.5, "and", costs)
+    assert r["share"] == 173 / 223
+    assert r["cost_per_call"] == pytest.approx(0.0004)
+    assert r["cost_per_1000"] == pytest.approx(0.0004 * 173 / 223 * 1000)
+    assert r["cost_per_1000"] == pytest.approx(0.3104, abs=2e-4)
+    assert (r["answered"], r["measured"]) == (212, True)
+    o = an.share_and_cost(_h_score10(173), 0.5, "or", costs)
+    assert o["share"] == 1 and o["cost_per_1000"] == pytest.approx(0.4)
+
+
+def test_t10_unit_06_share_boundary_is_at_least_t_over_223(an):
+    """A score equal to `t_h_and` is in the share; one step below is not; the denominator is 223."""
+    t = 0.5
+    scores = {"a-ru-0-w0": t, "a-ru-1-w0": math.nextafter(t, 0.0), "a-ru-2-w0": math.nextafter(t, 1.0)}
+    r = an.share_and_cost(scores, t, "and", [0.0004] * 212)
+    assert r["share"] == 2 / 223
+    assert an.share_and_cost({}, t, "and", [0.0004] * 212)["share"] == 0.0
+
+
+def test_t10_unit_06_cost_212_rule_at_211_and_212_answered_calls(an):
+    """D-15 for the cost: measured only with at least 212 answered R-06 calls of the engine."""
+    for mode in ("and", "or"):
+        assert an.share_and_cost(_h_score10(173), 0.5, mode, [0.0004] * 212)["measured"] is True
+        r = an.share_and_cost(_h_score10(173), 0.5, mode, [0.0004] * 211)
+        assert (r["measured"], r["answered"]) == (False, 211)
+        assert r["cost_per_1000"] == pytest.approx(0.0004 * (173 / 223 if mode == "and" else 1) * 1000)
+
+
+def test_t10_unit_06_calls_without_a_cost_count_as_answered_but_not_in_the_mean(an):
+    r = an.share_and_cost(_h_score10(223), 0.5, "or", [0.0004] * 200 + [None] * 12)
+    assert (r["answered"], r["measured"], r["cost_per_call"]) == (212, True, pytest.approx(0.0004))
+    r = an.share_and_cost(_h_score10(223), 0.5, "or", [None] * 212)
+    assert (r["cost_per_call"], r["cost_per_1000"], r["measured"]) == (None, None, False)
+    assert an.share_and_cost(_h_score10(223), 0.5, "or", [])["measured"] is False
+
+
+def test_t10_unit_06_mode_other_than_and_or_is_a_value_error(an):
+    with pytest.raises(ValueError):
+        an.share_and_cost(_h_score10(10), 0.5, "xor", [0.1] * 212)
+
+
+def test_t10_unit_06_cost_hand_off_to_bars(an):
+    """K4 cost: met at 1 USD per 1,000, missed above it, unmeasured below 212 answered calls."""
+    def k4(per_call, answered):
+        r = an.share_and_cost(_h_score10(223), 0.5, "or", [per_call] * answered)
+        return an.bars(_v08(an, cost_per_1000=r["cost_per_1000"] if r["measured"] else None))["k4_cost"]
+    assert (k4(0.001, 212)["measured"], k4(0.001, 212)["met"]) == (True, True)
+    assert (k4(0.0011, 212)["measured"], k4(0.0011, 212)["met"]) == (True, False)
+    assert (k4(0.0001, 211)["measured"], k4(0.0001, 211)["met"]) == (False, False)
+
+
+def test_t10_unit_06_horizon_shares_per_source(an):
+    """`horizon_shares`: the share of each source from hand-built score lists, `>=` at the threshold."""
+    t = 0.5
+    r = an.horizon_shares({"a": [0.9, t, 0.1, 0.2], "b": [0.1], "d": [t] * 3 + [math.nextafter(t, 0.0)] * 7,
+                           "c": [], "e": [1.0, 1.0]}, t)
+    assert (r["a"]["flagged"], r["a"]["n"], r["a"]["share"]) == (2, 4, 0.5)
+    assert r["b"]["share"] == 0.0 and r["e"]["share"] == 1.0
+    assert (r["d"]["flagged"], r["d"]["n"], r["d"]["share"]) == (3, 10, 0.3)
+    assert r["c"]["n"] == 0 and r["c"]["share"] is None
+    assert set(r) == {"a", "b", "c", "d", "e"}
+
+
+# ----- timing files --------------------------------------------------------------------------------
+
+def _timing10(tmp_path, files):
+    d = tmp_path / "timing"
+    d.mkdir(exist_ok=True)
+    for name, lines in files.items():
+        (d / name).write_text("".join(x + "\n" for x in lines), encoding="utf-8")
+    return tmp_path
+
+
+def test_t10_unit_read_timing_rows_of_the_four_files(an, tmp_path):
+    w = _timing10(tmp_path, {
+        "horizon-wi18-a-ru.jsonl": ['{"id": "a-ru-0-w0", "ms": 12.5}', '{"id": "a-ru-1-w0", "ms": null}'],
+        "horizon-wi18-a-en.jsonl": ['{"id": "a-en-0-w0", "ms": 7}'],
+        "horizon-wi18-b-ru.jsonl": ['{"id": "b-ru-0-w0", "ms": 3.0}'],
+        "horizon-wi18-b-en.jsonl": ['{"id": "b-en-0-w0", "ms": 4.0}'],
+    })
+    stats = {}
+    assert an.read_timing(w, stats) == {"a-ru-0-w0": 12.5, "a-ru-1-w0": None, "a-en-0-w0": 7.0,
+                                        "b-ru-0-w0": 3.0, "b-en-0-w0": 4.0}
+    assert stats.get("skipped", 0) == 0
+
+
+def test_t10_unit_read_timing_unparseable_line_is_counted(an, tmp_path):
+    w = _timing10(tmp_path, {"horizon-wi18-a-ru.jsonl": [
+        '{"id": "a-ru-0-w0", "ms": 1.0}', "not json", "[1, 2]", "", '{"id": "a-ru-1-w0", "ms": 2.0}']})
+    stats = {"skipped": 4}
+    assert an.read_timing(w, stats) == {"a-ru-0-w0": 1.0, "a-ru-1-w0": 2.0}
+    assert stats["skipped"] == 6  # the text line and the list; the blank line is no line
+
+
+def test_t10_unit_read_timing_bad_rows(an, tmp_path):
+    """A row without a string id is counted and dropped; a bad `ms` gives `None` (unanswered)."""
+    w = _timing10(tmp_path, {"horizon-wi18-a-ru.jsonl": [
+        '{"ms": 1.0}', '{"id": 5, "ms": 1.0}',
+        '{"id": "a-ru-0-w0", "ms": "12"}', '{"id": "a-ru-1-w0", "ms": true}',
+        '{"id": "a-ru-2-w0", "ms": NaN}', '{"id": "a-ru-3-w0", "ms": -3}', '{"id": "a-ru-4-w0"}',
+        '{"id": "a-ru-5-w0", "ms": 1e999}', '{"id": "a-ru-6-w0", "ms": 0}']})
+    stats = {}
+    out = an.read_timing(w, stats)
+    assert stats["skipped"] == 2
+    assert out == {"a-ru-0-w0": None, "a-ru-1-w0": None, "a-ru-2-w0": None, "a-ru-3-w0": None,
+                   "a-ru-4-w0": None, "a-ru-5-w0": None, "a-ru-6-w0": 0.0}
+
+
+def test_t10_unit_read_timing_missing_files_and_directory(an, tmp_path):
+    stats = {}
+    assert an.read_timing(tmp_path, stats) == {}  # no timing directory
+    w = _timing10(tmp_path, {"horizon-wi18-b-en.jsonl": ['{"id": "b-en-0-w0", "ms": 4.0}']})
+    assert an.read_timing(w, stats) == {"b-en-0-w0": 4.0}  # three of the four files are missing
+    assert stats.get("skipped", 0) == 0
+
+
+def test_t10_unit_read_timing_reads_only_the_four_files(an, tmp_path):
+    """Other files of `timing/` (a (d) name, source c) are never read: PLAN rule 8."""
+    w = _timing10(tmp_path, {
+        "horizon-wi18-a-ru.jsonl": ['{"id": "a-ru-0-w0", "ms": 1.0}'],
+        "horizon-wi18-d-ru.jsonl": ['{"id": "d-ru-0-w0", "ms": 9.0}'],
+        "horizon-wi18-c-test.jsonl": ['{"id": "c-test-0-w0", "ms": 9.0}'],
+        "other.jsonl": ['{"id": "x-w0", "ms": 9.0}'],
+    })
+    assert an.read_timing(w, {}) == {"a-ru-0-w0": 1.0}
+
+
+def test_t10_unit_read_timing_repeated_id_is_unanswered_and_counted(an, tmp_path):
+    """Review round 1 MINOR-2 (was: the last row wins): a repeated id is `None` and counted."""
+    w = _timing10(tmp_path, {"horizon-wi18-a-ru.jsonl": [
+        '{"id": "a-ru-0-w0", "ms": 1.0}', '{"id": "a-ru-0-w0", "ms": 2.0}']})
+    stats = {}
+    assert an.read_timing(w, stats) == {"a-ru-0-w0": None}
+    assert stats["skipped"] == 1
+
+
+def test_t10_unit_read_timing_undecodable_file_is_counted_not_fatal(an, tmp_path):
+    w = _timing10(tmp_path, {"horizon-wi18-b-ru.jsonl": ['{"id": "b-ru-0-w0", "ms": 1.0}']})
+    (w / "timing" / "horizon-wi18-a-ru.jsonl").write_bytes(b'\xff\xfe{"id": "a-ru-0-w0"}\n')
+    stats = {}
+    assert an.read_timing(w, stats) == {"b-ru-0-w0": 1.0}
+    assert stats["skipped"] == 1
+
+
+# ----- dated names ---------------------------------------------------------------------------------
+
+@pytest.mark.parametrize("name,dated", [
+    ("typesafe/jev-1.14-20261014", True),
+    ("liquid/d1.2-20261116", True),
+    ("LiquidAI/d1-2B-MLX-8bit-20261105", True),
+    ("cloudflare/clef", False),
+    ("cloudflare/clef-flash", False),
+    ("x-20261340", False),       # month 13
+    ("x-2026101", False),        # seven digits
+    ("x-20261032", False),       # day 32
+    ("x-20260230", False),       # 30 February
+    ("x-20260229", False),       # 2026 is no leap year
+    ("x-20280229", True),        # 2028 is
+    ("x-20261231", True),
+    ("x-20260101", True),
+    ("x-20260100", False),
+    ("x-20260001", False),
+    ("x-19991231", False),       # not 20YY
+    ("x-120261014", False),      # nine digits
+    ("x20261014", False),        # no dash
+    ("20261014", False),
+    ("x-20261014-beta", False),  # the date is not last
+    ("x-20261014\n", False),
+    ("x-２０２６１０１４", False),  # full-width digits
+    ("", False),
+])
+def test_t10_unit_07_dated_names(an, name, dated):
+    """TC-UNIT-07: a name is dated when it ends in `-` and eight digits that form a date `20YYMMDD`.
+    Fails when the date check is dropped (`x-20261340`, `x-20260230`)."""
+    assert an.is_dated(name) is dated
+
+
+@pytest.mark.parametrize("name", [None, 20261014, b"x-20261014", ["x-20261014"]])
+def test_t10_unit_07_non_string_is_undated(an, name):
+    assert an.is_dated(name) is False
+
+
+# ----- dataset check -------------------------------------------------------------------------------
+
+_DS10 = ("wi18-a-ru", "wi18-a-en", "wi18-b-ru", "wi18-b-en")
+
+
+def _rec10(dataset, sha, rid, *, tags=("wi18-spike",), created="2026-12-03T10:00:00Z"):
+    return _record(dataset, [("e", "openrouter", "s-20261014")], {"e": {"a-ru-0-w0": 0.5}}, sha=sha,
+                   total=1, rid=rid, tags=tags, created=created)
+
+
+def _pair10(**r06_sha):
+    t003 = [_rec10(n, _sha(n), f"t-{i}") for i, n in enumerate(_DS10)]
+    r06 = [_rec10(n, r06_sha.get(n.replace("-", "_"), _sha(n)), f"r-{i}", tags=("wi18-composite",),
+                  created="2026-12-08T10:00:00Z") for i, n in enumerate(_DS10)]
+    return t003, r06
+
+
+def test_t10_unit_09_equal_items_sha256_is_true_per_dataset(an):
+    assert an.check_r06_datasets(*_pair10()) == {n: True for n in _DS10}
+
+
+@pytest.mark.parametrize("bad", _DS10)
+def test_t10_unit_09_one_mismatch_leaves_the_others_true(an, bad):
+    """TC-UNIT-09: an R-06 record with another `items_sha256` is false for that dataset only."""
+    t003, r06 = _pair10(**{bad.replace("-", "_"): _sha("other")})
+    assert an.check_r06_datasets(t003, r06) == {n: n != bad for n in _DS10}
+
+
+def test_t10_unit_09_dataset_without_a_task003_record_is_false(an):
+    t003, r06 = _pair10()
+    assert an.check_r06_datasets(t003[1:], r06) == {n: n != _DS10[0] for n in _DS10}
+
+
+def test_t10_unit_09_missing_or_invalid_sha_is_never_equal(an):
+    """Two absent or malformed hashes are not 'equal'."""
+    t003, r06 = _pair10()
+    for rec in (t003[0], r06[0]):
+        rec["dataset"]["items_sha256"] = "not-a-hash"
+    del t003[1]["dataset"]["items_sha256"]
+    del r06[1]["dataset"]["items_sha256"]
+    out = an.check_r06_datasets(t003, r06)
+    assert out == {_DS10[0]: False, _DS10[1]: False, _DS10[2]: True, _DS10[3]: True}
+
+
+def test_t10_unit_09_latest_task003_record_and_every_r06_record(an):
+    """The latest TASK 003 record of the dataset is the reference; each R-06 record must equal it."""
+    n = _DS10[0]
+    t003 = [_rec10(n, _sha("old"), "t-old", created="2026-12-01T10:00:00Z"), _rec10(n, _sha(n), "t-new")]
+    ok = _rec10(n, _sha(n), "r-1", tags=("wi18-composite",))
+    stale = _rec10(n, _sha("old"), "r-2", tags=("wi18-composite",))
+    assert an.check_r06_datasets(t003, [ok]) == {n: True}
+    assert an.check_r06_datasets(t003, [ok, stale]) == {n: False}
+    assert an.check_r06_datasets([], []) == {}
+    assert an.check_r06_datasets(t003, []) == {}
+
+
+# ----- snapshot names ------------------------------------------------------------------------------
+
+def _named10(snapshots, *, engine="e", dataset="wi18-a-ru", rid="r-0", **kw):
+    """A record whose windows are answered under `snapshots` (one name per window)."""
+    scores = {engine: {f"a-ru-{i}-w0": 0.5 for i in range(len(snapshots))}}
+    rec = _record(dataset, [(engine, "openrouter", None)], scores, sha=_sha(dataset), total=len(snapshots),
+                  rid=rid, **kw)
+    for it, snap in zip(rec["items"], snapshots):
+        it["results"][engine]["snapshot"] = snap
+    return rec
+
+
+def test_t10_unit_10_snapshot_names_one_and_two_names(an):
+    """TC-UNIT-10: the names of an engine come from its answers; two names list both."""
+    assert an.snapshot_names([_named10(["m-20261014"] * 3)]) == {"e": ["m-20261014"]}
+    two = an.snapshot_names([_named10(["m-20261014", "m-20261115", "m-20261014"])])
+    assert two == {"e": ["m-20261014", "m-20261115"]}
+
+
+def test_t10_unit_10_names_across_records_and_engines(an):
+    a = _named10(["m-20261014"], rid="r-1")
+    b = _named10(["m-20261115"], rid="r-2", dataset="wi18-b-ru", tags=("wi18-composite",))
+    c = _named10(["n"], engine="f", rid="r-3")
+    assert an.snapshot_names([a, b, c]) == {"e": ["m-20261014", "m-20261115"], "f": ["n"]}
+    assert an.snapshot_names([]) == {}
+
+
+def test_t10_unit_10_unanswered_and_unnamed_results_give_no_name(an):
+    rec = _named10(["m-20261014", "m-20261115", None, "", 7])
+    rec["items"][1]["results"]["e"]["status"] = "failed"  # a failed call names nothing
+    assert an.snapshot_names([rec]) == {"e": ["m-20261014"]}
+
+
+def test_t10_unit_10_two_names_make_k5a_and_k5b_not_met(an):
+    """The caller passes `dated=False` and `changes=None` for an engine with two names: both bars not
+    met, and the verdict is `no-go`."""
+    names = an.snapshot_names([_named10(["m-20261014", "m-20261115"])])["e"]
+    assert len(names) == 2
+    v = _v08(an, dated=False if len(names) > 1 else (all(map(an.is_dated, names)) if names else None),
+             changes=None)
+    b = an.bars(v)
+    assert (b["k5a_dated"]["met"], b["k5b_changes"]["met"], b["k5b_changes"]["measured"]) == (False, False, False)
+    assert an.verdict([v])["verdict"] == "no-go"
+    one = an.snapshot_names([_named10(["m-20261014"] * 2)])["e"]
+    assert len(one) == 1 and an.is_dated(one[0])
+
+
+# ----- drift ---------------------------------------------------------------------------------------
+
+def _drift10(an, n_both=212, flips=0, *, t=0.5, base=0.2, moved=0.8):
+    ids = _ids10()
+    t003 = {w: base for w in ids}
+    r06 = {w: (base if i >= flips else moved) for i, w in enumerate(ids)}
+    for w in ids[n_both:]:
+        r06[w] = None
+    return an.drift(t003, r06, t)
+
+
+def test_t10_unit_08_two_changes_over_212_answered_meet_k5b(an):
+    """TC-UNIT-08: 212 answered in both and 2 changes: `changed` 2, `measured`; `bars` marks K5b met."""
+    r = _drift10(an, 212, 2)
+    assert (r["changed"], r["answered_both"], r["measured"]) == (2, 212, True)
+    assert r["max_abs_diff"] == pytest.approx(0.6)
+    b = an.bars(_v08(an, changes=r["changed"] if r["measured"] else None))["k5b_changes"]
+    assert (b["measured"], b["met"]) == (True, True)
+
+
+def test_t10_unit_08_three_changes_miss_k5b(an):
+    r = _drift10(an, 212, 3)
+    assert (r["changed"], r["measured"]) == (3, True)
+    b = an.bars(_v08(an, changes=r["changed"]))["k5b_changes"]
+    assert (b["measured"], b["met"]) == (True, False)
+
+
+def test_t10_unit_08_211_answered_is_unmeasured_and_changed_stays_a_number(an):
+    r = _drift10(an, 211, 2)
+    assert (r["changed"], r["answered_both"], r["measured"]) == (2, 211, False)
+    b = an.bars(_v08(an, changes=r["changed"] if r["measured"] else None))["k5b_changes"]
+    assert (b["measured"], b["met"]) == (False, False)
+
+
+def test_t10_unit_08_212_rule_at_each_count(an):
+    for n, measured in ((210, False), (211, False), (212, True), (213, True), (223, True)):
+        assert _drift10(an, n, 0)["measured"] is measured, n
+
+
+@pytest.mark.parametrize("a,b,changed", [
+    (0.5, 0.5, 0), (0.5, 0.6, 0), (0.6, 0.5, 0),
+    (0.5, math.nextafter(0.5, 0.0), 1),    # TASK 003 on the flagged side, R-06 one step below
+    (math.nextafter(0.5, 0.0), 0.5, 1),    # and the other way
+    (math.nextafter(0.5, 0.0), math.nextafter(0.5, 0.0), 0),
+    (0.4, 0.6, 1), (0.6, 0.4, 1), (0.4, 0.45, 0),
+    (math.nextafter(0.5, 1.0), 0.5, 0),
+])
+def test_t10_unit_08_a_score_equal_to_t_d_counts_on_the_flagged_side(an, a, b, changed):
+    """`>=` on each side. Fails when the side test is `>`."""
+    ids = _ids10(212)
+    r = an.drift({**{w: 0.2 for w in ids}, ids[0]: a}, {**{w: 0.2 for w in ids}, ids[0]: b}, 0.5)
+    assert (r["changed"], r["answered_both"]) == (changed, 212)
+
+
+def test_t10_unit_08_only_windows_answered_in_both_count(an):
+    ids = _ids10(212)
+    t003 = {w: 0.2 for w in ids}
+    r06 = {w: 0.2 for w in ids}
+    t003["a-ru-300-w0"] = 0.9           # only in TASK 003
+    r06["a-ru-301-w0"] = 0.9            # only in R-06
+    t003[ids[0]], r06[ids[1]] = None, None
+    t003[ids[2]], r06[ids[2]] = float("nan"), 0.9
+    t003[ids[3]], r06[ids[3]] = True, 0.9
+    r = an.drift(t003, r06, 0.5)
+    assert (r["answered_both"], r["changed"], r["measured"]) == (208, 0, False)
+    assert r["max_abs_diff"] == 0.0
+
+
+def test_t10_unit_08_max_abs_diff_and_empty(an):
+    ids = _ids10(212)
+    r06 = {w: 0.2 for w in ids}
+    r06[ids[5]] = 0.05
+    r06[ids[6]] = 0.45
+    r = an.drift({w: 0.2 for w in ids}, r06, 0.5)
+    assert r["max_abs_diff"] == pytest.approx(0.25) and r["changed"] == 0  # 0.45 - 0.2
+    e = an.drift({}, {}, 0.5)
+    assert (e["changed"], e["answered_both"], e["max_abs_diff"], e["measured"]) == (0, 0, None, False)
+
+
+def test_t10_unit_09_a_stale_r06_record_fails_whatever_its_position(an):
+    """Mutant `last record wins`: a mismatching R-06 record before a matching one still gives false."""
+    n = _DS10[0]
+    t003 = [_rec10(n, _sha(n), "t-new")]
+    ok = _rec10(n, _sha(n), "r-1", tags=("wi18-composite",))
+    stale = _rec10(n, _sha("old"), "r-2", tags=("wi18-composite",))
+    assert an.check_r06_datasets(t003, [stale, ok]) == {n: False}
+    assert an.check_r06_datasets(t003, [ok, stale]) == {n: False}
+    assert an.check_r06_datasets(t003, [ok, ok]) == {n: True}
+
+
+# --- Task 004-10, review round 1 ----------------------------------------------------------------------
+
+def test_r1_minor1_summary_needs_the_223_windows(an):
+    """AC-6.3: the rank 212 is that of 223 windows. 212 finite values alone, and 224 values, are
+    unmeasured, whatever the 212 rule; `n` is the length."""
+    r = an.latency_summary([5.0] * 212)
+    assert r["measured"] is False
+    assert an.latency_summary([5.0] * 224)["measured"] is False
+    assert an.latency_summary([5.0] * 223)["measured"] is True
+    assert an.latency_summary([5.0] * 223)["n"] == 223
+    assert an.latency_summary([5.0] * 212)["n"] == 212
+
+
+def test_r1_minor1_summary_keeps_the_211_212_rule_over_223_values(an):
+    assert an.latency_summary([10.0] * 212 + [INF] * 11)["measured"] is True
+    assert an.latency_summary([10.0] * 211 + [INF] * 12)["measured"] is False
+
+
+def test_r1_minor1_and_share_needs_a_score_for_each_of_223_windows(an):
+    """AND mode: 222 scores and 224 scores leave the cost unmeasured, as does a score that is no number."""
+    costs = [0.0004] * 212
+    assert an.share_and_cost(_h_score10(173, n=223), 0.5, "and", costs)["measured"] is True
+    assert an.share_and_cost(_h_score10(173, n=222), 0.5, "and", costs)["measured"] is False
+    assert an.share_and_cost(_h_score10(173, n=224), 0.5, "and", costs)["measured"] is False
+    gap = _h_score10(173, n=223)
+    gap["a-ru-5-w0"] = None
+    assert an.share_and_cost(gap, 0.5, "and", costs)["measured"] is False
+    nan = _h_score10(173, n=223)
+    nan["a-ru-5-w0"] = float("nan")
+    assert an.share_and_cost(nan, 0.5, "and", costs)["measured"] is False
+
+
+def test_r1_minor1_or_share_does_not_read_the_scores(an):
+    """OR: the share is 1 and the scores are no input of the cost; 212 answered calls measure it."""
+    assert an.share_and_cost(_h_score10(10, n=222), 0.5, "or", [0.0004] * 212)["measured"] is True
+
+
+@pytest.mark.parametrize("rows,out,skipped", [
+    pytest.param(['{"id": "a-ru-0-w0", "ms": 1.0}', '{"id": "a-ru-0-w0", "ms": 2.0}'], {"a-ru-0-w0": None}, 1),
+    pytest.param(['{"id": "a-ru-0-w0", "ms": null}', '{"id": "a-ru-0-w0", "ms": 5}'], {"a-ru-0-w0": None}, 1),
+    pytest.param(['{"id": "a-ru-0-w0", "ms": 5}', '{"id": "a-ru-0-w0", "ms": null}'], {"a-ru-0-w0": None}, 1),
+    pytest.param(['{"id": "a-ru-0-w0", "ms": 1}', '{"id": "a-ru-0-w0", "ms": 1}', '{"id": "a-ru-0-w0", "ms": 1}'],
+                 {"a-ru-0-w0": None}, 2),
+    (['{"id": "a-ru-0-w0", "ms": 1}', '{"id": "a-ru-1-w0", "ms": 2}'], {"a-ru-0-w0": 1.0, "a-ru-1-w0": 2.0}, 0),
+])
+def test_r1_minor2_repeated_id_is_unanswered_and_counted(an, tmp_path, rows, out, skipped):
+    """A repeated window id is ambiguous: each repeat counts in `skipped` and the window is unanswered."""
+    w = _timing10(tmp_path, {"horizon-wi18-a-ru.jsonl": rows})
+    stats = {}
+    assert an.read_timing(w, stats) == out
+    assert stats.get("skipped", 0) == skipped
+
+
+def test_r1_minor2_repeat_across_two_files_is_unanswered(an, tmp_path):
+    w = _timing10(tmp_path, {"horizon-wi18-a-ru.jsonl": ['{"id": "a-ru-0-w0", "ms": 1.0}'],
+                             "horizon-wi18-b-ru.jsonl": ['{"id": "a-ru-0-w0", "ms": 2.0}']})
+    stats = {}
+    assert an.read_timing(w, stats) == {"a-ru-0-w0": None}
+    assert stats["skipped"] == 1
+
+
+def test_r1_minor3_engine_with_no_name_is_unmeasured_on_k5a(an):
+    """No named answer: `snapshot_names` gives `[]`; the caller passes `dated=None`, K5a is unmeasured
+    and the verdict is `no-go` (not `dated=True` through `all([])`)."""
+    rec = _named10([None, "", None])
+    assert an.snapshot_names([rec]) == {"e": []}
+    b = an.bars(_v08(an, dated=None))["k5a_dated"]
+    assert (b["measured"], b["met"]) == (False, False)
+    assert an.verdict([_v08(an, dated=None)])["verdict"] == "no-go"
+
+
+def test_r1_minor5_zero_p95_gives_no_per_30s(an):
+    """A p95 of 0 ms is finite: no `ZeroDivisionError`; `per_30s` is `None`."""
+    r = an.latency_summary([0.0] * 223)
+    assert (r["p95"], r["median"], r["per_30s"], r["measured"]) == (0.0, 0.0, None, True)
+
+
+def test_r1_minor5_horizon_shares_counts_numbers_only(an):
+    r = an.horizon_shares({"a": [0.9, None, float("nan"), True, "0.9", 0.1], "b": [None, True]}, 0.5)
+    assert (r["a"]["flagged"], r["a"]["n"], r["a"]["share"]) == (1, 2, 0.5)
+    assert (r["b"]["n"], r["b"]["share"]) == (0, None)
+
+
+def test_r1_minor5_engine_listed_without_a_result_has_no_names(an):
+    rec = _named10(["m-20261014"])
+    rec["engines"].append({"engine_id": "f", "kind": "openrouter", "model": "m", "zdr": True})
+    assert an.snapshot_names([rec]) == {"e": ["m-20261014"], "f": []}
+
+
+def test_r1_minor5_ok_result_without_a_probability_names_no_snapshot(an):
+    rec = _named10(["m-20261014", "m-20261115"])
+    rec["items"][1]["results"]["e"]["answers"] = {}  # status ok, no P(true)
+    assert an.snapshot_names([rec]) == {"e": ["m-20261014"]}
+
+
+def test_r1_minor5_fullwidth_digits_after_ascii_20_are_undated(an):
+    assert an.is_dated("x-20２６１０１４") is False
+    assert an.is_dated("x-20261014") is True
+
+
+def test_r1_minor5_summary_nan_is_unanswered_among_distinct_values(an):
+    series = [float("nan")] * 5 + [float(i) for i in range(1, 219)]
+    r = an.latency_summary(series)
+    assert (r["answered"], r["median"], r["p95"], r["n"]) == (218, 112.0, 212.0, 223)
+
+
+def test_r1_minor5_summary_bool_is_unanswered_among_distinct_values(an):
+    series = [True] * 5 + [float(i) for i in range(1, 219)]
+    r = an.latency_summary(series)
+    assert (r["answered"], r["median"], r["p95"]) == (218, 112.0, 212.0)
+
+
+# --- Task 004-10, review round 2 ----------------------------------------------------------------------
+
+def test_r2_minor1_names_are_sorted_whatever_the_arrival_order(an):
+    """Five names arrive in reverse order across items, and two engines: each list is sorted."""
+    names = [f"m-2026110{i}" for i in (5, 4, 3, 2, 1)]
+    rec = _named10(names)
+    assert an.snapshot_names([rec]) == {"e": sorted(names)}
+    other = _named10(list(reversed(names)), engine="f", rid="r-9", dataset="wi18-b-ru")
+    assert an.snapshot_names([rec, other])["f"] == sorted(names)
+
+
+def test_r2_minor2_a_bool_among_223_scores_is_no_score(an):
+    """AND: a `True` entry is no number, so 223 entries hold 222 scores and the cost is unmeasured."""
+    costs = [0.0004] * 212
+    h = _h_score10(173, n=223)
+    assert an.share_and_cost(h, 0.5, "and", costs)["measured"] is True
+    h["a-ru-5-w0"] = True
+    r = an.share_and_cost(h, 0.5, "and", costs)
+    assert r["measured"] is False
+    assert r["share"] == 172 / 223  # the bool is no score and is not counted flagged either
+
+
+def test_r2_item3_negative_times_are_unanswered(an):
+    r = an.latency_summary([-5.0] * 223)
+    assert (r["answered"], r["p95"], r["median"], r["per_30s"], r["measured"]) == (0, None, None, None, False)
+
+
+def test_r2_item3_negative_times_among_distinct_values(an):
+    series = [-1.0] * 5 + [float(i) for i in range(1, 219)]
+    r = an.latency_summary(series)
+    assert (r["answered"], r["median"], r["p95"], r["measured"]) == (218, 112.0, 212.0, True)
+
+
+def test_r2_item3_minus_inf_ranks_above_every_time(an):
+    """A misplaced `-inf` moves the rank: it is unanswered, as `+inf` is, so p95 is the 212th of the
+    211 + 1 answered times and not the 211th."""
+    series = [-INF] + [float(i) for i in range(1, 213)] + [INF] * 10
+    r = an.latency_summary(series)
+    assert (r["answered"], r["p95"], r["median"], r["measured"]) == (212, 212.0, 112.0, True)
+
+
+def test_r2_item3_minus_inf_with_211_times_is_unmeasured(an):
+    r = an.latency_summary([-INF] + [10.0] * 211 + [INF] * 11)
+    assert (r["answered"], r["p95"], r["measured"]) == (211, None, False)
+
+
+def test_r2_item3_minus_inf_alone_is_no_time(an):
+    r = an.latency_summary([-INF] * 223)
+    assert (r["answered"], r["median"], r["p95"], r["per_30s"], r["measured"]) == (0, None, None, None, False)
+
+
+def test_r2_item3_per_30s_needs_a_finite_positive_p95(an):
+    assert an.latency_summary([0.0] * 223)["per_30s"] is None
+    assert an.latency_summary([0.5] * 223)["per_30s"] == 60000
