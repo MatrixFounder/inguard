@@ -368,9 +368,9 @@ R-01 to R-08; X checks R-09 and R-10 with the Release Gate.
   `004-12`, `004-15`, `004-16`
 - [x] [R-07] Dated snapshot of each engine — Tasks `004-08`, `004-10`, `004-15`, `004-16`
 - [x] [R-08] Report, recommendation, licence of a go — Tasks `004-13`, `004-16`, `004-17`
-- [ ] [R-09] Privacy, spend and process constraints — Tasks `004-03`, `004-04`, `004-06`,
+- [x] [R-09] Privacy, spend and process constraints — Tasks `004-03`, `004-04`, `004-06`,
   `004-09`, `004-12`, `004-14`, `004-15`, `004-16`, `004-18`, Release Gate
-- [ ] [R-10] Documents, version, ledger closure — Tasks `004-17`, `004-18`, Release Gate
+- [x] [R-10] Documents, version, ledger closure — Tasks `004-17`, `004-18`, Release Gate
 
 <!-- contract:sequence -->
 
@@ -515,13 +515,13 @@ R-01 to R-08; X checks R-09 and R-10 with the Release Gate.
 
 X runs these steps after Task 004-18 is `done`. Every item blocks the merge.
 
-- [ ] [R-09] Local regression on the pull request head: the steps of rule 5, with the ports free.
-- [ ] [R-09] AC-9.6: every job of the CI run on the pull request head passes. The PR description
+- [x] [R-09] Local regression on the pull request head: the steps of rule 5, with the ports free.
+- [x] [R-09] AC-9.6: every job of the CI run on the pull request head passes. The PR description
   names the run id, and no later push cancels it (Local Rule 4).
-- [ ] [R-10] AC-10.3: the `git diff --exit-code` command of Task 004-18 step D-3 exits 0 on the
+- [x] [R-10] AC-10.3: the `git diff --exit-code` command of Task 004-18 step D-3 exits 0 on the
   pull request head.
-- [ ] [R-08] AC-8.6: TASK §4 and WI-18 hold the decision of Task 004-17.
-- [ ] [R-10] AC-10.4: the WI-18 diff matches TASK §7 and nothing else.
+- [x] [R-08] AC-8.6: TASK §4 and WI-18 hold the decision of Task 004-17.
+- [x] [R-10] AC-10.4: the WI-18 diff matches TASK §7 and nothing else.
 
 When every item holds, X checks them here and the RTM rows R-09 and R-10 in one commit that
 changes this file only: `docs(task-004): Release Gate met; CI run <id> on <head>`. That commit
