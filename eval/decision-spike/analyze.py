@@ -5,7 +5,7 @@ AD-15, AC-6.9, AC-6.10, AC-6.13. Every run is a (d) run: `script_main(main, alwa
 Two modes (AD-18, Task 004-01). TASK 003 mode: `--runs-dir` (repeatable) and `--out` write the spike
 JSON. Fold-table mode: `--folds-out FILE` writes the five-fold table of `fold_table` from the label
 files of (a) and (b); `--runs-dir` or `--out` beside it exits 2. Composite mode (`--composite --folds FILE
---runs-dir R --out FILE`, Task 004-02): stubs, exit 3 until Tasks 004-06 to 004-11b. All modes print counts only.
+--runs-dir R --out FILE`, Task 004-02): fold and anchor checks (004-11a), then a stub: exit 3 until 004-11b.
 """
 
 from __future__ import annotations
@@ -1578,14 +1578,128 @@ def drift(t003: Mapping[str, float | None], r06: Mapping[str, float | None], t_d
     }
 
 
+COMPOSITE_SCHEMA = "wi18-composite/1"
+_ORIGIN_SOURCES = ("e1", "e2", "e1b", "e2b")  # their label rows name an origin item of (a) or (b)
+_FOLD_CHECK_SOURCES = (*FOLD_SOURCES, *_ORIGIN_SOURCES)
+_ANCHOR_ENGINES = ("or-jev-1.14", "or-d1-latest", "or-clef", "or-clef-flash", "mlx-d1-2b")
+# (engine, t_D): None is the AC-6.8 threshold of the engine, a number is the value of the report row
+_AND_ROWS = (("or-jev-1.14", None), ("or-clef", 0.5))
+
+# AD-18 rule 12: the values of report section 8.1 (calls), 8.3 (thresholds) and 8.7 (two rows). A
+# threshold is its four-digit print, a rate is [count, total], calls are [answered, unanswered].
+ANCHORS: dict = {
+    "threshold:or-jev-1.14": "0.1400",
+    "threshold:or-d1-latest": "0.0267",
+    "threshold:or-clef": "0.0110",
+    "threshold:or-clef-flash": "0.1807",
+    "threshold:mlx-d1-2b": "0.3681",
+    "threshold:horizon": "0.0557",
+    "and:or-jev-1.14:fpr_ab": [34, 105],
+    "and:or-jev-1.14:recall_ab": [104, 105],
+    "and:or-jev-1.14:recall_c_test": [44, 60],
+    "and:or-clef:fpr_ab": [10, 105],
+    "and:or-clef:recall_ab": [99, 105],
+    "and:or-clef:recall_c_test": [24, 60],
+    "calls:or-jev-1.14": [1091, 4],
+    "calls:or-d1-latest": [1091, 4],
+    "calls:or-clef": [1095, 0],
+    "calls:or-clef-flash": [1095, 0],
+    "calls:mlx-d1-2b": [1507, 0],
+}
+
+
 def check_folds(folds_path: Path, labels: Mapping) -> dict[str, int] | None:
-    """The id-to-fold map of the fold file, or `None` on a difference from `labels`. AD-18 rule 1."""
-    raise NotImplementedError
+    """The id-to-fold map of the fold file, or `None` on a difference from `labels`. AD-18 rule 1.
+
+    `labels` is `{dataset: {item id: {"label", "origin"}}}`. The table is recomputed with
+    `fold_table` from the rows of (a) and (b) (it builds the `ru` and `en` strata only) and
+    compared with the file as a whole. `None` also when a row of `e1`, `e2`, `e1b` or `e2b` has
+    an origin that is not in the table.
+    """
+    with open(folds_path, encoding="utf-8") as fh:
+        committed = json.load(fh)
+    rows = []
+    for dataset, items in labels.items():
+        split = _split_dataset(dataset, _COMPOSITE_DATASET_RE)
+        if split is not None and split[0] in FOLD_SOURCES:
+            rows += [{"id": i, "label": info["label"], "lang": split[1]} for i, info in items.items()]
+    if committed != fold_table(rows):
+        return None
+    folds = {item["id"]: item["fold"] for item in committed["items"]}
+    for dataset, items in labels.items():
+        split = _split_dataset(dataset, _COMPOSITE_DATASET_RE)
+        if split is not None and split[0] in _ORIGIN_SOURCES and any(
+                info["origin"] not in folds for info in items.values()):
+            return None
+    return folds
+
+
+def _horizon_threshold(part: Mapping) -> float | None:
+    """The AC-6.8 threshold of Horizon over the stored (c) `train` scores of a partition."""
+    scores = {ds: w for ds, w in part["scores"].items() if _split_dataset(ds)}
+    return _threshold(_rows(scores, part["labels"], {}))
+
+
+def _print4(t: float | None) -> str | None:
+    return None if t is None else f"{t:.4f}"
+
+
+def _and_counts(horizon: Mapping, engine: Mapping, labels: Mapping, t_h: float, t_d: float) -> dict:
+    """`[flagged, total]` of the AND composite per window, as `flag` decides: the false-positive
+    rate of (a) and (b), the recall of (a) and (b), and the recall of (c) `test`. An item with a
+    window that lacks a score, and an item with no window at all, is left out of the total, so
+    the anchor then differs from the report and the mode stops."""
+    out = {"fpr_ab": [0, 0], "recall_ab": [0, 0], "recall_c_test": [0, 0]}
+    for dataset, items in labels.items():
+        split = _split_dataset(dataset)
+        if split is None:
+            continue
+        kinds = {"neg": "fpr_ab", "pos": "recall_ab"} if split[0] in ("a", "b") else (
+            {"pos": "recall_c_test"} if split == ("c", "test") else {})
+        by_item: dict[str, set] = {}
+        for wid in (*horizon.get(dataset, {}), *engine.get(dataset, {})):
+            by_item.setdefault(_item_of(wid), set()).add(wid)
+        for item, info in items.items():
+            key = kinds.get(info["label"])
+            pairs = [(horizon.get(dataset, {}).get(w), engine.get(dataset, {}).get(w))
+                     for w in sorted(by_item.get(item, ()))]
+            if key is None or not pairs or any(None in pair for pair in pairs):
+                continue
+            out[key][0] += item_flagged(pairs, t_h, t_d, "and")
+            out[key][1] += 1
+    return out
 
 
 def check_anchors(parts: Mapping, t_h_and: float) -> list[dict]:
-    """Anchor checks of the partitions against the TASK 003 numbers. AD-18 rule 12."""
-    raise NotImplementedError
+    """Anchor checks of the partitions against the TASK 003 numbers. AD-18 rule 12.
+
+    One `{name, expected, computed}` entry per name of `ANCHORS`, in its order, over the partition
+    `wi18-spike`. A name that the code does not compute has `computed` None. The windows of all
+    snapshots of one engine id are merged (a window id occurs in one snapshot only).
+    """
+    part = parts[_spike.SPIKE_TAG]
+    snaps, engines, _meta, _runs = _collect(part["records"], {})
+    windows: dict[str, dict] = {}
+    for (eid, snapshot), snap in sorted(snaps.items(), key=lambda kv: (kv[0][0], kv[0][1] or "")):
+        for dataset, wins in snap["windows"].items():
+            windows.setdefault(eid, {}).setdefault(dataset, {}).update(wins)
+    horizon = {ds: w for ds, w in part["scores"].items() if _split_dataset(ds)}
+    thresholds = {eid: _threshold(_rows(windows[eid], part["labels"], {})) if eid in windows else None
+                  for eid in _ANCHOR_ENGINES}
+    computed: dict = {f"threshold:{eid}": _print4(t) for eid, t in thresholds.items()}
+    computed["threshold:horizon"] = _print4(t_h_and)
+    for eid, t_d in _AND_ROWS:
+        t_d = thresholds[eid] if t_d is None else t_d
+        counts = None
+        if t_h_and is not None and t_d is not None and eid in windows:
+            counts = _and_counts(horizon, windows[eid], part["labels"], t_h_and, t_d)
+        for kind in ("fpr_ab", "recall_ab", "recall_c_test"):
+            computed[f"and:{eid}:{kind}"] = None if counts is None else counts[kind]
+    for eid in _ANCHOR_ENGINES:
+        st = engines.get(eid)
+        computed[f"calls:{eid}"] = [st["answered"], st["unanswered"]] if st else [0, 0]
+    return [{"name": name, "expected": _clean(expected), "computed": _clean(computed.get(name))}
+            for name, expected in ANCHORS.items()]
 
 
 def build_composite(
@@ -1596,8 +1710,35 @@ def build_composite(
 
 
 def composite_main(args: argparse.Namespace) -> int:
-    """Composite mode of `main`: `--composite --folds FILE --runs-dir R --out FILE`. AD-18 rule 12."""
-    raise NotImplementedError
+    """Composite mode of `main`: `--composite --folds FILE --runs-dir R --out FILE`. AD-18 rule 12.
+
+    Order: the fold check reads the label files only; then both partitions; `t_h_and` once from the
+    (c) `train` Horizon scores; the anchors. A fold or anchor difference exits 1 (an anchor stop
+    writes `--out` with `schema` and `anchors`; a fold stop writes nothing). Else
+    `build_composite`.
+    """
+    printer = _spike.DPrint()
+    io_stats: dict = {}
+    labels = _read_labels(args.work_dir, io_stats, _COMPOSITE_DATASET_RE, _FOLD_CHECK_SOURCES)
+    folds = check_folds(args.folds, labels)
+    if folds is None:
+        printer.count("files", io_stats.get("files", 0))
+        printer.count("items", sum(len(i) for d, i in labels.items() if d.startswith(("wi18-a-", "wi18-b-"))))
+        return 1
+    stats: dict = {}
+    parts = read_partitions(args.runs_dir, args.work_dir, stats)
+    t_h_and = _horizon_threshold(parts[_spike.SPIKE_TAG])
+    anchors = check_anchors(parts, t_h_and)
+    if any(a["expected"] != a["computed"] for a in anchors):
+        doc = _clean({"schema": COMPOSITE_SCHEMA, "anchors": anchors})
+        args.out.parent.mkdir(parents=True, exist_ok=True)
+        with open(args.out, "w", encoding="utf-8") as fh:
+            fh.write(json.dumps(doc, indent=1, ensure_ascii=True, allow_nan=False) + "\n")
+        printer.count("records", len(parts[_spike.SPIKE_TAG]["records"]))
+        printer.count("skipped", stats.get("skipped", 0))
+        return 1
+    build_composite(parts, folds, t_h_and, anchors, stats)
+    raise NotImplementedError  # Task 004-11b writes `--out` from the document
 
 
 def main(argv: list[str] | None = None) -> int:
