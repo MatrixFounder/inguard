@@ -759,3 +759,4 @@ The operator decided **defer** on 2026-12-04: TASK 003 decision D-21 in
   7. latency and cost per window from the whip-insight Ubuntu VM;
   8. a dated snapshot of the chosen engine.
 - The follow-up task registers its go criterion before its first run, as D-15 was registered.
+- The follow-up of measurements 1, 2, 5, 7 and 8 is TASK 004: [`wi-18-composite-and-or.md`](wi-18-composite-and-or.md).
