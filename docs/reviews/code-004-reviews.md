@@ -2033,3 +2033,5 @@ goes through the spike-port lock of PLAN rule 4.
   - Ports 8790, 8792 and 8093 free at the end; `git status --porcelain` empty; no background job.
 - **Close**: full regression on `967a7a6` with the ports free: TS 701 tests, 700 passed, 1 skipped; pytest 1291 passed, 5 skipped (no lock) and 656 passed (spike file, under the lock); parity 1658 vectors compared, 0 diffs. 004-12 `done`. AC-9.6 stays open until the CI run of the head after
   the push passes (step 10).
+- **AC-9.6**: after the operator's authorization the branch was pushed and draft pull request #5
+  opened; CI run 48091170115 of `edd64d3` passed, 17 jobs, all `success`. 004-13 `in-progress`.

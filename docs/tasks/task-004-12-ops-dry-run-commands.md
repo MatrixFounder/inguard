@@ -256,7 +256,7 @@ None: no code changes.
 - [x] Every dry-run invocation sourced `env.sh`, and the guard check of step 2 held.
 - [x] No file of `DRY_DIR` is committed.
 - [x] Full regression passes with the ports free.
-- [ ] AC-9.6: the CI run of the head after the push passes before Task 004-13 starts.
+- [x] AC-9.6: the CI run of the head after the push passes before Task 004-13 starts.
 
 ## Hand-back Evidence
 
