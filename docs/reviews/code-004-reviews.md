@@ -2060,3 +2060,34 @@ goes through the spike-port lock of PLAN rule 4.
   - AC-8.1 check from the planning commit `5ed1917`: `1 0` for
     `docs/research/wi-18-decision-model-spike.md`, and the added link line.
 - **Close**: full regression on `e78056a` with the ports free: TS 701 tests, 700 passed, 1 skipped; pytest 1291 passed, 5 skipped (no lock) and 656 passed (spike file, under the lock); parity 1658 vectors compared, 0 diffs. 004-13 `done`. 004-14 waits for the operator's sidecar (O-1).
+
+## 004-14 — R-05 runs: second suffixes, source `f` (main checkout)
+
+- **Runs** (the orchestrator as X, the operator as O; research task, no code change, so no code
+  review; `HEAD` `445f851`):
+  - Step 1: `config=2 clef=1 local=no`, no `stop:` line; ports free; `present`.
+  - O-1: the operator started the sidecar; `lsof` showed one listener on 127.0.0.1:8093.
+  - Step 3 (AC-5.4): `suffix_l1 lang=ru rules=none`, `suffix_l1 lang=en rules=none`;
+    `files=4`, `windows=210` (no window above the item count). Datasets, items and sha256:
+    - `wi18-e1b-ru`, 43, `05445fa2856bd78bbd50549f5cfe287b061243f8d13b111a6dfb447f9e76c106`;
+    - `wi18-e1b-en`, 62, `a28b833dfb91f95ccb0fba90c0d02b2ae2a05ab753908b0bf5c5a67cf3b39399`;
+    - `wi18-e2b-ru`, 51, `426a3546668226b7029069f995dddc9a34ca63f3b714838b84dcd2e5832dd407`;
+    - `wi18-e2b-en`, 54, `6bc85eb20caa9e52f706ec56b888d333d8eb4d4aac281ed0694b16d2bd789204`.
+  - Step 4 (AC-9.2): `DAILY_BUDGET_USD=0.50`; port 8790 listened.
+  - Step 5: `estimate_total usd=0.053322` for `or-jev-1.14` and `or-d1-latest`.
+  - Step 6: `runs=4`, `exit=0`, no `stop:` line. Every run printed
+    `engine=<id>:openrouter_decisions` (TC-E2E-03, AC-5.5: a record without `zdr: true` stops
+    the run).
+  - Step 7: the process stopped, 8790 free; the Clef start took `DAILY_BUDGET_USD=0.48`.
+  - Step 8: `estimate_total usd=0.165125` for `or-clef`; the recorded spend before it was
+    0.015449 (`recorded_spend` of `run.py`), the sum 0.180574 below 0.60. `runs=4`, `exit=0`, no
+    `stop:` line, every run with `engine=or-clef:openrouter_decisions`. The process stopped, 8790
+    free.
+  - Steps 9 and 10: skipped, `SCREENED_LOCAL=no`.
+  - O-3: the operator stopped the sidecar.
+  - Step 12: ports free; `--print-budget` gives 0.44 (the next `DAILY_BUDGET_USD`). The recorded
+    spend of this task is 0.057529.
+  - O-4 (AC-9.3): the operator stated that no charge exists without a run record; the
+    OpenRouter activity shows 0.042 USD for `or-clef` and 0.0153 USD for the other engines.
+    `UNRECORDED_USD` stays 0.
+- **Close**: full regression on `445f851` after step 12, with the ports free and no run active: TS 701 tests, 700 passed, 1 skipped; pytest 1291 passed, 5 skipped (no lock) and 656 passed (spike file, under the lock); parity 1658 vectors compared, 0 diffs. 004-14 `done`.

@@ -208,13 +208,13 @@ None: no code changes.
 
 ## Acceptance Criteria
 
-- [ ] AC-5.4: the four datasets exist with the counts above; the report lists their sha256.
-- [ ] AC-5.5: Horizon scored the 210 new windows; each screened engine answered them; every
+- [x] AC-5.4: the four datasets exist with the counts above; the report lists their sha256.
+- [x] AC-5.5: Horizon scored the 210 new windows; each screened engine answered them; every
   cloud run had ZDR on.
-- [ ] AC-9.2: each cloud start took `DAILY_BUDGET_USD` from `--print-budget` over the three runs
+- [x] AC-9.2: each cloud start took `DAILY_BUDGET_USD` from `--print-budget` over the three runs
   directories.
-- [ ] AC-9.3: charges without a run record are in `UNRECORDED_USD`, or O stated that none exist.
-- [ ] AC-9.4: no regression overlapped a run.
+- [x] AC-9.3: charges without a run record are in `UNRECORDED_USD`, or O stated that none exist.
+- [x] AC-9.4: no regression overlapped a run.
 
 ## Hand-back Evidence
 

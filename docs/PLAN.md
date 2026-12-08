@@ -477,7 +477,7 @@ R-01 to R-08; X checks R-09 and R-10 with the Release Gate.
   - Description File: [004-13](tasks/task-004-13-research-screen-run.md)
   - Priority: Critical
   - Dependencies: Task 004-12
-- [ ] [R-05] [R-09] **Task 004-14** — R-05 runs: suffix datasets, Horizon scores, screened
+- [x] [R-05] [R-09] **Task 004-14** — R-05 runs: suffix datasets, Horizon scores, screened
   engines (`[RESEARCH]`)
   - Use Cases: UC-1
   - Description File: [004-14](tasks/task-004-14-research-r05-suffix-runs.md)
@@ -568,7 +568,7 @@ release: the version stays `0.3.0` (OQ-9).
     {"id": "004-13", "title": "Screen on stored scores", "stage": "Stage 4 Runs",
      "est": 2, "deps": ["004-12"], "status": "done"},
     {"id": "004-14", "title": "R-05 suffix runs", "stage": "Stage 4 Runs",
-     "est": 3, "deps": ["004-13"], "status": "not-started"},
+     "est": 3, "deps": ["004-13"], "status": "done"},
     {"id": "004-15", "title": "R-06 latency runs", "stage": "Stage 4 Runs",
      "est": 4, "deps": ["004-14"], "status": "not-started"},
     {"id": "004-16", "title": "Second run, report", "stage": "Stage 4 Runs",
@@ -613,7 +613,7 @@ gantt
   section Stage 4 Runs
     004-12 Dry run of commands:done, crit, t004x12, 24, 4ms
     004-13 Screen on stored scores:done, crit, t004x13, 28, 2ms
-    004-14 R-05 suffix runs:crit, t004x14, 30, 3ms
+    004-14 R-05 suffix runs:done, crit, t004x14, 30, 3ms
     004-15 R-06 latency runs:crit, t004x15, 33, 4ms
     004-16 Second run, report:crit, t004x16, 37, 4ms
   section Stage 5 Close-out
@@ -625,9 +625,9 @@ Legend: green fill — done · white fill — not started · red border — crit
 
 Ready to start — every dependency done:
 
-- **004-14** R-05 suffix runs — 3 h, critical path
+- **004-15** R-06 latency runs — 4 h, critical path
 
-Critical path — 46 h by estimates, 9 of 14 tasks done, 16 h remaining: 004-01 → 004-02 → 004-07a → 004-07b → 004-08 → 004-10 → 004-11b → 004-12 → 004-13 → 004-14 → 004-15 → 004-16 → 004-17 → 004-18.
+Critical path — 46 h by estimates, 10 of 14 tasks done, 13 h remaining: 004-01 → 004-02 → 004-07a → 004-07b → 004-08 → 004-10 → 004-11b → 004-12 → 004-13 → 004-14 → 004-15 → 004-16 → 004-17 → 004-18.
 
 <!-- generated:plan-gantt-end -->
 
