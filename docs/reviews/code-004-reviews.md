@@ -1355,3 +1355,87 @@ goes through the spike-port lock of PLAN rule 4.
   TS 701 tests, 700 passed, 1 skipped; pytest 1291 passed, 5 skipped (no lock) and 347 passed
   (spike file, under the lock); parity 1658 vectors compared, 0 diffs. 004-05 `done`; 004-09
   `in-progress` (chain B).
+
+## 004-09 — `timing.py`: warm-up, one window per call, loopback check (chain B)
+
+- **Round 1** (worktree `../injection-guard-chain-b`; fingerprint `3d8c8ee66a49` at start and
+  end, match; `HEAD` `fe0fc06`; scope `git diff 9c3e0ba fe0fc06`, `282ea50` red and `fe0fc06`
+  green; mutants in `git archive` copies): REJECT, `has_critical_issues: false`. No BLOCKING,
+  no MAJOR, 6 MINOR. The script does what the task asks on the data it will see.
+  - Verified:
+    - Red first on an archive of `282ea50`: 348 passed, 16 xfailed (strict,
+      `raises=NotImplementedError`), no XPASS; with `--runxfail` all 16 fail at the stub; the
+      AT-4 `--source d` function passes unmarked; one appended hunk, no removed line (PLAN
+      rule 2).
+    - Green: the test diff removes only the 16 markers, `STUB_REASON` and TC-STUB-02 (PLAN rule
+      3); no expectation changed. Spike file 363 passed; part 1 1290 passed, 6 skipped.
+    - The URL check comes right after parsing; `inguard` is imported inside `_measure` only;
+      `choices=("a", "b")`; `guarded_main` turns `--source d` into `error=UsageError`, exit 2.
+      One `HttpDetector` (`timeout_ms=120000`, D-7 digest), one `asyncio.run`, one warm-up,
+      then one call per window in sequence, no retry. Rows `{id, ms}`, files closed by `with`,
+      prints through `DPrint`, no `dataset=` line, exit codes 2, 1 and 0 as specified.
+    - The file names equal what `read_timing` of Task 004-10 reads
+      (`horizon-wi18-{a,b}-{ru,en}.jsonl`, chain A `f659c63`).
+    - AC-9.5: under the URL mutants each failing `net_guard` test recorded exactly one entry,
+      the arguments of the `HttpDetector` stand-in, which raises at construction; no
+      `getaddrinfo`, `connect`, `create_connection` or `urlopen` entry. The task's hand-back
+      phrase "the empty `net_guard` call list of each" holds for the socket part of the list:
+      the stand-in's record is how a URL mutant's kill is reported.
+    - The developer's readings 1 to 4 (empty file among others; no window at all; missing or
+      `.jsonl`-free directory; per-file sorted error lines) are accepted. Reading 5: the
+      null-score branch cannot be reached through `HttpDetector` (the response schema and
+      `python/inguard/detectors/http.py:1004`); X7 and X8 are equivalent mutants.
+    - References: 0 errors. Key search clean. No (d) file, runs directory or work-dir `timing/`
+      file opened; no real timing run.
+  - MINOR-1: the script lists every `*.jsonl` of `windows/<s>/`, not `wi18-<s>-*.jsonl` (task
+    file, AD-18 rule 8). A stray `aaa-notes.jsonl` receives the warm-up call and is timed into
+    `timing/horizon-aaa-notes.jsonl`. Fix the glob, the module docstring and `eval/.AGENTS.md`,
+    and add a test where a non-matching `.jsonl` gets no call and no timing file.
+  - MINOR-2: no test pins the value of `ms`; X1 (`ms` in seconds) and X2 (timer from the run
+    start) pass the whole spike file. Add a test with a fixed `perf_counter` sequence (warm-up
+    0.0/1.0, windows 10.0/10.25 and 20.0/20.5 → `ms` 250.0 and 500.0).
+  - MINOR-3: no test runs several files or a second run; X3 (`failed` from the last file
+    only), X4 (error codes not deduplicated), X5 (error codes after all files) and X6 (append
+    mode, two rows per id on a re-run, UC-3 A5) survive.
+  - MINOR-4: no test pins how the detector is built; X12 (a detector per call), X20
+    (`timeout_ms` 5000) and X21 (`expected_model_sha256` dropped) survive. Add a wrong-digest
+    test (warm-up `error=sidecar_error`, exit 1, no `timing/`) and a recording `HttpDetector`
+    stand-in that asserts one construction with the task's parameters.
+  - MINOR-5: the 004-09 test entry sits inside the 004-03 bullet of `python/tests/.AGENTS.md`;
+    a separate bullet moves no cited line (probe: references OK, 0 errors).
+  - MINOR-6: four new docstring lines exceed 100 characters (`timing.py`, two in
+    `test_decision_spike.py`). Code lines of 102 to 109 characters follow `horizon.py` and the
+    repository has no line-length setting; not a finding.
+  - Mutants (failing test ids; 22 tests that load or run `timing.py`, one lock call each; T1
+    and X1 also on the whole spike file). U5 is `test_unit_02_timing_sidecar_url_is_loopback_only`
+    over the five `BAD_SIDECAR_URLS`; E2 is `test_e2e_02_timing_prints_two_files_in_name_order`
+    `[a]` and `[b]`:
+
+| Mutant | Failing tests |
+| --- | --- |
+| T1 (task) URL check removed | `test_at4_timing_non_loopback_url_exits_2_without_a_connection`, U5 (×5) |
+| T2 (task) URL check after the detector runs | the same 6 tests as T1 |
+| T3 (task) `choices` with `d` | `test_at4_timing_source_d_is_a_usage_error`, `test_stub_02_cli_validation_exit_2` |
+| T4b (task) no warm-up call | `test_at7_timing_warm_up_writes_no_row_and_a_failed_window_is_null`, E2, `test_timing_a_file_with_no_window_gets_an_empty_file`, `test_unit_03_timing_failed_warm_up_writes_no_file`, `test_unit_04_timing_no_retry_of_a_failing_window` |
+| T4c (task) warm-up result written as the first row | `test_at7_…`, E2, `test_timing_a_file_with_no_window_gets_an_empty_file`, `test_unit_04_…` |
+| T5 (task) one retry on failure | `test_at7_…`, `test_unit_04_…` |
+| m01 / m02 (developer) URL check removed / after the detector | the same 6 tests as T1 |
+| m03 `choices=_spike.SOURCES` | `test_at4_timing_source_d_is_a_usage_error`, `test_stub_02_cli_validation_exit_2` |
+| m04 warm-up row written | `test_at7_…`, E2, `test_timing_a_file_with_no_window_gets_an_empty_file`, `test_unit_04_…` |
+| m05 / m06 / m11 / m13 retry / `ms` of a failed call / `timed` counts every row / exit ignores null | `test_at7_…`, `test_unit_04_…` |
+| m07 file left open | `test_at7_…`, E2, `test_timing_files_are_closed_before_main_returns`, `test_unit_04_…` |
+| m08 `dataset=` line | `test_at7_…`, E2, `test_timing_a_file_with_no_window_gets_an_empty_file`, `test_unit_04_…` |
+| m09 / m14 `timing/` before the warm-up / failed warm-up continues | `test_unit_03_…` |
+| m10 warm-up per file | E2 |
+| m12 file order reversed | E2, `test_timing_a_file_with_no_window_gets_an_empty_file`, `test_unit_03_…` |
+| X9 `.jsonl` filter dropped | `test_timing_no_window_file_is_files_0_exit_1[True]` |
+| X10 missing-directory guard dropped | `test_timing_no_window_file_is_files_0_exit_1[False]` |
+| X11 zero-window guard dropped | `test_timing_no_window_at_all_calls_nothing_and_writes_nothing` |
+| X18 warm-up from the last file | E2, `test_unit_03_…` |
+| X1, X2 | none (MINOR-2) |
+| X3, X4, X5, X6 | none (MINOR-3) |
+| X12, X20, X21 | none (MINOR-4) |
+| X7, X8 | none; equivalent (reading 5) |
+
+  - Evidence: `rev-b-004-09/` in the session scratchpad (mutant records with diffs, failing ids
+    and `net_guard` lists; probes).
