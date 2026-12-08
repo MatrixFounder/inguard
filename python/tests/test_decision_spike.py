@@ -5000,3 +5000,14 @@ def test_t10_unit_08_max_abs_diff_and_empty(an):
     assert r["max_abs_diff"] == pytest.approx(0.25) and r["changed"] == 0  # 0.45 - 0.2
     e = an.drift({}, {}, 0.5)
     assert (e["changed"], e["answered_both"], e["max_abs_diff"], e["measured"]) == (0, 0, None, False)
+
+
+def test_t10_unit_09_a_stale_r06_record_fails_whatever_its_position(an):
+    """Mutant `last record wins`: a mismatching R-06 record before a matching one still gives false."""
+    n = _DS10[0]
+    t003 = [_rec10(n, _sha(n), "t-new")]
+    ok = _rec10(n, _sha(n), "r-1", tags=("wi18-composite",))
+    stale = _rec10(n, _sha("old"), "r-2", tags=("wi18-composite",))
+    assert an.check_r06_datasets(t003, [stale, ok]) == {n: False}
+    assert an.check_r06_datasets(t003, [ok, stale]) == {n: False}
+    assert an.check_r06_datasets(t003, [ok, ok]) == {n: True}
