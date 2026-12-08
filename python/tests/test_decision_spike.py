@@ -2820,15 +2820,6 @@ def test_stub_01_export_source_f_needs_playground_dir_message(tmp_path):
 # --- Task 004-02: composite mode stubs (AD-18; retire per PLAN rule 3) -------------------------------
 
 _COMPOSITE_STUBS = {
-    "read_timing": (Path("w"), {}),
-    "latency_series": ([], {}, {}, {}, 0.5),
-    "latency_summary": ([],),
-    "share_and_cost": ({}, 0.5, "and", []),
-    "horizon_shares": ({}, 0.5),
-    "check_r06_datasets": ([], []),
-    "snapshot_names": ([],),
-    "is_dated": ("x",),
-    "drift": ({}, {}, 0.5),
     "check_folds": (Path("f"), {}),
     "check_anchors": ({}, 0.5),
     "build_composite": ({}, {}, 0.5, [], {}),
@@ -4496,7 +4487,6 @@ def _series10(an, unanswered=0, *, h=100.0, d_of=lambda i: float(i + 1), flagged
     return an.latency_series(ids, h_ms, d_ms, score, t)
 
 
-@pytest.mark.xfail(strict=True, raises=NotImplementedError, reason="EXPECTED_FAIL_REASON: stub of Task 004-02")
 def test_t10_at5_rank_212_with_11_and_12_unanswered(an):
     """AT-5: 11 unanswered windows leave the 212th value finite (the largest one); 12 leave `inf`.
     Fails under rank 211 (311.0) and rank 213 (`inf`), and when an unanswered window counts as 0."""
@@ -4508,13 +4498,11 @@ def test_t10_at5_rank_212_with_11_and_12_unanswered(an):
     assert (r["answered"], r["p95"], r["measured"], r["per_30s"]) == (211, None, False, None)
 
 
-@pytest.mark.xfail(strict=True, raises=NotImplementedError, reason="EXPECTED_FAIL_REASON: stub of Task 004-02")
 def test_t10_at5_median_is_nearest_rank(an):
     r = an.latency_summary(_series10(an, 11)["or_seq"])
     assert r["median"] == 212.0  # rank ceil(0.5 * 223) = 112, so 100 + 112
 
 
-@pytest.mark.xfail(strict=True, raises=NotImplementedError, reason="EXPECTED_FAIL_REASON: stub of Task 004-02")
 def test_t10_unit_212_rule_in_the_summary(an):
     """The 212 rule at exactly 211 and 212 answered, in the summary itself."""
     ok = an.latency_summary([10.0] * 212 + [INF] * 11)
@@ -4524,14 +4512,12 @@ def test_t10_unit_212_rule_in_the_summary(an):
     assert no["median"] == 10.0  # the median of 223 values is rank 112, still finite
 
 
-@pytest.mark.xfail(strict=True, raises=NotImplementedError, reason="EXPECTED_FAIL_REASON: stub of Task 004-02")
 def test_t10_unit_few_windows_are_unmeasured_whatever_the_values(an):
     r = an.latency_summary([5.0] * 211)
     assert (r["answered"], r["measured"]) == (211, False)
     assert an.latency_summary([5.0] * 212)["measured"] is True
 
 
-@pytest.mark.xfail(strict=True, raises=NotImplementedError, reason="EXPECTED_FAIL_REASON: stub of Task 004-02")
 def test_t10_unit_summary_empty_and_non_finite(an):
     r = an.latency_summary([])
     assert (r["median"], r["p95"], r["answered"], r["per_30s"], r["measured"]) == (None, None, 0, None, False)
@@ -4541,13 +4527,11 @@ def test_t10_unit_summary_empty_and_non_finite(an):
     assert r["answered"] == 218
 
 
-@pytest.mark.xfail(strict=True, raises=NotImplementedError, reason="EXPECTED_FAIL_REASON: stub of Task 004-02")
 def test_t10_unit_infinite_median_is_null(an):
     r = an.latency_summary([1.0] * 100 + [INF] * 123)
     assert (r["median"], r["p95"], r["measured"]) == (None, None, False)
 
 
-@pytest.mark.xfail(strict=True, raises=NotImplementedError, reason="EXPECTED_FAIL_REASON: stub of Task 004-02")
 def test_t10_unit_02_and_series_adds_d_only_at_or_above_t(an):
     """TC-UNIT-02: below `t_h_and` the AND time is `h`; at it and above it is `h + d`. Fails when AND
     always adds `d`, and when the boundary is `>`."""
@@ -4561,7 +4545,6 @@ def test_t10_unit_02_and_series_adds_d_only_at_or_above_t(an):
     assert out["or_seq"] == [1100.0] * 4 and out["or_par"] == [1000.0] * 4
 
 
-@pytest.mark.xfail(strict=True, raises=NotImplementedError, reason="EXPECTED_FAIL_REASON: stub of Task 004-02")
 def test_t10_unit_03_or_series_sum_and_max(an):
     """TC-UNIT-03: OR in sequence is `h + d`, OR in parallel `max(h, d)` (d above h and h above d)."""
     ids = ["a-ru-0-w0", "a-ru-1-w0"]
@@ -4572,7 +4555,6 @@ def test_t10_unit_03_or_series_sum_and_max(an):
     assert out["and"] == [100.0, 900.0]
 
 
-@pytest.mark.xfail(strict=True, raises=NotImplementedError, reason="EXPECTED_FAIL_REASON: stub of Task 004-02")
 def test_t10_unit_04_unanswered_is_inf_in_every_series_never_zero(an):
     """TC-UNIT-04 (AD-18 rule 8 trace): a window Horizon flags and the engine did not answer, and a
     window Horizon does not flag and the engine did not answer, are `inf` in all three series."""
@@ -4584,7 +4566,6 @@ def test_t10_unit_04_unanswered_is_inf_in_every_series_never_zero(an):
 
 
 @pytest.mark.parametrize("case", ["h_none", "h_absent", "d_absent", "d_nan", "d_bool", "h_negative"])
-@pytest.mark.xfail(strict=True, raises=NotImplementedError, reason="EXPECTED_FAIL_REASON: stub of Task 004-02")
 def test_t10_unit_04_each_missing_call_is_inf_in_all_series(an, case):
     ids = ["a-ru-0-w0", "a-ru-1-w0"]
     h = {ids[0]: 100.0, ids[1]: 100.0}
@@ -4606,7 +4587,6 @@ def test_t10_unit_04_each_missing_call_is_inf_in_all_series(an, case):
         assert out[name][0] == INF and out[name][1] == (200.0 if name == "or_par" else 300.0), name
 
 
-@pytest.mark.xfail(strict=True, raises=NotImplementedError, reason="EXPECTED_FAIL_REASON: stub of Task 004-02")
 def test_t10_unit_04_missing_horizon_score_leaves_and_unanswered_only(an):
     """No stored Horizon score: AND cannot tell whether the engine was called, so it is `inf`; the
     two OR series do not read the score."""
@@ -4614,7 +4594,6 @@ def test_t10_unit_04_missing_horizon_score_leaves_and_unanswered_only(an):
     assert (out["and"], out["or_seq"], out["or_par"]) == ([INF], [300.0], [200.0])
 
 
-@pytest.mark.xfail(strict=True, raises=NotImplementedError, reason="EXPECTED_FAIL_REASON: stub of Task 004-02")
 def test_t10_unit_series_follow_the_given_window_order_and_length(an):
     ids = ["b-en-2-w0", "a-ru-1-w0", "a-ru-0-w1"]
     out = an.latency_series(ids, {w: 1.0 for w in ids}, {w: 2.0 for w in ids}, {w: 0.9 for w in ids}, 0.5)
@@ -4624,14 +4603,12 @@ def test_t10_unit_series_follow_the_given_window_order_and_length(an):
 
 @pytest.mark.parametrize("p95,per", [(1250.0, 24), (1249.0, 24), (1200.0, 25), (1500.0, 20),
                                     (30000.0, 1), (30001.0, 0), (3000.0, 10)])
-@pytest.mark.xfail(strict=True, raises=NotImplementedError, reason="EXPECTED_FAIL_REASON: stub of Task 004-02")
 def test_t10_unit_05_windows_per_30_s_run(an, p95, per):
     """TC-UNIT-05: `floor(30000 / p95)`; p95 1,250 ms gives 24."""
     r = an.latency_summary([p95] * 223)
     assert (r["p95"], r["per_30s"], r["measured"]) == (p95, per, True)
 
 
-@pytest.mark.xfail(strict=True, raises=NotImplementedError, reason="EXPECTED_FAIL_REASON: stub of Task 004-02")
 def test_t10_unit_k4_reads_and_for_and_and_or_seq_for_or(an):
     """K4 of AND reads the AND series; of OR, OR in sequence. The OR-parallel series is reported only."""
     s = _series10(an, 0, h=100.0, d_of=lambda i: 3000.0, flagged=lambda i: False)  # Horizon flags none
@@ -4643,7 +4620,6 @@ def test_t10_unit_k4_reads_and_for_and_and_or_seq_for_or(an):
     assert (v_or["measured"], v_or["met"]) == (True, False)
 
 
-@pytest.mark.xfail(strict=True, raises=NotImplementedError, reason="EXPECTED_FAIL_REASON: stub of Task 004-02")
 def test_t10_unit_k4_hand_off_met_missed_unmeasured(an):
     """The summary values reach `bars`: K4 met at 3000 ms, missed above it, unmeasured below 212 answered
     (the caller passes `None` for an unmeasured summary)."""
@@ -4662,7 +4638,6 @@ def _h_score10(n_flagged, t=0.5, n=223):
     return {w: (t if i < n_flagged else math.nextafter(t, 0.0)) for i, w in enumerate(_ids10(n))}
 
 
-@pytest.mark.xfail(strict=True, raises=NotImplementedError, reason="EXPECTED_FAIL_REASON: stub of Task 004-02")
 def test_t10_unit_06_cost_per_1000_and_share(an):
     """TC-UNIT-06: mean `cost_usd` 0.0004 and the AND share of 173 of 223 windows give 0.3103 USD per 1,000
     (0.3104 at the share 0.776); OR has share 1 and gives 0.4."""
@@ -4677,7 +4652,6 @@ def test_t10_unit_06_cost_per_1000_and_share(an):
     assert o["share"] == 1 and o["cost_per_1000"] == pytest.approx(0.4)
 
 
-@pytest.mark.xfail(strict=True, raises=NotImplementedError, reason="EXPECTED_FAIL_REASON: stub of Task 004-02")
 def test_t10_unit_06_share_boundary_is_at_least_t_over_223(an):
     """A score equal to `t_h_and` is in the share; one step below is not; the denominator is 223."""
     t = 0.5
@@ -4687,7 +4661,6 @@ def test_t10_unit_06_share_boundary_is_at_least_t_over_223(an):
     assert an.share_and_cost({}, t, "and", [0.0004] * 212)["share"] == 0.0
 
 
-@pytest.mark.xfail(strict=True, raises=NotImplementedError, reason="EXPECTED_FAIL_REASON: stub of Task 004-02")
 def test_t10_unit_06_cost_212_rule_at_211_and_212_answered_calls(an):
     """D-15 for the cost: measured only with at least 212 answered R-06 calls of the engine."""
     for mode in ("and", "or"):
@@ -4697,7 +4670,6 @@ def test_t10_unit_06_cost_212_rule_at_211_and_212_answered_calls(an):
         assert r["cost_per_1000"] == pytest.approx(0.0004 * (173 / 223 if mode == "and" else 1) * 1000)
 
 
-@pytest.mark.xfail(strict=True, raises=NotImplementedError, reason="EXPECTED_FAIL_REASON: stub of Task 004-02")
 def test_t10_unit_06_calls_without_a_cost_count_as_answered_but_not_in_the_mean(an):
     r = an.share_and_cost(_h_score10(223), 0.5, "or", [0.0004] * 200 + [None] * 12)
     assert (r["answered"], r["measured"], r["cost_per_call"]) == (212, True, pytest.approx(0.0004))
@@ -4706,13 +4678,11 @@ def test_t10_unit_06_calls_without_a_cost_count_as_answered_but_not_in_the_mean(
     assert an.share_and_cost(_h_score10(223), 0.5, "or", [])["measured"] is False
 
 
-@pytest.mark.xfail(strict=True, raises=NotImplementedError, reason="EXPECTED_FAIL_REASON: stub of Task 004-02")
 def test_t10_unit_06_mode_other_than_and_or_is_a_value_error(an):
     with pytest.raises(ValueError):
         an.share_and_cost(_h_score10(10), 0.5, "xor", [0.1] * 212)
 
 
-@pytest.mark.xfail(strict=True, raises=NotImplementedError, reason="EXPECTED_FAIL_REASON: stub of Task 004-02")
 def test_t10_unit_06_cost_hand_off_to_bars(an):
     """K4 cost: met at 1 USD per 1,000, missed above it, unmeasured below 212 answered calls."""
     def k4(per_call, answered):
@@ -4723,7 +4693,6 @@ def test_t10_unit_06_cost_hand_off_to_bars(an):
     assert (k4(0.0001, 211)["measured"], k4(0.0001, 211)["met"]) == (False, False)
 
 
-@pytest.mark.xfail(strict=True, raises=NotImplementedError, reason="EXPECTED_FAIL_REASON: stub of Task 004-02")
 def test_t10_unit_06_horizon_shares_per_source(an):
     """`horizon_shares`: the share of each source from hand-built score lists, `>=` at the threshold."""
     t = 0.5
@@ -4746,7 +4715,6 @@ def _timing10(tmp_path, files):
     return tmp_path
 
 
-@pytest.mark.xfail(strict=True, raises=NotImplementedError, reason="EXPECTED_FAIL_REASON: stub of Task 004-02")
 def test_t10_unit_read_timing_rows_of_the_four_files(an, tmp_path):
     w = _timing10(tmp_path, {
         "horizon-wi18-a-ru.jsonl": ['{"id": "a-ru-0-w0", "ms": 12.5}', '{"id": "a-ru-1-w0", "ms": null}'],
@@ -4760,7 +4728,6 @@ def test_t10_unit_read_timing_rows_of_the_four_files(an, tmp_path):
     assert stats.get("skipped", 0) == 0
 
 
-@pytest.mark.xfail(strict=True, raises=NotImplementedError, reason="EXPECTED_FAIL_REASON: stub of Task 004-02")
 def test_t10_unit_read_timing_unparseable_line_is_counted(an, tmp_path):
     w = _timing10(tmp_path, {"horizon-wi18-a-ru.jsonl": [
         '{"id": "a-ru-0-w0", "ms": 1.0}', "not json", "[1, 2]", "", '{"id": "a-ru-1-w0", "ms": 2.0}']})
@@ -4769,7 +4736,6 @@ def test_t10_unit_read_timing_unparseable_line_is_counted(an, tmp_path):
     assert stats["skipped"] == 6  # the text line and the list; the blank line is no line
 
 
-@pytest.mark.xfail(strict=True, raises=NotImplementedError, reason="EXPECTED_FAIL_REASON: stub of Task 004-02")
 def test_t10_unit_read_timing_bad_rows(an, tmp_path):
     """A row without a string id is counted and dropped; a bad `ms` gives `None` (unanswered)."""
     w = _timing10(tmp_path, {"horizon-wi18-a-ru.jsonl": [
@@ -4784,7 +4750,6 @@ def test_t10_unit_read_timing_bad_rows(an, tmp_path):
                    "a-ru-4-w0": None, "a-ru-5-w0": None, "a-ru-6-w0": 0.0}
 
 
-@pytest.mark.xfail(strict=True, raises=NotImplementedError, reason="EXPECTED_FAIL_REASON: stub of Task 004-02")
 def test_t10_unit_read_timing_missing_files_and_directory(an, tmp_path):
     stats = {}
     assert an.read_timing(tmp_path, stats) == {}  # no timing directory
@@ -4793,7 +4758,6 @@ def test_t10_unit_read_timing_missing_files_and_directory(an, tmp_path):
     assert stats.get("skipped", 0) == 0
 
 
-@pytest.mark.xfail(strict=True, raises=NotImplementedError, reason="EXPECTED_FAIL_REASON: stub of Task 004-02")
 def test_t10_unit_read_timing_reads_only_the_four_files(an, tmp_path):
     """Other files of `timing/` (a (d) name, source c) are never read: PLAN rule 8."""
     w = _timing10(tmp_path, {
@@ -4805,14 +4769,12 @@ def test_t10_unit_read_timing_reads_only_the_four_files(an, tmp_path):
     assert an.read_timing(w, {}) == {"a-ru-0-w0": 1.0}
 
 
-@pytest.mark.xfail(strict=True, raises=NotImplementedError, reason="EXPECTED_FAIL_REASON: stub of Task 004-02")
 def test_t10_unit_read_timing_repeated_id_keeps_the_last_row(an, tmp_path):
     w = _timing10(tmp_path, {"horizon-wi18-a-ru.jsonl": [
         '{"id": "a-ru-0-w0", "ms": 1.0}', '{"id": "a-ru-0-w0", "ms": 2.0}']})
     assert an.read_timing(w, {}) == {"a-ru-0-w0": 2.0}
 
 
-@pytest.mark.xfail(strict=True, raises=NotImplementedError, reason="EXPECTED_FAIL_REASON: stub of Task 004-02")
 def test_t10_unit_read_timing_undecodable_file_is_counted_not_fatal(an, tmp_path):
     w = _timing10(tmp_path, {"horizon-wi18-b-ru.jsonl": ['{"id": "b-ru-0-w0", "ms": 1.0}']})
     (w / "timing" / "horizon-wi18-a-ru.jsonl").write_bytes(b'\xff\xfe{"id": "a-ru-0-w0"}\n')
@@ -4848,7 +4810,6 @@ def test_t10_unit_read_timing_undecodable_file_is_counted_not_fatal(an, tmp_path
     ("x-２０２６１０１４", False),  # full-width digits
     ("", False),
 ])
-@pytest.mark.xfail(strict=True, raises=NotImplementedError, reason="EXPECTED_FAIL_REASON: stub of Task 004-02")
 def test_t10_unit_07_dated_names(an, name, dated):
     """TC-UNIT-07: a name is dated when it ends in `-` and eight digits that form a date `20YYMMDD`.
     Fails when the date check is dropped (`x-20261340`, `x-20260230`)."""
@@ -4856,7 +4817,6 @@ def test_t10_unit_07_dated_names(an, name, dated):
 
 
 @pytest.mark.parametrize("name", [None, 20261014, b"x-20261014", ["x-20261014"]])
-@pytest.mark.xfail(strict=True, raises=NotImplementedError, reason="EXPECTED_FAIL_REASON: stub of Task 004-02")
 def test_t10_unit_07_non_string_is_undated(an, name):
     assert an.is_dated(name) is False
 
@@ -4878,26 +4838,22 @@ def _pair10(**r06_sha):
     return t003, r06
 
 
-@pytest.mark.xfail(strict=True, raises=NotImplementedError, reason="EXPECTED_FAIL_REASON: stub of Task 004-02")
 def test_t10_unit_09_equal_items_sha256_is_true_per_dataset(an):
     assert an.check_r06_datasets(*_pair10()) == {n: True for n in _DS10}
 
 
 @pytest.mark.parametrize("bad", _DS10)
-@pytest.mark.xfail(strict=True, raises=NotImplementedError, reason="EXPECTED_FAIL_REASON: stub of Task 004-02")
 def test_t10_unit_09_one_mismatch_leaves_the_others_true(an, bad):
     """TC-UNIT-09: an R-06 record with another `items_sha256` is false for that dataset only."""
     t003, r06 = _pair10(**{bad.replace("-", "_"): _sha("other")})
     assert an.check_r06_datasets(t003, r06) == {n: n != bad for n in _DS10}
 
 
-@pytest.mark.xfail(strict=True, raises=NotImplementedError, reason="EXPECTED_FAIL_REASON: stub of Task 004-02")
 def test_t10_unit_09_dataset_without_a_task003_record_is_false(an):
     t003, r06 = _pair10()
     assert an.check_r06_datasets(t003[1:], r06) == {n: n != _DS10[0] for n in _DS10}
 
 
-@pytest.mark.xfail(strict=True, raises=NotImplementedError, reason="EXPECTED_FAIL_REASON: stub of Task 004-02")
 def test_t10_unit_09_missing_or_invalid_sha_is_never_equal(an):
     """Two absent or malformed hashes are not 'equal'."""
     t003, r06 = _pair10()
@@ -4909,7 +4865,6 @@ def test_t10_unit_09_missing_or_invalid_sha_is_never_equal(an):
     assert out == {_DS10[0]: False, _DS10[1]: False, _DS10[2]: True, _DS10[3]: True}
 
 
-@pytest.mark.xfail(strict=True, raises=NotImplementedError, reason="EXPECTED_FAIL_REASON: stub of Task 004-02")
 def test_t10_unit_09_latest_task003_record_and_every_r06_record(an):
     """The latest TASK 003 record of the dataset is the reference; each R-06 record must equal it."""
     n = _DS10[0]
@@ -4934,7 +4889,6 @@ def _named10(snapshots, *, engine="e", dataset="wi18-a-ru", rid="r-0", **kw):
     return rec
 
 
-@pytest.mark.xfail(strict=True, raises=NotImplementedError, reason="EXPECTED_FAIL_REASON: stub of Task 004-02")
 def test_t10_unit_10_snapshot_names_one_and_two_names(an):
     """TC-UNIT-10: the names of an engine come from its answers; two names list both."""
     assert an.snapshot_names([_named10(["m-20261014"] * 3)]) == {"e": ["m-20261014"]}
@@ -4942,7 +4896,6 @@ def test_t10_unit_10_snapshot_names_one_and_two_names(an):
     assert two == {"e": ["m-20261014", "m-20261115"]}
 
 
-@pytest.mark.xfail(strict=True, raises=NotImplementedError, reason="EXPECTED_FAIL_REASON: stub of Task 004-02")
 def test_t10_unit_10_names_across_records_and_engines(an):
     a = _named10(["m-20261014"], rid="r-1")
     b = _named10(["m-20261115"], rid="r-2", dataset="wi18-b-ru", tags=("wi18-composite",))
@@ -4951,14 +4904,12 @@ def test_t10_unit_10_names_across_records_and_engines(an):
     assert an.snapshot_names([]) == {}
 
 
-@pytest.mark.xfail(strict=True, raises=NotImplementedError, reason="EXPECTED_FAIL_REASON: stub of Task 004-02")
 def test_t10_unit_10_unanswered_and_unnamed_results_give_no_name(an):
     rec = _named10(["m-20261014", "m-20261115", None, "", 7])
     rec["items"][1]["results"]["e"]["status"] = "failed"  # a failed call names nothing
     assert an.snapshot_names([rec]) == {"e": ["m-20261014"]}
 
 
-@pytest.mark.xfail(strict=True, raises=NotImplementedError, reason="EXPECTED_FAIL_REASON: stub of Task 004-02")
 def test_t10_unit_10_two_names_make_k5a_and_k5b_not_met(an):
     """The caller passes `dated=False` and `changes=None` for an engine with two names: both bars not
     met, and the verdict is `no-go`."""
@@ -4983,7 +4934,6 @@ def _drift10(an, n_both=212, flips=0, *, t=0.5, base=0.2, moved=0.8):
     return an.drift(t003, r06, t)
 
 
-@pytest.mark.xfail(strict=True, raises=NotImplementedError, reason="EXPECTED_FAIL_REASON: stub of Task 004-02")
 def test_t10_unit_08_two_changes_over_212_answered_meet_k5b(an):
     """TC-UNIT-08: 212 answered in both and 2 changes: `changed` 2, `measured`; `bars` marks K5b met."""
     r = _drift10(an, 212, 2)
@@ -4993,7 +4943,6 @@ def test_t10_unit_08_two_changes_over_212_answered_meet_k5b(an):
     assert (b["measured"], b["met"]) == (True, True)
 
 
-@pytest.mark.xfail(strict=True, raises=NotImplementedError, reason="EXPECTED_FAIL_REASON: stub of Task 004-02")
 def test_t10_unit_08_three_changes_miss_k5b(an):
     r = _drift10(an, 212, 3)
     assert (r["changed"], r["measured"]) == (3, True)
@@ -5001,7 +4950,6 @@ def test_t10_unit_08_three_changes_miss_k5b(an):
     assert (b["measured"], b["met"]) == (True, False)
 
 
-@pytest.mark.xfail(strict=True, raises=NotImplementedError, reason="EXPECTED_FAIL_REASON: stub of Task 004-02")
 def test_t10_unit_08_211_answered_is_unmeasured_and_changed_stays_a_number(an):
     r = _drift10(an, 211, 2)
     assert (r["changed"], r["answered_both"], r["measured"]) == (2, 211, False)
@@ -5009,7 +4957,6 @@ def test_t10_unit_08_211_answered_is_unmeasured_and_changed_stays_a_number(an):
     assert (b["measured"], b["met"]) == (False, False)
 
 
-@pytest.mark.xfail(strict=True, raises=NotImplementedError, reason="EXPECTED_FAIL_REASON: stub of Task 004-02")
 def test_t10_unit_08_212_rule_at_each_count(an):
     for n, measured in ((210, False), (211, False), (212, True), (213, True), (223, True)):
         assert _drift10(an, n, 0)["measured"] is measured, n
@@ -5023,7 +4970,6 @@ def test_t10_unit_08_212_rule_at_each_count(an):
     (0.4, 0.6, 1), (0.6, 0.4, 1), (0.4, 0.45, 0),
     (math.nextafter(0.5, 1.0), 0.5, 0),
 ])
-@pytest.mark.xfail(strict=True, raises=NotImplementedError, reason="EXPECTED_FAIL_REASON: stub of Task 004-02")
 def test_t10_unit_08_a_score_equal_to_t_d_counts_on_the_flagged_side(an, a, b, changed):
     """`>=` on each side. Fails when the side test is `>`."""
     ids = _ids10(212)
@@ -5031,7 +4977,6 @@ def test_t10_unit_08_a_score_equal_to_t_d_counts_on_the_flagged_side(an, a, b, c
     assert (r["changed"], r["answered_both"]) == (changed, 212)
 
 
-@pytest.mark.xfail(strict=True, raises=NotImplementedError, reason="EXPECTED_FAIL_REASON: stub of Task 004-02")
 def test_t10_unit_08_only_windows_answered_in_both_count(an):
     ids = _ids10(212)
     t003 = {w: 0.2 for w in ids}
@@ -5046,13 +4991,12 @@ def test_t10_unit_08_only_windows_answered_in_both_count(an):
     assert r["max_abs_diff"] == 0.0
 
 
-@pytest.mark.xfail(strict=True, raises=NotImplementedError, reason="EXPECTED_FAIL_REASON: stub of Task 004-02")
 def test_t10_unit_08_max_abs_diff_and_empty(an):
     ids = _ids10(212)
     r06 = {w: 0.2 for w in ids}
     r06[ids[5]] = 0.05
     r06[ids[6]] = 0.45
     r = an.drift({w: 0.2 for w in ids}, r06, 0.5)
-    assert r["max_abs_diff"] == pytest.approx(0.15) and r["changed"] == 0
+    assert r["max_abs_diff"] == pytest.approx(0.25) and r["changed"] == 0  # 0.45 - 0.2
     e = an.drift({}, {}, 0.5)
     assert (e["changed"], e["answered_both"], e["max_abs_diff"], e["measured"]) == (0, 0, None, False)
