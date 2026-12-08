@@ -7665,7 +7665,6 @@ def _b11r2_stray_part(world, rows):
         "".join(json.dumps(r) + "\n" for r in rows), encoding="utf-8")
 
 
-@pytest.mark.xfail(strict=True, raises=AssertionError, reason="EXPECTED_FAIL_REASON: review round 2 B1 FOLD_LANGS parts")
 def test_b11r2_export_window_ids_take_the_fold_languages_only(an, tmp_path):
     world = _b11_world(tmp_path / "w")
     _b11r2_stray_part(world, [{"id": "a-xx-0", "label": "third", "lang": "xx"}, {"id": "a-xx-1", "label": "pos", "lang": "xx"}])
@@ -7674,7 +7673,6 @@ def test_b11r2_export_window_ids_take_the_fold_languages_only(an, tmp_path):
     assert an.export_window_ids(labels) == _b11r1_ab_ids(world)
 
 
-@pytest.mark.xfail(strict=True, raises=AssertionError, reason="EXPECTED_FAIL_REASON: review round 2 B1 FOLD_LANGS parts")
 def test_b11r2_a_stray_label_part_adds_no_window(an, tmp_path, capfd, monkeypatch):
     """P11: a `wi18-a-xx` label file (a third-class row and a `pos` row) made 224 windows."""
     series = _b11_spy(an, monkeypatch, "latency_series")
@@ -7691,7 +7689,6 @@ def _b11r2_spend_run(an, world, tmp_path, capfd, monkeypatch, extra):
     return _b11_run(an, world, tmp_path, capfd, monkeypatch, runs=[world["runs"], *extra])
 
 
-@pytest.mark.xfail(strict=True, raises=AssertionError, reason="EXPECTED_FAIL_REASON: review round 2 B2 missing runs dir")
 @pytest.mark.parametrize("kind", ["missing", "regular file", "dangling link"])
 def test_b11r2_a_runs_dir_that_cannot_be_opened_counts_in_spend_skipped(an, tmp_path, capfd, monkeypatch, kind):
     world = _b11_world(tmp_path / "w", r06=True)

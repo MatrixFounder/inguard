@@ -1764,10 +1764,17 @@ def _tagged_records(runs_dirs: Sequence[Path]) -> tuple[list[dict], int]:
     """`(records, failed)`: every record of `<runs-dir>/*/*.json` of every directory (one named twice
     is read twice) whose `tags` hold `wi18-composite`: the set that `run.py` `recorded_spend` sums.
     Any dataset, superseded records and records with both tags are in. A file that cannot be read
-    or parsed, and a directory that cannot be listed, add to `failed`: their records may be tagged."""
+    or parsed, a directory that cannot be listed and a runs directory that is not there or no
+    directory (a dangling link too) add to `failed`: their records may be tagged."""
     out: list[dict] = []
     failed = 0
     for runs_dir in runs_dirs:
+        try:
+            os.scandir(runs_dir).close()
+        except (FileNotFoundError, NotADirectoryError):
+            failed += 1  # `_record_files` lists it as empty; `run.py` raises `SpendUnknown` here
+        except OSError:
+            pass  # `_record_files` counts it
         paths, unlisted = _record_files(Path(runs_dir))
         failed += unlisted
         for path in paths:
@@ -1791,7 +1798,7 @@ def composite_records(tagged: Sequence[Mapping], failed: int, parts: Mapping) ->
     `created_at`; None for no record, and None for both when one `created_at` has no offset or
     does not parse: the time check of AC-1.1 is then the operator's), `spend_usd` (`_fsum` of
     the usable `cost_usd`) and `spend_skipped` (records without a usable value, plus `failed`:
-    the files and directories of `_tagged_records` that could not be read)."""
+    the files, directories and runs directories of `_tagged_records` that could not be read)."""
     epochs = [_epoch(r.get("created_at")) for r in tagged]
     usable = [c for r in tagged if (c := _number(r.get("cost_usd"))) is not None and c >= 0]
     timed = bool(epochs) and None not in epochs
@@ -1808,12 +1815,14 @@ def composite_records(tagged: Sequence[Mapping], failed: int, parts: Mapping) ->
 
 def export_window_ids(labels: Mapping) -> list[str]:
     """The window ids of (a) + (b): `<item>-w0` of every row of the label files of the sources `a`
-    and `b`, all classes, sorted and without repeats. Every item of (a) and (b) is one window (AD-18
-    rule 1), so these are the 223 windows that R-06 scores, independent of the timing files and of
-    the records. No window file is opened (AD-15); a missing label file leaves its ids out (the
-    latency is then unmeasured), and a bad label line is counted by the partition."""
+    and `b` whose part is in `FOLD_LANGS` (`ru`, `en`: the fold table builds these strata only, a
+    stray part adds no window), all classes, sorted and without repeats. Every item of (a) and (b)
+    is one window (AD-18 rule 1), so these are the 223 windows that R-06 scores, independent of the
+    timing files and of the records. No window file is opened (AD-15); a missing label file leaves
+    its ids out (the latency is then unmeasured), and a bad label line is counted by the partition."""
     return sorted({f"{item}-w0" for ds, items in labels.items()
-                   if (_split_dataset(ds, _COMPOSITE_DATASET_RE) or ("",))[0] in _AB for item in items})
+                   if (split := _split_dataset(ds, _COMPOSITE_DATASET_RE)) is not None
+                   and split[0] in _AB and split[1] in FOLD_LANGS for item in items})
 
 
 def composite_engines(parts: Mapping) -> list[str]:
