@@ -408,7 +408,7 @@ R-01 to R-08; X checks R-09 and R-10 with the Release Gate.
   - Description File: [004-04](tasks/task-004-04-impl-spend-controls.md)
   - Priority: Critical
   - Dependencies: Task 004-03
-- [ ] [R-05] **Task 004-05** — `export.py data --source f` and `horizon.py --source f`
+- [x] [R-05] **Task 004-05** — `export.py data --source f` and `horizon.py --source f`
   (`[LOGIC IMPLEMENTATION]`, `tdd-strict`)
   - Use Cases: UC-1
   - Description File: [004-05](tasks/task-004-05-impl-export-source-f.md)
@@ -546,7 +546,7 @@ release: the version stays `0.3.0` (OQ-9).
     {"id": "004-04", "title": "Spend cap 0.60, tag", "stage": "Stage 3 Logic",
      "est": 3, "deps": ["004-03"], "status": "done"},
     {"id": "004-05", "title": "Export source f", "stage": "Stage 3 Logic",
-     "est": 3, "deps": ["004-03"], "status": "in-progress"},
+     "est": 3, "deps": ["004-03"], "status": "done"},
     {"id": "004-06", "title": "Tag partition, pattern", "stage": "Stage 3 Logic",
      "est": 3, "deps": ["004-02"], "status": "done"},
     {"id": "004-07a", "title": "Flag, fit, cross-fit", "stage": "Stage 3 Logic",
@@ -556,7 +556,7 @@ release: the version stays `0.3.0` (OQ-9).
     {"id": "004-08", "title": "Variants, bars, verdict", "stage": "Stage 3 Logic",
      "est": 3, "deps": ["004-07b"], "status": "done"},
     {"id": "004-09", "title": "Timing script", "stage": "Stage 3 Logic",
-     "est": 3, "deps": ["004-03"], "status": "not-started"},
+     "est": 3, "deps": ["004-03"], "status": "in-progress"},
     {"id": "004-10", "title": "Latency, cost, drift", "stage": "Stage 3 Logic",
      "est": 4, "deps": ["004-06", "004-07b", "004-08"], "status": "in-progress"},
     {"id": "004-11a", "title": "Fold check, anchors", "stage": "Stage 3 Logic",
@@ -601,10 +601,10 @@ gantt
     004-03 Stub timing, f, spend:done, t004x03, 4, 3ms
   section Stage 3 Logic
     004-04 Spend cap 0.60, tag:done, t004x04, 7, 3ms
-    004-05 Export source f:active, t004x05, 7, 3ms
+    004-05 Export source f:done, t004x05, 7, 3ms
     004-06 Tag partition, pattern:done, t004x06, 7, 3ms
     004-07a Flag, fit, cross-fit:done, crit, t004x07a, 7, 3ms
-    004-09 Timing script:t004x09, 7, 3ms
+    004-09 Timing script:active, t004x09, 7, 3ms
     004-07b OOF, origin, stage rates:done, crit, t004x07b, 10, 3ms
     004-11a Fold check, anchors:t004x11a, 10, 2ms
     004-08 Variants, bars, verdict:done, crit, t004x08, 13, 3ms
@@ -627,8 +627,7 @@ Ready to start — every dependency done:
 
 - **004-10** Latency, cost, drift — 4 h, critical path, in progress
 - **004-11a** Fold check, anchors — 2 h, slack 8 h
-- **004-05** Export source f — 3 h, slack 10 h, in progress
-- **004-09** Timing script — 3 h, slack 14 h
+- **004-09** Timing script — 3 h, slack 14 h, in progress
 
 Critical path — 46 h by estimates, 5 of 14 tasks done, 30 h remaining: 004-01 → 004-02 → 004-07a → 004-07b → 004-08 → 004-10 → 004-11b → 004-12 → 004-13 → 004-14 → 004-15 → 004-16 → 004-17 → 004-18.
 

@@ -1286,3 +1286,72 @@ goes through the spike-port lock of PLAN rule 4.
 
   - Dispositions: MINOR-1 to MINOR-3 (tests first), MINOR-5 and MINOR-6 go to the developer
     (round 2); MINOR-4 recorded here.
+- **Round 2** (fingerprint `18a18b0d0897` at start and end, match; `HEAD` `2f9911b`; scope
+  `git diff f0da848 2f9911b`, `24bde80` tests and `2f9911b` fix): REJECT,
+  `has_critical_issues: false`. No BLOCKING, no MAJOR, 1 new MINOR. Round 1 MINOR-1 to MINOR-6
+  are fixed.
+  - Verified:
+    - `24bde80` is one appended hunk (+71, 0 removed); no module-level import, helper or existing
+      test changed (`argparse` imported inside the MINOR-3 test; `_tree` untouched); the four
+      new tests are unmarked pins that pass on the `f0da848` code; no amend.
+    - Spike file 282 passed on `24bde80` and on `2f9911b`; part 1 1290 passed, 6 skipped.
+    - MINOR-2's mtime test cannot flake: it stamps every source (e) file to `ns=10**18` (2001),
+      reads the stamp back (coarse filesystems captured), and any write sets the current time;
+      both data roots covered.
+    - MINOR-3's test compares `sorted(tmp_path.rglob("*"))` before and after from an empty
+      `tmp_path`, the playground root included.
+    - MINOR-1's real-corpus test asserts that the `f` window ids, mapped to `e1`/`e2`, equal the
+      `e` ids in order before it zips, so positions are ids (N9 killed).
+    - MINOR-5: 14 `@17b14ca` pins in four review files; removing them restores each file byte
+      for byte; `--targets-changed --base 17b14ca` shows no warning on an `export.py` line.
+      MINOR-6 text checked. Key search clean.
+  - MINOR-7 (text only): two of the 14 pins resolve to a line that does not say what the record
+    claims, because the claim describes an earlier revision: `code-004-reviews.md:234` (004-03
+    round, the message naming sources a, b, c and e) is line 438 at `feac7cd`;
+    `plan-004-review.md:70` (the `--work-dir` default of `data`) is line 416 at `5ed1917`.
+    Bounded follow-up without re-review.
+  - Mutants (failing test ids; whole spike file on an archive of `2f9911b`, one lock call each;
+    `cr1_minor1_texts` = `test_005_cr1_minor1_f_window_texts_are_the_origin_text_plus_suffix_b`,
+    `cr1_minor1_real` = `test_005_cr1_minor1_real_corpus_f_text_minus_suffix_equals_e_text_minus_suffix`):
+
+| Mutant | Failing tests |
+| --- | --- |
+| N1 / N1b `f` touches the mtime of a playground `wi18-e1-*/items.jsonl` / `windows/e/wi18-e1-*.jsonl` | `test_005_cr1_minor2_f_export_does_not_touch_a_task_003_file` |
+| N2 / N2b / N3 unknown source writes `pg/stray.txt` / `work/stray.txt` then raises / raises `NotImplementedError` | `test_005_cr1_minor3_unknown_source_raises_and_writes_nothing` |
+| N8 `f` base text loses its last character over 100 characters | `cr1_minor1_real` |
+| N9 `f` window rows written in reverse | `cr1_minor1_texts`, `cr1_minor1_real`, `test_005_unit02_names_ids_and_labels`, `test_005_unit04_long_item_gets_two_windows` |
+| M26 `f` base text upper-cased (round 1 survivor) | `cr1_minor1_texts`, `cr1_minor1_real` |
+| M17b `f` rewrites `e` labels with the same bytes (round 1 survivor) | `test_005_cr1_minor2_…` |
+| M19 `ValueError` branch replaced by `pass` (round 1 survivor) | `test_005_cr1_minor3_…` |
+| T1 `source_key[0]` restored | `test_005_at1_source_f_writes_four_files_and_leaves_source_e_alone`, `cr1_minor1_texts`, `cr1_minor1_real`, `test_005_e2e02_real_corpus_counts_and_origin_order`, `test_005_unit01_text_ends_with_one_space_and_the_second_suffix`, `test_005_unit02_…`, `test_005_unit04_…` |
+| T2 keys `e1`, `e2` for `f` | the 7 tests of T1, plus `test_005_cr1_minor2_…` |
+| T3a / T3b `f` text uses `suffixes` / reads `["suffixes"]` | `cr1_minor1_texts`, `cr1_minor1_real`, `test_005_e2e02_…`, `test_005_unit01_…`, `test_005_unit04_…` (T3b also `test_005_unit03_l1_lines_per_source`) |
+| T4 `f` origin lists reversed | `cr1_minor1_texts`, `cr1_minor1_real`, `test_005_e2e02_…`, `test_005_unit02_…` |
+| M4 `a`/`b` swapped | `cr1_minor1_texts`, `test_005_unit02_…`, `test_005_unit04_…`, `test_unit_06_source_e` |
+| M5, M6, M7 L1 set wrong / missing / `e` on `suffixes_b` | `test_005_unit03_…` |
+| M8 `f` keys swapped | `cr1_minor1_texts`, `cr1_minor1_real`, `test_005_e2e02_…`, `test_005_unit02_…`, `test_005_unit04_…` |
+| M9 `e2b` labelled `neg` / M15 `f` `origin` dropped | `test_005_e2e02_…`, `test_005_unit02_…` |
+| M10 two spaces | `cr1_minor1_texts`, `cr1_minor1_real`, `test_005_unit01_…` |
+| M11 no space | `cr1_minor1_texts`, `cr1_minor1_real`, `test_005_e2e02_…`, `test_005_unit01_…` |
+| M12 windows directory `"f"` | `test_005_at1_…`, `cr1_minor1_real`, `test_005_e2e02_…`, `test_005_source_e_output_pinned`, `test_e2e_01_synthetic_d_print_rule`, `test_e2e_02_real_corpus_both_data_directories`, `test_m4_normalization_of_default_v1`, `test_m4_window_cut_settings`, `test_unit_03_windows_fence_and_one_nonce`, `test_unit_06_source_e` |
+| M13 windows directory `source_key` | `test_005_at1_…`, `cr1_minor1_texts`, `cr1_minor1_real`, `test_005_e2e02_…`, `test_005_source_e_output_pinned`, `test_005_unit01_…`, `test_005_unit02_…`, `test_005_unit04_…`, `test_e2e_02_real_corpus_both_data_directories`, `test_unit_06_source_e` |
+| M16 `f` skips the playground root | `test_005_at1_…`, `cr1_minor1_texts`, `test_005_e2e02_…`, `test_005_unit02_…`, `test_005_unit04_…` |
+| M17 `f` also re-exports `e` | `test_005_at1_…`, `test_005_cr1_minor2_…`, `test_005_e2e02_…`, `test_005_unit02_…` |
+| M18 `SOURCES` without `f` | 13: `test_005_at1_…`, `cr1_minor1_texts`, `cr1_minor1_real`, `test_005_cr1_minor2_…`, `test_005_e2e02_…`, `test_005_e2e03_horizon_scores_source_f`, `test_005_source_e_output_pinned`, `test_005_unit01_…` to `_unit05_…` (5), `test_stub_01_export_source_f_needs_playground_dir_message` |
+| M21 `e` with keys `e1b`, `e2b` | `test_005_at1_…`, `cr1_minor1_real`, `test_005_cr1_minor2_…`, `test_005_e2e02_…`, `test_005_source_e_output_pinned`, `test_e2e_02_real_corpus_both_data_directories`, `test_unit_06_source_e` |
+| M22 / M23 `f` without (b) / `e1b` admits third class | `cr1_minor1_texts`, `cr1_minor1_real`, `test_005_e2e02_…`, `test_005_unit01_…`, `test_005_unit02_…`, `test_005_unit04_…` |
+| M25 `e` without `_l1_lines` | `test_005_unit03_…`, `test_unit_06_source_e` |
+| MX1 `scan_vectors` reversed | `test_unit_04_labels_of_b` |
+| MX2 `canary_positives_en` reversed | none: TASK 003 reader code; origin lists unchanged; not a finding |
+| H1 `horizon.py` reads `windows/e` for `f` | `test_005_e2e03_…` |
+| R1 `DATASETS["f"]` = the `e` names | `test_005_unit05_run_estimate_only_posts_the_four_f_names`, `test_stub_06_datasets_f_and_tags` |
+| R2 `run.py` sends the `e` names for `f` | `test_005_unit05_…` |
+
+  - MINOR-7 fix (bounded, no re-review; in the merge commit `063a242`): `export.py:438@feac7cd`
+    in this file and `export.py:416@5ed1917` in `plan-004-review.md`; the orchestrator checked
+    both lines with `git show`.
+- **Close**: chain B merged into the task branch (`063a242`; the conflict at the appended test
+  sections keeps both; spike file 347 passed on the merged tree); full regression on that head:
+  TS 701 tests, 700 passed, 1 skipped; pytest 1291 passed, 5 skipped (no lock) and 347 passed
+  (spike file, under the lock); parity 1658 vectors compared, 0 diffs. 004-05 `done`; 004-09
+  `in-progress` (chain B).

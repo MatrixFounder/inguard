@@ -141,12 +141,12 @@ The review runs each and records the ids of the failing tests:
 
 ## Acceptance Criteria
 
-- [ ] AC-5.4: four datasets of 43, 62, 51 and 54 items with the second suffix; their origin ids
+- [x] AC-5.4: four datasets of 43, 62, 51 and 54 items with the second suffix; their origin ids
   equal those of (e1) and (e2) in order (TC-E2E-02).
-- [ ] AC-5.4: no export of source `f` rewrites a TASK 003 dataset, window or label file (AT-1).
-- [ ] AC-5.2: the export prints `rules=none` for both second suffixes.
-- [ ] Each mutant fails at least one test; the review lists the test ids.
-- [ ] Full regression passes; both `.AGENTS.md` files describe source `f`.
+- [x] AC-5.4: no export of source `f` rewrites a TASK 003 dataset, window or label file (AT-1).
+- [x] AC-5.2: the export prints `rules=none` for both second suffixes.
+- [x] Each mutant fails at least one test; the review lists the test ids.
+- [x] Full regression passes; both `.AGENTS.md` files describe source `f`.
 
 ## Hand-back Evidence
 
