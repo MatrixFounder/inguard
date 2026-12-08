@@ -7715,3 +7715,40 @@ def test_b11r2_run_py_recorded_spend_raises_on_the_same_lists(an, rn, tmp_path, 
         bad.write_text("x", encoding="utf-8")
     with pytest.raises(rn.SpendUnknown):
         rn.recorded_spend([world["runs"], bad])
+
+
+# --- Task 004-11b, bounded check (R3-MINOR-1): how a named runs directory counts in `spend_skipped` ---------------
+
+
+@pytest.mark.parametrize("kind,delta", [("empty runs dir", 0), ("unreadable runs dir", 1), ("missing dir named twice", 2)])
+def test_b11r3_runs_dir_counting_rules(an, rn, tmp_path, capfd, monkeypatch, kind, delta):
+    """An empty directory adds nothing; an unreadable one adds exactly 1 (not counted again by the top-level check);
+    a missing one named twice adds 2 (one per occurrence). `spend_usd` and `records` stay those of the clean run;
+    `skipped` gains the partitions' own 1 for the unreadable directory only."""
+    import os
+    if kind == "unreadable runs dir" and os.geteuid() == 0:
+        pytest.skip("root opens any directory")
+    world = _b11_world(tmp_path / "w", r06=True)
+    clean = _b11_run(an, world, tmp_path, capfd, monkeypatch, name="c.json")[2]["composite_records"]
+    bad = tmp_path / "bad"
+    extra = [bad]
+    if kind == "empty runs dir":
+        bad.mkdir()
+    elif kind == "unreadable runs dir":
+        bad.mkdir()
+        bad.chmod(0)
+    else:
+        extra = [bad, bad]
+    try:
+        rc, _lines, doc = _b11_run(an, world, tmp_path, capfd, monkeypatch, runs=[world["runs"], *extra])
+        if kind == "empty runs dir":
+            assert rn.recorded_spend([world["runs"], *extra]) == pytest.approx(clean["spend_usd"], abs=1e-12)
+    finally:
+        if bad.is_dir():
+            bad.chmod(0o700)
+    got = doc["composite_records"]
+    assert rc == 0 and got["spend_skipped"] - clean["spend_skipped"] == delta
+    assert got["spend_usd"] == clean["spend_usd"]
+    own = 1 if kind == "unreadable runs dir" else 0  # the partitions count an unlistable directory themselves
+    assert got["records"] == clean["records"]
+    assert got["skipped"] == {k: v + own for k, v in clean["skipped"].items()}
