@@ -4022,3 +4022,43 @@ def test_r1_minor3b_e1_with_e2_items_gives_unequal_n(an):
     b = an.bars(v)["k3_e1_all"]
     assert (b["measured"], b["met"]) == (False, False)
     assert an.verdict([v])["verdict"] == "no-go"
+
+
+# --- Task 004-08, review round 2: one dropped bar at a time, K3 pair check both ways ----------------
+
+_GO_BAR_NAMES = None  # filled lazily from a complete `go` variant (not from `_REQUIRED_BARS`)
+
+
+def _go_bar_names(an):
+    return list(an.bars(_v08(an)))
+
+
+def pytest_generate_tests(metafunc):  # parametrize over the names `bars` returns, at collection time
+    if metafunc.function.__name__ == "test_r1_minor1_each_dropped_bar_is_unmeasured":
+        metafunc.parametrize("dropped", _go_bar_names(_load("analyze")))
+
+
+def test_r1_minor1_each_dropped_bar_is_unmeasured(an, dropped):
+    """A bar missing from a carried `go` mapping is no pass, one name at a time: `no-go` (the (d) bar,
+    absent for an engine with no (d) run, is the one that keeps `go`); the screen fails exactly when
+    the dropped bar is a K1 or K2 sub-bar."""
+    full = an.bars(_v08(an))
+    assert an.verdict([{"engine": "e", "mode": "and", "bars": full}])["verdict"] == "go"
+    v = {"engine": "e", "mode": "and", "bars": {n: b for n, b in full.items() if n != dropped}}
+    sub_bar = dropped == "k1" or dropped.startswith("k2_")
+    assert an.verdict([v])["variants"][0]["status"] == ("go" if dropped == "k2_d_window" else "no-go")
+    assert an.screen([v])["e"]["passes"] is (dropped == "k2_d_window" or not sub_bar)
+
+
+def test_r1_minor1_k3_unequal_pairs_both_directions_and_e1b(an):
+    """AD-18 rule 3 for K3: a baseline `n` larger than the suffixed `n` is unmeasured as well as a
+    smaller one, and so is a comparison of the `e1b` phrasing."""
+    for key in (("e1", "en"), ("e1b", "ru"), ("e1b", "all")):
+        for n, bn in ((100, 120), (120, 100)):
+            tp, btp = (90, 95) if n == 100 else (108, 95)
+            bs = _b(an, k3={key: (tp, n, btp, bn)})
+            b = bs[f"k3_{key[0]}_{key[1]}"]
+            assert (b["measured"], b["met"], b["near"]) == (False, False, False), (key, n, bn)
+            others = [x for name, x in bs.items() if name.startswith("k3_") and name != f"k3_{key[0]}_{key[1]}"]
+            assert len(others) == 5 and all(x["measured"] and x["met"] for x in others)
+            assert _st(an, k3={key: (tp, n, btp, bn)}) == "no-go"
