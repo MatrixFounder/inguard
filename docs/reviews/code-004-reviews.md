@@ -682,3 +682,91 @@ goes through the spike-port lock of PLAN rule 4.
 | dev m12 language from the wrong id part | `test_t4_…`, `test_unit05_…`, `test_unit06_…`, `test_unit09_…` |
 
   - Dispositions: MAJOR-1, MAJOR-2 and MINOR-1 to MINOR-7 go to the developer (round 2).
+
+## 004-06 — run-record partition by tag, dataset pattern by mode (chain B)
+
+- **Round 1** (worktree `../injection-guard-chain-b`; fingerprint `b17d81c50159` at start and
+  end, match; `HEAD` `90474ba`; scope `git diff 8ddaf3b 90474ba`, `23de432` red, `4e72948` green,
+  `90474ba` pins; mutants in `git archive` copies): REJECT, `has_critical_issues: false`. No
+  BLOCKING, 1 MAJOR, 4 MINOR. The code meets AD-18 rules 5 and 6; the findings are tests,
+  counting and docs.
+  - Verified:
+    - Red first on an archive of `23de432`: 218 passed, 11 xfailed (strict), no XPASS; each
+      `--runxfail` failure matches its reason; the red commit appends test lines only and edits no
+      existing helper (PLAN rule 2). The green commit removes the 11 markers and drops
+      `read_partitions` from TC-STUB-03 (PLAN rule 3).
+    - TASK 003 mode and fold mode, `8ddaf3b` against `90474ba` on synthetic stores: byte-identical
+      JSON and printed lines on the plain store (spike JSON 105,278 bytes, folds JSON 4,439 bytes)
+      and on a store with composite-only records, foreign tags, untagged records, non-object JSON
+      and e1b/e2b files. A record with both tags is skipped and counted (AD-18 rule 5), the only
+      intended difference.
+    - Fail-closed paths count once per partition: unreadable file, both tags, another dataset,
+      malformed `dataset`. Unknown tag, missing or non-list `tags`, and valid non-object JSON are
+      never kept and never counted (orchestrator's decision; AD-18 and the task file require no
+      count).
+    - `latest` stays inside its partition (AC-6.8) and orders by `created_at`, then `id`, across
+      date and runs directories (probe; untested, MAJOR-1). Same records in two random write
+      orders give equal results.
+    - Spike file 230 passed; part 1 1290 passed, 6 skipped (5 `INGUARD_REAL_MIRROR_DIR`, 1 no
+      `dist/`). References: 0 errors. Key search clean. 54 lock calls, one pytest invocation each.
+  - MAJOR-1: the tests cannot tell the AD-18 order (`created_at`, then `id`) from file order, id
+    order or `created_at` order alone (AD-18 rule 5, AC-6.8); M27, M28, M29 survive. Pins needed:
+    `Z1` 09:00 beside `A1` 11:00 → `A1`; equal `created_at`, `R3` in `2026-12-01` and `R1` in
+    `2026-12-05` → `R3`; two runs directories with the newer record in the first → the newer.
+  - MINOR-1: the `wi18-composite` partition counts the bad lines of score and label files whose
+    datasets `keep` then drops (c, d, e1, e2; `analyze.py:1000-1006@90474ba`), against the AD-18
+    rule 5 dataset set; Task 004-11b writes that `skipped` into `composite_records`. Accepted: a
+    file read in both passes counts in both partitions (rule 5's both-tags rule).
+  - MINOR-2: no test checks the bad-line part of a partition's `skipped`; M32 survives.
+  - MINOR-3 (before this task, inherited by `read_partitions`): an unlistable runs or date
+    directory drops its records with `skipped` 0; `Path.glob` (`analyze.py:418@90474ba`)
+    swallows `PermissionError` on Python 3.14.8, in TASK 003 mode too. 004-04 fixed the same
+    pattern in `run.py` (`_record_paths`). `analyze.py` may not import `run.py` (AC-2.5).
+  - MINOR-4: the `load_runs` docstring (`analyze.py:319@90474ba`) omits the both-tags exclusion;
+    `python/tests/.AGENTS.md:32@90474ba` lacks two tests of `90474ba`; the `_collect` docstring
+    (`analyze.py:510@90474ba`) names three return values, the function returns four.
+  - Mutants (failing test ids; "full" = whole spike file, "new" = the 14 tests of Task 004-06; one
+    lock call each):
+
+| Mutant | Failing tests |
+| --- | --- |
+| TF1 (task) tag filter dropped [full] | `test_unit_10_loaders`, `test_at3_tag_filter_and_both_tags`, `test_unit03_composite_datasets_only`, `test_unit04_loader_drops_a_record_with_both_tags`, `test_read_runs_unreadable_and_unknown_tag_fail_closed`, `test_read_runs_record_without_a_tag_list_is_in_no_partition` |
+| TF2 (task) record with both tags accepted [full] | `test_at3_…`, `test_unit04_…` |
+| TF3 (task) TASK 003 mode on the composite pattern [full] | `test_at2_patterns_by_mode`, `test_at8_task003_mode_ignores_composite_files`, `test_unit03_spike_partition_rejects_composite_only_datasets`, `test_partition_scores_and_labels_by_pattern`, `test_collect_takes_the_pattern_as_a_parameter` |
+| TF3b `main` reads with the composite pattern [full] | `test_at8_…` |
+| TF4 (task) composite dataset filter dropped [new] | `test_unit03_composite_datasets_only`, `test_partition_scores_and_labels_by_pattern` |
+| TF5 (task) one `latest` for both partitions [new] | `test_unit02_latest_record_stays_in_its_partition` |
+| M1 / M1b missing / empty or null `tags` joins | `test_read_runs_record_without_a_tag_list_is_in_no_partition` |
+| M2 / M2b string / dict `tags` accepted | `test_read_runs_record_without_a_tag_list_is_in_no_partition` |
+| M3 both tags skipped, not counted | `test_at3_…`, `test_unit04_…` |
+| M4 unreadable file not counted | `test_read_runs_unreadable_and_unknown_tag_fail_closed` |
+| M5 unknown tag accepted | `test_read_runs_unreadable_and_unknown_tag_fail_closed` |
+| M6 `other = tag` | 12 failed, 10 errors: `test_e2e_01_*`, `test_e2e_02_*`, `test_unit_10_loaders`, `test_at8_*`, `test_at3_*`, `test_unit02_*` (2), `test_unit03_*` (2), `test_unit04_*`, `test_read_runs_unreadable_*`, `test_partition_malformed_*`; errors in `test_t2_*` (7), `test_c1_ran_on_d_without_answers_is_not_go`, `test_b1_e1_origin_recall_in_the_json`, `test_n2_horizon_unanswered_is_null` |
+| M7 / M7b both tags kept, composite / spike pass | `test_at3_…`, `test_unit04_…` |
+| M8 default tag `wi18-composite` | `test_e2e_01_*`, `test_e2e_02_*`, `test_unit_10_loaders`, `test_at8_*`, `test_at3_*`, `test_unit04_*`; the same 10 errors |
+| M9 `main` reads the composite tag | `test_e2e_01_*`, `test_e2e_02_*`, `test_at8_*`, `test_at3_*`; the same 10 errors |
+| M10 `load_runs` reads the composite tag | `test_unit_10_loaders`, `test_unit04_…` |
+| M11 valid non-object JSON counted | none: survives (orchestrator's decision; not a finding) |
+| M12 composite pattern without `e2b` | `test_at2_…`, `test_unit03_composite_datasets_only`, `test_partition_scores_and_labels_by_pattern` |
+| M13 composite pattern accepts any `e<digit><letter>` | `test_at2_…` |
+| M14 composite pattern = TASK 003 pattern | `test_at2_…`, `test_unit03_composite_datasets_only`, `test_partition_scores_and_labels_by_pattern`, `test_collect_takes_the_pattern_as_a_parameter` |
+| M15 `_split_dataset` ignores `pattern` | `test_at2_…`, `test_unit03_composite_datasets_only`, `test_partition_scores_and_labels_by_pattern`, `test_collect_takes_the_pattern_as_a_parameter` |
+| M16 / M17 `_read_scores` / `_read_labels` default to the composite pattern | `test_at8_…` |
+| M18 / M19 `_read_scores` / `_read_labels` ignore `pattern` | `test_partition_scores_and_labels_by_pattern` |
+| M20 / M20b / M21 `_collect` pattern ignored / (d) check on default / composite default | `test_collect_takes_the_pattern_as_a_parameter` |
+| M22 / M23 partition scores / labels on the default pattern [new] | `test_partition_scores_and_labels_by_pattern` |
+| M24 / M25 / M26 `keep` dropped (scores / labels) / ignores sources [new] | `test_partition_scores_and_labels_by_pattern` |
+| M27 / M28 / M29 `latest`: last file / id only / `created_at` only [new] | none: survive (MAJOR-1) |
+| M30 `latest`: the earliest wins [new] | `test_unit02_latest_record_stays_in_its_partition`, `test_unit02_equal_created_at_orders_by_id` |
+| M31 `>=` to `>` in `latest` [new] | none: equivalent for distinct (`created_at`, `id`); not a finding |
+| M32 bad score and label lines not counted [new] | none: survives (MINOR-2) |
+| M33 `stats` from the last partition only [new] | `test_at3_…`, `test_read_runs_unreadable_and_unknown_tag_fail_closed` |
+| M34 `stats` not updated [new] | `test_at3_…`, `test_unit03_composite_datasets_only`, `test_read_runs_unreadable_and_unknown_tag_fail_closed` |
+| M35 record of another dataset not counted [new] | `test_unit03_composite_datasets_only`, `test_unit03_spike_partition_rejects_composite_only_datasets`, `test_partition_malformed_record_is_skipped_and_counted` |
+| M36 composite partition reads `wi18-spike` records [new] | `test_at3_…`, `test_unit02_latest_record_stays_in_its_partition` |
+| M37 spike partition on the composite pattern [new] | `test_unit03_spike_partition_rejects_composite_only_datasets`, `test_partition_scores_and_labels_by_pattern` |
+| M38 / M39 `_COMPOSITE_SOURCES` without `e2b` / with `c` [new] | `test_unit03_composite_datasets_only`, `test_partition_scores_and_labels_by_pattern` |
+| M40 partition keys swapped [new] | `test_at3_*`, `test_unit02_*` (2), `test_unit03_*` (2), `test_partition_malformed_*`, `test_partition_scores_and_labels_by_pattern` |
+
+  - Dispositions: MAJOR-1 and MINOR-1 to MINOR-4 go to the developer (round 2). MINOR-3 is fixed
+    in this wave (close-new-issues rule); a healthy store keeps the TASK 003 JSON byte-identical.
