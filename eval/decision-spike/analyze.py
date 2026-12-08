@@ -406,21 +406,29 @@ def _jsonl(path: Path, stats: dict):
 
 def _record_files(runs_dir: Path) -> tuple[list[Path], int]:
     """The files that `Path(runs_dir).glob("*/*.json")` selects, sorted, and the number of
-    directories that could not be listed.
+    directories and top-level entries that could not be listed or checked.
 
     `glob` swallows a `PermissionError`, so an unlistable directory would drop its records with no
-    count. Here each `OSError` of a listing counts one in the second value. A runs directory that does
+    count. Here each `OSError` of a listing counts one in the second value, and a top-level entry
+    whose `is_dir()` raises (a symlink loop, a link into a directory that cannot be searched) is
+    skipped and counted one, the other entries stay listed. A runs directory that does
     not exist lists as empty, as with `glob`. A date directory is any entry that `is_dir()` follows (a
     symlink to a directory included); `*.json` matches every kind of entry, dot names included."""
     paths: list[Path] = []
+    days: list[str] = []
+    failed = 0
     try:
         with os.scandir(runs_dir) as top:
-            days = [e.path for e in top if e.is_dir()]
+            for e in top:
+                try:
+                    if e.is_dir():
+                        days.append(e.path)
+                except OSError:  # a symlink loop or a link into a directory that cannot be searched
+                    failed += 1  # `glob` skips such an entry too; the others stay listed
     except (FileNotFoundError, NotADirectoryError):
         return [], 0
     except OSError:
-        return [], 1
-    failed = 0
+        return [], failed + 1
     for day in days:
         try:
             with os.scandir(day) as entries:

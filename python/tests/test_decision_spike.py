@@ -3631,8 +3631,6 @@ def _two_records_and_a_loop(tmp_path):
     return runs
 
 
-@pytest.mark.xfail(strict=True, reason="EXPECTED_FAIL_REASON: one top-level entry that cannot be "
-                   "checked drops the whole runs directory (files [], count 1)")
 def test_cr2_minor5_symlink_loop_costs_one_entry_not_the_runs_dir(an, tmp_path):
     runs = _two_records_and_a_loop(tmp_path)
     files, unlisted = an._record_files(runs)
@@ -3647,8 +3645,6 @@ def test_cr2_minor5_symlink_loop_costs_one_entry_not_the_runs_dir(an, tmp_path):
 
 
 @_needs_user
-@pytest.mark.xfail(strict=True, reason="EXPECTED_FAIL_REASON: a symlink into a mode-000 directory "
-                   "drops the whole runs directory (files [], count 1)")
 def test_cr2_minor5_symlink_into_a_locked_dir_costs_one_entry(an, tmp_path):
     runs = tmp_path / "runs"
     _write_record(runs, _clef_record("wi18-a-ru", "K1", 0.5, tags=[SP]))
