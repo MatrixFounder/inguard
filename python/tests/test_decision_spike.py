@@ -3618,3 +3618,57 @@ def test_cr1_minor3_task003_mode_counts_an_unlistable_date_dir(an, tmp_path, cap
 def test_cr1_minor3_missing_runs_dir_stays_empty_and_uncounted(an, tmp_path):
     """Pin: a runs directory that does not exist lists as empty, as `glob` did."""
     assert an._read_runs([tmp_path / "none"]) == ([], 0)
+
+
+# --- Task 004-06, review round 2 -------------------------------------------------------------------
+
+
+def _two_records_and_a_loop(tmp_path):
+    runs = tmp_path / "runs"
+    for rid in ("K1", "K2"):
+        _write_record(runs, _clef_record("wi18-a-ru", rid, 0.5, tags=[CP] if rid == "K1" else [SP]))
+    os.symlink("loop", runs / "loop")  # a symlink loop: DirEntry.is_dir() raises ELOOP
+    return runs
+
+
+@pytest.mark.xfail(strict=True, reason="EXPECTED_FAIL_REASON: one top-level entry that cannot be "
+                   "checked drops the whole runs directory (files [], count 1)")
+def test_cr2_minor5_symlink_loop_costs_one_entry_not_the_runs_dir(an, tmp_path):
+    runs = _two_records_and_a_loop(tmp_path)
+    files, unlisted = an._record_files(runs)
+    assert files == sorted(runs.glob("*/*.json")) and len(files) == 2 and unlisted == 1
+    recs, skipped = an._read_runs([runs])
+    assert [r["id"] for r in recs] == ["K2"] and skipped == 1
+    stats = {}
+    parts = an.read_partitions([runs], tmp_path / "work", stats)
+    assert [r["id"] for r in parts[SP]["records"]] == ["K2"]
+    assert [r["id"] for r in parts[CP]["records"]] == ["K1"]
+    assert (parts[SP]["skipped"], parts[CP]["skipped"], stats["skipped"]) == (1, 1, 2)
+
+
+@_needs_user
+@pytest.mark.xfail(strict=True, reason="EXPECTED_FAIL_REASON: a symlink into a mode-000 directory "
+                   "drops the whole runs directory (files [], count 1)")
+def test_cr2_minor5_symlink_into_a_locked_dir_costs_one_entry(an, tmp_path):
+    runs = tmp_path / "runs"
+    _write_record(runs, _clef_record("wi18-a-ru", "K1", 0.5, tags=[SP]))
+    (tmp_path / "locked" / "inner").mkdir(parents=True)
+    (runs / "link").symlink_to(tmp_path / "locked" / "inner", target_is_directory=True)
+    with _mode_000(tmp_path / "locked"):
+        files, unlisted = an._record_files(runs)
+        recs, skipped = an._read_runs([runs])
+    assert [p.name for p in files] == ["K1.json"] and unlisted == 1
+    assert [r["id"] for r in recs] == ["K1"] and skipped == 1
+
+
+def test_cr2_minor6_bad_label_lines_of_a_dropped_dataset_count_only_where_read(an, tmp_path):
+    """Pin: a bad line in a c or e1 label file counts in the spike partition, not in the composite."""
+    work = tmp_path / "work"
+    (work / "labels").mkdir(parents=True)
+    ok = json.dumps({"id": "c-test-1", "label": "neg", "lang": "ru"}) + "\n"
+    for name in ("wi18-c-test", "wi18-e1-ru"):
+        (work / "labels" / f"{name}.jsonl").write_text(ok + "{bad\n", encoding="utf-8")
+    stats = {}
+    parts = an.read_partitions([tmp_path / "runs"], work, stats)
+    assert (parts[SP]["skipped"], parts[CP]["skipped"], stats["skipped"]) == (2, 0, 2)
+    assert parts[CP]["labels"] == {} and set(parts[SP]["labels"]) == {"wi18-c-test", "wi18-e1-ru"}
