@@ -1896,8 +1896,9 @@ goes through the spike-port lock of PLAN rule 4.
   - Two observations of the reviewer, routed by the orchestrator as behaviour changes of the same
     wave (red first, bounded reviewer check):
     - B1: `export_window_ids` takes every part of (a) and (b); a stray label file of another part
-      adds its ids (`windows=224`, latency unmeasured). The `727d026` form and `check_folds` read
-      the parts of `FOLD_LANGS` only. Routed: the `FOLD_LANGS` filter.
+      adds its ids (`windows=224`, latency unmeasured). The `727d026` form read the parts of
+      `FOLD_LANGS` only, and the fits keep the items of the fold table, which `fold_table` builds
+      from the `ru` and `en` strata only. Routed: the `FOLD_LANGS` filter.
     - B2: a `--runs-dir` that does not exist lists as empty in `_tagged_records`, so
       `spend_skipped` stays 0 where `run.py` raises `SpendUnknown`. Routed: count it in `failed`;
       `_record_files`, the partitions and the TASK 003 mode stay unchanged.

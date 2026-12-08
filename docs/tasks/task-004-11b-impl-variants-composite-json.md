@@ -238,8 +238,8 @@ Routed to this task by the code reviews of Tasks 004-07b (round 2), 004-08 (roun
   code review of this task, round 1, MAJOR-1); `d_ms` holds the times of answered calls only; `costs`
   come from the latest R-06 record per dataset and engine; `check_r06_datasets` gets the R-06
   records of (a) and (b) only.
-  - The label rows are those of the parts of `FOLD_LANGS`, the files that `check_folds` checks;
-    a label file of another part adds no id. The Horizon scores and the R-06 records add no id
+  - The label rows are those of the parts of `FOLD_LANGS`, the strata of `fold_table` whose
+    items the fits keep; a label file of another part adds no id. The Horizon scores and the R-06 records add no id
     either (code review of this task, round 2).
 - **Spend inputs (AC-9.3).** `spend_skipped` counts each case where `run.py` `recorded_spend`
   raises `SpendUnknown`: a tagged record without a usable `cost_usd`, a file that cannot be read
