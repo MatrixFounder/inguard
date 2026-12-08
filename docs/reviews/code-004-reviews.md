@@ -1439,6 +1439,55 @@ goes through the spike-port lock of PLAN rule 4.
 
   - Evidence: `rev-b-004-09/` in the session scratchpad (mutant records with diffs, failing ids
     and `net_guard` lists; probes).
+- **Round 2** (fingerprint `1fc8c0ba8aff` at start and end, match; `HEAD` `eaf2dff`; scope `git
+  diff fe0fc06 eaf2dff`: `8a31abf` red, 5 appended tests, the MINOR-1 test strict xfail
+  `raises=AssertionError`, the others pins; `eaf2dff` fix): REJECT, `has_critical_issues:
+  false`. MINOR-1 to MINOR-6 resolved; one new MINOR-7.
+  - Verified:
+    - Red first on an archive of `8a31abf`: 367 passed, 1 xfailed, no XPASS; with `--runxfail`
+      the MINOR-1 test fails with `AssertionError` (the stray file took the warm-up); one
+      appended hunk, 84 insertions, 0 deletions (PLAN rule 2).
+    - Fix commit: an AST comparison finds the same 356 functions; only the MINOR-1 marker is
+      removed and two docstrings are rewrapped with identical words. No expectation changed.
+    - Spike file 368 passed; part 1 1290 passed, 6 skipped. References 0 errors. Key search
+      clean.
+    - Glob probe at HEAD: `wi18-a-ru.jsonl`, `wi18-a-en.jsonl`, `wi18-a-.jsonl` and `wi18-a-ru
+      copy.jsonl` are read (the spec glob's own reach; `read_timing` reads only the four
+      `horizon-wi18-{a,b}-{ru,en}.jsonl` names); `.bak`, `~`, `wi18-ab-…`, `wi18-b-…`,
+      `aaa-notes.jsonl`, a dot file and a directory are not.
+  - MINOR-7: the MINOR-1 test pins one non-matching name; G2 (`wi18-*.jsonl`), G3
+    (`wi18-{s}*.jsonl`), G4 (`wi18-{s}-*.jsonl*`) and G5 (`*-{s}-*.jsonl`) pass the 27 timing
+    tests (G2 the whole spike file, 368 passed). No behaviour change; no existing test weakened.
+  - Note, not a finding: "`ms > 0` at most" in `python/tests/.AGENTS.md:34@eaf2dff` describes
+    the original section only.
+  - Mutants (27 tests that load or run `timing.py`; one lock call each):
+
+| Mutant | Failing tests |
+| --- | --- |
+| T1 / T2 / T3 | as in round 1; no socket entry in `net_guard` |
+| T4b no warm-up call | `test_at7_…`, E2, `test_r1_minor1_timing_reads_only_wi18_source_files`, `test_r1_minor2_ms_is_the_call_round_trip_in_milliseconds`, `test_r1_minor3_two_files_and_a_second_run`, `test_r1_minor4_wrong_model_digest_stops_at_the_warm_up`, `test_timing_a_file_with_no_window_gets_an_empty_file`, `test_unit_03_…`, `test_unit_04_…` |
+| T4c warm-up written as the first row | `test_at7_…`, E2, `test_r1_minor1_…`, `test_r1_minor2_…`, `test_r1_minor3_…`, `test_timing_a_file_with_no_window_gets_an_empty_file`, `test_unit_04_…` |
+| T5 one retry | `test_at7_…`, `test_r1_minor3_…`, `test_unit_04_…` |
+| X1 / X2 | `test_r1_minor2_ms_is_the_call_round_trip_in_milliseconds` |
+| X3 / X4 / X5 / X6 | `test_r1_minor3_two_files_and_a_second_run` |
+| X12 / X20 | `test_r1_minor4_one_detector_with_the_pinned_arguments` |
+| X21 | `test_r1_minor4_one_detector_with_the_pinned_arguments`, `test_r1_minor4_wrong_model_digest_stops_at_the_warm_up` |
+| G1 round-1 listing restored | `test_r1_minor1_timing_reads_only_wi18_source_files` |
+| X7, X8 | none; equivalent |
+| G2, G3, G4, G5 | none (MINOR-7) |
+
+  - Evidence: `rev-b-004-09/r2/` in the session scratchpad.
+  - MINOR-7 fix (bounded, test only, no re-review; `321f45c`): the windows glob test also writes
+    `wi18-b-ru`, `wi18-ab-ru`, `old-a-ru` and `wi18-a-ru.jsonl.bak` into `windows/a/`, with the
+    same assertions; the "`ms > 0` at most" sentence now names the round-1 pin. The orchestrator
+    ran the reviewer's G2 to G5 diffs on archives of `321f45c` (one lock call each): each fails
+    `test_r1_minor1_timing_reads_only_wi18_source_files` (1 failed, 68 passed in the timing
+    selection).
+- **Close**: chain B merged into the task branch (`04e3601`; no conflict; spike file 368 passed
+  on the merged tree); full regression on that head: TS 701 tests, 700 passed, 1 skipped; pytest
+  1291 passed, 5 skipped (no lock) and 368 passed (spike file, under the lock); parity 1658
+  vectors compared, 0 diffs. 004-09 `done`; 004-11a `in-progress` (chain B, which is free; its
+  dependencies 004-06 and 004-07a are merged).
 
 ## 004-10 — latency series, share and cost, dated names, drift probe (chain A)
 

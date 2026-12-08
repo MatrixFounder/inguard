@@ -137,12 +137,12 @@ ids of the failing tests:
 
 ## Acceptance Criteria
 
-- [ ] AC-6.2: the script sends one warm-up call, then one window at a time in sequence, and
+- [x] AC-6.2: the script sends one warm-up call, then one window at a time in sequence, and
   writes the time and the window id to `timing/`.
-- [ ] AC-9.5: the URL-check mutants ran under `net_guard`; none reached the network.
-- [ ] AC-2.7: AT-4 and AT-7 pass and fail under their mutants.
-- [ ] Each mutant fails at least one test; the review lists the test ids.
-- [ ] Full regression passes; both `.AGENTS.md` files describe the script.
+- [x] AC-9.5: the URL-check mutants ran under `net_guard`; none reached the network.
+- [x] AC-2.7: AT-4 and AT-7 pass and fail under their mutants.
+- [x] Each mutant fails at least one test; the review lists the test ids.
+- [x] Full regression passes; both `.AGENTS.md` files describe the script.
 
 ## Hand-back Evidence
 

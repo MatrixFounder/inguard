@@ -233,6 +233,6 @@ Routed to this task by the code reviews of Tasks 004-07b (round 2), 004-08 (roun
   - one name → `dated=is_dated(name)`.
 - **Latency and cost inputs (Task 004-10).** `window_ids` and `h_score` are the 223 windows of
   (a) + (b) of the export, a source independent of both timing sides, never the ids found in
-  the timing rows or the R-06 records; `d_ms` holds
-  the times of answered calls only; `costs` come from the latest R-06 record per dataset and
-  engine; `check_r06_datasets` gets the R-06 records of (a) and (b) only.
+  the timing rows or the R-06 records; `d_ms` holds the times of answered calls only; `costs`
+  come from the latest R-06 record per dataset and engine; `check_r06_datasets` gets the R-06
+  records of (a) and (b) only.
