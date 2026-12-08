@@ -3903,9 +3903,6 @@ def test_verdict_and_screen_accept_precomputed_bars(an):
 
 # --- Task 004-08, review round 1: screen order, incomplete bars, tolerance, input contract -----------
 
-_R1_XFAIL = pytest.mark.xfail(strict=True, raises=(AssertionError, KeyError),
-                              reason="EXPECTED_FAIL_REASON: round 1 changes the behaviour (fail closed)")
-
 
 def test_r1_major1_screen_passing_and_before_failing_or(an):
     """AC-1.8: `variants` emits AND before OR; a passing AND with a failing OR still passes the engine."""
@@ -3927,7 +3924,6 @@ _DROPS = {
 }
 
 
-@_R1_XFAIL
 @pytest.mark.parametrize("case", sorted(_DROPS))
 def test_r1_major2_incomplete_bars_are_unmeasured(an, case):
     """AC-1.3: a bar that is missing from a precomputed mapping is no pass: `no-go`, no screen pass on a
@@ -3998,7 +3994,6 @@ def test_r1_minor3a_d_window_none_absent_measured_false_unmeasured(an):
     assert an.verdict([v])["verdict"] == "no-go"
 
 
-@_R1_XFAIL
 @pytest.mark.parametrize("langs", [("ru",), ("en",), ("all",), ("ru", "en", "all")])
 def test_r1_minor3b_k3_unequal_pairs_are_unmeasured(an, langs):
     """AD-18 rule 3: both rows of a K3 comparison rest on the same pairs. A comparison whose suffixed `n`
@@ -4013,7 +4008,6 @@ def test_r1_minor3b_k3_unequal_pairs_are_unmeasured(an, langs):
     assert _st(an, k3=k3) == "no-go"
 
 
-@_R1_XFAIL
 def test_r1_minor3b_e1_with_e2_items_gives_unequal_n(an):
     """An `origin` entry over (e1) + (e2) items together: suffixed recall rests on 2 items, the baseline
     recall on 1 (the (e2) baseline lands in the false-positive row). K3 is unmeasured, not met."""

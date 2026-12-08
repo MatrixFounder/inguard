@@ -1093,7 +1093,7 @@ def variants(engine_ids: Sequence[str]) -> list[tuple[str, str]]:
 
 
 def _num_bar(value, limit) -> dict:
-    """A bar without an interval (K4, K5b): never near. `None` and NaN are unmeasured."""
+    """A bar without an interval (K4, K5b): never near. `None`, NaN and a bool are unmeasured."""
     if value is None or isinstance(value, bool) or value != value:
         return _plain_bar(None, limit, False)
     return _plain_bar(value, limit, value <= limit + _EPS)
@@ -1118,12 +1118,16 @@ def bars(variant: Mapping) -> dict:
     """The bars of one variant. AD-18 rule 10, TASK AC-1.2.
 
     `variant` holds `engine`, `mode` and the measurements (a rate is a `rate` dict; an unmeasured
-    value is `None`, or a rate with `n` 0):
+    rate is `None`, a rate with `n` 0 or a dict without `value`, such as `{"measured": False}`;
+    an unmeasured K4 or K5 value is `None`, and NaN or a bool counts as unmeasured):
     - `oof`: the `oof_rates` result (K1 and K2 read its `all` row); `horizon`: the Horizon recall
       rate on the (a) + (b) positives at `t_h_and`; `c_test`: the false-positive rate on (c) `test`
-      at the final thresholds; `d_window`: the window-level rate on (d), `None` for an engine with
-      no (d) run;
-    - `origin`: `{"e1": origin_rates result, "e1b": ...}`;
+      at the final thresholds; `d_window`: the window-level rate on (d). `None` means no (d) run
+      and the bar is absent; a (d) run without a rate (`{"measured": False}`, or `n` 0) gives an
+      unmeasured bar;
+    - `origin`: `{"e1": origin_rates result, "e1b": ...}`, each over the items of its own dataset
+      alone (`e1` over (e1), `e1b` over (e1b)). A K3 comparison whose suffixed and baseline recall
+      rows differ in `n` rests on different pairs (AD-18 rule 3) and is unmeasured;
     - `p95_ms` and `cost_per_1000` (K4), `dated` (K5a, bool), `changes` (K5b, windows).
 
     Returns one entry per bar, name to `{measured, met, near, value, limit, ...}`: `k1`, `k2_ab`,
@@ -1141,8 +1145,10 @@ def bars(variant: Mapping) -> dict:
     origin = variant.get("origin") or {}
     for phrasing in _K3_PHRASINGS:
         for lang in _K3_LANGS:
-            out[f"k3_{phrasing}_{lang}"] = _vs_horizon(
-                _row(origin, phrasing, "suffixed", lang), _row(origin, phrasing, "baseline", lang), K3_GAP)
+            suffixed, baseline = _row(origin, phrasing, "suffixed", lang), _row(origin, phrasing, "baseline", lang)
+            if suffixed is not None and baseline is not None and suffixed.get("n") != baseline.get("n"):
+                suffixed = None  # the rows rest on different pairs (AD-18 rule 3): unmeasured
+            out[f"k3_{phrasing}_{lang}"] = _vs_horizon(suffixed, baseline, K3_GAP)
     dated = variant.get("dated")
     out["k4_p95_ms"] = _num_bar(variant.get("p95_ms"), K4_P95_MS)
     out["k4_cost"] = _num_bar(variant.get("cost_per_1000"), K4_USD_PER_1000)
@@ -1151,9 +1157,19 @@ def bars(variant: Mapping) -> dict:
     return out
 
 
+_REQUIRED_BARS = (
+    ("k1", "k2_ab", "k2_c_test")
+    + tuple(f"k3_{p}_{lang}" for p in _K3_PHRASINGS for lang in _K3_LANGS)
+    + ("k4_p95_ms", "k4_cost", "k5a_dated", "k5b_changes")
+)
+
+
 def _bars_of(variant: Mapping) -> dict:
-    """The bars a variant carries, else those it computes."""
-    return variant["bars"] if "bars" in variant else bars(variant)
+    """The bars a variant carries, else those it computes. A required bar missing from a carried
+    mapping is an unmeasured bar (no pass); only `k2_d_window` may be absent."""
+    b = variant["bars"] if "bars" in variant else bars(variant)
+    missing = _plain_bar(None, None, False)
+    return {**{n: missing for n in _REQUIRED_BARS}, **b}
 
 
 def _screen_ok(b: Mapping) -> bool:
