@@ -5,7 +5,9 @@ breaking changes first, and each breaking change names the action a consumer tak
 
 ## 0.4.0
 
-Release line `horizon-tokenizer-pin-and-reprobe` (TASK 006) on top of `0.3.0`.
+Release line `horizon-tokenizer-pin-and-reprobe` (TASK 006) on top of `0.3.0`. Released on 2026-12-14:
+tag `v0.4.0`, merged into `main` by PR #7. GitHub release:
+<https://github.com/MatrixFounder/inguard/releases/tag/v0.4.0>.
 
 ### Breaking changes
 
