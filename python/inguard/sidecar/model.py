@@ -31,9 +31,11 @@ DEFAULT_HORIZON_MODEL_SHA256 = (
     "682d805f93f823d5a1ac73bd55808719c5489f14846faf20b97fd40dfc28b4be"
 )
 # sha256 of `tokenizer.json` in Hugging Face repository `Horizon-Labs/prompt-injection-guard-base`
-# at revision `678a931cd44e0d00c86a6dc9bb23652f8a08cb6c` (34,387,758 bytes; TASK D-7).
+# at revision `68b61bfaee8a44e68e3bb07cf502b6603221f0d9` (v2.2.2, 34,388,095 bytes). The v2.2.1 file
+# of revision `678a931` deletes the text inside ANSI OSC sequences (SEC-20). The ONNX file above is
+# equal at both revisions.
 DEFAULT_HORIZON_TOKENIZER_SHA256 = (
-    "f90a8f9bb9f8e1dc73296a6c838548018f8a9a1d7ee19a2b0240aa47cf629fa5"
+    "d7b0f29200689f4cfd05500ca27aefde6b640efed487b8d9f8f7005beeac61b1"
 )
 # `INGUARD_TOKENIZER_SHA256=unpinned` is the explicit opt-out of the tokenizer pin (Task 002-10).
 TOKENIZER_SHA256_UNPINNED = "unpinned"

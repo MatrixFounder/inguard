@@ -34,8 +34,8 @@ const MODS = [
 ];
 
 // Pinned cross-runtime values (identical literals live in python/tests/test_core_policy_audit.py).
-const DEFAULT_V1_SHA256 = '526d29e2de3c85748d72d1718dc26133434e17244ef1795ad08a2a1444e66b29';
-const E2E_GOLDEN_SHA256 = '89c5be2771772618738eb95317fe9cc2c7b448a838b7bc5562fbf3b5d86501cb';
+const DEFAULT_V1_SHA256 = 'b53d1e259e4f86d72a80706127c95236bff63a36261bef23598a41e2a54e9d0b';
+const E2E_GOLDEN_SHA256 = '920141bc5898c62ec12fecbaf359bdd1c34fc7adf81d31feccd1749b0dd64ce9';
 
 const TOKEN = 'zq7Xk9Lm2Pw4';
 const TOKEN2 = 'Hv3Rt8Yu5Bn6';
@@ -232,19 +232,19 @@ test('loadPolicy: rejects schema errors, bad windows, cycles, and non-string sca
 });
 
 test('loadPolicy: YAML 1.2 scalars agree across runtimes (yes/no stay strings, 1.0 stays number)', () => {
-  const yamlText = mutate(mutate(DEFAULT_YAML, 'policy_id: default-v1', 'policy_id: yes'), 'version: "1.1.0"', 'version: no');
+  const yamlText = mutate(mutate(DEFAULT_YAML, 'policy_id: default-v1', 'policy_id: yes'), 'version: "1.1.1"', 'version: no');
   for (const [label, mod] of MODS) {
     const h = mod.loadPolicy(yamlText);
     assert.equal(h.policyDoc.policy_id, 'yes', label);
     assert.equal(h.policyDoc.version, 'no', label);
     assert.throws(
-      () => mod.loadPolicy(mutate(DEFAULT_YAML, 'version: "1.1.0"', 'version: 1.0')),
+      () => mod.loadPolicy(mutate(DEFAULT_YAML, 'version: "1.1.1"', 'version: 1.0')),
       (e) => e.code === 'policy_invalid',
       label,
     );
     // YAML 1.2 core schema has no timestamp type: a date-looking scalar is a plain string.
     assert.equal(
-      mod.loadPolicy(mutate(DEFAULT_YAML, 'version: "1.1.0"', 'version: 2026-01-01')).policyDoc.version,
+      mod.loadPolicy(mutate(DEFAULT_YAML, 'version: "1.1.1"', 'version: 2026-01-01')).policyDoc.version,
       '2026-01-01',
       label,
     );
@@ -263,7 +263,7 @@ test('resolvePolicy: default-v1 default and strict_review types (AC-1.9)', () =>
     assert.equal(r.ok, true, label);
     const p = r.policy;
     assert.equal(p.policy_id, 'default-v1', label);
-    assert.equal(p.version, '1.1.0', label);
+    assert.equal(p.version, '1.1.1', label);
     assert.equal(p.policy_sha256, h.policySha256, label);
     assert.equal(p.tenant, 'default', label);
     assert.equal(p.type, 'default', label);
@@ -557,7 +557,7 @@ test('decide: fails closed on malformed policy, unknown error codes, and invalid
 });
 
 function auditFixtures(mod) {
-  const policyRef = { id: 'default-v1', version: '1.1.0', sha256: DEFAULT_V1_SHA256 };
+  const policyRef = { id: 'default-v1', version: '1.1.1', sha256: DEFAULT_V1_SHA256 };
   const ctx = {
     subject: { kind: 'job', id: 'job-1' },
     actor: { kind: 'pipeline', id: 'pipe-1' },
@@ -1112,9 +1112,9 @@ test('L3: dangling or wrong-kind detector references are policy_invalid at load'
 
 // ------------------------------------------------------------------ review round 2
 
-const DEFAULT_SHA = '526d29e2de3c85748d72d1718dc26133434e17244ef1795ad08a2a1444e66b29';
-const YAML_PAIR_SHA = '947705d489ad62e3314660724535a8a5f00f5b87fdee6037cfdfc9d4dc2dc4d7';
-const JSON_EMOJI_SHA = '464c1322282811392f1ea3c2634dc5fbc8b65575f71a9aa88b8bd5d4d5e1d7f9';
+const DEFAULT_SHA = 'b53d1e259e4f86d72a80706127c95236bff63a36261bef23598a41e2a54e9d0b';
+const YAML_PAIR_SHA = '4aee5f5c8109d44059624f89b3f9a855803508061e8d0c33553210566a77d90e';
+const JSON_EMOJI_SHA = '1b1c482aee10317f59975e3098cf91bf755cca2bae9511f638c47b08519924aa';
 
 function defaultObj() {
   return structuredClone(YAML.parse(DEFAULT_YAML));
@@ -1199,7 +1199,7 @@ test('R2-3b: JSON path (`{` first): surrogate-pair escapes, raw U+2028/U+0085, s
       `${base},`,
       `${base} x`,
       mutateAll(base, '}}', '},}'),
-      mutate(base, '"version":"1.1.0"', '"version":NaN'),
+      mutate(base, '"version":"1.1.1"', '"version":NaN'),
       base.replace('"default-v1"', "'default-v1'"),
       mutate(base, '"threshold":0.5,"max_tokens":1024,', '"threshold":.5,"max_tokens":1024,'),
       mutate(base, '"threshold":0.5,"max_tokens":1024,', '"threshold":05,"max_tokens":1024,'),

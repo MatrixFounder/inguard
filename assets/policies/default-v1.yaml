@@ -3,7 +3,7 @@
 # conversation type requires consumer policy configuration after measurement.
 schema: inguard.policy/1
 policy_id: default-v1
-version: "1.1.0"
+version: "1.1.1"
 
 defaults:
   channels:
@@ -82,7 +82,7 @@ detectors:
   horizon-base:
     kind: classifier
     model: Horizon-Labs/prompt-injection-guard-base
-    revision: 678a931cd44e0d00c86a6dc9bb23652f8a08cb6c
+    revision: 68b61bfaee8a44e68e3bb07cf502b6603221f0d9
     window:
       max_tokens: 1024
       overlap_tokens: 128

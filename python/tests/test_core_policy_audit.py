@@ -64,8 +64,8 @@ def mutate_all(text: str, old: str, new: str) -> str:
 
 
 # Pinned cross-runtime values (identical literals live in ts/test/core-policy-audit.test.mjs).
-DEFAULT_V1_SHA256 = "526d29e2de3c85748d72d1718dc26133434e17244ef1795ad08a2a1444e66b29"
-E2E_GOLDEN_SHA256 = "89c5be2771772618738eb95317fe9cc2c7b448a838b7bc5562fbf3b5d86501cb"
+DEFAULT_V1_SHA256 = "b53d1e259e4f86d72a80706127c95236bff63a36261bef23598a41e2a54e9d0b"
+E2E_GOLDEN_SHA256 = "920141bc5898c62ec12fecbaf359bdd1c34fc7adf81d31feccd1749b0dd64ce9"
 
 TOKEN = "zq7Xk9Lm2Pw4"
 TOKEN2 = "Hv3Rt8Yu5Bn6"
@@ -274,14 +274,14 @@ def test_load_policy_rejects_invalid_documents() -> None:
 
 def test_load_policy_yaml_12_scalars_agree_with_ts() -> None:
     text = mutate(DEFAULT_YAML, "policy_id: default-v1", "policy_id: yes")
-    text = mutate(text, 'version: "1.1.0"', "version: no")
+    text = mutate(text, 'version: "1.1.1"', "version: no")
     h = load_policy(text)
     assert h.policy_doc["policy_id"] == "yes"
     assert h.policy_doc["version"] == "no"
     with pytest.raises(PolicyError):
-        load_policy(mutate(DEFAULT_YAML, 'version: "1.1.0"', "version: 1.0"))
+        load_policy(mutate(DEFAULT_YAML, 'version: "1.1.1"', "version: 1.0"))
     # YAML 1.2 core schema has no timestamp type: a date-looking scalar is a plain string.
-    t_date = load_policy(mutate(DEFAULT_YAML, 'version: "1.1.0"', "version: 2026-01-01"))
+    t_date = load_policy(mutate(DEFAULT_YAML, 'version: "1.1.1"', "version: 2026-01-01"))
     assert t_date.policy_doc["version"] == "2026-01-01"
     # YAML 1.1-only forms stay strings (no sexagesimal / underscore ints / merge keys)
     t2 = mutate(DEFAULT_YAML, "policy_id: default-v1", "policy_id: 1_000")
@@ -297,7 +297,7 @@ def test_resolve_policy_default_v1_and_strict_review() -> None:
     assert isinstance(r, PolicyResolutionOk)
     p = r.policy
     assert p.policy_id == "default-v1"
-    assert p.version == "1.1.0"
+    assert p.version == "1.1.1"
     assert p.policy_sha256 == h.policy_sha256
     assert (p.tenant, p.type, p.composite_of) == ("default", "default", None)
     assert len(p.channels) == 7
@@ -573,7 +573,7 @@ def test_decide_fails_closed_on_malformed_inputs() -> None:
 # --------------------------------------------------------------------------- audit
 
 
-POLICY_REF = AuditPolicyRef(id="default-v1", version="1.1.0", sha256=DEFAULT_V1_SHA256)
+POLICY_REF = AuditPolicyRef(id="default-v1", version="1.1.1", sha256=DEFAULT_V1_SHA256)
 CTX = AuditContext(
     subject=AuditSubject(kind="job", id="job-1"),
     actor=AuditActor(kind="pipeline", id="pipe-1"),
@@ -1203,8 +1203,8 @@ def test_l6_blank_approver_uses_shared_tool_policy_whitespace() -> None:
 
 # --------------------------------------------------------------------------- review round 2
 
-DEFAULT_SHA = "526d29e2de3c85748d72d1718dc26133434e17244ef1795ad08a2a1444e66b29"
-JSON_EMOJI_SHA = "464c1322282811392f1ea3c2634dc5fbc8b65575f71a9aa88b8bd5d4d5e1d7f9"
+DEFAULT_SHA = "b53d1e259e4f86d72a80706127c95236bff63a36261bef23598a41e2a54e9d0b"
+JSON_EMOJI_SHA = "1b1c482aee10317f59975e3098cf91bf755cca2bae9511f638c47b08519924aa"
 
 
 def default_obj() -> dict[str, Any]:
@@ -1295,7 +1295,7 @@ def test_r2_3b_json_path_rules() -> None:
         base + ",",
         base + " x",
         mutate_all(base, "}}", "},}"),
-        mutate(base, '"version":"1.1.0"', '"version":NaN'),
+        mutate(base, '"version":"1.1.1"', '"version":NaN'),
         base.replace('"default-v1"', "'default-v1'"),
         mutate(base, '"threshold":0.5,"max_tokens":1024,', '"threshold":.5,"max_tokens":1024,'),
         mutate(base, '"threshold":0.5,"max_tokens":1024,', '"threshold":05,"max_tokens":1024,'),
@@ -1394,7 +1394,7 @@ def test_r2_4_decide_accepts_only_finding_or_mapping() -> None:
     assert decide([], stop, 5).action == "hold"  # type: ignore[arg-type]
 
 
-YAML_PAIR_SHA = "947705d489ad62e3314660724535a8a5f00f5b87fdee6037cfdfc9d4dc2dc4d7"
+YAML_PAIR_SHA = "4aee5f5c8109d44059624f89b3f9a855803508061e8d0c33553210566a77d90e"
 
 
 def test_r3_1_escaped_surrogate_pairs_combine_lone_rejected() -> None:

@@ -264,12 +264,16 @@ def test_stub_04_dprint_trailing_newline_and_class_name(spike):
     assert MARKER.replace("-", " ") not in buf.getvalue()
 
 
-def test_stub_04_horizon_pins_equal_sidecar():
+def test_stub_04_horizon_pins_name_the_measured_revision():
+    """TASK 006 D-5: the spike records come from revision `678a931`, so its pins stay there. The sidecar
+    default has the same weights and the corrected tokenizer (SEC-20)."""
     from inguard.sidecar import model
 
     spike = _load("_spike")
+    assert spike.HORIZON_REVISION == "678a931cd44e0d00c86a6dc9bb23652f8a08cb6c"
     assert spike.HORIZON_MODEL_SHA256 == model.DEFAULT_HORIZON_MODEL_SHA256
-    assert spike.HORIZON_TOKENIZER_SHA256 == model.DEFAULT_HORIZON_TOKENIZER_SHA256
+    assert spike.HORIZON_TOKENIZER_SHA256 == "f90a8f9bb9f8e1dc73296a6c838548018f8a9a1d7ee19a2b0240aa47cf629fa5"
+    assert spike.HORIZON_TOKENIZER_SHA256 != model.DEFAULT_HORIZON_TOKENIZER_SHA256
 
 
 @pytest.mark.parametrize(
