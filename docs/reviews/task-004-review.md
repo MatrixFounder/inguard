@@ -53,7 +53,7 @@
   - DETECTORS: all 9 are live. None is dead.
   - DIAGNOSTICS: 511 sentences, mean 11.5 words, max 31 against a limit of 35. There is no
     `PRESSED AGAINST THE LIMIT` line.
-  - The one `sentence_near_limit` finding (`docs/TASK.md:413`) is a real three-condition rule. I
+  - The one `sentence_near_limit` finding (`docs/TASK.md:413@5ed1917`) is a real three-condition rule. I
     judged it under MAJOR-5(f).
   - I read every section of the worklist (lines 1–627) for rules 3, 4 and 6.
 - **Figure lint:** not applicable. The file has no Mermaid fence.
@@ -103,7 +103,7 @@ The TASK has a strict RTM and three use cases with the full structure. It is pre
 
 #### BLOCKING-1: No rule says which threshold judges the bars outside the folds
 
-- **Location:** AC-1.2 (`docs/TASK.md:397-398`), AC-1.6 (:423), AC-3.3 (:467), AC-5.6 (:493),
+- **Location:** AC-1.2 (`docs/TASK.md:397-398@5ed1917`), AC-1.6 (:423), AC-3.3 (:467), AC-5.6 (:493),
   AC-7.2 (:520-522), AC-8.3 (:533), D-6 (:285-286).
 - **Problem:** cross-fitting (AC-2.4) gives one `t_D`, or one (`t_H`, `t_D`) pair, per fold. The
   TASK says which fold threshold judges each item of (a) + (b). It does not say which threshold
@@ -145,7 +145,7 @@ The TASK has a strict RTM and three use cases with the full structure. It is pre
 
 #### MAJOR-1: The union FPR in §2.1 contradicts the report's counts
 
-- **Location:** `docs/TASK.md:92-95`.
+- **Location:** `docs/TASK.md:92-95@5ed1917`.
 - **Problem:** the TASK quotes D-21: "at the AC-6.8 thresholds, the union FPR on (a) and (b) equals
   the Horizon FPR, 0.562" (archived TASK 003 :399-400). The chain table of report §8.7 (:568,
   :571, :574, :577) gives the union as P(A) + P(B) − both: `or-jev-1.14` at 0.1400 74/105 = 0.705;

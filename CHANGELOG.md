@@ -3,6 +3,47 @@
 All notable changes to `inguard` are listed here, newest release first. Each release names its
 breaking changes first, and each breaking change names the action a consumer takes.
 
+## 0.4.0
+
+Release line `horizon-tokenizer-pin-and-reprobe` (TASK 006) on top of `0.3.0`. Released on 2026-12-14:
+tag `v0.4.0`, merged into `main` by PR #7. GitHub release:
+<https://github.com/MatrixFounder/inguard/releases/tag/v0.4.0>.
+
+### Breaking changes
+
+1. **Sidecar: the default tokenizer digest names Horizon v2.2.2 (SEC-20).**
+   - The v2.2.1 `tokenizer.json` deletes the text inside an ANSI OSC escape sequence
+     (`ESC ] … BEL`, `ESC ] … ESC \`). The classifier scores the window without that text, so an
+     attack placed there passes the L2 prefilter. The v2.2.2 file keeps the text.
+   - Exposed: direct callers of the sidecar, `httpDetector` / `HttpDetector` on raw text, and
+     policies with `normalize.format_chars: false`. Not exposed: `runGuard` / `run_guard` with
+     `format_chars: true`, as in `default-v1`; normalization removes the `ESC` character first.
+   - `DEFAULT_HORIZON_TOKENIZER_SHA256` is now
+     `d7b0f29200689f4cfd05500ca27aefde6b640efed487b8d9f8f7005beeac61b1`. With this
+     default, a mirror with the old file stops the sidecar start with `tokenizer_sha256_mismatch`.
+   - **Action.** Download `tokenizer.json` of `Horizon-Labs/prompt-injection-guard-base` at revision
+     `68b61bfaee8a44e68e3bb07cf502b6603221f0d9` into the mirror. The ONNX file is the same at both
+     revisions. If the deployment sets `INGUARD_TOKENIZER_SHA256` to `f90a8f9b…629fa5`, replace the
+     value with the new digest or remove the variable.
+   - **With `INGUARD_TOKENIZER_SHA256=unpinned` nothing stops the start.** The sidecar then runs with
+     the old file and stays exposed. Compare the sha256 of `tokenizer.json` in the mirror yourself.
+   - A threshold fitted on the old files stays valid for text without escape sequences: both
+     tokenizers give equal token ids on the 1305 stored windows of the decision spike.
+
+2. **Policy `default-v1` is version `1.1.1`.**
+   - The prefilter `revision` names `68b61bfaee8a44e68e3bb07cf502b6603221f0d9`. Rules, thresholds
+     and actions are unchanged.
+   - **Action.** If a check compares the `policy_sha256` of an audit record, record the new value
+     `b53d1e259e4f86d72a80706127c95236bff63a36261bef23598a41e2a54e9d0b`.
+
+### Unchanged
+
+- Horizon stays at the v2.2 weights, and `default-v1` keeps the threshold 0.5. A probe of eight
+  local detector variants is in `docs/research/wi-19-detector-reprobe.md`; it changes no default.
+- Schema ids, rule packs and the judge rubric.
+- Version: `0.4.0` in `package.json`, `package-lock.json`, `pyproject.toml`, and the version
+  constant.
+
 ## 0.3.0
 
 Release line `redos-residuals-decision-spike` (TASK 003) on top of `0.2.0`. Released on 2026-12-04:

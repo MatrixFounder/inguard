@@ -136,8 +136,8 @@ Open-question ids below carry the prefix `T2-` to separate them from TASK 001 OQ
 - Rejected: a separate boolean variable — two knobs allow a digest and an opt-out together.
 - Rejected: derive the tokenizer digest from the model digest — the two files have independent
   digests.
-- **Why.** The value is the sha256 of `tokenizer.json` at the Horizon revision `678a931c...`,
-  confirmed against the Hugging Face LFS oid and a local `shasum -a 256` (section 4.1).
+- **Why.** The value is the sha256 of `tokenizer.json` at the Horizon revision `678a931c...` (since
+  AD-19: `68b61bfa...`). The Hugging Face LFS oid and a local `shasum -a 256` agree (section 4.1).
 
 ## AD-5. Sidecar bind guard, token length, port (D-9)
 
@@ -1294,3 +1294,32 @@ Open-question ids below carry the prefix `T2-` to separate them from TASK 001 OQ
     the TASK 003 timing did (report section 8.4).
 - `technology-stack.md` section 6.5: the OpenRouter row now lists `or-clef` and `or-clef-flash`.
   The edit corrects a stale row (TASK 003 D-20 added the Clef engines). It names no new tool.
+
+## AD-19. Default tokenizer of Horizon v2.2.2 (SEC-20, TASK 006)
+
+- AD-19, 2026-12-13, orchestrator: `DEFAULT_HORIZON_TOKENIZER_SHA256` names `tokenizer.json` at the
+  Horizon revision `68b61bfa...` (v2.2.2). `DEFAULT_HORIZON_MODEL_SHA256` stays: the ONNX file has the
+  same sha256 at both revisions. `default-v1` names the new `revision`; its `version` becomes `1.1.1`
+  (AD-6).
+- **Why.** The v2.2.1 tokenizer deletes the text inside ANSI OSC sequences ⇒ an attack there never
+  reaches the classifier when the caller passes raw text.
+- Reach: `runGuard` with `normalize.format_chars: true` removes `ESC` before windowing and was not
+  exposed. A policy with `format_chars: false`, and a direct caller of the sidecar or of a detector
+  client, were exposed.
+- Check: both tokenizers give equal ids and offsets on the 1305 stored windows of the TASK 003 and
+  TASK 004 sources (a), (b), (c), (e) and (f). The threshold 0.0557 and the stored scores stay valid.
+- Rejected: v2.3.1 in the same step — its weights differ from those that the threshold was fitted on.
+- Rejected: strip ANSI sequences in the sidecar — the model would read another text than the one
+  whose offsets `/v1/tokenize` returns.
+- Rejected: refuse the v2.2.1 digest when an operator sets it — a deny list of digests is a new
+  contract; the CHANGELOG names the action.
+- The spike harness keeps revision `678a931` (TASK 006 D-5): its records name the files that produced
+  them.
+
+## AD-20. Version `0.4.0` (TASK 006)
+
+- AD-20, 2026-12-13, operator: version `0.4.0`. No schema id changes. The weights of Horizon stay at
+  v2.2.
+- Rejected: `0.3.1` — a sidecar with the new default digest does not start over a mirror that holds
+  the old file.
+- The change to the Horizon v2.3.1 weights waits for the rates on real conversations (WI-19).

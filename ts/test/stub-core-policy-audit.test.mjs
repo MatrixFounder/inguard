@@ -4,7 +4,7 @@ import { createRequire } from 'node:module';
 import test from 'node:test';
 
 const require = createRequire(import.meta.url);
-const DEFAULT_V1_SHA256 = '526d29e2de3c85748d72d1718dc26133434e17244ef1795ad08a2a1444e66b29';
+const DEFAULT_V1_SHA256 = 'b53d1e259e4f86d72a80706127c95236bff63a36261bef23598a41e2a54e9d0b';
 
 test('TC-E2E-01 (contract): inguard/core policy, severity, decide, and audit resolve and run in ESM and CJS', async () => {
   const esmUrl = import.meta.resolve('inguard/core');

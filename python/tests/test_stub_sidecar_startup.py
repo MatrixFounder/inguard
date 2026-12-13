@@ -27,7 +27,10 @@ _ENV_NAMES = (
     "INGUARD_TOKENIZER_SHA256",
 )
 
-_TOKENIZER_D7 = "f90a8f9bb9f8e1dc73296a6c838548018f8a9a1d7ee19a2b0240aa47cf629fa5"
+# `tokenizer.json` v2.2.2 (revision `68b61bf`, TASK 006 AC-1.1).
+_TOKENIZER_V2_2_2 = "d7b0f29200689f4cfd05500ca27aefde6b640efed487b8d9f8f7005beeac61b1"
+# v2.2.1 (revision `678a931`): its normalizer deletes the text inside ANSI OSC sequences (SEC-20).
+_TOKENIZER_V2_2_1_SEC_20 = "f90a8f9bb9f8e1dc73296a6c838548018f8a9a1d7ee19a2b0240aa47cf629fa5"
 
 
 def test_e2e_main_127_0_0_1_keeps_current_behaviour(
@@ -52,15 +55,16 @@ def test_e2e_main_127_0_0_1_keeps_current_behaviour(
 
 
 def test_unit_tokenizer_digest_literal_and_export() -> None:
-    """TC-UNIT-01 (AC-4.1): literal of TASK D-7, exported next to the model digest."""
-    assert sidecar.DEFAULT_HORIZON_TOKENIZER_SHA256 == _TOKENIZER_D7
+    """TC-UNIT-01 (TASK 006 AC-1.1, AC-1.5): the v2.2.2 literal, never the v2.2.1 file of SEC-20."""
+    assert sidecar.DEFAULT_HORIZON_TOKENIZER_SHA256 != _TOKENIZER_V2_2_1_SEC_20
+    assert sidecar.DEFAULT_HORIZON_TOKENIZER_SHA256 == _TOKENIZER_V2_2_2
     assert "DEFAULT_HORIZON_TOKENIZER_SHA256" in sidecar.__all__
     assert "DEFAULT_HORIZON_MODEL_SHA256" in sidecar.__all__
     assert sidecar.TOKENIZER_SHA256_UNPINNED == "unpinned"
     assert sidecar.STARTUP_FAILURE_CODES is STARTUP_FAILURE_CODES
     assert "TOKENIZER_SHA256_UNPINNED" in sidecar.__all__
     assert "STARTUP_FAILURE_CODES" in sidecar.__all__
-    assert sidecar.SidecarConfig(model_dir=Path("x")).expected_tokenizer_sha256 == _TOKENIZER_D7
+    assert sidecar.SidecarConfig(model_dir=Path("x")).expected_tokenizer_sha256 == _TOKENIZER_V2_2_2
 
 
 def test_unit_startup_failure_codes_closed_set() -> None:

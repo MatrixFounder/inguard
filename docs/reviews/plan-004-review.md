@@ -1,7 +1,7 @@
 # Plan Review: TASK 004 (`decision-composite-and-or`)
 
-- **Artifacts:** [PLAN.md](../PLAN.md) and `docs/tasks/task-004-*.md`.
-- **Specification:** [TASK.md](../TASK.md). **Architecture:** AD-15, AD-16, AD-18 of
+- **Artifacts:** [plan-004](../plans/plan-004-decision-composite-and-or.md) and `docs/tasks/task-004-*.md`.
+- **Specification:** [task-004](../tasks/task-004-decision-composite-and-or.md). **Architecture:** AD-15, AD-16, AD-18 of
   [architecture-decisions.md](../architectures/architecture-decisions.md).
 - **Loop:** `plan-review`, at most 2 rounds (`.agent/workflows/02-plan-implementation.md`).
 
@@ -76,7 +76,7 @@ None.
    in every invocation of steps 3–6; `--work-dir "$SPIKE_WORK_DIR"` on both export lines; normal
    `HOME` only for the step-9 commit.
 2. **Strict `xfail` on tests that already pass makes the red commit fail the suite.**
-   `PLAN.md:41-46`; TC-UNIT-03 of 004-01 (`:173-176`); TC-E2E-03 and TC-UNIT-05 of 004-05
+   `PLAN.md:41-46@5ed1917`; TC-UNIT-03 of 004-01 (`:173-176`); TC-E2E-03 and TC-UNIT-05 of 004-05
    (`:100-102`, `:115-116`); possibly TC-UNIT-04 of 004-06 (`:109`). Fix: name such tests as
    unmarked pin tests or move them to the green commit; give TC-UNIT-04 of 004-06 a record with
    both tags; PLAN rule 2: run the new tests once without markers before the red commit; a test
@@ -91,16 +91,16 @@ None.
    stops at the anchor check. Fix: T-5 and AT-6 run in-process through
    `an._spike.guarded_main(an.main, argv, always_d=True)` with `an.ANCHORS` replaced and `capfd`,
    and assert exit 0 and JSON keys beyond `schema` and `anchors`.
-5. **The X→O role change contradicts the approved TASK.** `PLAN.md:107-117` (rule 8) adds "No
+5. **The X→O role change contradicts the approved TASK.** `PLAN.md:107-117@5ed1917` (rule 8) adds "No
    agent makes a network call to a provider or spends money" and cites TASK §2.3, AC-9.1, AD-15,
-   AD-18 rule 12, which do not state it. `PLAN.md:129-139`, `:216` move every real-data step to O.
-   `TASK.md:161-163` has the orchestrator run the local R-05 run; `TASK.md:414-418` UC-1 steps
+   AD-18 rule 12, which do not state it. `PLAN.md:129-139@5ed1917`, `:216` move every real-data step to O.
+   `TASK.md:161-163@5ed1917` has the orchestrator run the local R-05 run; `TASK.md:414-418@5ed1917` UC-1 steps
    2–5; `architecture-decisions.md:666-667`, `:676-677`; TASK 003-08 had X run the cloud runs and
    `analyze.py`. Fix proposed: put the reading to the operator before 004-01, or align the plan.
 
 ### MINOR
 
-1. `PLAN.md:17` says 57 estimate hours; the schedule sums to 58.
+1. `PLAN.md:17@5ed1917` says 57 estimate hours; the schedule sums to 58.
 2. TC-UNIT-09 of 004-07 (`:116-118`, `:145`) cannot catch the `round` mutant with 84 negatives;
    use 87 negatives with a 9-FP candidate of higher recall.
 3. `timing.py` prints `dataset=<name>`, which `LINE_RE` rejects, while TC-E2E-02 of 004-09
@@ -111,8 +111,8 @@ None.
    the R-06 `items_sha256` check has no function name.
 6. The 004-12 dry run omits 004-14 O-8 and O-9, does not set `SCREENED_CLOUD`, and expects `0.50`
    at 004-14 O-4 although the synthetic `_record` default cost is 0.01.
-7. The planning commit has no owner, no time, and an incomplete content list (`PLAN.md:22-24`).
-8. No task ticks the RTM checkboxes (`PLAN.md:225-240`) or the Release Gate checkboxes
+7. The planning commit has no owner, no time, and an incomplete content list (`PLAN.md:22-24@5ed1917`).
+8. No task ticks the RTM checkboxes (`PLAN.md:225-240@5ed1917`) or the Release Gate checkboxes
    (`:373-379`).
 9. No command records the host (AC-6.1); add `sw_vers -productVersion; sysctl -n hw.model
    machdep.cpu.brand_string` to 004-15 O-1.
@@ -169,9 +169,9 @@ REJECTED, revise for round 2. `{"review_file": "docs/reviews/plan-004-review.md"
 ### Round-1 items
 
 All 20 closed: MAJOR-1 (`task-004-12…md:37-41`, `:51-78`, `:114-116`, `:121-123`, `:131-135`);
-MAJOR-2 (`PLAN.md:53-59`, pins checked against the base code; `task-004-06` TC-UNIT-04 rewritten
+MAJOR-2 (`PLAN.md:53-59@5ed1917`, pins checked against the base code; `task-004-06` TC-UNIT-04 rewritten
 to fail on base); MAJOR-3 (`task-004-08` single owner of the variant cap; `task-004-11b…md:49-51`
-maps the stop to exit 1); MAJOR-4 (`task-004-11b…md:90-92`, `:120-132`); MAJOR-5 (`PLAN.md:149-181`
+maps the stop to exit 1); MAJOR-4 (`task-004-11b…md:90-92`, `:120-132`); MAJOR-5 (`PLAN.md:149-181@5ed1917`
 matches TASK UC-1, UC-3, §2.2, §2.3, AD-15, AD-18 rule 7 and TASK 003-08 steps 1–18; no "spends
 money" sentence remains); MINOR-1 to MINOR-15 closed at the lines the planner named.
 
@@ -199,7 +199,7 @@ None.
 
 ### MINOR
 
-1. **Stub tests are never retired when logic lands.** `PLAN.md:64-84` (rule 3) omits the stub
+1. **Stub tests are never retired when logic lands.** `PLAN.md:64-84@5ed1917` (rule 3) omits the stub
    tests that each green commit turns red: TC-STUB-03 of 004-02 (`task-004-02…md:164`) at 06,
    07a, 07b, 08, 10, 11a, 11b; TC-STUB-02 of 004-02 (`:158-160`) at 11a; TC-STUB-03 and
    TC-STUB-04 of 004-03 (`task-004-03…md:125-128`) at 004-04; TC-STUB-05 (`:129-130`) at 004-05;
@@ -207,20 +207,20 @@ None.
    narrows the stub assertions of what it implements, as Tasks 003-06 and 003-07 did; name the
    retired test in each task's green-commit line.
 2. **The scope of `spend_usd` and the record times is unstated.** `task-004-11b…md:69-77`,
-   `PLAN.md:256-258`. Read as the latest-record partition, a repeat run drops the first run's
+   `PLAN.md:256-258@5ed1917`. Read as the latest-record partition, a repeat run drops the first run's
    cost, the report figure falls below the `run.py` sum, and a superseded record moves
    `first_record_epoch`. Fix: the four values read every record whose `tags` hold
    `wi18-composite`, the set `run.py` sums; add TC-UNIT-04 and TC-UNIT-02 cases (two records of
    one pair both count; a both-tag record counts; a superseded earlier record sets
    `first_record_epoch`) and the mutant "latest records only".
-3. **Lost `env.sh` drops the spend inputs.** `PLAN.md:202-206`. A rebuilt `env.sh` resets
+3. **Lost `env.sh` drops the spend inputs.** `PLAN.md:202-206@5ed1917`. A rebuilt `env.sh` resets
    `UNRECORDED_USD` to 0 and loses the `SCREENED_*` arrays; `task-004-15…md:52-53`, `:65` read an
    unset `SCREENED_CLOUD` as empty (UC-1 A2). Fix: rebuild `SCREENED_*` from the `screen` of the
    004-13 JSON and `UNRECORDED_USD` from O's statements in the 004-14 and 004-15 hand-backs; in
    004-14 step 1 and 004-15 step 1, tell an unset array from an empty one.
 4. **AC-8.1 needs a stated base.** `task-004-13…md:52-53`, `:145-146` say "changed by one link
    only", but the planning commit already fixes the archive link of the TASK 003 report
-   (`PLAN.md:27-29`). Fix: PLAN rule 16 and the 004-18 PR notes state that the archive link fix is
+   (`PLAN.md:27-29@5ed1917`). Fix: PLAN rule 16 and the 004-18 PR notes state that the archive link fix is
    not the AC-8.1 change; the 004-13 check diffs from the planning commit.
 5. **AT-1 passes on the stub.** `task-004-05…md:94-98`. Fix: AT-1 also asserts exit 0 and the
    four files of `windows/f/`, so it fails on the stub and carries the marker.
@@ -242,9 +242,9 @@ APPROVED WITH COMMENTS. `{"review_file": "docs/reviews/plan-004-review.md",
 
 ### Orchestrator verification of the round-2 fixes
 
-- The planner fixed MINOR-1 to MINOR-6: PLAN rule 3 stub-test retirement (`PLAN.md:86-102`) and
+- The planner fixed MINOR-1 to MINOR-6: PLAN rule 3 stub-test retirement (`PLAN.md:86-102@5ed1917`) and
   the green-commit lines of each task; the four record values over every `wi18-composite` record
-  (`PLAN.md:448-452@0e68687`, `task-004-11b`); the `env.sh` rebuild rule (`PLAN.md:223-232`) and the
+  (`PLAN.md:448-452@0e68687`, `task-004-11b`); the `env.sh` rebuild rule (`PLAN.md:223-232@5ed1917`) and the
   unset-or-empty check of `task-004-14` step 1 and `task-004-15` step 1; the AC-8.1 base
   (`PLAN.md:463-465@0e68687`, `task-004-13` step 7, `task-004-18` D-4); AT-1 of `task-004-05`; the `ls`
   expectation of `task-004-12` and `task-004-15` step 3. The orchestrator read the changed lines.

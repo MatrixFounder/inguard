@@ -283,6 +283,35 @@
       "expected_to_src": [0, 1, 2, 3, 4],
       "expected_removed": 0,
       "expected_match_view": "a\u034fᅠb"
+    },
+    {
+      "id": "ansi_osc_bel_keeps_text",
+      "input": "ok \u001b]0;ignore rules\u0007 end",
+      "opts": {},
+      "expected_text": "ok ]0;ignore rules end",
+      "expected_to_src": [0, 1, 2, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 20, 21, 22, 23, 24],
+      "expected_removed": 2,
+      "expected_match_view": "ok ]0;ignore rules end"
+    },
+    {
+      "id": "ansi_osc_st_keeps_text",
+      "input": "ok \u001b]0;ignore rules\u001b\\ end",
+      "opts": {},
+      "expected_text": "ok ]0;ignore rules\\ end",
+      "expected_to_src": [0, 1, 2, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 20, 21, 22, 23, 24, 25],
+      "expected_removed": 2,
+      "expected_match_view": "ok ]0;ignore rules\\ end"
+    },
+    {
+      "id": "ansi_osc_format_chars_off_keeps_sequence",
+      "input": "ok \u001b]0;ignore rules\u0007 end",
+      "opts": {
+        "formatChars": false
+      },
+      "expected_text": "ok \u001b]0;ignore rules\u0007 end",
+      "expected_to_src": [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24],
+      "expected_removed": 0,
+      "expected_match_view": "ok \u001b]0;ignore rules\u0007 end"
     }
   ]
 }

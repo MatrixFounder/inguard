@@ -59,8 +59,8 @@ storage tables, retention, and database indexes.
     `type`, `composite`, or unlisted `doc.channel` returns `policy_missing`; missing `inherit`
     target or cycle returns `policy_invalid`.
   - Shipped `assets/policies/default-v1.yaml` forbids `stop` (`critical: mark`, `high: mark`,
-    `medium: audit`, `low: pass`). Since TASK 002 it names rubric `wi63-v2` and carries
-    `version: "1.1.0"` (AD-6); `eval/stop-eval-policy.yaml` names `wi63-v2` too.
+    `medium: audit`, `low: pass`). Since TASK 002 it names rubric `wi63-v2`. Its `version` is
+    `"1.1.1"` (AD-6, AD-19); `eval/stop-eval-policy.yaml` names `wi63-v2` too.
   - Canonical 19-member `SecretKind` enum: `sk`, `ghp`, `akia`, `kst` (`kst_[A-Za-z0-9_-]{8,}`),
     `jwt`, `pem_private_key`, `password_pair`, `stripe_live_key`, `stripe_webhook`, `github_pat`,
     `gitlab_token`, `google_api_key`, `slack_token`, `slack_app_token`, `npm_token`,
@@ -245,10 +245,10 @@ nor `sidecar:*`, and an unscored custom prefilter. Four sets hold the same 17 co
   reads them (rule C-9); `create_app` embedders own bind and auth.
 - **Digest constants:**
   - `DEFAULT_HORIZON_MODEL_SHA256 = 682d805f93f823d5a1ac73bd55808719c5489f14846faf20b97fd40dfc28b4be`.
-  - `DEFAULT_HORIZON_TOKENIZER_SHA256 = f90a8f9bb9f8e1dc73296a6c838548018f8a9a1d7ee19a2b0240aa47cf629fa5`.
+  - `DEFAULT_HORIZON_TOKENIZER_SHA256 = d7b0f29200689f4cfd05500ca27aefde6b640efed487b8d9f8f7005beeac61b1`.
   - Source: Hugging Face repo `Horizon-Labs/prompt-injection-guard-base`, revision
-    `678a931cd44e0d00c86a6dc9bb23652f8a08cb6c`. `tokenizer.json` is 34,387,758 bytes. The LFS oid
-    and a local `shasum -a 256` of the downloaded file agree (checked 2026-11-30).
+    `68b61bfaee8a44e68e3bb07cf502b6603221f0d9` (v2.2.2). `tokenizer.json` is 34,388,095 bytes. The
+    LFS oid and a local `shasum -a 256` of the downloaded file agree (checked 2026-12-13, AD-19).
 - **Startup failure codes (closed set):**
 
 | Code | Raised when | Source of the check |
