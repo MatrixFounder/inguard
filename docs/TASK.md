@@ -15,7 +15,7 @@
   tokenizer pin first and then to measure the updated models and Wolf Defender Jev in one probe.
 - **Source ledgers:** [KNOWN_ISSUES.md](KNOWN_ISSUES.md), record SEC-20;
   [BACKLOG.md](BACKLOG.md), record WI-19.
-- **Package version:** `0.3.0` today. The changed default digest is a breaking change (D-2).
+- **Package version:** `0.3.0` before this task, `0.4.0` after it (D-2, D-6).
 - **Standing invariants:** TS and Python parity; fail-closed; text-free audit; CI green.
 
 <!-- contract:rtm -->
@@ -96,7 +96,7 @@ exact strings. No other wording is tried (D-4).
 
 - A change of the default weights or of the default threshold. The report recommends; the operator
   decides in a later task.
-- The release (version, tag, GitHub release) and any change in whip-insight.
+- Any change in whip-insight. The release was out of scope until D-6.
 - Sources with real conversations: TASK 003 source (d) and the whip-insight set `set-1`. The
   operator runs those steps (TASK 003 D-16). R-03 gives the command.
 - Commercial APIs. The consumer texts hold personal data.
@@ -118,6 +118,9 @@ exact strings. No other wording is tried (D-4).
   over question wordings — its best result would be chosen on the items that judge it.
 - **D-5, 2026-12-13, orchestrator:** the spike harness keeps `678a931` in its constants. Rejected:
   a change there — its records name the revision that produced them.
+- **D-6, 2026-12-13, operator:** the release is `0.4.0` and carries the tokenizer digest alone.
+  Commit, pull request, tag `v0.4.0`, merge, GitHub release and branch deletion are approved.
+  Rejected: `0.3.1` — the sidecar does not start over an old mirror.
 
 <!-- contract:acceptance -->
 
@@ -212,7 +215,6 @@ The recommendation is "take v2.3.1" when H1 to H4 hold, and "keep v2.2.2" otherw
 
 ## 7. Open Questions
 
-- T6-OQ-1 — Which version number carries the changed digest, `0.3.1` or `0.4.0`? Blocks: the
-  release. Owner: operator.
+- T6-OQ-1 — Closed by D-6: `0.4.0`.
 - T6-OQ-2 — Does the operator run the probe on `set-1` and on source (d)? Blocks: the rates on
   real conversations. Owner: operator.

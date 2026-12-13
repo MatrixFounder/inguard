@@ -2,9 +2,9 @@
 
 > This is a living INDEX. Section bodies live in docs/architectures/.
 
-Release line `0.3.0` (TASK 003, `redos-residuals-decision-spike`) on top of `0.2.0` (TASK 002,
-`v1-1-hardening`) and `0.1.0` (TASK 001, `inguard-v1`). TASK 004 (`decision-composite-and-or`)
-changes no shipped code and proposes no version change.
+Release line `0.4.0` (TASK 006, `horizon-tokenizer-pin-and-reprobe`) on top of `0.3.0` (TASK 003,
+`redos-residuals-decision-spike`), `0.2.0` (TASK 002, `v1-1-hardening`) and `0.1.0` (TASK 001, `inguard-v1`). TASK 004 (`decision-composite-and-or`)
+changes no shipped code.
 Section numbers (`section 5.2`, rule `C-9`) are stable across the chunks.
 
 ## Table of Contents
@@ -26,7 +26,9 @@ Section numbers (`section 5.2`, rule `C-9`) are stable across the chunks.
 
 ## 1. Task Description
 
-Source of truth: [TASK.md](TASK.md) (TASK 004, `decision-composite-and-or`). TASK 003
+Source of truth: [TASK.md](TASK.md) (TASK 006, `horizon-tokenizer-pin-and-reprobe`). TASK 004
+(`decision-composite-and-or`) is archived at
+[task-004](tasks/task-004-decision-composite-and-or.md). TASK 003
 (`redos-residuals-decision-spike`) is archived at
 [task-003](tasks/task-003-redos-residuals-decision-spike.md). TASK 002
 (`v1-1-hardening`) is archived at [task-002](tasks/task-002-v1-1-hardening.md), TASK 001
@@ -67,6 +69,14 @@ TASK 004 scope (follow-up of TASK 003 D-21, measurements 1, 2, 5, 7 and 8):
 - a second suffix per language and a latency and cost measurement per window on the local host;
 - a dated snapshot of each engine, with a drift probe against the TASK 003 scores;
 - the harness gains no shipped code, and the `decisionDetector` adapter stays a later task (AD-16).
+
+TASK 006 scope:
+
+- the default Horizon tokenizer digest names the v2.2.2 file, which keeps the text inside ANSI OSC
+  sequences (AD-19, SEC-20);
+- a maintainer-run probe measures eight variants of seven local classifiers on the stored TASK 003
+  and TASK 004 windows. It ships no code and changes no default;
+- the release is `0.4.0` (AD-20).
 
 Core boundaries inherited from [TASK 001](tasks/task-001-inguard-v1.md):
 

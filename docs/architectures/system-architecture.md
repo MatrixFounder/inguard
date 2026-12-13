@@ -24,9 +24,9 @@ Root `package.json` and root `pyproject.toml` allow direct installation from git
 
 ```text
 injection-guard/
-  package.json                 # npm "inguard" 0.3.0: files=[dist,!dist/**/*.map,schemas,!schemas/archive,assets], prepare=build
-  pyproject.toml               # hatchling 0.3.0: packages=[python/inguard], force-include
-  CHANGELOG.md                 # 0.3.0 and 0.2.0 sections: breaking changes with the consumer action
+  package.json                 # npm "inguard" 0.4.0: files=[dist,!dist/**/*.map,schemas,!schemas/archive,assets], prepare=build
+  pyproject.toml               # hatchling 0.4.0: packages=[python/inguard], force-include
+  CHANGELOG.md                 # 0.4.0, 0.3.0 and 0.2.0 sections: breaking changes with the consumer action
   .trivyignore.yaml            # trivy suppressions, each with a `statement` (reason)
   tsconfig.base.json           # strict TS compiler defaults
   tsconfig.esm.json            # module=ES2022 -> dist/esm/ (+ package.json + _pkgRootShim.js)
@@ -85,12 +85,15 @@ injection-guard/
     decision-spike/            # WI-18 spike harness, maintainer-run (AD-15, AD-18): _spike.py,
                                # export.py, horizon.py, run.py, analyze.py, timing.py;
                                # not in any package or CI job
+    detector-probe/            # WI-19 probe of local detectors, maintainer-run (TASK 006): probe.py,
+                               # variants.json; not in any package or CI job
   scripts/                     # run-parity.mjs, parity-env.mjs, smoke-install-ts.sh,
                                # smoke-install-py.sh, check_wheel_metadata.py,
                                # requirements-pip.lock, install-trivy.sh, install-cosign.sh,
                                # redos_sweep.py + redos-verdicts.mjs (AD-14 evidence tool)
   docs/research/               # wi-18-decision-model-spike.{md,json}, wi-18-composite-and-or.{md,json},
-                               # wi-18-composite-folds.json: aggregate results and the fold table only
+                               # wi-18-composite-folds.json, wi-19-detector-reprobe.{md,json}:
+                               # aggregate results and the fold table only
   ci/
     locks/                     # hash-locked CI closures (AD-11): dev-cp312, dev-cp314,
                                # core-cp312, core-cp314, pip-audit, checkov

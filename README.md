@@ -18,6 +18,7 @@ install a pinned git tag or a release artifact.
 
 - [How it works](#how-it-works)
 - [Install](#install)
+- [Upgrading from 0.3.0](#upgrading-from-030)
 - [Upgrading from 0.2.0](#upgrading-from-020)
 - [Upgrading from 0.1.0](#upgrading-from-010)
 - [Quick start: `runGuard`](#quick-start-runguard)
@@ -214,6 +215,16 @@ The packages bundle nine runtime schemas in `schemas/`:
 - `doc.schema.json` (`inguard.doc/1`)
 
 The archived `/1` copies of the decision and audit schemas are not runtime schemas.
+
+## Upgrading from 0.3.0
+
+The [CHANGELOG `0.4.0` section](CHANGELOG.md#040) lists both breaking changes with the action to
+take:
+
+- Put the Horizon v2.2.2 `tokenizer.json` into the sidecar mirror. With the default digest the
+  sidecar does not start over a mirror that holds the old file. With
+  `INGUARD_TOKENIZER_SHA256=unpinned` it starts and stays exposed to SEC-20.
+- The `policy_sha256` of `default-v1` changes, because its `revision` and its `version` change.
 
 ## Upgrading from 0.2.0
 
@@ -484,7 +495,7 @@ docker build -f docker/sidecar.Dockerfile -t inguard-sidecar .
 docker run -d --name inguard-sidecar \
   --read-only --tmpfs /tmp --cap-drop=ALL --security-opt=no-new-privileges \
   --memory=3g --cpus=2 \
-  -v /mirror/horizon-678a931:/model:ro \
+  -v /mirror/horizon-68b61bf:/model:ro \
   -e INGUARD_MODEL_SHA256=<64-hex digest of the ONNX file> \
   -e INGUARD_AUTH_TOKEN \
   -p 127.0.0.1:8080:8080 \
@@ -501,7 +512,11 @@ present, including an `INGUARD_PORT` that `--port` overrides. An invalid value f
 `invalid_configuration`.
 
 The example sets no `INGUARD_TOKENIZER_SHA256`. The default is the pinned Horizon `tokenizer.json`
-digest, so the check is on unless you turn it off. Any other tokenizer file needs its own digest.
+digest, so the check is on unless you turn it off. The mirror holds
+`Horizon-Labs/prompt-injection-guard-base` at revision
+`68b61bfaee8a44e68e3bb07cf502b6603221f0d9` (v2.2.2). Do not use the `tokenizer.json` of revision
+`678a931` (v2.2.1): it deletes the text inside ANSI OSC sequences before the classifier reads it
+(SEC-20). Any other tokenizer file needs its own digest.
 The only opt-out is the value `unpinned` (trimmed and case-insensitive, so `UNPINNED` also opts
 out). The sidecar then logs a `tokenizer_pin_disabled` warning. A blank or malformed value fails
 startup with `tokenizer_sha256_invalid`, and a digest mismatch fails with
