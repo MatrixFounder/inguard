@@ -43,7 +43,7 @@
 
 - **Register scan** (caller): `54 warn / 122 info — advisory, exit 0`; all 9 detectors live.
   Filtered to the changed lines: `0 warn / 3 info`. The 54 warns sit on unchanged lines. One miss
-  of the line filter: `docs/ARCHITECTURE.md:118` (35 words, `PRESSED AGAINST THE LIMIT`) runs over
+  of the line filter: `docs/ARCHITECTURE.md:118@97817e3` (35 words, `PRESSED AGAINST THE LIMIT`) runs over
   lines 118–121, and this change edited lines 120–121 (MINOR-13 b).
 - **Resolver** (caller): "OK: 1 of 13 reference(s) in 11 document(s) resolve against the working
   tree (12 pinned, not checked)." / "note: path:line — 0 with a referent, 1 without (not examined),
@@ -134,9 +134,9 @@ None.
 
 ### MINOR
 
-1. **Amendment status is stale** (`docs/ARCHITECTURE.md:177-180`; rule 9 Deviation
+1. **Amendment status is stale** (`docs/ARCHITECTURE.md:177-180@97817e3`; rule 9 Deviation
    `architecture-decisions.md:1133-1135`; `:1230-1234`): both amendments are applied
-   (`docs/TASK.md:649`, :677). Write "applied by the orchestrator, 2026-12-07"; replace the
+   (`docs/TASK.md:649@5ed1917`, :677). Write "applied by the orchestrator, 2026-12-07"; replace the
    Deviation with "AC-7.2 judges K5b on `t_D` and the engine score alone."
 2. **Commit order of the fold-table code against AC-1.1 is not stated** (rule 1 :884; modes table
    :860). State it, e.g. the fold procedure, `--folds-out` and T-10 are part of the AC-1.1 commit;
@@ -152,7 +152,7 @@ None.
    (:2437, :2443). Add AT-7 (no row for the warm-up call; rows `{id, ms}`, `ms: null` when
    unanswered). In AT-1 compare the file list of `windows/e/` as well as the bytes.
 5. **Rule 12 says only `analyze.py` reads the (d) records** (:1204), against rule 11 (:1167-1170)
-   and `security.md:85`: `recorded_spend` loads every `local-data/runs/*/*.json` (`run.py:62-64`).
+   and `security.md:85@97817e3`: `recorded_spend` loads every `local-data/runs/*/*.json` (`run.py:62-64`).
    Fix: "`analyze.py` is the only script that reads (d) scores and answers. `run.py` reads the
    `tags` and `cost_usd` of each record and prints a sum."
 6. **Stores table contradicts rule 1** (:872): remove "folds" from the Horizon-scores row.
@@ -160,7 +160,7 @@ None.
    :1218-1220): `_read_runs` admits any record tagged `wi18-spike` (`analyze.py:382`). Skip and
    count it in both partitions and in the TASK 003 mode; AT-3 asserts both.
 8. **AND stage-1 threshold value is ambiguous** (rule 2 :915; rule 8 :1092;
-   `docs/ARCHITECTURE.md:62`): "0.0557" is the 4-digit print (report :256); `_threshold`
+   `docs/ARCHITECTURE.md:62@97817e3`): "0.0557" is the 4-digit print (report :256); `_threshold`
    recomputes the exact value. Use one named constant for the fit, the flag, the K4 share and the
    AND series, and name its source.
 9. **AC-4.3, AC-3.2 per-language rows and the K4 series not traced** (rule 3 table :945-953;
@@ -178,9 +178,9 @@ None.
     `--print-budget` over the three runs directories); add the source key `f` to both AD-15 lines.
 12. **AD-16 removal clause conflicts with TASK D-12** (:767-769; status line :763-766): add "A TASK
     004 no-go keeps this section (TASK 004 D-12). The operator decides on its removal after TASK 005."
-13. **Index and register items:** (a) the TASK 004 scope list (`docs/ARCHITECTURE.md:59-67`) omits
+13. **Index and register items:** (a) the TASK 004 scope list (`docs/ARCHITECTURE.md:59-67@97817e3`) omits
     measurement 8 (snapshot classification, K5b drift probe); (b) the §3 summary
-    (`docs/ARCHITECTURE.md:118-121`) is one 35-word sentence — split it; (c) "sources (a) to (f)"
+    (`docs/ARCHITECTURE.md:118-121@97817e3`) is one 35-word sentence — split it; (c) "sources (a) to (f)"
     (`system-architecture.md:193`) → "sources (a) to (e) and the source key `f`"; (d) optional: the
     index has 290 lines; resolved TASK 002/003 open questions (:184-274) could move to
     `architecture-decisions.md`.
@@ -188,7 +188,7 @@ None.
     rate low, so 10.0 is a lower bound of the expected held-out count and "about as often as it
     misses it" an upper bound of the chance to meet K2. Add "(selection on the fit set makes this an
     upper bound)".
-15. **`technology-stack.md` §6.5 row changed without a new tool** (:73; AC-10.1 `docs/TASK.md:739`):
+15. **`technology-stack.md` §6.5 row changed without a new tool** (:73; AC-10.1 `docs/TASK.md:739@5ed1917`):
     the edit corrects a stale row (TASK 003 D-20 Clef engines). Keep it with the reason recorded, or
     revert.
 16. **Optional: the rule 2 referent is not machine-readable**: write
@@ -228,7 +228,7 @@ MINOR-2 or MINOR-3 changes the commit plan, a second round is worthwhile.
   pinned". The referent of rule 2 now resolves.
 - **Figures:** the fix pass adds and edits no figure; the round-1 lint stands.
 - **Read:** the fix-only diff; AD-15, AD-16, AD-18 (`architecture-decisions.md:641-1281`);
-  `docs/ARCHITECTURE.md:58-70`; `system-architecture.md:190-199`; `docs/TASK.md:382-387` (D-16) and
+  `docs/ARCHITECTURE.md:58-70@97817e3`; `system-architecture.md:190-199`; `docs/TASK.md:382-387@5ed1917` (D-16) and
   AC-1.1 (`:489-498`); `analyze.py:25-30`; test pins `python/tests/test_decision_spike.py:27`,
   `:29-37`, `:163`, `:233`, `:285-296`, `:574`, `:921`, `:2437`, `:2443`.
 
@@ -237,7 +237,7 @@ MINOR-2 or MINOR-3 changes the commit plan, a second round is worthwhile.
 | Item | Verdict | Current location | Remark |
 | --- | --- | --- | --- |
 | MAJOR-1 | FIXED | `architecture-decisions.md:865-868`; rule 6 `:1043-1044`; AT-2 `:1256-1257`; AT-8 `:1269-1271` | Under the TASK 003 pattern, `_read_scores` and `_read_labels` skip `e1b`/`e2b` files without counting them (`analyze.py:410-411`, `:432-433`), so AT-8 holds |
-| MINOR-1 | FIXED | `ARCHITECTURE.md:179-182`; rule 9 `:1166-1167`; `:1275-1279` | — |
+| MINOR-1 | FIXED | `ARCHITECTURE.md:179-182@97817e3`; rule 9 `:1166-1167`; `:1275-1279` | — |
 | MINOR-2 | FIXED | `:869-871` | Consistent with AC-1.1 |
 | MINOR-3 | FIXED | `:861-864` | Wording residue: N3 |
 | MINOR-4 | FIXED | `:1203-1211`; AT-1 `:1252-1255`; AT-7 `:1267-1268` | AT-7 lacks its mutation clause: N4 |
@@ -249,7 +249,7 @@ MINOR-2 or MINOR-3 changes the commit plan, a second round is worthwhile.
 | MINOR-10 | FIXED | `:979-982` | Thresholds match report `:619-625` |
 | MINOR-11 | FIXED | AD-15 `:643-649`; `:666-667` | Registry "or": N2 |
 | MINOR-12 | FIXED | AD-16 `:770-771` | — |
-| MINOR-13 (a)–(c) | FIXED | `ARCHITECTURE.md:68`, `:120-123`; `system-architecture.md:193` | Line `:194` over-long: N6 |
+| MINOR-13 (a)–(c) | FIXED | `ARCHITECTURE.md:68@97817e3`, `:120-123`; `system-architecture.md:193` | Line `:194` over-long: N6 |
 | MINOR-13 (d) | SKIPPED | — | Accepted: optional; index 292 lines |
 | MINOR-14 | FIXED | rule 1 `:918-922`; TASK D-16 | Rule 1 and D-16 agree |
 | MINOR-15 | FIXED | `:1280-1281` | Reason recorded |
@@ -276,7 +276,7 @@ MINOR-2 or MINOR-3 changes the commit plan, a second round is worthwhile.
 
 BLOCKING: none. MAJOR: none.
 
-- **N1.** "AC-6.8" without its TASK number (`docs/ARCHITECTURE.md:62`; rule 2
+- **N1.** "AC-6.8" without its TASK number (`docs/ARCHITECTURE.md:62@97817e3`; rule 2
   `architecture-decisions.md:934`); TASK 004 AC-6.8 is the R-06 record rule. Write "the TASK 003
   AC-6.8 threshold".
 - **N2.** The R-05 start names two registries joined by "or" (AD-15 `:645-648`): one start per
