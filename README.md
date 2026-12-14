@@ -222,19 +222,21 @@ The archived `/1` copies of the decision and audit schemas are not runtime schem
 The [CHANGELOG `0.5.0` section](CHANGELOG.md#050) lists both breaking changes with the action to
 take:
 
-- Put the Horizon v2.3.1 `onnx/model_quantized.onnx` into the sidecar mirror. With the default digest
-  the sidecar does not start over a mirror that holds the v2.2 file.
-- `default-v1` flags a window from the score 0.0441 on, not from 0.5. More windows reach the judge:
-  check its budget, rate limit and deadline.
-- A policy of your own keeps its threshold. Fit it again for the new weights, or take 0.0441.
+1. Upgrade the guard hosts first. `default-v1` flags a window from the score 0.0441 on, not from 0.5.
+   More windows reach the judge: check its budget, rate limit and deadline. A judge failure on such a
+   window gives `hold`.
+2. A policy of your own keeps its `l2.threshold`. Fit it again for the new weights, or take 0.0441.
+3. Then put the Horizon v2.3.1 `onnx/model_quantized.onnx` into the sidecar mirror and upgrade the
+   sidecar. With the default digest it does not start over a mirror that holds the v2.2 file. Change
+   `expectedModelSha256` / `expected_model_sha256` of the clients in the same step.
 
 ## Upgrading from 0.3.0
 
 The [CHANGELOG `0.4.0` section](CHANGELOG.md#040) lists both breaking changes with the action to
 take:
 
-- Put the `tokenizer.json` of Horizon v2.2.2 or later into the sidecar mirror. With the default digest the
-  sidecar does not start over a mirror that holds the old file. With
+- Put the Horizon v2.2.2 `tokenizer.json` into the sidecar mirror (v2.3.1 has the same file). With the
+  default digest the sidecar does not start over a mirror that holds the old file. With
   `INGUARD_TOKENIZER_SHA256=unpinned` it starts and stays exposed to SEC-20.
 - The `policy_sha256` of `default-v1` changes, because its `revision` and its `version` change.
 
@@ -650,6 +652,9 @@ on message text.
   a measurement first (PROT-001: recall and false-positive rate on your own traffic).
 - It is not a complete defense: it reduces, and makes auditable, the injection risk of untrusted
   text; keep least-privilege tools, output checks and human approval for sensitive actions.
+- Under `judge_coverage: flagged_windows`, the value of `default-v1`, the judge reads only the windows
+  that a rule or the prefilter flags. An attack that neither flags passes (SEC-21). The type
+  `strict_review` sends every window to the judge, at the cost of more judge calls.
 - It ships no model weights, no hosted service and no persistence: you own the sidecar mirror, the
   LLM transport and the audit storage.
 - There is no hard latency guarantee; `scripts/run-parity.mjs` only reports telemetry.

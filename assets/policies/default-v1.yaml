@@ -88,7 +88,7 @@ detectors:
     window:
       max_tokens: 1024
       overlap_tokens: 128
-    threshold: 0.0441
+    threshold: 0.0441  # information only: `l2.threshold` routes the windows
     transport:
       type: http
       timeout_ms: 5000

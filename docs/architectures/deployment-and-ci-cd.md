@@ -9,7 +9,7 @@
 | Local dev | editable TS/Python workspace | synthetic ONNX test fixture | offline (`HF_HUB_OFFLINE=1`) |
 | CI (GitHub Actions) | isolated tarball + wheel + sdist smoke; every Python install hash-locked | synthetic ONNX fixture in pytest | `docker --network=none` + deny proxy |
 | CI arm64 (`ubuntu-24.04-arm`) | hash-locked cp312 closure with aarch64 hashes | synthetic ONNX fixture, native image build | `docker --network=none` |
-| Staging / Production | consumer pins git tag or tarball | read-only mirror of Horizon base `@68b61bf` | topology (a), (b), or (c) below; zero hub egress |
+| Staging / Production | consumer pins git tag or tarball | read-only mirror of Horizon base `@ada120c` | topology (a), (b), or (c) below; zero hub egress |
 
 **Supported sidecar topologies.** The sidecar has no TLS listener. WI-17, an operator decision,
 rejects `http:` to a non-loopback host unless the caller opts in; D-8 moves that check to

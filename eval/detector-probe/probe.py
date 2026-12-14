@@ -7,7 +7,8 @@ Modes:
 - `analyze` computes the measurements and the verdicts of TASK 006 section 6 from the score files
   (`docs/tasks/task-006-horizon-tokenizer-pin-and-reprobe.md`).
 - `local` scores a labelled set of the operator (`items.jsonl`, `manifest.jsonl`) and prints counts per class. It
-  runs under the print rule of `_spike.script_main`: counts and exception class names, no text.
+  runs under the print rule of `_spike.script_main`: counts and exception class names, no text. `--by` adds the
+  names of `_group_name`: a manifest value is printed when it looks like a dataset name.
 
 No mode opens a network connection and none runs code of a model repository. No mode prints a text. `score` and
 `analyze` read the datasets of `DATASETS` only; source (d) is not one of them.
@@ -68,7 +69,7 @@ class DigestMismatch(Exception):
 
 
 def _line(*pairs: tuple[str, object]) -> None:
-    """One `key=value ...` line. Callers pass numbers, digests and names of closed sets."""
+    """One `key=value ...` line. Callers pass numbers, digests, names of closed sets and `_group_name`."""
     stream = _spike._OUT if _spike._OUT is not None else sys.stdout
     text = " ".join(f"{k}={v:g}" if isinstance(v, float) else f"{k}={v}" for k, v in pairs)
     stream.write(text + "\n")

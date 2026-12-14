@@ -647,9 +647,11 @@ def test_unit_05_dataset_names_are_printed_as_written(probe, tmp_path):
 
 
 def test_unit_05_every_other_value_gets_a_number_of_its_own(probe, tmp_path):
-    values = [f"{MARKER} one", f"{MARKER} two", "own", f"{MARKER} one", "a" * 65, "свои", "-x", "a\n", 7, ["own"]]
+    values = [f"{MARKER} one", f"{MARKER} two", "own", f"{MARKER} one", "a" * 65, "свои", "-x", "a\n", 7, ["own"], "[\"own\"]",
+              "['own']", "a@b.example"]
     got = _groups(probe, tmp_path, values)
-    assert got == ["other#1", "other#2", "own", "other#1", "other#3", "other#4", "other#5", "other#6", "other#7", "other#8"]
+    assert got == ["other#1", "other#2", "own", "other#1", "other#3", "other#4", "other#5", "other#6", "other#7",
+                   "other#8", "other#9", "other#10", "other#11"]
 
 
 def test_unit_05_a_missing_group_value_prints_as_none(probe, tmp_path):

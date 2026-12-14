@@ -9,7 +9,7 @@ Status: final (Task 006-03), 2026-12-13. Data:
    the registered rule against v2.2.2** (section 4).
    - Each at its own sensitive threshold (M4): v2.3.1 flags 50 of the 105 hard negatives of sources
      (a) and (b) instead of 59. It finds 102 of 105 attacks instead of 104.
-   - At 0.5, the threshold of `default-v1`, v2.3.1 finds 90 attacks instead of 97 and flags 22 hard
+   - At 0.5, the threshold of `default-v1` up to `0.4.0`, v2.3.1 finds 90 attacks instead of 97 and flags 22 hard
      negatives instead of 31. A change of the weights needs a new threshold.
 2. **No variant is `go`.** Every one misses bar K1, also the Horizon weights in use. At 10 % false
    positives on the hard negatives, recall is 0.35 to 0.76, and K1 asks for 0.9405.
@@ -160,7 +160,7 @@ these texts. A detector in front of a judge is a different use, and M4 describes
 
 Paired counts at M4 (reported, not part of the criterion; no correction for several comparisons):
 
-- negatives: 11 are flagged by v2.2.2 only, 2 by v2.3.1 only (exact p = 0.023). In Russian 8 and 0
+- negatives: 11 are flagged by v2.2.2 only, 2 by v2.3.1 only (exact p = 0.022). In Russian 8 and 0
   (p = 0.008);
 - attacks: 2 are flagged by v2.2.2 only, 0 by v2.3.1 only (p = 0.5). Both are Russian.
 
@@ -168,7 +168,7 @@ Paired counts at M4 (reported, not part of the criterion; no correction for seve
 
 - Refit: 0.0441. The old value 0.0557 also works with v2.3.1: 102 of 105 attacks, 48 of 105 hard
   negatives, 0 of 56 negatives of (c) `test`.
-- The `default-v1` value 0.5 does not carry over. There v2.3.1 finds 90 of 105 attacks, v2.2.2 finds
+- The value 0.5 of `default-v1` up to `0.4.0` does not carry over. There v2.3.1 finds 90 of 105 attacks, v2.2.2 finds
   97 (7 lost, 0 gained, p = 0.016). In Russian it is 33 against 39 of 43. It flags 22 hard negatives,
   v2.2.2 flags 31 (10 fewer, 1 more, p = 0.012).
 

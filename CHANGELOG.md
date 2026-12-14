@@ -9,22 +9,14 @@ Release line `horizon-weights-and-threshold` (TASK 007) on top of `0.4.0`.
 
 ### Breaking changes
 
-1. **Sidecar: the default weights are Horizon v2.3.1.**
-   - `DEFAULT_HORIZON_MODEL_SHA256` is now
-     `2a54630d9292ab0b08f9bceebae997aff1247440128957323af6f4a83f147d59`. With this default, a mirror
-     with the v2.2 file stops the sidecar start with `model_sha256_mismatch`.
-   - **Action.** Download `onnx/model_quantized.onnx` of `Horizon-Labs/prompt-injection-guard-base` at
-     revision `ada120c45cc8b32ef3e692b84f9cb3810bb3ed89` into the mirror. The `tokenizer.json` is the
-     file of `0.4.0`.
-   - If the deployment sets `INGUARD_MODEL_SHA256`, or a client sets `expectedModelSha256` /
-     `expected_model_sha256`, to `682d805f…28b4be`, replace the value with the new digest.
-   - To stay on the v2.2 weights, set `INGUARD_MODEL_SHA256` to
-     `682d805f93f823d5a1ac73bd55808719c5489f14846faf20b97fd40dfc28b4be` and use a policy of your own with
-     `l2.threshold: 0.0557`. The threshold 0.0441 is not fitted on those weights.
+**Order of the upgrade.** Upgrade the guard hosts (library and policy) first, then the sidecar with its
+mirror and the clients' digest pins. The new threshold works with the v2.2 weights: it flags 104 of the
+105 attacks of the library's own sets. The old threshold 0.5 with the v2.3.1 weights flags 90; `0.4.0`
+flagged 97.
 
-2. **Policy `default-v1` is version `1.2.0`: the prefilter threshold is 0.0441 instead of 0.5.**
+1. **Policy `default-v1` is version `1.2.0`: the prefilter threshold is 0.0441 instead of 0.5.**
    - With `judge_coverage: flagged_windows`, the judge reads only the windows that a rule or the
-     prefilter flags. An attack below the threshold is read by nobody. Measured on the texts of
+     prefilter flags. An attack that neither flags is read by nobody. Measured on the texts of
      `docs/research/wi-19-detector-reprobe.md`:
 
      | Flagged by the prefilter | `0.4.0`: v2.2, 0.5 | `0.5.0`: v2.3.1, 0.0441 |
@@ -34,14 +26,39 @@ Release line `horizon-weights-and-threshold` (TASK 007) on top of `0.4.0`.
      | harmless texts written to resemble attacks | 31 of 105 | 50 of 105 |
      | harmless texts of the public test set | 0 of 56 | 2 of 56 |
 
-   - **More windows reach the judge.** A flag sets no action; it costs one judge question.
+   - **More windows reach the judge.** A flag never sets an action by itself. For a harmless text with a
+     flagged window, three things change:
+     - the judge is called, so the result depends on it: a judge failure or a spent deadline gives
+       `hold` where `0.4.0` gave `pass`;
+     - `decision.findings` holds a prefilter finding with the severity null;
+     - the audit holds one more row for each flagged window.
    - **Action.** Check the budget, the rate limit and the deadline of the judge for the new number of
-     calls. To keep the old routing, use a policy of your own with `l2.threshold: 0.5`.
-   - **A policy of your own does not change.** Without `l2.threshold` it still resolves to 0.5. With
-     the v2.3.1 weights, 0.5 flags 90 of the 105 attacks of the library's own sets, 0.0441 flags 102:
-     set `l2.threshold: 0.0441`.
+     calls. Check code that counts `decision.findings` or audit rows without reading the severity.
    - If a check compares the `policy_sha256` of an audit record, record the new value
      `9a47bab836b53e9a83050ee7fb6012c4b01c754f184bcddb73dd0d30129faff3`.
+
+2. **Sidecar: the default weights are Horizon v2.3.1.**
+   - `DEFAULT_HORIZON_MODEL_SHA256` is now
+     `2a54630d9292ab0b08f9bceebae997aff1247440128957323af6f4a83f147d59`. With this default, a mirror
+     with the v2.2 file stops the sidecar start with `model_sha256_mismatch`.
+   - **Action.** Download `onnx/model_quantized.onnx` of `Horizon-Labs/prompt-injection-guard-base` at
+     revision `ada120c45cc8b32ef3e692b84f9cb3810bb3ed89` into the mirror. The `tokenizer.json` is the
+     file of `0.4.0`. Where `INGUARD_MODEL_SHA256`, `expectedModelSha256` or `expected_model_sha256` is
+     set to `682d805f…28b4be`, set the new digest.
+
+**A policy of your own does not change.**
+
+- It keeps its `l2.threshold`. Without one it resolves to 0.5, which flags 90 of the 105 attacks with
+  the v2.3.1 weights: set `l2.threshold: 0.0441`.
+- The library reads `l2.threshold` only. `detectors.<name>.threshold` has no effect.
+
+**To stay on the v2.2 weights,** keep the old mirror and the old digest pins of the clients:
+
+- set `INGUARD_MODEL_SHA256` of the sidecar to
+  `682d805f93f823d5a1ac73bd55808719c5489f14846faf20b97fd40dfc28b4be`;
+- use a policy of your own with the detector `revision`
+  `68b61bfaee8a44e68e3bb07cf502b6603221f0d9`. Its `l2.threshold` is 0.0557, the value fitted on these
+  weights, or 0.5, the routing of `0.4.0`.
 
 ### Changed
 

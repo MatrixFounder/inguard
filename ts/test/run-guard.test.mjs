@@ -1267,22 +1267,29 @@ for (const [label, core, det] of MODS) {
 }
 
 // TASK 007 AC-2.2: the shipped policy sends a window to the judge from the score 0.0441 on. Mirror: Python.
-test('TASK 007: default-v1 routes a window to the judge at the fitted threshold', async () => {
-  const yaml = fs.readFileSync(path.join(REPO_ROOT, 'assets/policies/default-v1.yaml'), 'utf8');
-  for (const [label, core, det] of MODS) {
-    for (const [score, judgeCalls] of [[0.0441, 1], [0.044, 0], [0.5, 1], [0, 0]]) {
-      const { adapters, counters } = buildAdapters(
-        { adapters: { prefilter: { scores: [score] }, judge: { responses: [{ json: { findings: [] } }] } } }, det,
-      );
-      const res = await core.runGuard(
-        { channel: 'transcript', lang: 'ru', units: [{ i: 0, text: 'Договор согласуем до среды.' }] },
-        { policyDoc: core.loadPolicy(yaml), key: { tenant: 'default', type: 'default' } },
-        adapters,
-      );
-      assert.equal(res.decision.action, 'pass', `${label} ${score}`);
-      assert.deepEqual(res.decision.errors, [], `${label} ${score}`);
-      assert.equal(counters.prefilter, 1, `${label} ${score}`);
-      assert.equal(counters.judgeAttempts.length, judgeCalls, `${label} ${score}`);
-    }
+// Without findings, only the comparison of `runGuard` with `windowMeta` can flag the window.
+for (const [label, core, det] of MODS) {
+  for (const withFindings of [true, false]) {
+    test(`TASK 007 (${label}, findings ${withFindings}): default-v1 routes a window at the fitted threshold`, async () => {
+      const yaml = fs.readFileSync(path.join(REPO_ROOT, 'assets/policies/default-v1.yaml'), 'utf8');
+      for (const [score, judgeCalls] of [[0.0441, 1], [0.044, 0], [0.5, 1], [0, 0]]) {
+        const { adapters, counters } = buildAdapters(
+          { adapters: { prefilter: { scores: [score] }, judge: { responses: [{ json: { findings: [] } }] } } }, det,
+        );
+        if (!withFindings) {
+          const scored = adapters.prefilter.run;
+          adapters.prefilter.run = async (ws, opts) => ({ ...(await scored(ws, opts)), findings: [] });
+        }
+        const res = await core.runGuard(
+          { channel: 'transcript', lang: 'ru', units: [{ i: 0, text: 'Договор согласуем до среды.' }] },
+          { policyDoc: core.loadPolicy(yaml), key: { tenant: 'default', type: 'default' } },
+          adapters,
+        );
+        assert.equal(res.decision.action, 'pass', `score ${score}`);
+        assert.deepEqual(res.decision.errors, [], `score ${score}`);
+        assert.equal(counters.prefilter, 1, `score ${score}`);
+        assert.equal(counters.judgeAttempts.length, judgeCalls, `score ${score}`);
+      }
+    });
   }
-});
+}

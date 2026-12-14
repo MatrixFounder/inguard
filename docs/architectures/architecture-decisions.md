@@ -1330,11 +1330,15 @@ Open-question ids below carry the prefix `T2-` to separate them from TASK 001 OQ
   Horizon revision `ada120c4...` (v2.3.1). Both thresholds of `default-v1` are 0.0441. Its `version`
   becomes `1.2.0` (AD-6). The tokenizer digest of AD-19 stays.
 - **Why the threshold.** `judge_coverage: flagged_windows` gives the judge only the flagged windows ⇒ an
-  attack below the threshold is read by nobody, and a false flag costs one judge question. At the
-  vendor's 0.5, Horizon v2.2 misses 8 of 105 attacks of (a) and (b) and 23 of 60 of (c) `test`.
+  attack below the threshold is read by nobody (SEC-21). At the vendor's 0.5, Horizon v2.2 misses 8 of
+  105 attacks of (a) and (b) and 23 of 60 of (c) `test`.
 - **Why the weights.** The registered rule of TASK 006 section 6.3 holds. The operator's run on real
   conversations (2026-12-14, counts not published) agrees: no fewer attacks found and no more clean
   conversations flagged, each weight at its sensitive threshold.
+- Cost: a false flag sets no action by itself. It adds a judge call, a finding with the severity null and
+  an audit row, and a judge failure on that window gives `hold` (P-1).
+- Upgrade order: policy first, then weights. v2.2 at 0.0441 flags 104 of the 105 attacks of (a) and (b),
+  v2.3.1 at 0.5 flags 90.
 - The value is the M4 threshold of the report (0.04405528) with four decimals. It gives the same
   counts on (a), (b) and (c) `test`, and one flag fewer on (c) `train` (TASK 007 section 2.3).
 - `l2.threshold` routes the windows. `detectors.horizon-base.threshold` holds the same value; no code

@@ -23,4 +23,4 @@
 
 - [x] Tests first; each one failed once on the old values
 - [x] Offline evaluation: equal metrics before and after
-- [ ] Full regression of both runtimes
+- [x] Full regression of both runtimes

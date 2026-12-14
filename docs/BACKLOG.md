@@ -76,11 +76,11 @@ resolution.
 ## Discovered issues / work-items
 
 <!-- feedback:discovered-issues -->
-- **WI-19** [Re-probe of local detectors and the Horizon weights](backlog/wi-19-re-probe-of-local-detectors-and-the-horizon-weights.md) — effort `S`, status `done`, opened 2026-12-13
 - **WI-18** [Decision-model detector as a cheap L2 prefilter](backlog/wi-18-decision-model-detector-as-a-cheap-l2-prefilter.md) — effort `M`, status `open`, opened 2026-12-01
 
 ## Closed
 
+- **WI-19** [Re-probe of local detectors and the Horizon weights](backlog/wi-19-re-probe-of-local-detectors-and-the-horizon-weights.md) — effort `S`, status `done`, opened 2026-12-13
 - **WI-13** [Hash-locked CI requirements for the sidecar and dev closure](backlog/wi-13-hash-locked-ci-requirements-for-the-sidecar-and-dev-closure.md) — effort `M`, status `done`, opened 2026-11-30
 - **WI-7** [Automated check of docker lockfiles against pyproject](backlog/wi-7-automated-check-of-docker-lockfiles-against-pyproject.md) — effort `S`, status `done`, opened 2026-11-30
 - **WI-16** [SBOM and consumer certifi floor](backlog/wi-16-sbom-and-consumer-certifi-floor.md) — effort `S`, status `done`, opened 2026-11-30

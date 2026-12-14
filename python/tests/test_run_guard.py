@@ -5,7 +5,7 @@ from __future__ import annotations
 import asyncio
 import contextlib
 import copy
-from dataclasses import asdict
+from dataclasses import asdict, replace
 import hashlib
 import importlib
 import json
@@ -1773,13 +1773,24 @@ def test_doc_shape_rejects_negative_unit_i_on_its_own() -> None:
     assert _check_doc_shape((Unit(i=1, text="x"), Unit(i=1, text="y"))) is False
 
 
+@pytest.mark.parametrize("with_findings", [True, False])
 @pytest.mark.parametrize(("score", "judge_calls"), [(0.0441, 1), (0.044, 0), (0.5, 1), (0.0, 0)])
-async def test_task_007_default_v1_routes_a_window_at_the_fitted_threshold(score: float, judge_calls: int) -> None:
-    """TASK 007 AC-2.2: the shipped policy sends a window to the judge from the score 0.0441 on. Mirror: TS."""
+async def test_task_007_default_v1_routes_a_window_at_the_fitted_threshold(
+    score: float, judge_calls: int, with_findings: bool
+) -> None:
+    """TASK 007 AC-2.2: the shipped policy sends a window to the judge from the score 0.0441 on. Mirror: TS.
+    Without findings, only the comparison of `run_guard` with `window_meta` can flag the window."""
     policy = load_policy((REPO / "assets" / "policies" / "default-v1.yaml").read_text(encoding="utf-8"))
     adapters, counters = build_adapters(
         {"adapters": {"prefilter": {"scores": [score]}, "judge": {"responses": [{"json": {"findings": []}}]}}}
     )
+    if not with_findings:
+        scored = adapters.prefilter.run
+
+        async def meta_only(ws, opts=None):
+            return replace(await scored(ws, opts), findings=())
+
+        adapters.prefilter.run = meta_only
     res = await run_guard(
         Doc(channel="transcript", lang="ru", units=(Unit(i=0, text="Договор согласуем до среды."),)),
         PolicyLookupInput(policy_doc=policy, key=PolicyKey(tenant="default", type="default")),

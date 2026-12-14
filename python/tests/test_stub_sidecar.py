@@ -28,7 +28,6 @@ from inguard.sidecar import (
 from inguard.sidecar.__main__ import DEFAULT_HOST, DEFAULT_PORT, build_arg_parser, resolve_port
 
 _HORIZON_BASE_SHA256 = "2a54630d9292ab0b08f9bceebae997aff1247440128957323af6f4a83f147d59"  # v2.3.1, revision `ada120c` (TASK 007 AC-1.1)
-_HORIZON_V2_2_SHA256 = "682d805f93f823d5a1ac73bd55808719c5489f14846faf20b97fd40dfc28b4be"
 
 
 def test_unit_synthetic_onnx_and_tokenizer_fixture_builds_offline(tmp_path: Path) -> None:
@@ -97,7 +96,6 @@ def test_e2e_sidecar_routes_real_scores_and_cli_defaults(tmp_path: Path) -> None
     )
     assert DEFAULT_MODEL_FILE == "onnx/model_quantized.onnx"
     assert DEFAULT_HORIZON_MODEL_SHA256 == _HORIZON_BASE_SHA256
-    assert DEFAULT_HORIZON_MODEL_SHA256 != _HORIZON_V2_2_SHA256  # AC-1.3: the threshold of default-v1 was fitted on v2.3.1
 
     digests = (artifacts.model_sha256, artifacts.tokenizer_sha256)
     assert verify_model_artifacts(cfg) == digests

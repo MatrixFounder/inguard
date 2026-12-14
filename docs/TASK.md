@@ -44,7 +44,8 @@ The default sidecar runs the weights that this threshold was fitted on.
   the prefilter flags ⇒ an attack below the threshold is read by nobody.
 - The threshold 0.5 is the vendor's value. At 0.5, Horizon v2.2 misses 8 of 105 attacks of sources (a)
   and (b) and 23 of 60 attacks of (c) `test`. At the sensitive threshold it misses 1 and 9.
-- A false flag costs one judge question. It sets no action.
+- A false flag sets no action by itself. It costs one judge question, one finding with the severity null
+  and one audit row, and the result of the document then depends on the judge (`hold` on its failure).
 
 ### 2.2. The weights
 

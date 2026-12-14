@@ -157,3 +157,4 @@ frontmatter above (body preserved verbatim — never drop a clause); ③ add one
 - **SEC-18** [CI-only checkov closure carries asteval and ecdsa advisories](issues/sec-18-ci-only-checkov-closure-carries-asteval-and-ecdsa-advisories.md) — severity `LOW`, status `documented`, opened 2026-12-02
 - **SEC-19** [Static ReDoS check accepts high-degree polynomial patterns](issues/sec-19-static-redos-check-accepts-high-degree-polynomial-patterns.md) — severity `SEV-3`, status `fixed`, opened 2026-12-02
 - **SEC-20** [Horizon tokenizer drops text in ANSI OSC sequences](issues/sec-20-horizon-tokenizer-drops-text-in-ansi-osc-sequences.md) — severity `SEV-3`, status `fixed`, opened 2026-12-13
+- **SEC-21** [Under `flagged_windows` the judge never reads an attack that nothing flags](issues/sec-21-flagged-windows-hides-unflagged-attacks-from-the-judge.md) — severity `SEV-3`, status `documented`, opened 2026-12-14
