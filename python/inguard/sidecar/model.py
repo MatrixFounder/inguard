@@ -27,13 +27,14 @@ import time  # noqa: E402
 from typing import Any, Literal  # noqa: E402
 
 DEFAULT_MODEL_FILE = "onnx/model_quantized.onnx"
+# sha256 of `onnx/model_quantized.onnx` and of `tokenizer.json` in the Hugging Face repository
+# `Horizon-Labs/prompt-injection-guard-base` at revision `ada120c45cc8b32ef3e692b84f9cb3810bb3ed89`
+# (v2.3.1; 641,125,912 and 34,388,095 bytes). The threshold of `default-v1` is fitted on these weights.
 DEFAULT_HORIZON_MODEL_SHA256 = (
-    "682d805f93f823d5a1ac73bd55808719c5489f14846faf20b97fd40dfc28b4be"
+    "2a54630d9292ab0b08f9bceebae997aff1247440128957323af6f4a83f147d59"
 )
-# sha256 of `tokenizer.json` in Hugging Face repository `Horizon-Labs/prompt-injection-guard-base`
-# at revision `68b61bfaee8a44e68e3bb07cf502b6603221f0d9` (v2.2.2, 34,388,095 bytes). The v2.2.1 file
-# of revision `678a931` deletes the text inside ANSI OSC sequences (SEC-20). The ONNX file above is
-# equal at both revisions.
+# v2.2.2 has the same tokenizer. The v2.2.1 file of revision `678a931` deletes the text inside ANSI OSC
+# sequences (SEC-20).
 DEFAULT_HORIZON_TOKENIZER_SHA256 = (
     "d7b0f29200689f4cfd05500ca27aefde6b640efed487b8d9f8f7005beeac61b1"
 )

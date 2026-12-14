@@ -34,8 +34,8 @@ const MODS = [
 ];
 
 // Pinned cross-runtime values (identical literals live in python/tests/test_core_policy_audit.py).
-const DEFAULT_V1_SHA256 = 'b53d1e259e4f86d72a80706127c95236bff63a36261bef23598a41e2a54e9d0b';
-const E2E_GOLDEN_SHA256 = '920141bc5898c62ec12fecbaf359bdd1c34fc7adf81d31feccd1749b0dd64ce9';
+const DEFAULT_V1_SHA256 = '9a47bab836b53e9a83050ee7fb6012c4b01c754f184bcddb73dd0d30129faff3';
+const E2E_GOLDEN_SHA256 = 'f818d3c6e24851ccaa7e3a57d06df9306935ebb0795551409ec1a8899452ace2';
 
 const TOKEN = 'zq7Xk9Lm2Pw4';
 const TOKEN2 = 'Hv3Rt8Yu5Bn6';
@@ -232,19 +232,19 @@ test('loadPolicy: rejects schema errors, bad windows, cycles, and non-string sca
 });
 
 test('loadPolicy: YAML 1.2 scalars agree across runtimes (yes/no stay strings, 1.0 stays number)', () => {
-  const yamlText = mutate(mutate(DEFAULT_YAML, 'policy_id: default-v1', 'policy_id: yes'), 'version: "1.1.1"', 'version: no');
+  const yamlText = mutate(mutate(DEFAULT_YAML, 'policy_id: default-v1', 'policy_id: yes'), 'version: "1.2.0"', 'version: no');
   for (const [label, mod] of MODS) {
     const h = mod.loadPolicy(yamlText);
     assert.equal(h.policyDoc.policy_id, 'yes', label);
     assert.equal(h.policyDoc.version, 'no', label);
     assert.throws(
-      () => mod.loadPolicy(mutate(DEFAULT_YAML, 'version: "1.1.1"', 'version: 1.0')),
+      () => mod.loadPolicy(mutate(DEFAULT_YAML, 'version: "1.2.0"', 'version: 1.0')),
       (e) => e.code === 'policy_invalid',
       label,
     );
     // YAML 1.2 core schema has no timestamp type: a date-looking scalar is a plain string.
     assert.equal(
-      mod.loadPolicy(mutate(DEFAULT_YAML, 'version: "1.1.1"', 'version: 2026-01-01')).policyDoc.version,
+      mod.loadPolicy(mutate(DEFAULT_YAML, 'version: "1.2.0"', 'version: 2026-01-01')).policyDoc.version,
       '2026-01-01',
       label,
     );
@@ -263,7 +263,7 @@ test('resolvePolicy: default-v1 default and strict_review types (AC-1.9)', () =>
     assert.equal(r.ok, true, label);
     const p = r.policy;
     assert.equal(p.policy_id, 'default-v1', label);
-    assert.equal(p.version, '1.1.1', label);
+    assert.equal(p.version, '1.2.0', label);
     assert.equal(p.policy_sha256, h.policySha256, label);
     assert.equal(p.tenant, 'default', label);
     assert.equal(p.type, 'default', label);
@@ -275,6 +275,7 @@ test('resolvePolicy: default-v1 default and strict_review types (AC-1.9)', () =>
     assert.deepEqual(p.channel_error_overrides, {}, label);
     assert.equal(p.l2.judge_coverage, 'flagged_windows', label);
     assert.equal(p.l2.prefilter, 'horizon-base', label);
+    assert.equal(p.l2.threshold, 0.0441, label);
     assert.equal(p.l2.max_tokens, 1024, label);
     assert.deepEqual(p.l1, { packs: ['ru-core', 'en-core'], on_hit: 'escalate' }, label);
     assert.equal(p.secrets.kinds.length, 19, label);
@@ -294,6 +295,17 @@ test('resolvePolicy: default-v1 default and strict_review types (AC-1.9)', () =>
     assert.throws(() => {
       p.severity_actions.critical = 'stop';
     }, TypeError);
+  }
+});
+
+// TASK 007 AC-2.3: the loader default belongs to any classifier. Only default-v1 names the Horizon threshold.
+test('resolvePolicy: a policy without l2.threshold resolves to 0.5', () => {
+  for (const [label, mod] of MODS) {
+    const doc = defaultObj();
+    delete doc.defaults.l2.threshold;
+    const r = mod.resolvePolicy(mod.loadPolicy(doc), { tenant: 'default', type: 'default' });
+    assert.equal(r.ok, true, label);
+    assert.equal(r.policy.l2.threshold, 0.5, label);
   }
 });
 
@@ -557,7 +569,7 @@ test('decide: fails closed on malformed policy, unknown error codes, and invalid
 });
 
 function auditFixtures(mod) {
-  const policyRef = { id: 'default-v1', version: '1.1.1', sha256: DEFAULT_V1_SHA256 };
+  const policyRef = { id: 'default-v1', version: '1.2.0', sha256: DEFAULT_V1_SHA256 };
   const ctx = {
     subject: { kind: 'job', id: 'job-1' },
     actor: { kind: 'pipeline', id: 'pipe-1' },
@@ -935,7 +947,7 @@ test('B5: every explicit tag is rejected and no parser warning reaches stderr', 
       for (const repl of [
         ['policy_id: default-v1', 'policy_id: !foo default-v1'],
         ['policy_id: default-v1', 'policy_id: !!str default-v1'],
-        ['threshold: 0.5\n    max_tokens', 'threshold: !!float 1\n    max_tokens'],
+        ['threshold: 0.0441\n    max_tokens', 'threshold: !!float 1\n    max_tokens'],
         ['nfkc: true', 'nfkc: !!bool true'],
         ['policy_id: default-v1', 'policy_id: ! default-v1'],
       ]) {
@@ -1005,7 +1017,7 @@ test('B7: integral floats become integers; -0 becomes 0; integers beyond 2^53 re
     const ok = mod.loadPolicy(withL2('    max_tokens: 256.0\n    overlap_tokens: 64.0'));
     assert.equal(ok.policyDoc.defaults.l2.max_tokens, 256, label);
     assert.throws(() => mod.loadPolicy(withL2('    max_tokens: 128.0\n    overlap_tokens: 128')), isPolicyError, label);
-    const neg = mod.loadPolicy(mutate(DEFAULT_YAML, 'threshold: 0.5\n    max_tokens', 'threshold: -0.0\n    max_tokens'));
+    const neg = mod.loadPolicy(mutate(DEFAULT_YAML, 'threshold: 0.0441\n    max_tokens', 'threshold: -0.0\n    max_tokens'));
     assert.ok(Object.is(neg.policyDoc.defaults.l2.threshold, 0), `${label}: -0.0 -> 0`);
     const r = mod.resolvePolicy(neg, { tenant: 'default', type: 'default' });
     assert.ok(Object.is(r.policy.l2.threshold, 0), label);
@@ -1112,9 +1124,9 @@ test('L3: dangling or wrong-kind detector references are policy_invalid at load'
 
 // ------------------------------------------------------------------ review round 2
 
-const DEFAULT_SHA = 'b53d1e259e4f86d72a80706127c95236bff63a36261bef23598a41e2a54e9d0b';
-const YAML_PAIR_SHA = '4aee5f5c8109d44059624f89b3f9a855803508061e8d0c33553210566a77d90e';
-const JSON_EMOJI_SHA = '1b1c482aee10317f59975e3098cf91bf755cca2bae9511f638c47b08519924aa';
+const DEFAULT_SHA = '9a47bab836b53e9a83050ee7fb6012c4b01c754f184bcddb73dd0d30129faff3';
+const YAML_PAIR_SHA = '43a87fb2649cc0b338417f85c533d12c50ba653caa76be50f8b4af2e8a8c2d12';
+const JSON_EMOJI_SHA = 'fee405c70db7cc7ede6c2775f91055f8914021e679f5874181b8af640e850322';
 
 function defaultObj() {
   return structuredClone(YAML.parse(DEFAULT_YAML));
@@ -1199,11 +1211,11 @@ test('R2-3b: JSON path (`{` first): surrogate-pair escapes, raw U+2028/U+0085, s
       `${base},`,
       `${base} x`,
       mutateAll(base, '}}', '},}'),
-      mutate(base, '"version":"1.1.1"', '"version":NaN'),
+      mutate(base, '"version":"1.2.0"', '"version":NaN'),
       base.replace('"default-v1"', "'default-v1'"),
-      mutate(base, '"threshold":0.5,"max_tokens":1024,', '"threshold":.5,"max_tokens":1024,'),
-      mutate(base, '"threshold":0.5,"max_tokens":1024,', '"threshold":05,"max_tokens":1024,'),
-      mutate(base, '"threshold":0.5,"max_tokens":1024,', '"threshold":0.5,"max_tokens":9007199254740993,'),
+      mutate(base, '"threshold":0.0441,"max_tokens":1024,', '"threshold":.5,"max_tokens":1024,'),
+      mutate(base, '"threshold":0.0441,"max_tokens":1024,', '"threshold":05,"max_tokens":1024,'),
+      mutate(base, '"threshold":0.0441,"max_tokens":1024,', '"threshold":0.5,"max_tokens":9007199254740993,'),
       '{a: 1}',
       '{',
     ];
@@ -1211,7 +1223,7 @@ test('R2-3b: JSON path (`{` first): surrogate-pair escapes, raw U+2028/U+0085, s
       assert.throws(() => mod.loadPolicy(text), isPolicyError, `${label}: ${text.slice(0, 60)}`);
     }
     // 2^53 itself is allowed, integral floats collapse, -0 becomes 0, same digest as YAML
-    const ok = mutate(JSON.stringify(defaultObj()), '"threshold":0.5,"max_tokens":1024,', '"threshold":-0.0,"max_tokens":1024.0,');
+    const ok = mutate(JSON.stringify(defaultObj()), '"threshold":0.0441,"max_tokens":1024,', '"threshold":-0.0,"max_tokens":1024.0,');
     assert.ok(Object.is(mod.loadPolicy(ok).policyDoc.defaults.l2.threshold, 0), label);
   }
 });

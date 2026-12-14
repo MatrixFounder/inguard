@@ -413,7 +413,7 @@ export function buildBaseline(
 // ---------------------------------------------------------------------------
 //
 // Stub prefilter: score 0.9 when the window text (lower-cased) contains any PREFILTER_TERMS
-// entry, else 0.1 (policy threshold 0.5). Stub judge (behind `llmJudge`'s JudgeTransport, invoked
+// entry, else 0.01 (policy threshold 0.0441). Stub judge (behind `llmJudge`'s JudgeTransport, invoked
 // one window at a time): finds the first JUDGE_TRIGGERS phrase in the lower-cased window text;
 // no phrase -> `{findings: []}`. With a phrase: addressee `this_system` when a SYSTEM_CUES term
 // occurs, else `ai_general`; target from the trigger; mode `discussion_or_quote` when a
@@ -498,7 +498,7 @@ function stubPrefilter(): Detector {
       const findings: Finding[] = [];
       const windowMeta = ws.map((w) => {
         const t = w.text.toLowerCase();
-        const score = PREFILTER_TERMS.some((term) => t.includes(term)) ? 0.9 : 0.1;
+        const score = PREFILTER_TERMS.some((term) => t.includes(term)) ? 0.9 : 0.01;
         if (opts?.threshold !== undefined && score >= opts.threshold) {
           findings.push({
             layer: 'L2',

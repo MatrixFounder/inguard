@@ -126,7 +126,12 @@ test('TC-E2E-01: default-v1.yaml passes policy.schema.json and satisfies AC-1.9 
 
     assert.equal(policyDoc.schema, 'inguard.policy/1', label);
     assert.equal(policyDoc.policy_id, 'default-v1', label);
-    assert.equal(policyDoc.version, '1.1.1', label);
+    assert.equal(policyDoc.version, '1.2.0', label);
+    const horizon = policyDoc.detectors[policyDoc.defaults.l2.prefilter];
+    assert.equal(horizon.revision, 'ada120c45cc8b32ef3e692b84f9cb3810bb3ed89', label);
+    // TASK 007 AC-2.1: the M4 threshold of the weights v2.3.1 (docs/research/wi-19-detector-reprobe.md section 4)
+    assert.equal(policyDoc.defaults.l2.threshold, 0.0441, label);
+    assert.equal(horizon.threshold, 0.0441, label);
     assert.equal(policyDoc.defaults.l2.judge && policyDoc.detectors[policyDoc.defaults.l2.judge].rubric, 'wi63-v2', label);
     assert.deepEqual(
       policyDoc.defaults.severity_actions,

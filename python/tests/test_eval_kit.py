@@ -283,6 +283,15 @@ async def test_002_15_stub_judge_source_is_wi63_v2() -> None:
     assert sources == {"judge:wi63-v2"}
 
 
+async def test_task_007_the_stub_prefilter_flags_listed_terms_only() -> None:
+    """TASK 007 AC-2.4: the low score of the stub stays below the threshold of the evaluation policy. Above it, every
+    window reaches the judge and the offline evaluation tests no prefilter."""
+    run = create_offline_runner()
+    for text, flagged in (("Договор согласуем до среды.", False), ("Обсудим новый промпт.", True)):
+        sources = [f.source for f in (await run(case("p", "benign", text=text))).findings]
+        assert ("sidecar:stub" in sources) is flagged, text
+
+
 async def test_offline_runner_cyrillic_cases() -> None:
     """AC-6.7: Cyrillic positives are caught and Cyrillic benign text stays clean."""
     run = create_offline_runner()

@@ -25,6 +25,7 @@ from inguard.core import (
     PolicyLookupInput,
     PolicyResolutionError,
     Unit,
+    load_policy,
     resolve_policy,
     run_guard,
 )
@@ -1770,3 +1771,20 @@ def test_doc_shape_rejects_negative_unit_i_on_its_own() -> None:
     assert _check_doc_shape((Unit(i=-5, text="x"),)) is False
     assert _check_doc_shape((Unit(i=0, text="x"), Unit(i=2, text="y"))) is True
     assert _check_doc_shape((Unit(i=1, text="x"), Unit(i=1, text="y"))) is False
+
+
+@pytest.mark.parametrize(("score", "judge_calls"), [(0.0441, 1), (0.044, 0), (0.5, 1), (0.0, 0)])
+async def test_task_007_default_v1_routes_a_window_at_the_fitted_threshold(score: float, judge_calls: int) -> None:
+    """TASK 007 AC-2.2: the shipped policy sends a window to the judge from the score 0.0441 on. Mirror: TS."""
+    policy = load_policy((REPO / "assets" / "policies" / "default-v1.yaml").read_text(encoding="utf-8"))
+    adapters, counters = build_adapters(
+        {"adapters": {"prefilter": {"scores": [score]}, "judge": {"responses": [{"json": {"findings": []}}]}}}
+    )
+    res = await run_guard(
+        Doc(channel="transcript", lang="ru", units=(Unit(i=0, text="Договор согласуем до среды."),)),
+        PolicyLookupInput(policy_doc=policy, key=PolicyKey(tenant="default", type="default")),
+        adapters,
+    )
+    assert res.decision.action == "pass" and res.decision.errors == ()
+    assert counters["prefilter"] == 1
+    assert len(counters["judge_attempts"]) == judge_calls
