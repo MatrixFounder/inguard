@@ -15,4 +15,4 @@
 - [x] Version test of both runtimes
 - [x] `check_positional_refs.py --all docs`: 0 errors
 - [x] Review findings fixed
-- [ ] Pull request open, CI green
+- [x] Pull request open, CI green

@@ -5,7 +5,9 @@ breaking changes first, and each breaking change names the action a consumer tak
 
 ## 0.5.0
 
-Release line `horizon-weights-and-threshold` (TASK 007) on top of `0.4.0`.
+Release line `horizon-weights-and-threshold` (TASK 007) on top of `0.4.0`. Released on 2026-12-14:
+tag `v0.5.0`, merged into `main` by PR #8. GitHub release:
+<https://github.com/MatrixFounder/inguard/releases/tag/v0.5.0>.
 
 ### Breaking changes
 

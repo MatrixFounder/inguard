@@ -162,5 +162,5 @@ different sources were added up, and the attacks written for one product cannot 
 
 ## 6. Open Questions
 
-- T7-OQ-1 — Merge, tag `v0.5.0`, GitHub release and branch deletion. Blocks: the release. Owner:
-  operator.
+- T7-OQ-1 — Closed: the operator approved the merge, the tag `v0.5.0`, the GitHub release and the
+  deletion of the branch on 2026-12-14.
