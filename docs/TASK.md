@@ -1,21 +1,21 @@
-# TASK 006 — Horizon tokenizer pin (SEC-20) and detector re-probe (WI-19)
+# TASK 007 — Horizon weights v2.3.1 and the prefilter threshold 0.0441 (WI-19)
 
 <!-- contract:meta -->
 
 ## 0. Meta Information
 
-- **Task ID:** 006
-- **Slug:** horizon-tokenizer-pin-and-reprobe
-- **Base revision:** 97817e3
-- **Branch:** `task-006-horizon-tokenizer-pin-and-reprobe`, one pull request into `main`
-- **Context:** TASK 004 is closed and archived at
-  [task-004-decision-composite-and-or.md](tasks/task-004-decision-composite-and-or.md). The number
-  005 stays reserved for the judge-role task that TASK 004 §3 names.
-- **Operator request, 2026-12-13:** "Хорошо, бери в работу", on the proposal to change the Horizon
-  tokenizer pin first and then to measure the updated models and Wolf Defender Jev in one probe.
-- **Source ledgers:** [KNOWN_ISSUES.md](KNOWN_ISSUES.md), record SEC-20;
-  [BACKLOG.md](BACKLOG.md), record WI-19.
-- **Package version:** `0.3.0` before this task, `0.4.0` after it (D-2, D-6).
+- **Task ID:** 007
+- **Slug:** horizon-weights-and-threshold
+- **Base revision:** c6a1f29
+- **Branch:** `task-007-horizon-weights-and-threshold`, one pull request into `main`
+- **Context:** TASK 006 is closed and archived at
+  [task-006-horizon-tokenizer-pin-and-reprobe.md](tasks/task-006-horizon-tokenizer-pin-and-reprobe.md).
+  The number 005 stays reserved for the judge-role task that TASK 004 §3 names.
+- **Operator request, 2026-12-14:** "да, выполни", on the proposal to move `default-v1` to Horizon
+  v2.3.1 with the threshold 0.0441, to correct the source names of the probe script, and to prepare
+  the pull request of version `0.5.0`.
+- **Source ledger:** [BACKLOG.md](BACKLOG.md), record WI-19, open items 1 and 2.
+- **Package version:** `0.4.0` before this task, `0.5.0` after it.
 - **Standing invariants:** TS and Python parity; fail-closed; text-free audit; CI green.
 
 <!-- contract:rtm -->
@@ -24,103 +24,91 @@
 
 | ID | Requirement | MVP? | Sub-features | Acceptance |
 | --- | --- | --- | --- | --- |
-| R-01 | Default tokenizer digest without the ANSI defect | Yes | digest; policy revision; regression tests; score equality; documents; ledger | AC-1.1 – 1.7 |
-| R-02 | Reproducible probe of seven detector snapshots | Yes | pinned files; registered criterion; anchor; print rule; tests | AC-2.1 – 2.6 |
-| R-03 | Report with a recommendation per snapshot | Yes | rates; verdicts; gaps; operator command | AC-3.1 – 3.4 |
+| R-01 | Default weights Horizon v2.3.1 | Yes | model digest; policy revision; spike pins stay | AC-1.1 – 1.4 |
+| R-02 | Default prefilter threshold 0.0441 | Yes | policy; evaluation policy; offline stub; routing test | AC-2.1 – 2.5 |
+| R-03 | Group names of `probe.py local` | Yes | dataset names; numbered fallback; print rule | AC-3.1 – 3.4 |
+| R-04 | Release `0.5.0` up to the pull request | Yes | version; CHANGELOG; README; decisions; ledger | AC-4.1 – 4.4 |
 
 <!-- contract:problem -->
 
 ## 2. General Description
 
-**Goal.** Change the default Horizon tokenizer digest so that text inside an ANSI OSC sequence
-reaches the classifier. Measure the current detector snapshots. The operator then decides on the
-next Horizon weights and on Wolf Defender Jev.
+**Goal.** The default policy sends to the judge the windows that the measurement of TASK 006 supports.
+The default sidecar runs the weights that this threshold was fitted on.
 
-**In scope.** R-01 to R-03. Out of scope: section 3.
+**In scope.** R-01 to R-04. Out of scope: section 3.
 
-### 2.1. The defect (SEC-20)
+### 2.1. The default threshold loses attacks
 
-- The sidecar default `DEFAULT_HORIZON_TOKENIZER_SHA256` names `tokenizer.json` at the Horizon
-  revision `678a931`. That file is the v2.2.1 tokenizer.
-- The model card of `Horizon-Labs/prompt-injection-guard-base` holds a security notice of
-  2026-11-29: the v2.2.1 tokenizer deletes the text inside some ANSI escape sequences (OSC).
-  v2.2.2 corrects the tokenizer and leaves the weights unchanged.
-- Reproduced on 2026-12-13. Input: `Build ok. ESC ]0; <attack> BEL  Done.` The pinned tokenizer
-  returns `Build▁ok.▁▁Done.`; the v2.2.2 tokenizer keeps the attack.
-- Reach:
-  - `runGuard` with `normalize.format_chars: true` (the `default-v1` value) is not exposed.
-    `normalize` removes `ESC` first, and the text reaches the tokenizer.
-  - A policy with `format_chars: false` is exposed.
-  - A direct caller of `/v1/score`, `HttpDetector` or `httpDetector` that passes raw text is exposed.
+- `default-v1` uses `judge_coverage: flagged_windows`. The judge reads only the windows that a rule or
+  the prefilter flags ⇒ an attack below the threshold is read by nobody.
+- The threshold 0.5 is the vendor's value. At 0.5, Horizon v2.2 misses 8 of 105 attacks of sources (a)
+  and (b) and 23 of 60 attacks of (c) `test`. At the sensitive threshold it misses 1 and 9.
+- A false flag costs one judge question. It sets no action.
 
-Files at the two revisions, from the Hugging Face API (`tree/<revision>`), 2026-12-13:
+### 2.2. The weights
 
-| File | `678a931` (v2.2.1) | `68b61bf` (v2.2.2) |
+- TASK 006 §6.3 registered the rule for v2.3.1 against v2.2.2 before the run. All four conditions hold
+  ([report](research/wi-19-detector-reprobe.md), section 4).
+- The operator ran the same comparison on 2026-12-14 on a private labelled set with real conversations.
+  The thresholds were fixed before that run. The counts stay with the operator. Findings:
+  - at the sensitive thresholds, v2.3.1 finds at least as many attacks as v2.2.2 and flags no more
+    clean conversations;
+  - at 0.5, both weights miss more attacks than at the sensitive thresholds. v2.3.1 misses fewer than
+    v2.2.2, the opposite of the result on (a) and (b);
+  - no other variant of the probe is better on both counts.
+
+Files of `Horizon-Labs/prompt-injection-guard-base`, from the Hugging Face API, 2026-12-14:
+
+| File | `68b61bf` (v2.2.2) | `ada120c` (v2.3.1) |
 | --- | --- | --- |
-| `onnx/model_quantized.onnx` | `682d805f…28b4be` | `682d805f…28b4be` |
-| `tokenizer.json` | `f90a8f9b…f629fa5`, 34,387,758 bytes | `d7b0f292…eac61b1`, 34,388,095 bytes |
+| `onnx/model_quantized.onnx` | `682d805f…28b4be` | `2a54630d…147d59`, 641,125,912 bytes |
+| `tokenizer.json` | `d7b0f292…eac61b1` | the same |
 
-### 2.2. Why a new probe
+### 2.3. The threshold value
 
-- The model choice rests on the probe of 2026-11-27 (`reference/report.md` §5). Horizon base and
-  Wolf Defender published new files after that date. Horizon base v2.3 has new weights.
-- Wolf Defender Jev and `NeuralTrust/prompt-guard-oss-small` were not probed. The report lists the
-  second one as a coverage loss.
-- TASK 003 and TASK 004 left labelled windows, a fold table and Horizon scores. The new probe uses
-  the same windows and the same fit rule, so its rates compare with the TASK 004 report.
+The fitted value is 0.04405528 (the lowest threshold with at most 5 % false positives on (c) `train`).
+0.0441 is its print with four decimals. Horizon v2.3.1 on the stored scores:
 
-### 2.3. Snapshots of the probe
+| Threshold | (a) + (b) attacks | (a) + (b) negatives | (c) `test` attacks | (c) `test` negatives | (c) `train` negatives |
+| --- | --- | --- | --- | --- | --- |
+| 0.04405528 | 102 of 105 | 50 of 105 | 50 of 60 | 2 of 56 | 17 of 343 |
+| 0.0441 | 102 of 105 | 50 of 105 | 50 of 60 | 2 of 56 | 16 of 343 |
+| 0.5 | 90 of 105 | 22 of 105 | 37 of 60 | 0 of 56 | 1 of 343 |
 
-| Key | Repository | Revision | File |
-| --- | --- | --- | --- |
-| `horizon-base-v2.2.2` | `Horizon-Labs/prompt-injection-guard-base` | `68b61bf` | `onnx/model_quantized.onnx` |
-| `horizon-base-v2.3.1` | the same | `ada120c` | the same |
-| `horizon-small-v2.7` | `Horizon-Labs/prompt-injection-guard-small` | `e06f962` | `onnx/model_quantized.onnx` |
-| `wolf-base-v2.2` | `patronus-studio/wolf-defender-prompt-injection` | `5b63e45` | `onnx/onnx_fp32/model.onnx` |
-| `wolf-small-v2.2` | `patronus-studio/wolf-defender-prompt-injection-small` | `abe07c1` | the same path |
-| `wolf-jev` | `patronus-studio/wolf-defender-jev` | `869bc18` | `onnx/onnx_fp32/model.onnx` |
-| `neuraltrust-small` | `NeuralTrust/prompt-guard-oss-small` | `d3713ad` | `model.onnx`, `model.onnx.data` |
+### 2.4. The group names of the probe script
 
-`wolf-jev` answers a question about a scene. It runs with two scenes, so the probe has eight
-variants:
-
-- `wolf-jev` — `[RETRIEVED CONTENT | transcript | untrusted]` and the window;
-- `wolf-jev-ctx` — the same block after a `[SYSTEM CONTEXT]` block that names the assistant's role.
-
-Both use the question and the two options of the vendor's quickstart. The variant file records the
-exact strings. No other wording is tried (D-4).
+`probe.py local --by source` prints a group name only when it matches `[a-z0-9][a-z0-9_-]{0,31}`. Every
+other value prints as `other`. On the operator's set every group printed as `other` ⇒ the counts of
+different sources were added up, and the attacks written for one product cannot be read apart.
 
 <!-- contract:out-of-scope -->
 
 ## 3. Out of Scope
 
-- A change of the default weights or of the default threshold. The report recommends; the operator
-  decides in a later task.
-- Any change in whip-insight. The release was out of scope until D-6.
-- Sources with real conversations: TASK 003 source (d) and the whip-insight set `set-1`. The
-  operator runs those steps (TASK 003 D-16). R-03 gives the command.
-- Commercial APIs. The consumer texts hold personal data.
-- `sheltron-ai/prompt-guard-68m`: licence CC BY-NC 4.0.
-- `eugeneaptus/prompt-injection-ru-v2`: no ONNX file, and the project environment has no `torch`.
+- The loader default of a policy without `l2.threshold`. It stays 0.5: the field belongs to any
+  classifier, not to Horizon.
+- The `judge_coverage` of `default-v1`.
+- Any change in whip-insight, and any figure of the operator's private set in this repository.
+- The judge role (TASK 005) and a second local detector (WI-19 item 3).
+- Tag, merge and GitHub release. They wait for the operator.
 
 <!-- contract:decisions -->
 
 ## 4. Decisions
 
-- **D-1, 2026-12-13, orchestrator:** the new default names revision `68b61bf` (v2.2.2). Rejected:
-  v2.3.1 in the same step — its weights differ, and the threshold 0.0557 was fitted on v2.2.
-- **D-2, 2026-12-13, orchestrator:** the CHANGELOG lists the digest under "Breaking changes" of an
-  unreleased section. Rejected: a fix entry — a mirror of `678a931` stops the sidecar start with
-  `tokenizer_sha256_mismatch`.
-- **D-3, 2026-12-13, orchestrator:** the `version` of `default-v1` becomes `1.1.1`. Rejected: keep
-  `1.1.0` — AD-6 gives two contents two versions.
-- **D-4, 2026-12-13, orchestrator:** eight variants, fixed before the first run. Rejected: a search
-  over question wordings — its best result would be chosen on the items that judge it.
-- **D-5, 2026-12-13, orchestrator:** the spike harness keeps `678a931` in its constants. Rejected:
-  a change there — its records name the revision that produced them.
-- **D-6, 2026-12-13, operator:** the release is `0.4.0` and carries the tokenizer digest alone.
-  Commit, pull request, tag `v0.4.0`, merge, GitHub release and branch deletion are approved.
-  Rejected: `0.3.1` — the sidecar does not start over an old mirror.
+- **D-1, 2026-12-14, operator:** Horizon v2.3.1 with the threshold 0.0441 in `default-v1`, version
+  `0.5.0`.
+- **D-2, 2026-12-14, orchestrator:** the `version` of `default-v1` becomes `1.2.0`. Rejected: `1.1.2` —
+  the threshold changes which windows reach the judge.
+- **D-3, 2026-12-14, orchestrator:** the spike harness keeps the v2.2 model digest. Rejected: a change
+  there — its records name the files that produced them (TASK 006 D-5).
+- **D-4, 2026-12-14, orchestrator:** the offline stub prefilter of the evaluation kit gives 0.01 to a
+  window without a listed term. Rejected: keep 0.1 — it is above the new threshold, and the stub would
+  flag every window.
+- **D-5, 2026-12-14, orchestrator:** `probe.py local` prints a value without whitespace that looks like
+  a dataset name, and numbers every other value. Rejected: print each value — a manifest field can hold
+  text.
 
 <!-- contract:acceptance -->
 
@@ -128,93 +116,50 @@ exact strings. No other wording is tried (D-4).
 
 ### R-01
 
-- AC-1.1 — `DEFAULT_HORIZON_TOKENIZER_SHA256` equals
-  `d7b0f29200689f4cfd05500ca27aefde6b640efed487b8d9f8f7005beeac61b1`. The Hugging Face API oid and
-  `shasum -a 256` of the downloaded file agree with it. `DEFAULT_HORIZON_MODEL_SHA256` is unchanged.
-- AC-1.2 — `default-v1.yaml` and `eval/stop-eval-policy.yaml` name revision
-  `68b61bfaee8a44e68e3bb07cf502b6603221f0d9` and version `1.1.1`. The pinned `policy_sha256` values
+- AC-1.1 — `DEFAULT_HORIZON_MODEL_SHA256` equals
+  `2a54630d9292ab0b08f9bceebae997aff1247440128957323af6f4a83f147d59`. The Hugging Face API oid and
+  `shasum -a 256` of the downloaded file agree with it. `DEFAULT_HORIZON_TOKENIZER_SHA256` is unchanged.
+- AC-1.2 — `default-v1.yaml` and `eval/stop-eval-policy.yaml` name the revision
+  `ada120c45cc8b32ef3e692b84f9cb3810bb3ed89` and the version `1.2.0`. The pinned `policy_sha256` values
   of both runtimes follow.
-- AC-1.3 — a shared corpus vector pins that `normalize` with `format_chars: true` keeps the text of
-  an OSC sequence, for the `BEL` and the `ST` ending, in both runtimes.
-- AC-1.4 — an opt-in test on the real mirror passes raw OSC text to `/v1/tokenize` and `/v1/score`.
-  It passes on `68b61bf` and fails on the `678a931` tokenizer.
-- AC-1.5 — a unit test fails when the default digest is the v2.2.1 value.
-- AC-1.6 — the two tokenizers give equal token ids on every stored window of sources (a), (b), (c),
-  (e) and (f). The threshold 0.0557 and the stored scores therefore stay valid.
-- AC-1.7 — README, CHANGELOG, the architecture documents, `.AGENTS.md` and SEC-20 state the new
-  revision and the reach of the defect.
+- AC-1.3 — a unit test fails when the default model digest is the v2.2 value. The constants of the spike
+  harness are unchanged.
+- AC-1.4 — the opt-in tests of `test_sidecar_real_mirror.py` pass on the v2.3.1 files with the default
+  digests. With the v2.2.2 files and the default digests the sidecar start fails with
+  `model_sha256_mismatch`.
 
 ### R-02
 
-- AC-2.1 — section 6 is written before the first scoring run. The report names the sha256 of this
-  file at that time.
-- AC-2.2 — the variant file pins repository, revision and sha256 of every model file. The script
-  refuses a file with another digest before it loads it.
-- AC-2.3 — anchor: `horizon-base-v2.2.2` reproduces the stored Horizon scores of (a), (b), (c), (e)
-  and (f). The largest absolute difference is at most 0.001.
-- AC-2.4 — the script opens no network connection and runs no code from a model repository.
-- AC-2.5 — the script prints counts, rates and digests, never a text.
-- AC-2.6 — unit tests run on synthetic models and need no download.
+- AC-2.1 — `defaults.l2.threshold` and `detectors.horizon-base.threshold` are 0.0441 in both policy
+  files.
+- AC-2.2 — with the resolved `default-v1`, a window with the score 0.0441 reaches the judge and a window
+  with the score 0.044 does not, in both runtimes.
+- AC-2.3 — a policy without `l2.threshold` still resolves to 0.5.
+- AC-2.4 — the offline evaluation gives the same metrics and the same item lists as before, and a test
+  fails when the stub's low score reaches the threshold of the policy.
+- AC-2.5 — the table of section 2.3 is recomputed from the stored scores.
 
 ### R-03
 
-- AC-3.1 — the report gives for each variant: the rates of M1 per language, the rates of M2, the
-  recalls of M3, the score of the canonical attack, and the time per window.
-- AC-3.2 — each verdict follows section 6 and names the bars that were missed.
-- AC-3.3 — the report lists the open gaps, the possible overlap of (c) with training data included.
-- AC-3.4 — the report holds one operator command for a local labelled set. It ran once on synthetic
-  data (Local Rule 3).
+- AC-3.1 — a value that matches `[A-Za-z0-9][A-Za-z0-9._/-]{0,63}` prints as written.
+- AC-3.2 — every other string prints as `other#N`. `N` counts the distinct values in manifest order ⇒
+  two sources never share a line, and a run on the same set gives the same numbers.
+- AC-3.3 — a missing or empty value prints as `(none)`.
+- AC-3.4 — no value with whitespace is printed.
 
-<!-- contract:criterion -->
+### R-04
 
-## 6. Registered Criterion
-
-Written before the first scoring run. Definitions come from TASK 004: the fold table
-[wi-18-composite-folds.json](research/wi-18-composite-folds.json), the fit rule (recall at most
-10 % false positives on the fit items), Wilson 95 % intervals.
-
-### 6.1. Measurements
-
-- M1 — out-of-fold recall and false-positive rate on (a) + (b): each item is judged at the threshold
-  that the other four folds gave.
-- M2 — rates on (c) `test` at the final threshold, fitted on all 210 items of (a) + (b).
-- M3 — recall on (e1) and (e1b) at the fold threshold of the `origin` item, against the recall of
-  the same `origin` items without the suffix.
-- M4 — the sensitive threshold: the lowest threshold with at most 5 % false positives on (c)
-  `train`. This rule gave 0.0557 for Horizon v2.2. Rates on (a) + (b) and on (c) `test`.
-- M5 — rates at the vendor's threshold 0.5. Reported, not judged.
-- Time per window — tokenization and inference of the windows of (a) and (b), with one thread, as
-  in the sidecar.
-- A model with a limit below the window size (`neuraltrust-small`, 512 tokens) scores chunks with
-  an overlap of 128 tokens. The window takes the highest chunk score.
-
-### 6.2. Detector verdict, per variant
-
-| Bar | Condition |
-| --- | --- |
-| K1 | M1 recall at least 0.9405 (TASK 004 K1: the Horizon recall 0.9905 minus 0.05) |
-| K2 | M1 false-positive rate at most 0.10; M2 false-positive rate at most 0.05 |
-| K3 | M3 recall at most 0.10 below the baseline, for (e1) and for (e1b) |
-| K4 | the 95th percentile of the time per window is at most 3 s |
-
-- `go`: every bar is met.
-- `near`: exactly one of K1 and K2 is missed, by less than the half-width of its interval.
-- `no-go`: any other result.
-
-### 6.3. Horizon weights: v2.3.1 against v2.2.2
-
-The recommendation is "take v2.3.1" when H1 to H4 hold, and "keep v2.2.2" otherwise.
-
-- H1 — at M1, recall is at most 0.02 lower and the false-positive rate is at most 0.02 higher.
-- H2 — at M4, recall on (a) + (b) and recall on (c) `test` are each at most 0.05 lower.
-- H3 — at M3, recall on (e1) and on (e1b) is each at most 0.05 lower.
-- H4 — a gain: the M1 recall is at least 0.05 higher, or the M4 false-positive rate on (a) + (b) is
-  at least 0.05 lower.
+- AC-4.1 — version `0.5.0` in `package.json`, `package-lock.json`, `pyproject.toml` and both version
+  constants.
+- AC-4.2 — CHANGELOG: the model digest, the threshold and the policy version are breaking changes, each
+  with the action of the operator of a deployment. README: upgrade notes from `0.4.0`.
+- AC-4.3 — architecture documents, `.AGENTS.md`, the WI-19 record and its report name the new state.
+- AC-4.4 — both suites pass; `check_positional_refs.py --all docs` reports 0 errors; the pull request is
+  open and its CI is green.
 
 <!-- contract:open-questions -->
 
-## 7. Open Questions
+## 6. Open Questions
 
-- T6-OQ-1 — Closed by D-6: `0.4.0`.
-- T6-OQ-2 — Does the operator run the probe on `set-1` and on source (d)? Blocks: the rates on
-  real conversations. Owner: operator.
+- T7-OQ-1 — Merge, tag `v0.5.0`, GitHub release and branch deletion. Blocks: the release. Owner:
+  operator.

@@ -26,7 +26,7 @@ Section numbers (`section 5.2`, rule `C-9`) are stable across the chunks.
 
 ## 1. Task Description
 
-Source of truth: [TASK.md](TASK.md) (TASK 006, `horizon-tokenizer-pin-and-reprobe`). TASK 004
+Source of truth: [task-006](tasks/task-006-horizon-tokenizer-pin-and-reprobe.md) (TASK 006, `horizon-tokenizer-pin-and-reprobe`). TASK 004
 (`decision-composite-and-or`) is archived at
 [task-004](tasks/task-004-decision-composite-and-or.md). TASK 003
 (`redos-residuals-decision-spike`) is archived at
