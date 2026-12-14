@@ -216,7 +216,13 @@ done
 ```
 
 Each line holds `split`, `kind`, `source`, `threshold`, `flagged` and `items`. The thresholds are 0.5
-and the M4 value of the variant. A `source` value that is no short lowercase name prints as `other`.
+and the M4 value of the variant. Printed `source` values (TASK 007):
+
+- a value that looks like a dataset name, as written: letters, digits, `.`, `_`, `-`, `/`, at most 64
+  characters;
+- any other value as `other#N`, one number per distinct value in manifest order;
+- a missing value as `(none)`.
+
 `no_windows` counts the items without text after normalization; they count as not flagged.
 
 ## 8. Reproduction

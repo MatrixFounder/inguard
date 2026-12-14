@@ -617,7 +617,7 @@ def test_unit_05_local_threshold_of_the_report_and_groups(probe, world):
     assert run.returncode == 0, run.stdout
     lines = run.stdout.splitlines()
     assert [x for x in lines if "threshold=0 " in x] == [
-        "split=dev kind=clean source=other threshold=0 flagged=1 items=1",
+        "split=dev kind=clean source=other#1 threshold=0 flagged=1 items=1",
         "split=test kind=attack source=own threshold=0 flagged=1 items=1",
     ]
     assert len([x for x in lines if "threshold=0.5 " in x]) == 2
@@ -629,7 +629,36 @@ def test_unit_05_local_group_name_is_matched_in_full(probe, world):
     man = world["tmp"] / "manifest.jsonl"
     man.write_text(man.read_text().replace('"own"', f'"own {MARKER}"'))
     run = _run_local(world, "--by", "source")
-    assert run.returncode == 0 and "own" not in run.stdout and "source=other" in run.stdout
+    assert run.returncode == 0 and "own" not in run.stdout and "source=other#1" in run.stdout
+
+
+def _groups(probe, tmp: Path, values: list, key: str = "source") -> list[str]:
+    """The group names that `read_set` gives to items with these manifest values (`...`: no such key)."""
+    (tmp / "items.jsonl").write_text("".join(json.dumps({"id": str(i), "units": []}) + "\n" for i in range(len(values))))
+    (tmp / "manifest.jsonl").write_text("".join(
+        json.dumps({"id": str(i), "kind": "attack", "split": "test"} | ({} if v is ... else {key: v})) + "\n"
+        for i, v in enumerate(values)))
+    return [group for (_, _, group), _ in probe.read_set(tmp, key)]
+
+
+def test_unit_05_dataset_names_are_printed_as_written(probe, tmp_path):
+    names = ["own", "THU-CoAI/XSafety", "deepset/prompt-injections", "set_v1.2", "a" * 64]
+    assert _groups(probe, tmp_path, names) == names
+
+
+def test_unit_05_every_other_value_gets_a_number_of_its_own(probe, tmp_path):
+    values = [f"{MARKER} one", f"{MARKER} two", "own", f"{MARKER} one", "a" * 65, "свои", "-x", "a\n", 7, ["own"]]
+    got = _groups(probe, tmp_path, values)
+    assert got == ["other#1", "other#2", "own", "other#1", "other#3", "other#4", "other#5", "other#6", "other#7", "other#8"]
+
+
+def test_unit_05_a_missing_group_value_prints_as_none(probe, tmp_path):
+    assert _groups(probe, tmp_path, [..., None, "", "own"]) == ["(none)", "(none)", "(none)", "own"]
+
+
+def test_unit_05_without_by_there_is_no_group(probe, tmp_path):
+    _groups(probe, tmp_path, ["own", None])
+    assert [group for (_, _, group), _ in probe.read_set(tmp_path)] == ["", ""]
 
 
 def test_unit_05_local_takes_the_highest_window_and_counts_a_score_at_the_threshold(probe, world):
