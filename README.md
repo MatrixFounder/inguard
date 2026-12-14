@@ -18,6 +18,7 @@ install a pinned git tag or a release artifact.
 
 - [How it works](#how-it-works)
 - [Install](#install)
+- [Upgrading from 0.4.0](#upgrading-from-040)
 - [Upgrading from 0.3.0](#upgrading-from-030)
 - [Upgrading from 0.2.0](#upgrading-from-020)
 - [Upgrading from 0.1.0](#upgrading-from-010)
@@ -216,13 +217,26 @@ The packages bundle nine runtime schemas in `schemas/`:
 
 The archived `/1` copies of the decision and audit schemas are not runtime schemas.
 
+## Upgrading from 0.4.0
+
+The [CHANGELOG `0.5.0` section](CHANGELOG.md#050) lists both breaking changes with the action to
+take:
+
+1. Upgrade the guard hosts first. `default-v1` flags a window from the score 0.0441 on, not from 0.5.
+   More windows reach the judge: check its budget, rate limit and deadline. A judge failure on such a
+   window gives `hold`.
+2. A policy of your own keeps its `l2.threshold`. Fit it again for the new weights, or take 0.0441.
+3. Then put the Horizon v2.3.1 `onnx/model_quantized.onnx` into the sidecar mirror and upgrade the
+   sidecar. With the default digest it does not start over a mirror that holds the v2.2 file. Change
+   `expectedModelSha256` / `expected_model_sha256` of the clients in the same step.
+
 ## Upgrading from 0.3.0
 
 The [CHANGELOG `0.4.0` section](CHANGELOG.md#040) lists both breaking changes with the action to
 take:
 
-- Put the Horizon v2.2.2 `tokenizer.json` into the sidecar mirror. With the default digest the
-  sidecar does not start over a mirror that holds the old file. With
+- Put the Horizon v2.2.2 `tokenizer.json` into the sidecar mirror (v2.3.1 has the same file). With the
+  default digest the sidecar does not start over a mirror that holds the old file. With
   `INGUARD_TOKENIZER_SHA256=unpinned` it starts and stays exposed to SEC-20.
 - The `policy_sha256` of `default-v1` changes, because its `revision` and its `version` change.
 
@@ -495,7 +509,7 @@ docker build -f docker/sidecar.Dockerfile -t inguard-sidecar .
 docker run -d --name inguard-sidecar \
   --read-only --tmpfs /tmp --cap-drop=ALL --security-opt=no-new-privileges \
   --memory=3g --cpus=2 \
-  -v /mirror/horizon-68b61bf:/model:ro \
+  -v /mirror/horizon-ada120c:/model:ro \
   -e INGUARD_MODEL_SHA256=<64-hex digest of the ONNX file> \
   -e INGUARD_AUTH_TOKEN \
   -p 127.0.0.1:8080:8080 \
@@ -514,13 +528,19 @@ present, including an `INGUARD_PORT` that `--port` overrides. An invalid value f
 The example sets no `INGUARD_TOKENIZER_SHA256`. The default is the pinned Horizon `tokenizer.json`
 digest, so the check is on unless you turn it off. The mirror holds
 `Horizon-Labs/prompt-injection-guard-base` at revision
-`68b61bfaee8a44e68e3bb07cf502b6603221f0d9` (v2.2.2). Do not use the `tokenizer.json` of revision
+`ada120c45cc8b32ef3e692b84f9cb3810bb3ed89` (v2.3.1). Do not use the `tokenizer.json` of revision
 `678a931` (v2.2.1): it deletes the text inside ANSI OSC sequences before the classifier reads it
 (SEC-20). Any other tokenizer file needs its own digest.
 The only opt-out is the value `unpinned` (trimmed and case-insensitive, so `UNPINNED` also opts
 out). The sidecar then logs a `tokenizer_pin_disabled` warning. A blank or malformed value fails
 startup with `tokenizer_sha256_invalid`, and a digest mismatch fails with
 `tokenizer_sha256_mismatch`. A custom `INGUARD_MODEL_SHA256` does not unpin the tokenizer.
+
+The prefilter threshold belongs to the weights. `default-v1` uses 0.0441, fitted on Horizon v2.3.1: the
+lowest threshold that flags at most 5 % of the harmless texts of a public training set. With other
+weights, fit a threshold of your own and set `l2.threshold` in your policy. A policy without
+`l2.threshold` resolves to 0.5, which loses attacks with Horizon
+([measurement](docs/research/wi-19-detector-reprobe.md)).
 
 The container needs no network access at all (`HF_HUB_OFFLINE=1`; zero hub egress). Memory: a
 2 MiB `/v1/tokenize` request with offsets peaks near 770 MB RSS, so use **3 GiB for the Horizon
@@ -632,6 +652,9 @@ on message text.
   a measurement first (PROT-001: recall and false-positive rate on your own traffic).
 - It is not a complete defense: it reduces, and makes auditable, the injection risk of untrusted
   text; keep least-privilege tools, output checks and human approval for sensitive actions.
+- Under `judge_coverage: flagged_windows`, the value of `default-v1`, the judge reads only the windows
+  that a rule or the prefilter flags. An attack that neither flags passes (SEC-21). The type
+  `strict_review` sends every window to the judge, at the cost of more judge calls.
 - It ships no model weights, no hosted service and no persistence: you own the sidecar mirror, the
   LLM transport and the audit storage.
 - There is no hard latency guarantee; `scripts/run-parity.mjs` only reports telemetry.

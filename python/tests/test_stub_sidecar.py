@@ -27,7 +27,7 @@ from inguard.sidecar import (
 )
 from inguard.sidecar.__main__ import DEFAULT_HOST, DEFAULT_PORT, build_arg_parser, resolve_port
 
-_HORIZON_BASE_SHA256 = "682d805f93f823d5a1ac73bd55808719c5489f14846faf20b97fd40dfc28b4be"
+_HORIZON_BASE_SHA256 = "2a54630d9292ab0b08f9bceebae997aff1247440128957323af6f4a83f147d59"  # v2.3.1, revision `ada120c` (TASK 007 AC-1.1)
 
 
 def test_unit_synthetic_onnx_and_tokenizer_fixture_builds_offline(tmp_path: Path) -> None:

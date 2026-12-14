@@ -25,7 +25,7 @@ from inguard.core import (
     severity_of,
 )
 
-DEFAULT_V1_SHA256 = "b53d1e259e4f86d72a80706127c95236bff63a36261bef23598a41e2a54e9d0b"
+DEFAULT_V1_SHA256 = "9a47bab836b53e9a83050ee7fb6012c4b01c754f184bcddb73dd0d30129faff3"
 
 
 def test_e2e_core_policy_severity_decide_and_audit() -> None:

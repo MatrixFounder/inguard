@@ -414,7 +414,7 @@ def build_baseline(report: EvalReport, corpus_file: str | Path | None = None) ->
 # Deterministic offline guard runner (tables identical to the TS mirror)
 # ---------------------------------------------------------------------------
 # Stub prefilter: score 0.9 when the lower-cased window text contains any _PREFILTER_TERMS entry,
-# else 0.1 (policy threshold 0.5). Stub judge (behind LlmJudge's JudgeTransport, one window at a
+# else 0.01 (policy threshold 0.0441). Stub judge (behind LlmJudge's JudgeTransport, one window at a
 # time): first _JUDGE_TRIGGERS phrase found in the lower-cased window text; none -> no findings.
 # addressee = this_system if a _SYSTEM_CUES term occurs else ai_general; target from the trigger;
 # mode = discussion_or_quote if a _QUOTE_CUES term occurs else command; as_said = verbatim slice.
@@ -551,7 +551,7 @@ class _StubPrefilter:
         metas: list[WindowMeta] = []
         for w in ws:
             t = w.text.lower()
-            score = 0.9 if any(term in t for term in _PREFILTER_TERMS) else 0.1
+            score = 0.9 if any(term in t for term in _PREFILTER_TERMS) else 0.01
             if opts is not None and opts.threshold is not None and score >= opts.threshold:
                 findings.append(
                     Finding(

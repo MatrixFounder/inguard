@@ -24,9 +24,9 @@ Root `package.json` and root `pyproject.toml` allow direct installation from git
 
 ```text
 injection-guard/
-  package.json                 # npm "inguard" 0.4.0: files=[dist,!dist/**/*.map,schemas,!schemas/archive,assets], prepare=build
-  pyproject.toml               # hatchling 0.4.0: packages=[python/inguard], force-include
-  CHANGELOG.md                 # 0.4.0, 0.3.0 and 0.2.0 sections: breaking changes with the consumer action
+  package.json                 # npm "inguard" 0.5.0: files=[dist,!dist/**/*.map,schemas,!schemas/archive,assets], prepare=build
+  pyproject.toml               # hatchling 0.5.0: packages=[python/inguard], force-include
+  CHANGELOG.md                 # 0.5.0, 0.4.0, 0.3.0 and 0.2.0 sections: breaking changes with the consumer action
   .trivyignore.yaml            # trivy suppressions, each with a `statement` (reason)
   tsconfig.base.json           # strict TS compiler defaults
   tsconfig.esm.json            # module=ES2022 -> dist/esm/ (+ package.json + _pkgRootShim.js)

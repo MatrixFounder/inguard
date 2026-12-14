@@ -1323,3 +1323,38 @@ Open-question ids below carry the prefix `T2-` to separate them from TASK 001 OQ
 - Rejected: `0.3.1` — a sidecar with the new default digest does not start over a mirror that holds
   the old file.
 - The change to the Horizon v2.3.1 weights waits for the rates on real conversations (WI-19).
+
+## AD-21. Horizon v2.3.1 and the prefilter threshold 0.0441 (WI-19, TASK 007)
+
+- AD-21, 2026-12-14, operator: `DEFAULT_HORIZON_MODEL_SHA256` names `onnx/model_quantized.onnx` at the
+  Horizon revision `ada120c4...` (v2.3.1). Both thresholds of `default-v1` are 0.0441. Its `version`
+  becomes `1.2.0` (AD-6). The tokenizer digest of AD-19 stays.
+- **Why the threshold.** `judge_coverage: flagged_windows` gives the judge only the flagged windows ⇒ an
+  attack below the threshold is read by nobody (SEC-21). At the vendor's 0.5, Horizon v2.2 misses 8 of
+  105 attacks of (a) and (b) and 23 of 60 of (c) `test`.
+- **Why the weights.** The registered rule of TASK 006 section 6.3 holds. The operator's run on real
+  conversations (2026-12-14, counts not published) agrees: no fewer attacks found and no more clean
+  conversations flagged, each weight at its sensitive threshold.
+- Cost: a false flag sets no action by itself. It adds a judge call, a finding with the severity null and
+  an audit row, and a judge failure on that window gives `hold` (P-1).
+- Upgrade order: policy first, then weights. v2.2 at 0.0441 flags 104 of the 105 attacks of (a) and (b),
+  v2.3.1 at 0.5 flags 90.
+- The value is the M4 threshold of the report (0.04405528) with four decimals. It gives the same
+  counts on (a), (b) and (c) `test`, and one flag fewer on (c) `train` (TASK 007 section 2.3).
+- `l2.threshold` routes the windows. `detectors.horizon-base.threshold` holds the same value; no code
+  reads it.
+- The default weights and the default threshold change together: 0.0441 is not fitted on v2.2, and at
+  0.5 v2.3.1 misses 15 of the 105 attacks of (a) and (b).
+- Rejected: 0.0557 with v2.3.1 — measured on (a), (b) and (c) only, not on real conversations.
+- Rejected: another loader default than 0.5 — a policy can name any classifier.
+- Rejected: `judge_coverage: all_windows` in `default-v1` — it multiplies the judge calls of every
+  consumer. The type `strict_review` has it.
+- Rejected: another variant of the probe as the prefilter — over (a), (b) and (c) `test` together, none
+  finds more attacks than v2.3.1 at M4 without more false flags.
+- The spike harness keeps the v2.2 digest (TASK 007 D-3).
+
+## AD-22. Version `0.5.0` (TASK 007)
+
+- AD-22, 2026-12-14, operator: version `0.5.0`. No schema id changes.
+- Rejected: `0.4.1` — a sidecar with the new default digest does not start over a mirror with the v2.2
+  file, and `default-v1` sends more windows to the judge.

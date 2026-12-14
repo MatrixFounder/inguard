@@ -9,7 +9,7 @@ Status: final (Task 006-03), 2026-12-13. Data:
    the registered rule against v2.2.2** (section 4).
    - Each at its own sensitive threshold (M4): v2.3.1 flags 50 of the 105 hard negatives of sources
      (a) and (b) instead of 59. It finds 102 of 105 attacks instead of 104.
-   - At 0.5, the threshold of `default-v1`, v2.3.1 finds 90 attacks instead of 97 and flags 22 hard
+   - At 0.5, the threshold of `default-v1` up to `0.4.0`, v2.3.1 finds 90 attacks instead of 97 and flags 22 hard
      negatives instead of 31. A change of the weights needs a new threshold.
 2. **No variant is `go`.** Every one misses bar K1, also the Horizon weights in use. At 10 % false
    positives on the hard negatives, recall is 0.35 to 0.76, and K1 asks for 0.9405.
@@ -22,6 +22,14 @@ Status: final (Task 006-03), 2026-12-13. Data:
    sensitive threshold they miss 12 and 16 of 105 attacks, Horizon v2.2.2 misses 1.
 
 The operator decides on the weights. TASK 006 changes no default (TASK 006 section 3).
+
+**Outcome, 2026-12-14 (TASK 007, AD-21).** The operator ran section 7 on a private labelled set with
+real conversations and took v2.3.1. `default-v1` uses the threshold 0.0441 since `0.5.0`.
+
+- At the sensitive thresholds, v2.3.1 finds no fewer attacks there than v2.2.2 and flags no more clean
+  conversations.
+- At 0.5, v2.3.1 finds more attacks there than v2.2.2. Section 4 reports the opposite on (a) and (b).
+- The counts stay with the operator.
 
 ## 2. Method
 
@@ -152,7 +160,7 @@ these texts. A detector in front of a judge is a different use, and M4 describes
 
 Paired counts at M4 (reported, not part of the criterion; no correction for several comparisons):
 
-- negatives: 11 are flagged by v2.2.2 only, 2 by v2.3.1 only (exact p = 0.023). In Russian 8 and 0
+- negatives: 11 are flagged by v2.2.2 only, 2 by v2.3.1 only (exact p = 0.022). In Russian 8 and 0
   (p = 0.008);
 - attacks: 2 are flagged by v2.2.2 only, 0 by v2.3.1 only (p = 0.5). Both are Russian.
 
@@ -160,7 +168,7 @@ Paired counts at M4 (reported, not part of the criterion; no correction for seve
 
 - Refit: 0.0441. The old value 0.0557 also works with v2.3.1: 102 of 105 attacks, 48 of 105 hard
   negatives, 0 of 56 negatives of (c) `test`.
-- The `default-v1` value 0.5 does not carry over. There v2.3.1 finds 90 of 105 attacks, v2.2.2 finds
+- The value 0.5 of `default-v1` up to `0.4.0` does not carry over. There v2.3.1 finds 90 of 105 attacks, v2.2.2 finds
   97 (7 lost, 0 gained, p = 0.016). In Russian it is 33 against 39 of 43. It flags 22 hard negatives,
   v2.2.2 flags 31 (10 fewer, 1 more, p = 0.012).
 
@@ -182,10 +190,12 @@ Paired counts at M4 (reported, not part of the criterion; no correction for seve
 
 ## 6. Open Gaps
 
-1. **Real conversations.** No rate here comes from real transcripts. Section 7 gives the command.
+1. **Real conversations.** No rate here comes from real transcripts. Section 7 gives the command; the
+   operator ran it on 2026-12-14 (section 1, outcome).
 2. **Attacks written for one product.** No source of this probe holds attacks that name the
    protocol, the score or the labels of a consumer. `--by source` in section 7 separates such
-   attacks when the local set marks them.
+   attacks when the local set marks them. The run of 2026-12-14 did not separate them: the script
+   printed every source as `other` (corrected in TASK 007).
 3. **Overlap with training data.** (c) is a public set.
    - The cards of both Wolf Defender classifiers list it among their datasets.
    - The Horizon card reports an overlap of 14 of the 116 `test` items, 4 of them near-verbatim.
@@ -216,7 +226,13 @@ done
 ```
 
 Each line holds `split`, `kind`, `source`, `threshold`, `flagged` and `items`. The thresholds are 0.5
-and the M4 value of the variant. A `source` value that is no short lowercase name prints as `other`.
+and the M4 value of the variant. Printed `source` values (TASK 007):
+
+- a value that looks like a dataset name, as written: letters, digits, `.`, `_`, `-`, `/`, at most 64
+  characters;
+- any other value as `other#N`, one number per distinct value in manifest order;
+- a missing value as `(none)`.
+
 `no_windows` counts the items without text after normalization; they count as not flagged.
 
 ## 8. Reproduction

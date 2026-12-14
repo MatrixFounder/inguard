@@ -3,7 +3,7 @@
 # CI-only: the shipped assets/policies/default-v1.yaml keeps zero `stop` actions (AC-1.9).
 schema: inguard.policy/1
 policy_id: eval-stop-v1
-version: "1.1.1"
+version: "1.2.0"
 
 defaults:
   channels:
@@ -53,7 +53,7 @@ defaults:
     prefilter: horizon-base
     judge: judge-wi63
     judge_coverage: flagged_windows
-    threshold: 0.5
+    threshold: 0.0441
     max_tokens: 1024
     overlap_tokens: 128
   severity_actions:
@@ -82,11 +82,11 @@ detectors:
   horizon-base:
     kind: classifier
     model: Horizon-Labs/prompt-injection-guard-base
-    revision: 68b61bfaee8a44e68e3bb07cf502b6603221f0d9
+    revision: ada120c45cc8b32ef3e692b84f9cb3810bb3ed89
     window:
       max_tokens: 1024
       overlap_tokens: 128
-    threshold: 0.5
+    threshold: 0.0441  # information only: `l2.threshold` routes the windows
     transport:
       type: http
       timeout_ms: 5000

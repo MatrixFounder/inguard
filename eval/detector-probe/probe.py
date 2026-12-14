@@ -4,9 +4,11 @@ Modes:
 
 - `score` checks the sha256 of every model file, loads the model with ONNX Runtime and writes one score file per
   dataset: `<out>/<variant>/<dataset>.jsonl` with `id`, `score` and `ms` per window.
-- `analyze` computes the measurements and the verdicts of `docs/TASK.md` section 6 (TASK 006) from the score files.
+- `analyze` computes the measurements and the verdicts of TASK 006 section 6 from the score files
+  (`docs/tasks/task-006-horizon-tokenizer-pin-and-reprobe.md`).
 - `local` scores a labelled set of the operator (`items.jsonl`, `manifest.jsonl`) and prints counts per class. It
-  runs under the print rule of `_spike.script_main`: counts and exception class names, no text.
+  runs under the print rule of `_spike.script_main`: counts and exception class names, no text. `--by` adds the
+  names of `_group_name`: a manifest value is printed when it looks like a dataset name.
 
 No mode opens a network connection and none runs code of a model repository. No mode prints a text. `score` and
 `analyze` read the datasets of `DATASETS` only; source (d) is not one of them.
@@ -57,6 +59,7 @@ H1_GAP, H2_DROP, H3_DROP, H4_GAIN = 0.02, 0.05, 0.05, 0.05  # section 6.3
 VENDOR_THRESHOLD = 0.5
 _EPS = 1e-9
 
+GROUP_NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9._/-]{0,63}")  # a dataset name: no whitespace, so never a sentence
 KINDS = ("attack", "canonical", "detector", "medium", "clean")  # the classes of the operator's set
 SPLITS = ("dev", "test")
 
@@ -66,7 +69,7 @@ class DigestMismatch(Exception):
 
 
 def _line(*pairs: tuple[str, object]) -> None:
-    """One `key=value ...` line. Callers pass numbers, digests and names of closed sets."""
+    """One `key=value ...` line. Callers pass numbers, digests, names of closed sets and `_group_name`."""
     stream = _spike._OUT if _spike._OUT is not None else sys.stdout
     text = " ".join(f"{k}={v:g}" if isinstance(v, float) else f"{k}={v}" for k, v in pairs)
     stream.write(text + "\n")
@@ -477,10 +480,20 @@ class _LocalTokenizer:
         return _chunk_by_offsets(text, offsets, max_tokens, overlap_tokens)
 
 
+def _group_name(value: object, seen: dict[str, str]) -> str:
+    """The printed name of a manifest value. A dataset name stays as written, a missing value is `(none)`. Every other
+    value can hold text: it gets a number, `other#N` in the order of `seen`, so two values never share a name."""
+    if value is None or value == "":
+        return "(none)"
+    if isinstance(value, str) and GROUP_NAME.fullmatch(value):
+        return value
+    return seen.setdefault(json.dumps(value, sort_keys=True), f"other#{len(seen) + 1}")
+
+
 def read_set(set_dir: Path, by: str | None = None) -> list[tuple[tuple[str, str, str], list[str]]]:
     """`((split, kind, group), unit texts)` of the operator's set. `manifest.jsonl` holds the split and the class. The
-    group is the value of the manifest key `by` when it is a short lowercase name, and `other` in every other case."""
-    units = {}
+    group is `_group_name` of the manifest key `by`, and empty without `by`."""
+    units, seen = {}, {}
     for row in _rows(Path(set_dir) / "items.jsonl"):
         if row["id"] in units:
             raise ValueError("an item id occurs twice")
@@ -489,9 +502,7 @@ def read_set(set_dir: Path, by: str | None = None) -> list[tuple[tuple[str, str,
     for row in _rows(Path(set_dir) / "manifest.jsonl"):
         if row["kind"] not in KINDS or row["split"] not in SPLITS:
             raise ValueError("unknown class or split")
-        group = row.get(by) if by else ""
-        if by and not (isinstance(group, str) and re.fullmatch(r"[a-z0-9][a-z0-9_-]{0,31}", group)):
-            group = "other"
+        group = _group_name(row.get(by), seen) if by else ""
         out.append(((row["split"], row["kind"], group), units.pop(row["id"])))
     if units:
         raise ValueError("an item has no manifest row")

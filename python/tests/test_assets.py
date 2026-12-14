@@ -117,7 +117,11 @@ def test_e2e_default_v1_policy_valid_and_zero_stop() -> None:
 
     assert policy_doc["schema"] == "inguard.policy/1"
     assert policy_doc["policy_id"] == "default-v1"
-    assert policy_doc["version"] == "1.1.1"
+    assert policy_doc["version"] == "1.2.0"
+    horizon = policy_doc["detectors"][policy_doc["defaults"]["l2"]["prefilter"]]
+    assert horizon["revision"] == "ada120c45cc8b32ef3e692b84f9cb3810bb3ed89"
+    # TASK 007 AC-2.1: the M4 threshold of the weights v2.3.1 (docs/research/wi-19-detector-reprobe.md section 4)
+    assert policy_doc["defaults"]["l2"]["threshold"] == horizon["threshold"] == 0.0441
     assert policy_doc["detectors"][policy_doc["defaults"]["l2"]["judge"]]["rubric"] == "wi63-v2"
     assert policy_doc["defaults"]["severity_actions"] == {
         "critical": "mark",

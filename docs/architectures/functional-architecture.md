@@ -40,7 +40,8 @@ character offsets across every package use **Unicode code points**.
     the type it is declared under. Only handles created by `loadPolicy` in the same module copy
     skip revalidation; any other object, including a forged handle-shaped object, is revalidated
     and hashed fresh.
-    Resolution defaults: all 7 channels; `l2` threshold `0.5`, `max_tokens 1024`,
+    Resolution defaults: all 7 channels; `l2` threshold `0.5` (any classifier; `default-v1` sets
+    0.0441 for Horizon v2.3.1, AD-21), `max_tokens 1024`,
     `overlap_tokens 128`, `judge_coverage: flagged_windows`; all 19 secret kinds; output
     `on_hit: mark`, `https` only.
   - `resolvePolicy(policyDoc, key)` — Input: `PolicyDoc`, `{tenant, type, composite?}`. Output:

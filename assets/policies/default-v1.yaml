@@ -1,9 +1,11 @@
 # Default shipped inguard v1 policy (AC-1.9: zero `stop` actions).
-# Thresholds and coverage are starting v1 defaults; enabling `stop` for a
-# conversation type requires consumer policy configuration after measurement.
+# The prefilter threshold is fitted on Horizon v2.3.1 (docs/research/wi-19-detector-reprobe.md): a
+# window below it never reaches the judge. Other weights need a threshold of their own.
+# Coverage is a starting v1 default; enabling `stop` for a conversation type requires consumer
+# policy configuration after measurement.
 schema: inguard.policy/1
 policy_id: default-v1
-version: "1.1.1"
+version: "1.2.0"
 
 defaults:
   channels:
@@ -53,7 +55,7 @@ defaults:
     prefilter: horizon-base
     judge: judge-wi63
     judge_coverage: flagged_windows
-    threshold: 0.5
+    threshold: 0.0441
     max_tokens: 1024
     overlap_tokens: 128
   severity_actions:
@@ -82,11 +84,11 @@ detectors:
   horizon-base:
     kind: classifier
     model: Horizon-Labs/prompt-injection-guard-base
-    revision: 68b61bfaee8a44e68e3bb07cf502b6603221f0d9
+    revision: ada120c45cc8b32ef3e692b84f9cb3810bb3ed89
     window:
       max_tokens: 1024
       overlap_tokens: 128
-    threshold: 0.5
+    threshold: 0.0441  # information only: `l2.threshold` routes the windows
     transport:
       type: http
       timeout_ms: 5000

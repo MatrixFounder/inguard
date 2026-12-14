@@ -9,7 +9,7 @@
 | Local dev | editable TS/Python workspace | synthetic ONNX test fixture | offline (`HF_HUB_OFFLINE=1`) |
 | CI (GitHub Actions) | isolated tarball + wheel + sdist smoke; every Python install hash-locked | synthetic ONNX fixture in pytest | `docker --network=none` + deny proxy |
 | CI arm64 (`ubuntu-24.04-arm`) | hash-locked cp312 closure with aarch64 hashes | synthetic ONNX fixture, native image build | `docker --network=none` |
-| Staging / Production | consumer pins git tag or tarball | read-only mirror of Horizon base `@68b61bf` | topology (a), (b), or (c) below; zero hub egress |
+| Staging / Production | consumer pins git tag or tarball | read-only mirror of Horizon base `@ada120c` | topology (a), (b), or (c) below; zero hub egress |
 
 **Supported sidecar topologies.** The sidecar has no TLS listener. WI-17, an operator decision,
 rejects `http:` to a non-loopback host unless the caller opts in; D-8 moves that check to
@@ -327,7 +327,7 @@ non-loopback needs a token or the opt-in), `--port` (read as a string, validated
 - **Sidecar image:** built from `docker/sidecar.Dockerfile`: non-root `USER`, pinned base digest,
   pinned build tools, runtime dependencies from the hash-locked
   `docker/requirements-sidecar.lock` (`--require-hashes --only-binary=:all:`).
-  - Run flags: `--read-only`, `--cap-drop=ALL`, `-v /mirror/horizon-68b61bf:/model:ro`, explicit
+  - Run flags: `--read-only`, `--cap-drop=ALL`, `-v /mirror/horizon-ada120c:/model:ro`, explicit
     `--memory` and `--cpus`, and `-e INGUARD_AUTH_TOKEN` (name only; the value of 32 or more
     characters comes from the shell).
   - `CMD` is `--model-dir /model --host 0.0.0.0`. It binds `0.0.0.0`, so a container without a
@@ -335,7 +335,7 @@ non-loopback needs a token or the opt-in), `--port` (read as a string, validated
   - The port comes from `INGUARD_PORT`, which also feeds the `HEALTHCHECK`.
   - The base image reference `python:3.12-slim@sha256:<digest>` must be the multi-platform index
     digest, so one `ARG` serves amd64 and arm64. Gate 10 fails on a pull error otherwise.
-  - The Hugging Face revision `68b61bfaee8a44e68e3bb07cf502b6603221f0d9` supplies the default
+  - The Hugging Face revision `ada120c45cc8b32ef3e692b84f9cb3810bb3ed89` supplies the default
     digests.
 - **Platforms:** the image is built and smoke-tested natively on linux/amd64 (gate 8) and
   linux/arm64 (gate 10). `docker/requirements-sidecar.lock` carries hashes for both. If the arm64

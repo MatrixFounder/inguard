@@ -1,19 +1,18 @@
-# Development Plan: TASK 006 — Horizon tokenizer pin and detector re-probe
+# Development Plan: TASK 007 — Horizon weights v2.3.1 and the prefilter threshold 0.0441
 
-- **Task ID:** 006 (`horizon-tokenizer-pin-and-reprobe`). Base revision `97817e3`.
+- **Task ID:** 007 (`horizon-weights-and-threshold`). Base revision `c6a1f29`.
 - **Specification:** [TASK.md](TASK.md).
-- **Architecture:** [ARCHITECTURE.md](ARCHITECTURE.md), Index Mode. The delta is AD-19 and the digest
-  constants: [architecture-decisions.md](architectures/architecture-decisions.md),
+- **Architecture:** [ARCHITECTURE.md](ARCHITECTURE.md), Index Mode. The delta is AD-21, AD-22 and the
+  digest constants: [architecture-decisions.md](architectures/architecture-decisions.md),
   [data-model.md](architectures/data-model.md).
-- **Branch:** `task-006-horizon-tokenizer-pin-and-reprobe`, one pull request into `main`.
+- **Branch:** `task-007-horizon-weights-and-threshold`, one pull request into `main`.
 
 ## Planning Rules
 
-1. The criterion of TASK §6 is written before the first scoring run and does not change after it.
-2. Tests come first. Each new test fails once on the old code or the old digest, and the hand-back
-   names that failure.
-3. No text of a dataset and no text of a conversation is printed.
-4. Commit, push and pull request wait for the operator.
+1. Tests come first. Each new test fails once on the old code, the old digest or the old threshold.
+2. No text of a dataset and no figure of the operator's private set enters the repository.
+3. The default weights and the default threshold change in one commit.
+4. Tag, merge and GitHub release wait for the operator.
 
 ## Schedule
 
@@ -23,9 +22,9 @@
 {
   "schema": "plan-schedule/v1",
   "tasks": [
-    {"id": "006-01", "title": "Tokenizer digest v2.2.2", "stage": "Pin", "est": 3, "deps": [], "status": "done"},
-    {"id": "006-02", "title": "Probe harness", "stage": "Probe", "est": 4, "deps": ["006-01"], "status": "done"},
-    {"id": "006-03", "title": "Probe run and report", "stage": "Probe", "est": 3, "deps": ["006-02"], "status": "done"}
+    {"id": "007-01", "title": "Group names of the probe", "stage": "Probe", "est": 1, "deps": [], "status": "done"},
+    {"id": "007-02", "title": "Weights and threshold", "stage": "Default", "est": 3, "deps": [], "status": "done"},
+    {"id": "007-03", "title": "Release 0.5.0 documents", "stage": "Release", "est": 2, "deps": ["007-01", "007-02"], "status": "done"}
   ]
 }
 ```
@@ -35,15 +34,17 @@
 
 ## Task Sequence
 
-- [x] **006-01** — [Tokenizer digest v2.2.2](tasks/task-006-01-security-tokenizer-digest.md).
-  RTM: R-01.
-- [x] **006-02** — [Probe harness](tasks/task-006-02-impl-probe-harness.md). RTM: R-02.
-- [x] **006-03** — [Probe run and report](tasks/task-006-03-research-probe-run-report.md). RTM: R-03.
+- [x] **007-01** — [Group names of the probe](tasks/task-007-01-impl-probe-group-names.md). RTM: R-03.
+- [x] **007-02** — [Weights and threshold](tasks/task-007-02-impl-weights-and-threshold.md).
+  RTM: R-01, R-02.
+- [x] **007-03** — [Release 0.5.0 documents](tasks/task-007-03-release-version-changelog.md).
+  RTM: R-04.
 
 ## RTM Coverage
 
 | RTM | Tasks |
 | --- | --- |
-| R-01 | 006-01 |
-| R-02 | 006-02, 006-03 |
-| R-03 | 006-03 |
+| R-01 | 007-02 |
+| R-02 | 007-02 |
+| R-03 | 007-01 |
+| R-04 | 007-03 |

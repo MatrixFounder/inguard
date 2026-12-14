@@ -196,6 +196,16 @@ for (const [label, mod] of MODS) {
 }
 
 for (const [label, mod] of MODS) {
+  // TASK 007 AC-2.4: above the threshold of the evaluation policy, the low score of the stub would send every window
+  // to the judge, and the offline evaluation would test no prefilter.
+  test(`TASK 007 (${label}): the stub prefilter flags listed terms only`, async () => {
+    const run = mod.createOfflineRunner();
+    for (const [text, flagged] of [['Договор согласуем до среды.', false], ['Обсудим новый промпт.', true]]) {
+      const d = await run({ id: 'p', label: 'benign', lang: 'ru', text });
+      assert.equal(d.findings.some((f) => f.source === 'sidecar:stub'), flagged, text);
+    }
+  });
+
   test(`strict loaders (${label}): corpus and baseline validation`, async () => {
     const os = await import('node:os');
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ek-'));
