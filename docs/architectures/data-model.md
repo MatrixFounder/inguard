@@ -60,7 +60,8 @@ storage tables, retention, and database indexes.
     target or cycle returns `policy_invalid`.
   - Shipped `assets/policies/default-v1.yaml` forbids `stop` (`critical: mark`, `high: mark`,
     `medium: audit`, `low: pass`). Since TASK 002 it names rubric `wi63-v2`. Its `version` is
-    `"1.1.1"` (AD-6, AD-19); `eval/stop-eval-policy.yaml` names `wi63-v2` too.
+    `"1.2.0"` (AD-6, AD-21); `eval/stop-eval-policy.yaml` names `wi63-v2` too. Its prefilter threshold is
+    0.0441, fitted on Horizon v2.3.1 (AD-21).
   - Canonical 19-member `SecretKind` enum: `sk`, `ghp`, `akia`, `kst` (`kst_[A-Za-z0-9_-]{8,}`),
     `jwt`, `pem_private_key`, `password_pair`, `stripe_live_key`, `stripe_webhook`, `github_pat`,
     `gitlab_token`, `google_api_key`, `slack_token`, `slack_app_token`, `npm_token`,
@@ -244,11 +245,12 @@ nor `sidecar:*`, and an unscored custom prefilter. Four sets hold the same 17 co
 - **Not part of `SidecarConfig`:** host, port, token, and the unauthenticated-bind opt-in. The CLI
   reads them (rule C-9); `create_app` embedders own bind and auth.
 - **Digest constants:**
-  - `DEFAULT_HORIZON_MODEL_SHA256 = 682d805f93f823d5a1ac73bd55808719c5489f14846faf20b97fd40dfc28b4be`.
+  - `DEFAULT_HORIZON_MODEL_SHA256 = 2a54630d9292ab0b08f9bceebae997aff1247440128957323af6f4a83f147d59`.
   - `DEFAULT_HORIZON_TOKENIZER_SHA256 = d7b0f29200689f4cfd05500ca27aefde6b640efed487b8d9f8f7005beeac61b1`.
   - Source: Hugging Face repo `Horizon-Labs/prompt-injection-guard-base`, revision
-    `68b61bfaee8a44e68e3bb07cf502b6603221f0d9` (v2.2.2). `tokenizer.json` is 34,388,095 bytes. The
-    LFS oid and a local `shasum -a 256` of the downloaded file agree (checked 2026-12-13, AD-19).
+    `ada120c45cc8b32ef3e692b84f9cb3810bb3ed89` (v2.3.1). `onnx/model_quantized.onnx` is 641,125,912
+    bytes, `tokenizer.json` is 34,388,095 bytes and equals the v2.2.2 file. The LFS oids and a local
+    `shasum -a 256` of both downloaded files agree (checked 2026-12-14, AD-19, AD-21).
 - **Startup failure codes (closed set):**
 
 | Code | Raised when | Source of the check |

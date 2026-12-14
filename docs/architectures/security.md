@@ -59,7 +59,8 @@
   ONNX + JSON tokenizer files, and forbids `pickle` and `trust_remote_code`. Since TASK 002 the
   `tokenizer.json` digest is verified by default against `DEFAULT_HORIZON_TOKENIZER_SHA256`; only
   the explicit value `unpinned` disables it, with a WARNING event (AD-4, SEC-10). The default names
-  the v2.2.2 file. The v2.2.1 file deletes the text inside ANSI OSC sequences (AD-19, SEC-20).
+  the file of v2.2.2 and v2.3.1. The v2.2.1 file deletes the text inside ANSI OSC sequences (AD-19,
+  SEC-20).
 - **Spike data (TASK 003, AD-15):** the WI-18 spike sends only the inguard corpora and the public
   dataset to OpenRouter, with ZDR on. whip-insight transcripts stay on the maintainer's Mac:
   - the export writes them only into a separate data directory of the local-only playground

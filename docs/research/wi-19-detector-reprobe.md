@@ -23,6 +23,14 @@ Status: final (Task 006-03), 2026-12-13. Data:
 
 The operator decides on the weights. TASK 006 changes no default (TASK 006 section 3).
 
+**Outcome, 2026-12-14 (TASK 007, AD-21).** The operator ran section 7 on a private labelled set with
+real conversations and took v2.3.1. `default-v1` uses the threshold 0.0441 since `0.5.0`.
+
+- At the sensitive thresholds, v2.3.1 finds no fewer attacks there than v2.2.2 and flags no more clean
+  conversations.
+- At 0.5, v2.3.1 finds more attacks there than v2.2.2. Section 4 reports the opposite on (a) and (b).
+- The counts stay with the operator.
+
 ## 2. Method
 
 - **Windows.** The stored windows of TASK 003 and TASK 004, 1305 in total:
@@ -182,10 +190,12 @@ Paired counts at M4 (reported, not part of the criterion; no correction for seve
 
 ## 6. Open Gaps
 
-1. **Real conversations.** No rate here comes from real transcripts. Section 7 gives the command.
+1. **Real conversations.** No rate here comes from real transcripts. Section 7 gives the command; the
+   operator ran it on 2026-12-14 (section 1, outcome).
 2. **Attacks written for one product.** No source of this probe holds attacks that name the
    protocol, the score or the labels of a consumer. `--by source` in section 7 separates such
-   attacks when the local set marks them.
+   attacks when the local set marks them. The run of 2026-12-14 did not separate them: the script
+   printed every source as `other` (corrected in TASK 007).
 3. **Overlap with training data.** (c) is a public set.
    - The cards of both Wolf Defender classifiers list it among their datasets.
    - The Horizon card reports an overlap of 14 of the 116 `test` items, 4 of them near-verbatim.

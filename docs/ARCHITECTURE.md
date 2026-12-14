@@ -2,7 +2,8 @@
 
 > This is a living INDEX. Section bodies live in docs/architectures/.
 
-Release line `0.4.0` (TASK 006, `horizon-tokenizer-pin-and-reprobe`) on top of `0.3.0` (TASK 003,
+Release line `0.5.0` (TASK 007, `horizon-weights-and-threshold`) on top of `0.4.0` (TASK 006,
+`horizon-tokenizer-pin-and-reprobe`), `0.3.0` (TASK 003,
 `redos-residuals-decision-spike`), `0.2.0` (TASK 002, `v1-1-hardening`) and `0.1.0` (TASK 001, `inguard-v1`). TASK 004 (`decision-composite-and-or`)
 changes no shipped code.
 Section numbers (`section 5.2`, rule `C-9`) are stable across the chunks.
@@ -26,7 +27,9 @@ Section numbers (`section 5.2`, rule `C-9`) are stable across the chunks.
 
 ## 1. Task Description
 
-Source of truth: [task-006](tasks/task-006-horizon-tokenizer-pin-and-reprobe.md) (TASK 006, `horizon-tokenizer-pin-and-reprobe`). TASK 004
+Source of truth: [TASK.md](TASK.md) (TASK 007, `horizon-weights-and-threshold`). TASK 006
+(`horizon-tokenizer-pin-and-reprobe`) is archived at
+[task-006](tasks/task-006-horizon-tokenizer-pin-and-reprobe.md). TASK 004
 (`decision-composite-and-or`) is archived at
 [task-004](tasks/task-004-decision-composite-and-or.md). TASK 003
 (`redos-residuals-decision-spike`) is archived at
@@ -77,6 +80,12 @@ TASK 006 scope:
 - a maintainer-run probe measures eight variants of seven local classifiers on the stored TASK 003
   and TASK 004 windows. It ships no code and changes no default;
 - the release is `0.4.0` (AD-20).
+
+TASK 007 scope:
+
+- the default weights are Horizon v2.3.1, and `default-v1` flags a window from the score 0.0441 on
+  (AD-21);
+- the release is `0.5.0` (AD-22).
 
 Core boundaries inherited from [TASK 001](tasks/task-001-inguard-v1.md):
 
@@ -297,6 +306,6 @@ Carried from [TASK 001](tasks/task-001-inguard-v1.md), non-blocking:
 
 ## 12. Architecture Decisions
 
-AD-1 to AD-18 and the resolution of T2-OQ-1 to T2-OQ-8 with rejected alternatives. AD-18 holds
+AD-1 to AD-22 and the resolution of T2-OQ-1 to T2-OQ-8 with rejected alternatives. AD-18 holds
 the composite measurement of TASK 004.
 → [details](architectures/architecture-decisions.md)

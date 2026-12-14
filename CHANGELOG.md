@@ -3,6 +3,59 @@
 All notable changes to `inguard` are listed here, newest release first. Each release names its
 breaking changes first, and each breaking change names the action a consumer takes.
 
+## 0.5.0
+
+Release line `horizon-weights-and-threshold` (TASK 007) on top of `0.4.0`.
+
+### Breaking changes
+
+1. **Sidecar: the default weights are Horizon v2.3.1.**
+   - `DEFAULT_HORIZON_MODEL_SHA256` is now
+     `2a54630d9292ab0b08f9bceebae997aff1247440128957323af6f4a83f147d59`. With this default, a mirror
+     with the v2.2 file stops the sidecar start with `model_sha256_mismatch`.
+   - **Action.** Download `onnx/model_quantized.onnx` of `Horizon-Labs/prompt-injection-guard-base` at
+     revision `ada120c45cc8b32ef3e692b84f9cb3810bb3ed89` into the mirror. The `tokenizer.json` is the
+     file of `0.4.0`.
+   - If the deployment sets `INGUARD_MODEL_SHA256`, or a client sets `expectedModelSha256` /
+     `expected_model_sha256`, to `682d805f…28b4be`, replace the value with the new digest.
+   - To stay on the v2.2 weights, set `INGUARD_MODEL_SHA256` to
+     `682d805f93f823d5a1ac73bd55808719c5489f14846faf20b97fd40dfc28b4be` and use a policy of your own with
+     `l2.threshold: 0.0557`. The threshold 0.0441 is not fitted on those weights.
+
+2. **Policy `default-v1` is version `1.2.0`: the prefilter threshold is 0.0441 instead of 0.5.**
+   - With `judge_coverage: flagged_windows`, the judge reads only the windows that a rule or the
+     prefilter flags. An attack below the threshold is read by nobody. Measured on the texts of
+     `docs/research/wi-19-detector-reprobe.md`:
+
+     | Flagged by the prefilter | `0.4.0`: v2.2, 0.5 | `0.5.0`: v2.3.1, 0.0441 |
+     | --- | --- | --- |
+     | attacks of the library's own sets | 97 of 105 | 102 of 105 |
+     | attacks of a public test set | 37 of 60 | 50 of 60 |
+     | harmless texts written to resemble attacks | 31 of 105 | 50 of 105 |
+     | harmless texts of the public test set | 0 of 56 | 2 of 56 |
+
+   - **More windows reach the judge.** A flag sets no action; it costs one judge question.
+   - **Action.** Check the budget, the rate limit and the deadline of the judge for the new number of
+     calls. To keep the old routing, use a policy of your own with `l2.threshold: 0.5`.
+   - **A policy of your own does not change.** Without `l2.threshold` it still resolves to 0.5. With
+     the v2.3.1 weights, 0.5 flags 90 of the 105 attacks of the library's own sets, 0.0441 flags 102:
+     set `l2.threshold: 0.0441`.
+   - If a check compares the `policy_sha256` of an audit record, record the new value
+     `9a47bab836b53e9a83050ee7fb6012c4b01c754f184bcddb73dd0d30129faff3`.
+
+### Changed
+
+- `createOfflineRunner` / `create_offline_runner`: the stub prefilter scores a window without a listed
+  term 0.01 instead of 0.1. The metrics of `eval/baseline.json` are the same.
+- Repository tool `eval/detector-probe/probe.py local --by`: the names of different sources no longer
+  fall into one group `other`.
+
+### Unchanged
+
+- The tokenizer digest, schema ids, rule packs and the judge rubric.
+- Version: `0.5.0` in `package.json`, `package-lock.json`, `pyproject.toml`, and the version
+  constant.
+
 ## 0.4.0
 
 Release line `horizon-tokenizer-pin-and-reprobe` (TASK 006) on top of `0.3.0`. Released on 2026-12-14:

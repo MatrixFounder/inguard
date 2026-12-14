@@ -21,6 +21,6 @@
 
 ## Checklist
 
-- [ ] Tests first; each one failed once on the old values
-- [ ] Offline evaluation: equal metrics before and after
+- [x] Tests first; each one failed once on the old values
+- [x] Offline evaluation: equal metrics before and after
 - [ ] Full regression of both runtimes

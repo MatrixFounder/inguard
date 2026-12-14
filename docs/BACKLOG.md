@@ -76,7 +76,7 @@ resolution.
 ## Discovered issues / work-items
 
 <!-- feedback:discovered-issues -->
-- **WI-19** [Re-probe of local detectors and the Horizon weights](backlog/wi-19-re-probe-of-local-detectors-and-the-horizon-weights.md) — effort `S`, status `open`, opened 2026-12-13
+- **WI-19** [Re-probe of local detectors and the Horizon weights](backlog/wi-19-re-probe-of-local-detectors-and-the-horizon-weights.md) — effort `S`, status `done`, opened 2026-12-13
 - **WI-18** [Decision-model detector as a cheap L2 prefilter](backlog/wi-18-decision-model-detector-as-a-cheap-l2-prefilter.md) — effort `M`, status `open`, opened 2026-12-01
 
 ## Closed
